@@ -26,7 +26,6 @@ import {
   dryReportLine,
   installEvalSpendCap,
   isDryRun,
-  lazyAnthropic,
   makeCost,
   makeJudge,
   readJudgeModel,
@@ -38,7 +37,9 @@ import {
   appendCallFields,
   armIntakeAppendEval,
   countingCacheMisses,
+  withLaterTurnAppend,
 } from './lib/intake-append-eval.mjs';
+import { geminiJudgeEnv, parentReplyGeminiClient } from './lib/parent-reply-gemini.mjs';
 
 const HARD_CAP_USD = 2;
 const WEB_ROOT = join(REPO_ROOT, 'apps', 'web');
@@ -46,6 +47,7 @@ const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const VOICE_SRC = join(WEB_ROOT, 'lib', 'channel', 'intake', 'friend-voice.ts');
 const GROUP_SRC = join(WEB_ROOT, 'lib', 'channel', 'linq', 'group.ts');
 const CATALOG_SRC = join(REPO_ROOT, 'packages', 'flags', 'src', 'catalog.ts');
+const APPEND_SRC = join(WEB_ROOT, 'lib', 'channel', 'intake', 'intake-append-prompt.ts');
 /** linqFromE164 is env-read in production; a 555 number stands in. */
 const LINE = '+1 555-555-0100';
 const householdRewriteMisses = { count: 0 };
@@ -127,17 +129,22 @@ async function main() {
     }
   }
   installEvalSpendCap();
-  const getClient = lazyAnthropic('household-group');
   const cost = makeCost();
 
   await armIntakeAppendEval(importTs, CATALOG_SRC);
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
+  const append = await importTs(APPEND_SRC);
+  const getClient = parentReplyGeminiClient(agent, 'household-group');
   const { LINQ_GROUP_TRIGGER_PHRASE } = await importTs(GROUP_SRC);
   const countMisses = countingCacheMisses();
   let missing = 0;
-  const judgeModel = await readJudgeModel();
-  const judge = makeJudge(judgeModel, JUDGE_SYSTEM, 'household-group', cachedOnly, getClient, cost);
+  const judgeEnv = geminiJudgeEnv();
+  const judgeModel = await readJudgeModel('haiku', judgeEnv);
+  const judge = makeJudge(judgeModel, JUDGE_SYSTEM, 'household-group', cachedOnly, getClient, cost, {
+    env: judgeEnv,
+    failover: false,
+  });
 
   console.log(
     `household-group eval | mode=${broken ? 'broken' : 'real'}${cachedOnly ? ' (cached-only)' : ''} | judge=${judgeModel}`,
@@ -147,7 +154,7 @@ async function main() {
     process.env.LINQ_GROUP_ONBOARDING_V2_ENABLED = fixture.v2 ? 'true' : 'false';
     const phrase =
       fixture.over.language === 'fr' ? LINQ_GROUP_TRIGGER_PHRASE.fr : LINQ_GROUP_TRIGGER_PHRASE.en;
-    const input = inputFor(voice, phrase, fixture);
+    const input = withLaterTurnAppend(voice, append, inputFor(voice, phrase, fixture));
     const { skill, extras } = await voice.friendVoiceSystem(input, false);
     const context = voice.friendVoiceContext(input);
     const fields = appendCallFields(voice, input);

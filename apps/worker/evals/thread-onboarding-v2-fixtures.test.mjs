@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   THREAD_V2_FIXTURES,
@@ -139,6 +142,7 @@ describe('google answer grading', () => {
       'mixed-decline-weekend',
       'mixed-decline-weekend-found',
       'shown-alternative',
+      'outside-area-alternative',
     ];
     for (const id of ids) {
       const row = THREAD_V2_FIXTURES.find((fixture) => fixture.id === id);
@@ -170,6 +174,42 @@ describe('google answer grading', () => {
         { findDay: 'saturday', findTimeOfDay: 'morning', findMaxPrice: 20 },
       ),
     ).toEqual([]);
+  });
+
+  it('grades a closest alternative that names the area outside the stated one', () => {
+    const outside = THREAD_V2_FIXTURES.find((row) => row.id === 'outside-area-alternative');
+    expect(outside?.saysArea).toBe('Scarborough');
+    expect(outside?.over?.findArea).toBe('east end');
+    expect(outside?.over?.findLines?.[0]).toContain('"area":"Scarborough"');
+    const skill = readFileSync(
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        '../../../packages/agent/skills/onboarding-friend-thread-v2.md',
+      ),
+      'utf8',
+    );
+    expect(skill).toContain(
+      "When the only closest alternative is outside the parent's stated area, say which area it's in.",
+    );
+    expect(
+      threadV2Misses(
+        { saysArea: 'Scarborough', namesAlternative: 'Saturday Swim', nothingFitsFirst: true },
+        {
+          reply:
+            'Nothing in the east end fits. Saturday Swim in Scarborough is the closest. Want that one?',
+          saysNothing: true,
+        },
+      ),
+    ).toEqual([]);
+    expect(
+      threadV2Misses(
+        { saysArea: 'Scarborough', namesAlternative: 'Saturday Swim', nothingFitsFirst: true },
+        {
+          reply: 'Nothing fits. Saturday Swim is the closest. Want that one?',
+          saysNothing: true,
+        },
+      ),
+    ).toEqual(['reply:area_unsaid:Scarborough']);
   });
 
   it('fails a reply that asks before it answers', () => {

@@ -1548,6 +1548,7 @@ export function makeJudge(
         timeout: options?.timeout,
         maxRetries: options?.maxRetries,
         log: options?.log,
+        ...(options?.failover === false ? { failover: false } : {}),
       });
       routedGrader = capEnabled()
         ? capSdkClient(built, { rates: priceRates, tag: `${tagPrefix}:grader` })

@@ -39,3 +39,73 @@ export function appendCallFields(voice, input) {
     append,
   };
 }
+
+/**
+ * A later turn replays the previous request and Hale's reply, the way a live
+ * append turn does. A first turn stays the full current JSON, including when
+ * the fixture lists the current parent message in recentTurns. A caller that
+ * already attached a prior log is left alone.
+ */
+export function withLaterTurnAppend(voice, append, input) {
+  if ((input.priorIntakePrompt?.length ?? 0) > 0 && input.priorIntakeState) return input;
+  const turns = Array.isArray(input.recentTurns) ? [...input.recentTurns] : [];
+  if (turns.length === 0) return input;
+
+  // Live recentTurns can include the current inbound. That message is this
+  // turn's parentWords, not an earlier request.
+  const trailing = turns.at(-1);
+  if (
+    trailing?.role === 'parent' &&
+    String(trailing.body ?? '') === String(input.parentWords ?? '')
+  ) {
+    turns.pop();
+  }
+  if (turns.length === 0) return input;
+
+  let haleReply = null;
+  if (turns.at(-1)?.role === 'hale') {
+    haleReply = String(turns.pop()?.body ?? '');
+  }
+
+  let priorParentWords = '';
+  if (turns.at(-1)?.role === 'parent') {
+    priorParentWords = String(turns.pop()?.body ?? '');
+  } else if (input.search?.ran === true) {
+    // The find returned on this speak. The previous request was the same ask.
+    priorParentWords = String(input.parentWords ?? '');
+  }
+
+  const {
+    priorIntakePrompt: _priorPrompt,
+    priorIntakeState: _priorState,
+    retry: _retry,
+    search,
+    findPending,
+    findGroups,
+    findLines,
+    ...rest
+  } = input;
+  // The find that returned on this speak was not on the previous request.
+  const prior = {
+    ...rest,
+    parentWords: priorParentWords,
+    recentTurns: turns,
+    ...(input.search?.ran === true
+      ? { findLines: [] }
+      : {
+          ...('findLines' in input ? { findLines } : {}),
+          ...('search' in input ? { search } : {}),
+          ...('findPending' in input ? { findPending } : {}),
+          ...('findGroups' in input ? { findGroups } : {}),
+        }),
+  };
+
+  const priorAppend = voice.intakeComposerAppend(prior);
+  const log = append.intakeAppendPromptLogAfter({
+    priorMessages: priorAppend.priorMessages ?? [],
+    userMessage: priorAppend.userMessage,
+    currentJson: priorAppend.currentJson,
+    haleReply,
+  });
+  return { ...input, ...append.priorForIntakeAppend(log) };
+}

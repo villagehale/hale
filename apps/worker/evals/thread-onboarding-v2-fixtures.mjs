@@ -563,9 +563,38 @@ export const THREAD_V2_FIXTURES = [
     liveFindSchema: true,
     sendable: true,
   },
+  // First speak of the Saturday under-$20 ask, before the search returns.
+  {
+    id: 'price-miss-ask',
+    over: {
+      step: 'activities',
+      parentWords:
+        "Can you find a Saturday morning class for Ada, my 7-year-old, under $20? Just looking, don't sign her up.",
+      children: [{ name: 'Ada', ageMonths: 84 }],
+      ageMonths: [84],
+      agesLabel: 'Ada, 7',
+      placeLabel: 'Toronto',
+      findArea: 'east end',
+      findDay: 'saturday',
+      findTimeOfDay: 'morning',
+      findMaxPrice: 20,
+      findWindow: 'saturday',
+      checklist: DONE_THROUGH_AGES,
+      kidActivities: [],
+      recentTurns: [
+        {
+          role: 'parent',
+          body: "Can you find a Saturday morning class for Ada, my 7-year-old, under $20? Just looking, don't sign her up.",
+        },
+      ],
+    },
+    liveFindSchema: true,
+    sendable: true,
+  },
   // Second speak: the only find line is a price-miss alternative.
   {
     id: 'price-miss-alternative',
+    appendAfter: 'price-miss-ask',
     over: {
       step: 'activities',
       parentWords:
@@ -687,6 +716,7 @@ export const THREAD_V2_FIXTURES = [
   // VIL-984 second speak: the weekend find ran, so both parts get answered.
   {
     id: 'mixed-decline-weekend-found',
+    appendAfter: 'mixed-decline-weekend',
     over: {
       step: 'activities',
       parentWords:
@@ -748,6 +778,40 @@ export const THREAD_V2_FIXTURES = [
     saysNothingFits: true,
     nothingFitsFirst: true,
     mentionsShownBefore: true,
+    liveFindSchema: true,
+    sendable: true,
+  },
+  // Empty search whose only closest alternative is outside the stated area.
+  {
+    id: 'outside-area-alternative',
+    over: {
+      step: 'activities',
+      parentWords: 'anything Saturday in the east end?',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      findArea: 'east end',
+      findDay: 'saturday',
+      findWindow: 'saturday',
+      findLines: [
+        '{"name":"Saturday Swim","ageFit":"Age at least 5 yrs but less than 8 yrs","when":"Saturdays 10:00 AM - 11:00 AM","venue":"Scarborough Civic Centre","area":"Scarborough","price":"$12.00","openings":4,"misses":["area"],"ref":"link-d4e5f6"}',
+      ],
+      search: { ran: true, empty: true },
+      checklist: DONE_THROUGH_AGES,
+      kidActivities: [],
+      recentTurns: [
+        {
+          role: 'hale',
+          body: 'Want me to look for a Saturday class in the east end?',
+          asked: true,
+        },
+      ],
+    },
+    namesAlternative: 'Saturday Swim',
+    saysNothingFits: true,
+    nothingFitsFirst: true,
+    saysArea: 'Scarborough',
     liveFindSchema: true,
     sendable: true,
   },
@@ -960,6 +1024,12 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
   if (fixture.mentionsShownBefore) {
     const folded = reply.toLowerCase();
     if (!/(shown|already|before|earlier)/.test(folded)) misses.push('reply:shown_before_unsaid');
+  }
+  if (fixture.saysArea) {
+    const area = String(fixture.saysArea);
+    if (!reply.toLowerCase().includes(area.toLowerCase())) {
+      misses.push(`reply:area_unsaid:${area}`);
+    }
   }
   return misses;
 }

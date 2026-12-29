@@ -17,7 +17,6 @@ import {
   JUDGE_MIN,
   REPO_ROOT,
   cachedToolCall,
-  lazyAnthropic,
   makeCost,
   makeJudge,
   readJudgeModel,
@@ -30,7 +29,9 @@ import {
   countingCacheMisses,
   rememberAppend,
   withAppendPrior,
+  withLaterTurnAppend,
 } from './lib/intake-append-eval.mjs';
+import { geminiJudgeEnv, parentReplyGeminiClient } from './lib/parent-reply-gemini.mjs';
 
 process.env.FIRST_TEXT_CITY_AGES_ENABLED = 'true';
 process.env.FIRST_TEXT_FRIEND_READ_ENABLED = 'true';
@@ -85,7 +86,7 @@ function nameHeld(value) {
 
 const nameDeclineMisses = { count: 0 };
 
-async function nameDecline(voice, lane, cachedOnly, getClient, cost) {
+async function nameDecline(voice, append, lane, cachedOnly, getClient, cost) {
   // Independent of the sequential walk: first-call append, no prior.
   const parent = "we'd rather not share names…";
   const input = {
@@ -143,7 +144,11 @@ async function nameDecline(voice, lane, cachedOnly, getClient, cost) {
       return voice.parseReplyTool(result.value);
     },
   };
-  const spoken = await voice.speakFriend(composer, input, { page: async () => undefined });
+  const spoken = await voice.speakFriend(
+    composer,
+    withLaterTurnAppend(voice, append, input),
+    { page: async () => undefined },
+  );
   const hale = String(spoken.body ?? '').trim();
   console.info(`--- parent: ${parent}`);
   console.info(hale || '(no reply)');
@@ -159,18 +164,19 @@ async function nameDecline(voice, lane, cachedOnly, getClient, cost) {
 async function main() {
   const cachedOnly = process.argv.includes('--cached-only');
   await armIntakeAppendEval(importTs, CATALOG_SRC);
-  const getClient = lazyAnthropic('first-text-friend');
   const cost = makeCost();
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
   const place = await importTs(PLACE_SRC);
   const append = await importTs(APPEND_SRC);
+  const getClient = parentReplyGeminiClient(agent, 'first-text-friend');
   const countMisses = countingCacheMisses();
   let missingKeys = 0;
   let appendLog = null;
   const probe = await voice.friendVoiceSystem({ step: 'ack' }, false);
   const lane = agent.pickLane(probe.skill.meta.task);
-  const judgeModel = await readJudgeModel();
+  const judgeEnv = geminiJudgeEnv();
+  const judgeModel = await readJudgeModel('haiku', judgeEnv);
   const judge = makeJudge(
     judgeModel,
     judgePrompt('first-text-friend'),
@@ -178,6 +184,7 @@ async function main() {
     cachedOnly,
     getClient,
     cost,
+    { env: judgeEnv, failover: false },
   );
 
   let checklist = emptyChecklist();
@@ -230,6 +237,7 @@ async function main() {
       cost,
     });
     if (first.miss) {
+      // Later turns replay this reply, so each of them is one missing fixture too.
       missingKeys += PARENT.length - index;
       console.info(`MISS  first-text-friend:${index}`);
       break;
@@ -323,9 +331,9 @@ async function main() {
   }
 
   let decline = { parent: '', hale: '', failures: [] };
-  decline = await nameDecline(voice, lane, cachedOnly, getClient, cost);
+  decline = await nameDecline(voice, append, lane, cachedOnly, getClient, cost);
   if (nameDeclineMisses.count > 0) {
-    missingKeys += nameDeclineMisses.count;
+    missingKeys += 1;
     console.info('MISS  first-text-friend:name-decline');
   } else {
     failures.push(...decline.failures);

@@ -29,7 +29,6 @@ import {
   dryReportLine,
   installEvalSpendCap,
   isDryRun,
-  lazyAnthropic,
   makeCost,
   totalUsd,
 } from './lib/harness.mjs';
@@ -39,7 +38,9 @@ import {
   appendCallFields,
   armIntakeAppendEval,
   countingCacheMisses,
+  withLaterTurnAppend,
 } from './lib/intake-append-eval.mjs';
+import { PARENT_REPLY_MODEL, parentReplyGeminiClient } from './lib/parent-reply-gemini.mjs';
 
 const HARD_CAP_USD = 5;
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
@@ -47,6 +48,7 @@ const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const SKILL_PATH = join(REPO_ROOT, 'packages', 'agent', 'skills', 'onboarding-friend.md');
 const VOICE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'friend-voice.ts');
 const CATALOG_SRC = join(REPO_ROOT, 'packages', 'flags', 'src', 'catalog.ts');
+const APPEND_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'intake-append-prompt.ts');
 const CALL_NAME_SRC = join(
   REPO_ROOT,
   'apps',
@@ -114,14 +116,15 @@ async function loadSubject() {
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
   const callName = await importTs(CALL_NAME_SRC);
+  const append = await importTs(APPEND_SRC);
   const skill = await agent.loadSkill(SKILL_PATH);
   const lane = agent.pickLane(skill.meta.task);
-  return { agent, voice, callName, skill, lane };
+  return { agent, voice, callName, append, skill, lane };
 }
 
 async function estimate() {
-  const { skill, voice, callName, lane } = await loadSubject();
-  const usd = suiteUsd({ lane, skill, voice, callName });
+  const { skill, voice, callName } = await loadSubject();
+  const usd = suiteUsd({ lane: { model: PARENT_REPLY_MODEL }, skill, voice, callName });
   if (usd > HARD_CAP_USD) {
     console.error(
       `name-takeback: estimate $${usd.toFixed(4)} is over the $${HARD_CAP_USD} cap. live API calls: 0.`,
@@ -180,7 +183,7 @@ async function estimate() {
     }
   }
   console.info(
-    `name-takeback: estimate to record ${NAME_TAKEBACK_FIXTURES.length} fixtures on ${lane.model}, priced at max_tokens. live API calls: 0. nothing written. $${usd.toFixed(4)} USD. Approved cap $${HARD_CAP_USD}.`,
+    `name-takeback: estimate to record ${NAME_TAKEBACK_FIXTURES.length} fixtures on ${PARENT_REPLY_MODEL}, priced at max_tokens. live API calls: 0. nothing written. $${usd.toFixed(4)} USD. Approved cap $${HARD_CAP_USD}.`,
   );
 }
 
@@ -202,16 +205,16 @@ async function record() {
   }
 
   installEvalSpendCap();
-  const getClient = lazyAnthropic('name-takeback');
   const cost = makeCost();
   const cachedOnly = process.argv.includes('--cached-only');
-  const { voice, callName, lane } = await loadSubject();
+  const { agent, voice, callName, append, lane } = await loadSubject();
+  const getClient = parentReplyGeminiClient(agent, 'name-takeback');
 
   let failed = 0;
   let missing = 0;
   const countMisses = countingCacheMisses();
   for (const fixture of NAME_TAKEBACK_FIXTURES) {
-    const input = fixtureInput({ voice, callName }, fixture);
+    const input = withLaterTurnAppend(voice, append, fixtureInput({ voice, callName }, fixture));
     const fields = appendCallFields(voice, input);
     const result = await cachedToolCall({
       tag: `name-takeback:${fixture.id}`,

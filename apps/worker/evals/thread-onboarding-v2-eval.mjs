@@ -24,7 +24,7 @@
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
-import { capSdkClient, readCapUsd, readLedger } from '../../web/lib/testing/spend-cap.mjs';
+import { readCapUsd, readLedger } from '../../web/lib/testing/spend-cap.mjs';
 import {
   PRICE,
   REPO_ROOT,
@@ -34,9 +34,7 @@ import {
   installEvalSpendCap,
   isDryRun,
   makeCost,
-  priceRates,
   totalUsd,
-  wrapEvalAnthropic,
 } from './lib/harness.mjs';
 import {
   THREAD_V2_FIXTURES,
@@ -49,64 +47,13 @@ import {
   countingCacheMisses,
   rememberAppend,
   withAppendPrior,
+  withLaterTurnAppend,
 } from './lib/intake-append-eval.mjs';
+import { PARENT_REPLY_MODEL, parentReplyGeminiClient } from './lib/parent-reply-gemini.mjs';
 
 // Parent replies stay on Gemini, the Prod reply model. Carbon is the kat-reply
 // pin for every other call; this suite only composes the parent reply.
-const PARENT_REPLY_MODEL = 'gemini-4-neon';
 const HARD_CAP_USD = 4;
-const OTHER_CALL_MODEL = 'gemini-4-carbon';
-
-function geminiApiKey(env = process.env) {
-  const named = (env.GEMINI_API_KEY ?? '').trim();
-  if (named) return named;
-  return (env.GOOGLE_GENERATIVE_AI_API_KEY ?? '').trim();
-}
-
-/**
- * Built on the first live miss, so `--cached-only` and `--dry` never need a key.
- * Failover stays off: this suite does not send the subject through Bedrock or Claude.
- */
-function threadGeminiClient(agent) {
-  let client;
-  return () => {
-    if (client) return client;
-    const apiKey = geminiApiKey();
-    if (!apiKey) throw new Error('thread-onboarding-v2: GEMINI_API_KEY is not set');
-    const env = { ...process.env, GEMINI_API_KEY: apiKey };
-    for (const key of Object.keys(env)) {
-      if (key.startsWith('MODEL_FALLBACK_') || key === 'MODEL_ROUTES' || key === 'LLM_PROVIDER') {
-        delete env[key];
-      }
-    }
-    const parentRoute =
-      (process.env.MODEL_ROUTE_PARENT_REPLY ?? '').trim() || `gemini:${PARENT_REPLY_MODEL}`;
-    const otherRoute =
-      (process.env.MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT ?? '').trim() ||
-      `gemini:${OTHER_CALL_MODEL}`;
-    if (!parentRoute.startsWith('gemini:') || !otherRoute.startsWith('gemini:')) {
-      throw new Error('thread-onboarding-v2: the subject route must be Gemini');
-    }
-    if (parentRoute.includes('gemini-3.8-flash') || otherRoute.includes('gemini-3.8-flash')) {
-      throw new Error('thread-onboarding-v2: gemini-3.8-flash is not a recording route');
-    }
-    env.MODEL_ROUTE_PARENT_REPLY = parentRoute;
-    env.MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT = otherRoute;
-    client = capSdkClient(
-      wrapEvalAnthropic(
-        agent.createRoutedClient({
-          taskClass: 'parent_reply',
-          fetch: globalThis.fetch,
-          failover: false,
-          env,
-        }),
-        { suite: 'thread-onboarding-v2', stage: 'gemini-reply' },
-      ),
-      { rates: priceRates, tag: 'thread-onboarding-v2' },
-    );
-    return client;
-  };
-}
 
 const BALLET_OFF_WORDS = [
   'set up',
@@ -238,7 +185,7 @@ async function record() {
   const cost = makeCost();
   const cachedOnly = process.argv.includes('--cached-only');
   const { agent, voice, append, lane } = await loadSubject();
-  const getClient = threadGeminiClient(agent);
+  const getClient = parentReplyGeminiClient(agent, 'thread-onboarding-v2');
   const countMisses = countingCacheMisses();
   const appendLogs = new Map();
 
@@ -278,6 +225,8 @@ async function record() {
           continue;
         }
         input = withAppendPrior(append, input, prior);
+      } else {
+        input = withLaterTurnAppend(voice, append, input);
       }
       const tagId = drawCount > 1 ? `${fixture.id}:draw-${drawN}` : fixture.id;
       const tag = `thread-onboarding-v2:${tagId}`;

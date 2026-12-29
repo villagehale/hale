@@ -1,0 +1,46 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const DIR = dirname(fileURLToPath(import.meta.url));
+
+const SUITES = [
+  'friend-marks-eval.mjs',
+  'name-takeback-eval.mjs',
+  'run-household-group-eval.mjs',
+  'run-first-text-friend-eval.mjs',
+  'thread-onboarding-v2-eval.mjs',
+];
+
+describe('intake recording route', () => {
+  it('records every CI intake suite on the thread Gemini parent-reply client', () => {
+    const helper = readFileSync(join(DIR, 'lib/parent-reply-gemini.mjs'), 'utf8');
+    expect(helper).toContain('createRoutedClient');
+    expect(helper).toContain("taskClass: 'parent_reply'");
+    expect(helper).toContain('gemini-4-neon');
+    expect(helper).toContain('JUDGE_MODEL');
+    expect(helper).toContain('MODEL_ROUTE_EVAL_GRADER');
+    expect(helper).toContain('failover: false');
+    expect(helper).toContain('gemini-3.8-flash is not a recording route');
+    for (const file of SUITES) {
+      const source = readFileSync(join(DIR, file), 'utf8');
+      expect(source, file).toContain('parentReplyGeminiClient');
+      expect(source, file).not.toContain('lazyAnthropic');
+      expect(source, file).not.toContain('evalGatewayOptions');
+    }
+  });
+
+  it('judges the suites that grade replies on Gemini, not Claude', () => {
+    for (const file of [
+      'friend-marks-eval.mjs',
+      'run-household-group-eval.mjs',
+      'run-first-text-friend-eval.mjs',
+    ]) {
+      const source = readFileSync(join(DIR, file), 'utf8');
+      expect(source, file).toContain('geminiJudgeEnv');
+      expect(source, file).toContain('failover: false');
+      expect(source, file).not.toContain('claude-haiku');
+    }
+  });
+});

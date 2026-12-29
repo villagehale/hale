@@ -28,10 +28,8 @@ import {
   assertRunFlags,
   cachedToolCall,
   dryReportLine,
-  evalGatewayOptions,
   installEvalSpendCap,
   isDryRun,
-  lazyAnthropic,
   makeCost,
   makeJudge,
   readJudgeModel,
@@ -43,7 +41,13 @@ import {
   appendCallFields,
   armIntakeAppendEval,
   countingCacheMisses,
+  withLaterTurnAppend,
 } from './lib/intake-append-eval.mjs';
+import {
+  PARENT_REPLY_MODEL,
+  geminiJudgeEnv,
+  parentReplyGeminiClient,
+} from './lib/parent-reply-gemini.mjs';
 
 const HARD_CAP_USD = 2;
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
@@ -59,6 +63,7 @@ const SHORT_SKILL_PATH = join(
 );
 const VOICE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'friend-voice.ts');
 const CATALOG_SRC = join(REPO_ROOT, 'packages', 'flags', 'src', 'catalog.ts');
+const APPEND_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'intake-append-prompt.ts');
 // A declined place is graded on meaning (VIL-641): fixtures with `watchFor` are judged.
 const PLACE_JUDGE_SYSTEM = judgePrompt('friend-place');
 // A conditional ("your ZIP would let me look near you") is not an empty promise; the
@@ -112,16 +117,17 @@ async function loadSubject() {
   await armIntakeAppendEval(importTs, CATALOG_SRC);
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
+  const append = await importTs(APPEND_SRC);
   const skill = await agent.loadSkill(SKILL_PATH);
   const shortSkill = await agent.loadSkill(SHORT_SKILL_PATH);
   const lane = agent.pickLane(skill.meta.task);
-  return { voice, skill, shortSkill, lane };
+  return { agent, voice, append, skill, shortSkill, lane };
 }
 
 async function estimate() {
-  const { skill, shortSkill, voice, lane } = await loadSubject();
-  const price = PRICE[lane.model];
-  if (!price) throw new Error(`no list price for ${lane.model}`);
+  const { skill, shortSkill, voice } = await loadSubject();
+  const price = PRICE[PARENT_REPLY_MODEL];
+  if (!price) throw new Error(`no list price for ${PARENT_REPLY_MODEL}`);
   let usd = 0;
   for (const fixture of FRIEND_MARKS_FIXTURES) {
     const input =
@@ -134,7 +140,7 @@ async function estimate() {
       draws *
       ((input / 1e6) * price.input + (voice.onboardingReplyMaxTokens() / 1e6) * price.output);
     if (fixture.watchFor) {
-      const judgePrice = PRICE[await readJudgeModel(PLACE_JUDGE_TIER)];
+      const judgePrice = PRICE[await readJudgeModel(PLACE_JUDGE_TIER, geminiJudgeEnv())];
       if (!judgePrice) throw new Error('no list price for the judge model');
       const judgeInput = estimateTokens(PLACE_JUDGE_SYSTEM) + 2000;
       usd +=
@@ -143,7 +149,7 @@ async function estimate() {
     }
   }
   console.info(
-    `friend-marks: estimate to record ${FRIEND_MARKS_FIXTURES.length} fixtures on ${lane.model}, priced at max_tokens. live API calls: 0. nothing written. $${usd.toFixed(4)} USD. Approved cap $${HARD_CAP_USD}.`,
+    `friend-marks: estimate to record ${FRIEND_MARKS_FIXTURES.length} fixtures on ${PARENT_REPLY_MODEL}, priced at max_tokens. live API calls: 0. nothing written. $${usd.toFixed(4)} USD. Approved cap $${HARD_CAP_USD}.`,
   );
   if (usd > HARD_CAP_USD) process.exit(1);
 }
@@ -163,17 +169,19 @@ async function record() {
   }
 
   installEvalSpendCap();
-  const getClient = lazyAnthropic('friend-marks', () => evalGatewayOptions());
   const cost = makeCost();
   const cachedOnly = process.argv.includes('--cached-only');
-  const { voice, lane } = await loadSubject();
+  const { agent, voice, append, lane } = await loadSubject();
+  const getClient = parentReplyGeminiClient(agent, 'friend-marks');
+  const judgeEnv = geminiJudgeEnv();
   const judge = makeJudge(
-    await readJudgeModel(PLACE_JUDGE_TIER),
+    await readJudgeModel(PLACE_JUDGE_TIER, judgeEnv),
     PLACE_JUDGE_SYSTEM,
     'friend-marks',
     cachedOnly,
     getClient,
     cost,
+    { env: judgeEnv, failover: false },
   );
 
   // The system and the tool the live composer builds for this turn.
@@ -202,7 +210,7 @@ async function record() {
   // A metric, not a gate: how often speakFriend refused the first draft and rewrote it.
   const firstDrafts = { graded: 0, refused: 0 };
   for (const fixture of FRIEND_MARKS_FIXTURES) {
-    const input = inputFor(voice, fixture);
+    const input = withLaterTurnAppend(voice, append, inputFor(voice, fixture));
     const tag = `friend-marks:${fixture.id}`;
     let result;
     let sent = null;
@@ -223,7 +231,6 @@ async function record() {
           draws.push(drawn);
           if (drawn.dry) throw new Error('dry run');
           if (drawn.miss) {
-            missing += 1;
             throw new Error('cache miss');
           }
           return voice.parseReplyTool(drawn.value);
@@ -231,6 +238,7 @@ async function record() {
       };
       const spoken = await voice.speakFriend(composer, input, { page: async () => undefined });
       if (draws.some((drawn) => drawn.miss)) {
+        missing += 1;
         console.info(`MISS  ${fixture.id.padEnd(24)} cache`);
         continue;
       }
