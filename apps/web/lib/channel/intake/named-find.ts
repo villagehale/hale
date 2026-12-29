@@ -11,14 +11,13 @@ import {
   windowWeekdayName,
 } from '~/lib/channel/activity/catalog-keyword';
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
-import { rankPicksByConstraints } from '~/lib/channel/activity/find-constraints';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { locateTorontoPlace } from '~/lib/channel/activity/toronto-place';
 import {
   isTorontoTown,
   offeredVenueKey,
-  omitOfferedPicks,
   preferKeywordNamePicks,
+  rankClassPicksAfterOffered,
 } from '~/lib/channel/activity/toronto-rec';
 import { linkRef } from '~/lib/channel/coach/activity-links';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
@@ -80,6 +79,7 @@ export function namedFindLine(pick: ActivityPick, requested?: string | null): st
     ...(pick.openings === 0 ? { full: true } : {}),
     ...(pick.alternative ? { alternative: pick.alternative } : {}),
     ...(pick.misses && pick.misses.length > 0 ? { misses: pick.misses } : {}),
+    ...(pick.alreadyShown === true ? { alreadyShown: true } : {}),
     ...(page ? { ref: linkRef(page) } : {}),
   });
 }
@@ -509,15 +509,14 @@ export async function runNamedFind(input: {
     found.picks.filter((pick) => whenFitsWindow(pick.when, monthWindow)),
     keywords,
   );
-  const unused = omitOfferedPicks(named, offered).filter(
+  const eligible = named.filter(
     (pick) =>
       input.tooFar !== true ||
       !dropNameOnlyReplyVenue(pick, input.offered, input.priorFindLines, input.priorReply),
   );
-  // When every remaining row was already offered, keep the closest of those so
-  // the reply can name it and say none is closer.
-  const kept = unused.length > 0 ? unused : named;
-  const ranked = rankPicksByConstraints(kept, {
+  // Unused fits still skip a class already shown. When nothing unused fits, the
+  // closest alternative may be a class this family already saw.
+  const ranked = rankClassPicksAfterOffered(eligible, offered, {
     day,
     time: input.timeOfDay,
     maxPrice: input.maxPrice,

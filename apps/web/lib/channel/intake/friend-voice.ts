@@ -2275,6 +2275,29 @@ function draftReopensClosed(
   return false;
 }
 
+/**
+ * The user message one onboarding compose sends. Flag off: the full state JSON.
+ * Flag on: the live append path, including earlier contents on a later turn.
+ */
+export function intakeComposerAppend(input: FriendVoiceInput): {
+  priorMessages: IntakePromptMessage[];
+  userMessage: string;
+  currentJson: string;
+} {
+  const current = friendVoiceContext(input);
+  const currentJson = JSON.stringify(current);
+  if (!intakeAppendPromptEnabled()) {
+    return { priorMessages: [], userMessage: currentJson, currentJson };
+  }
+  const append = intakeAppendMessages({
+    prior: input.priorIntakePrompt ?? [],
+    lastStateJson: input.priorIntakeState ?? null,
+    current,
+    currentJson,
+  });
+  return { ...append, currentJson };
+}
+
 /** What the model is handed. No link, no family id, no phone. */
 export function friendVoiceContext(input: FriendVoiceInput): unknown {
   const offered = offeredKidName(input);
@@ -5759,8 +5782,8 @@ export function retryProblem(
     case 'invented':
       if (detail === 'unsearched_nothing' || detail === 'bare_nothing') {
         return detail === 'bare_nothing'
-          ? 'The search came back empty. Do not stop at nothing. Name the nearest alternative in facts.findLines, or ask whether a nearby age, another part of the city, or another session would do. End with exactly one question. Set saysNothing only when facts.search.empty is true. Write it again.'
-          : 'Do not say nothing. Nothing is allowed only when facts.search ran and facts.search.empty is true. When facts.findLines has lines, name up to two and ask one question. When the only lines have misses, say nothing fits and name that alternative. Write it again.';
+          ? 'The search came back empty. Do not stop at nothing. Say first that nothing fits, then name the nearest alternative in facts.findLines, or ask whether a nearby age, another part of the city, or another session would do. End with exactly one question. Set saysNothing only when facts.search.empty is true. Write it again.'
+          : 'Do not say nothing. Nothing is allowed only when facts.search ran and facts.search.empty is true. When facts.findLines has lines, name up to two and ask one question. When the only lines have misses, say first that nothing fits, then name that alternative. Write it again.';
       }
       if (detail === 'registration_unposted') {
         return 'The reply claims the page gives no opening date, and the page states one. Set deniesOpeningDate to false and do not claim there is no opening date. Write the reply again.';
@@ -6530,21 +6553,12 @@ export function createFriendVoiceComposer(
         options?.fast && !fallback
           ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
           : pickLane(skill.meta.task);
-      const current = friendVoiceContext(input);
-      const currentJson = JSON.stringify(current);
-      const append = intakeAppendPromptEnabled()
-        ? intakeAppendMessages({
-            prior: input.priorIntakePrompt ?? [],
-            lastStateJson: input.priorIntakeState ?? null,
-            current,
-            currentJson,
-          })
-        : { priorMessages: [] as IntakePromptMessage[], userMessage: currentJson };
+      const append = intakeComposerAppend(input);
       lastAppend = intakeAppendPromptEnabled()
         ? {
             priorMessages: append.priorMessages,
             userMessage: append.userMessage,
-            currentJson,
+            currentJson: append.currentJson,
           }
         : null;
       const { value } = await forceToolJson({

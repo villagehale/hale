@@ -229,6 +229,11 @@ export interface ActivityPick {
    * the closest catalog line, not a fit.
    */
   misses?: readonly ('day' | 'time' | 'price' | 'age')[];
+  /**
+   * Set when this empty-search alternative was already shown to this family.
+   * The reply can name it and say it was shown before.
+   */
+  alreadyShown?: boolean;
 }
 
 /**

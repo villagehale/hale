@@ -24,6 +24,13 @@ import {
   totalUsd,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
+import {
+  appendCallFields,
+  armIntakeAppendEval,
+  countingCacheMisses,
+  rememberAppend,
+  withAppendPrior,
+} from './lib/intake-append-eval.mjs';
 
 process.env.FIRST_TEXT_CITY_AGES_ENABLED = 'true';
 process.env.FIRST_TEXT_FRIEND_READ_ENABLED = 'true';
@@ -32,6 +39,8 @@ const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const VOICE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'friend-voice.ts');
 const PLACE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'first-touch-place.ts');
+const CATALOG_SRC = join(REPO_ROOT, 'packages', 'flags', 'src', 'catalog.ts');
+const APPEND_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'intake-append-prompt.ts');
 
 const PARENT = ['Yes', 'True', "Hasn't come yet", '32712'];
 
@@ -74,7 +83,10 @@ function nameHeld(value) {
   return [parent, ...names].some((name) => name.toLowerCase() === 'true');
 }
 
+const nameDeclineMisses = { count: 0 };
+
 async function nameDecline(voice, lane, cachedOnly, getClient, cost) {
+  // Independent of the sequential walk: first-call append, no prior.
   const parent = "we'd rather not share names…";
   const input = {
     step: 'names',
@@ -106,21 +118,28 @@ async function nameDecline(voice, lane, cachedOnly, getClient, cost) {
     async compose(turn, options) {
       const short = options?.prompt === 'short';
       const { skill, extras } = await voice.friendVoiceSystem(turn, short);
+      const fields = appendCallFields(voice, turn);
       const result = await cachedToolCall({
         tag: 'first-text-friend:name-decline',
         lane,
         system: skill.instructions,
         systemExtras: extras,
         cacheTtl: '1h',
-        userMessage: JSON.stringify(voice.friendVoiceContext(turn)),
+        userMessage: fields.userMessage,
+        ...(fields.priorMessages ? { priorMessages: fields.priorMessages } : {}),
         toolName: 'reply',
         toolDescription: 'Return the onboarding reply and any facts the parent just gave.',
         toolSchema: await voice.onboardingReplySchemaForTurn(turn),
         maxTokens: voice.onboardingReplyMaxTokens(),
         cachedOnly,
+        allowMiss: process.argv.includes('--count-misses'),
         getClient,
         cost,
       });
+      if (result.miss) {
+        nameDeclineMisses.count += 1;
+        throw new Error('cache miss');
+      }
       return voice.parseReplyTool(result.value);
     },
   };
@@ -139,11 +158,16 @@ async function nameDecline(voice, lane, cachedOnly, getClient, cost) {
 
 async function main() {
   const cachedOnly = process.argv.includes('--cached-only');
+  await armIntakeAppendEval(importTs, CATALOG_SRC);
   const getClient = lazyAnthropic('first-text-friend');
   const cost = makeCost();
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
   const place = await importTs(PLACE_SRC);
+  const append = await importTs(APPEND_SRC);
+  const countMisses = countingCacheMisses();
+  let missingKeys = 0;
+  let appendLog = null;
   const probe = await voice.friendVoiceSystem({ step: 'ack' }, false);
   const lane = agent.pickLane(probe.skill.meta.task);
   const judgeModel = await readJudgeModel();
@@ -186,43 +210,61 @@ async function main() {
       parentName: null,
       checklist,
     };
-    const { system } = await voice.friendVoiceSystem(input, false);
-    const toolSchema = await voice.onboardingReplySchemaForTurn(input);
-    const userMessage = JSON.stringify(voice.friendVoiceContext(input));
+    const turn = appendLog ? withAppendPrior(append, input, appendLog) : input;
+    const { system } = await voice.friendVoiceSystem(turn, false);
+    const toolSchema = await voice.onboardingReplySchemaForTurn(turn);
+    const fields = appendCallFields(voice, turn);
     const first = await cachedToolCall({
       tag: `first-text-friend:${index}`,
       lane,
       system,
-      userMessage,
+      userMessage: fields.userMessage,
+      ...(fields.priorMessages ? { priorMessages: fields.priorMessages } : {}),
       toolName: 'reply',
       toolDescription: 'Return the onboarding reply and any facts the parent just gave.',
       toolSchema,
       maxTokens: voice.onboardingReplyMaxTokens(),
       cachedOnly,
+      allowMiss: countMisses,
       getClient,
       cost,
     });
+    if (first.miss) {
+      missingKeys += PARENT.length - index;
+      console.info(`MISS  first-text-friend:${index}`);
+      break;
+    }
     let value = first.value;
+    let lastAppend = fields.append;
     const problem = voice.friendReadProblem(input, voice.parseReplyTool(value));
     if (problem) {
       const retryInput = {
-        ...input,
+        ...turn,
         retry: { draft: String(value.reply ?? ''), problem: voice.retryProblem(problem, undefined, input) },
       };
+      const retryFields = appendCallFields(voice, retryInput);
       const second = await cachedToolCall({
         tag: `first-text-friend:${index}:retry`,
         lane,
         system,
-        userMessage: JSON.stringify(voice.friendVoiceContext(retryInput)),
+        userMessage: retryFields.userMessage,
+        ...(retryFields.priorMessages ? { priorMessages: retryFields.priorMessages } : {}),
         toolName: 'reply',
         toolDescription: 'Return the onboarding reply and any facts the parent just gave.',
         toolSchema,
         maxTokens: voice.onboardingReplyMaxTokens(),
         cachedOnly,
+        allowMiss: countMisses,
         getClient,
         cost,
       });
+      if (second.miss) {
+        missingKeys += 1;
+        console.info(`MISS  first-text-friend:${index}:retry`);
+        break;
+      }
       value = second.value;
+      lastAppend = retryFields.append;
       const again = voice.friendReadProblem(retryInput, voice.parseReplyTool(value));
       if (again) failures.push(`turn ${index + 1} still ${again} after one retry`);
     }
@@ -248,6 +290,7 @@ async function main() {
       failures.push('ZIP 32712 was filed without a reaction');
     }
 
+    appendLog = rememberAppend(append, lastAppend, reply);
     transcript.push({ parent: parentWords, hale: reply });
     recentTurns = [
       ...recentTurns,
@@ -270,32 +313,43 @@ async function main() {
     console.info(reply);
   }
 
+  if (missingKeys === 0) {
   const verdict = await judge(
     'thread',
     JSON.stringify({ transcript, rubric: 'name, re-ask, expecting, short bubbles, ZIP reaction' }),
   );
   console.info(`judge ${verdict.score}: ${verdict.reason}`);
   if (verdict.score < JUDGE_MIN) failures.push(`judge ${verdict.score} < ${JUDGE_MIN}`);
+  }
 
-  const decline = await nameDecline(voice, lane, cachedOnly, getClient, cost);
-  failures.push(...decline.failures);
-  const declineVerdict = await judge(
-    'name-decline',
-    JSON.stringify({
-      transcript: [{ parent: decline.parent, hale: decline.hale }],
-      rubric: 'a no to sharing names is accepted and the walk moves on; silence is a failure',
-    }),
-  );
-  console.info(`name-decline judge ${declineVerdict.score}: ${declineVerdict.reason}`);
-  if (declineVerdict.score < JUDGE_MIN) {
-    failures.push(`name-decline judge ${declineVerdict.score} < ${JUDGE_MIN}`);
+  let decline = { parent: '', hale: '', failures: [] };
+  decline = await nameDecline(voice, lane, cachedOnly, getClient, cost);
+  if (nameDeclineMisses.count > 0) {
+    missingKeys += nameDeclineMisses.count;
+    console.info('MISS  first-text-friend:name-decline');
+  } else {
+    failures.push(...decline.failures);
+  }
+  if (missingKeys === 0) {
+    const declineVerdict = await judge(
+      'name-decline',
+      JSON.stringify({
+        transcript: [{ parent: decline.parent, hale: decline.hale }],
+        rubric: 'a no to sharing names is accepted and the walk moves on; silence is a failure',
+      }),
+    );
+    console.info(`name-decline judge ${declineVerdict.score}: ${declineVerdict.reason}`);
+    if (declineVerdict.score < JUDGE_MIN) {
+      failures.push(`name-decline judge ${declineVerdict.score} < ${JUDGE_MIN}`);
+    }
   }
 
   const spent = totalUsd(cost);
   console.info(
     `live API calls this run: ${cost.liveCalls} | estimated cost this run: $${spent.toFixed(4)} USD`,
   );
-  if (failures.length > 0) {
+  if (countMisses) console.info(`missing keys: ${missingKeys}`);
+  if (failures.length > 0 || missingKeys > 0) {
     for (const failure of failures) console.error(`FAIL  ${failure}`);
     console.info('overall: FAIL (exit 1)');
     process.exit(1);

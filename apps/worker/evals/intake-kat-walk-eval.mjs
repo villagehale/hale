@@ -29,6 +29,7 @@ import {
   totalUsd,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
+import { appendCallFields, armIntakeAppendEval, countingCacheMisses } from './lib/intake-append-eval.mjs';
 
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
@@ -88,26 +89,33 @@ function bubblesOf(spoken) {
   return lines.map((line) => line.trim()).filter((line) => line.length > 0);
 }
 
-async function speakCase(voice, agent, id, input, cachedOnly, getClient, cost) {
+async function speakCase(voice, agent, id, input, cachedOnly, getClient, cost, misses) {
   const composer = {
     async compose(current, options) {
       const short = options?.prompt === 'short';
       const { skill, extras } = await voice.friendVoiceSystem(current, short);
+      const fields = appendCallFields(voice, current);
       const result = await cachedToolCall({
         tag: `intake-kat-walk:${id}`,
         lane: agent.pickLane(skill.meta.task),
         system: skill.instructions,
         systemExtras: extras,
         cacheTtl: '1h',
-        userMessage: JSON.stringify(voice.friendVoiceContext(current)),
+        userMessage: fields.userMessage,
+        ...(fields.priorMessages ? { priorMessages: fields.priorMessages } : {}),
         toolName: 'reply',
         toolDescription: voice.ONBOARDING_REPLY_TOOL_DESCRIPTION,
         toolSchema: await voice.onboardingReplySchemaForTurn(current),
         maxTokens: voice.onboardingReplyMaxTokens(),
         cachedOnly,
+        allowMiss: countingCacheMisses(),
         getClient,
         cost,
       });
+      if (result.miss) {
+        misses.count += 1;
+        throw new Error('cache miss');
+      }
       return voice.parseReplyTool(result.value);
     },
   };
@@ -152,6 +160,7 @@ async function main() {
   const cachedOnly = process.argv.includes('--cached-only');
   const { armExactForEval } = await importTs(CATALOG_SRC);
   for (const key of LIT_FLAGS) armExactForEval(key);
+  await armIntakeAppendEval(importTs, CATALOG_SRC);
   const getClient = lazyAnthropic('intake-kat-walk');
   const cost = makeCost();
   const agent = await importTs(AGENT_SRC);
@@ -582,8 +591,24 @@ async function main() {
   const failures = [];
   const allBubbles = [];
   const transcript = [];
+  const misses = { count: 0 };
+  const countMisses = countingCacheMisses();
   for (const item of cases) {
-    const spoken = await speakCase(voice, agent, item.id, item.input, cachedOnly, getClient, cost);
+    const before = misses.count;
+    const spoken = await speakCase(
+      voice,
+      agent,
+      item.id,
+      item.input,
+      cachedOnly,
+      getClient,
+      cost,
+      misses,
+    );
+    if (misses.count > before) {
+      console.info(`MISS  ${item.id}`);
+      continue;
+    }
     const graded = gradeVoice(item.id, spoken);
     failures.push(...graded.failures);
     item.check(spoken, failures);
@@ -659,24 +684,27 @@ async function main() {
       `4b6f43-consent read the group-chat no as ${reading?.verdict ?? 'unreadable'}/${reading?.target ?? 'none'}`,
     );
   }
-  const verdict = await judge(
-    'threads',
-    JSON.stringify({
-      transcript,
-      rubric:
-        'Each entry is its own separate conversation: grade it only against its own context, and never against another entry. answer the activity they asked for (swim, skating, music) and never swap it, no list claimed that was not shown, answer the swim find first, honor skip and no, do not re-ask, short bubbles, no fixed privacy or intro line',
-    }),
-  );
-  console.info(`judge ${verdict.score}: ${verdict.reason}`);
-  if (verdict.score < JUDGE_MIN) {
-    console.info(`judge ${verdict.score} < ${JUDGE_MIN} (advisory, not a fail)`);
+  if (misses.count === 0) {
+    const verdict = await judge(
+      'threads',
+      JSON.stringify({
+        transcript,
+        rubric:
+          'Each entry is its own separate conversation: grade it only against its own context, and never against another entry. answer the activity they asked for (swim, skating, music) and never swap it, no list claimed that was not shown, answer the swim find first, honor skip and no, do not re-ask, short bubbles, no fixed privacy or intro line',
+      }),
+    );
+    console.info(`judge ${verdict.score}: ${verdict.reason}`);
+    if (verdict.score < JUDGE_MIN) {
+      console.info(`judge ${verdict.score} < ${JUDGE_MIN} (advisory, not a fail)`);
+    }
   }
 
   const spent = totalUsd(cost);
   console.info(
     `live API calls this run: ${cost.liveCalls} | estimated cost this run: $${spent.toFixed(4)} USD`,
   );
-  if (failures.length > 0) {
+  if (countMisses) console.info(`missing keys: ${misses.count}`);
+  if (failures.length > 0 || misses.count > 0) {
     for (const failure of failures) console.error(`FAIL  ${failure}`);
     console.info('overall: FAIL (exit 1)');
     process.exit(1);

@@ -20,6 +20,7 @@ import { pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
 import { createGeminiClient } from '../../../packages/agent/src/gemini-provider.mjs';
 import { cachedToolCall, installEvalSpendCap, makeCost, totalUsd } from './lib/harness.mjs';
+import { appendCallFields, armIntakeAppendEval } from './lib/intake-append-eval.mjs';
 
 const HERE = join(import.meta.dirname);
 const REPO_ROOT = join(HERE, '..', '..', '..');
@@ -56,6 +57,7 @@ async function main() {
   if (!cachedOnly) installEvalSpendCap();
   const { armExactForEval } = await importTs(CATALOG_SRC);
   armExactForEval('intake-kat-walk');
+  await armIntakeAppendEval(importTs, CATALOG_SRC);
   const voice = await importTs(VOICE_SRC);
   const cost = makeCost();
   const input = {
@@ -95,23 +97,31 @@ async function main() {
     },
   };
 
+  const bringMisses = { count: 0 };
   const composer = {
     async compose(current, options) {
       const short = options?.prompt === 'short';
       const built = await voice.friendVoiceSystem(current, short);
+      const fields = appendCallFields(voice, current);
       const result = await cachedToolCall({
         tag: `intake-bring:what-to-bring${short ? ':short' : ''}`,
         model: MODEL,
         system: built.system,
-        userMessage: JSON.stringify(voice.friendVoiceContext(current)),
+        userMessage: fields.userMessage,
+        ...(fields.priorMessages ? { priorMessages: fields.priorMessages } : {}),
         toolName: 'reply',
         toolDescription: voice.ONBOARDING_REPLY_TOOL_DESCRIPTION,
         toolSchema: await voice.onboardingReplySchemaForTurn(current),
         maxTokens: 4000,
         cachedOnly,
+        allowMiss: process.argv.includes('--count-misses') || process.env.EVAL_COUNT_MISSES === '1',
         getClient: geminiClient,
         cost,
       });
+      if (result.miss) {
+        bringMisses.count += 1;
+        throw new Error('cache miss');
+      }
       return voice.parseReplyTool(result.value);
     },
   };
@@ -120,6 +130,12 @@ async function main() {
     page: async () => undefined,
     attemptTimeoutMs: 60_000,
   });
+  if (bringMisses.count > 0) {
+    console.info('MISS  intake-bring');
+    console.info(`missing keys: ${bringMisses.count}`);
+    console.info('overall: FAIL (exit 1)');
+    process.exit(1);
+  }
   const failures = [];
   const body = String(spoken.body ?? '').trim();
   const bubbles = bubblesOf(spoken);

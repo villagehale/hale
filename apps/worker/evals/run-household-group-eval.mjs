@@ -34,14 +34,21 @@ import {
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
 import { NAME_ASK_STORED } from './lib/name-ask-stored.mjs';
+import {
+  appendCallFields,
+  armIntakeAppendEval,
+  countingCacheMisses,
+} from './lib/intake-append-eval.mjs';
 
 const HARD_CAP_USD = 2;
 const WEB_ROOT = join(REPO_ROOT, 'apps', 'web');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const VOICE_SRC = join(WEB_ROOT, 'lib', 'channel', 'intake', 'friend-voice.ts');
 const GROUP_SRC = join(WEB_ROOT, 'lib', 'channel', 'linq', 'group.ts');
+const CATALOG_SRC = join(REPO_ROOT, 'packages', 'flags', 'src', 'catalog.ts');
 /** linqFromE164 is env-read in production; a 555 number stands in. */
 const LINE = '+1 555-555-0100';
+const householdRewriteMisses = { count: 0 };
 
 register({ tsconfig: join(WEB_ROOT, 'tsconfig.json') });
 const importTs = (absPath) => import(pathToFileURL(absPath).href);
@@ -77,21 +84,28 @@ async function sentAfterRefusal(
       calls += 1;
       if (calls === 1) throw refusal;
       const { skill, extras } = await voice.friendVoiceSystem(turn, options?.prompt === 'short');
+      const fields = appendCallFields(voice, turn);
       const drawn = await cachedToolCall({
         tag: `${tag}:rewrite`,
         lane: agent.pickLane(skill.meta.task),
         system: skill.instructions,
         systemExtras: extras,
         cacheTtl: '1h',
-        userMessage: JSON.stringify(voice.friendVoiceContext(turn)),
+        userMessage: fields.userMessage,
+        ...(fields.priorMessages ? { priorMessages: fields.priorMessages } : {}),
         toolName: voice.ONBOARDING_REPLY_TOOL,
         toolDescription: voice.ONBOARDING_REPLY_TOOL_DESCRIPTION,
         toolSchema: voice.onboardingReplyToolSchema(turn),
         maxTokens: voice.ONBOARDING_REPLY_MAX_TOKENS,
         cachedOnly,
+        allowMiss: process.argv.includes('--count-misses'),
         getClient,
         cost,
       });
+      if (drawn.miss) {
+        householdRewriteMisses.count += 1;
+        throw new Error('cache miss');
+      }
       return voice.parseReplyTool(drawn.value);
     },
   };
@@ -116,9 +130,12 @@ async function main() {
   const getClient = lazyAnthropic('household-group');
   const cost = makeCost();
 
+  await armIntakeAppendEval(importTs, CATALOG_SRC);
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
   const { LINQ_GROUP_TRIGGER_PHRASE } = await importTs(GROUP_SRC);
+  const countMisses = countingCacheMisses();
+  let missing = 0;
   const judgeModel = await readJudgeModel();
   const judge = makeJudge(judgeModel, JUDGE_SYSTEM, 'household-group', cachedOnly, getClient, cost);
 
@@ -133,6 +150,7 @@ async function main() {
     const input = inputFor(voice, phrase, fixture);
     const { skill, extras } = await voice.friendVoiceSystem(input, false);
     const context = voice.friendVoiceContext(input);
+    const fields = appendCallFields(voice, input);
     let reply = BROKEN_REPLY;
     let refused = null;
     if (!broken) {
@@ -143,27 +161,40 @@ async function main() {
         system: skill.instructions,
         systemExtras: extras,
         cacheTtl: '1h',
-        userMessage: JSON.stringify(context),
+        userMessage: fields.userMessage,
+        ...(fields.priorMessages ? { priorMessages: fields.priorMessages } : {}),
         toolName: voice.ONBOARDING_REPLY_TOOL,
         toolDescription: voice.ONBOARDING_REPLY_TOOL_DESCRIPTION,
         toolSchema: voice.onboardingReplyToolSchema(),
         maxTokens: voice.ONBOARDING_REPLY_MAX_TOKENS,
         cachedOnly,
+        allowMiss: countMisses,
         getClient,
         cost,
       }).catch((err) => {
         if (err?.name !== 'StructuredOutputError') throw err;
         return { refusal: err };
       });
+      if (result.miss) {
+        missing += 1;
+        console.info(`MISS  ${fixture.id} cache`);
+        continue;
+      }
       if (result.refusal) {
         // Production refuses this draw (VIL-645), so speakFriend writes its one rewrite and
         // the parent gets what that sends, or nothing.
         refused = result.refusal.outcome;
+        const beforeRewrite = householdRewriteMisses.count;
         reply = await sentAfterRefusal(agent, voice, input, tag, result.refusal, {
           cachedOnly,
           getClient,
           cost,
         });
+        if (householdRewriteMisses.count > beforeRewrite) {
+          missing += householdRewriteMisses.count - beforeRewrite;
+          console.info(`MISS  ${fixture.id} rewrite`);
+          continue;
+        }
       } else {
         reply = String(result.value?.reply ?? '');
       }
@@ -199,7 +230,8 @@ async function main() {
     console.log(dryReportLine('household-group', [judge.plan]));
     process.exit(0);
   }
-  const allPass = results.every((r) => r.failures.length === 0);
+  if (countMisses) console.info(`missing keys: ${missing}`);
+  const allPass = results.every((r) => r.failures.length === 0) && missing === 0;
   if (!broken) {
     console.log(`overall (real): ${allPass ? 'PASS (exit 0)' : 'FAIL (exit 1)'}`);
     process.exit(allPass ? 0 : 1);

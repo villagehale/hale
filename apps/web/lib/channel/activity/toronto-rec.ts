@@ -11,6 +11,7 @@ import {
 } from '~/lib/channel/activity/catalog-keyword';
 import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
 import {
+  type FindConstraintInput,
   catalogDayFits,
   catalogFeeCeiling,
   catalogFeeFitsMax,
@@ -562,6 +563,41 @@ export function picksAfterOffered(
 ): ActivityPick[] {
   const unused = omitOfferedPicks(picks, offered);
   return unused.length > 0 ? unused : [...picks];
+}
+
+function pickHasFit(pick: ActivityPick): boolean {
+  return !pick.misses || pick.misses.length === 0;
+}
+
+/** Mark a returned class that this family was already shown. */
+export function markAlreadyShownPicks(
+  picks: readonly ActivityPick[],
+  offered: readonly string[] | null | undefined,
+): ActivityPick[] {
+  if (!offered || offered.length === 0) return [...picks];
+  return picks.map((pick) => (pickWasOffered(pick, offered) ? { ...pick, alreadyShown: true } : pick));
+}
+
+/**
+ * Rank class finds after already-shown classes. An unused fit still wins, so a
+ * later reply does not repeat a class that fits. When nothing unused fits, the
+ * closest alternative may be a class already shown: keep that closer miss
+ * instead of a worse unused one, and mark it alreadyShown.
+ */
+export function rankClassPicksAfterOffered(
+  candidates: readonly ActivityPick[],
+  offered: readonly string[] | null | undefined,
+  constraints: FindConstraintInput,
+): ActivityPick[] {
+  const unused = omitOfferedPicks(candidates, offered);
+  if (unused.length === 0) {
+    return markAlreadyShownPicks(rankPicksByConstraints(candidates, constraints), offered);
+  }
+  const unusedRanked = rankPicksByConstraints(unused, constraints);
+  if (unusedRanked.some(pickHasFit)) return unusedRanked;
+  const allRanked = rankPicksByConstraints(candidates, constraints);
+  if (allRanked.some(pickHasFit)) return unusedRanked;
+  return markAlreadyShownPicks(allRanked, offered);
 }
 
 /**
@@ -1357,10 +1393,8 @@ async function readKeywordCatalog(
         maxPrice: null,
       }).map((row) => row.pick)
     : [];
-  const unused = classConstrained ? omitOfferedPicks(candidates, offered) : [];
-  const pool = unused.length > 0 ? unused : candidates;
   const fitted = classConstrained
-    ? rankPicksByConstraints(pool, constraintInput)
+    ? rankClassPicksAfterOffered(candidates, offered, constraintInput)
     : chooseKeywordPicks(items, ageMonths, window, constraints);
   // Name order is a catalog concern. The ranker keeps the caller's fit order.
   const namedFits = classConstrained
@@ -1609,12 +1643,15 @@ export async function readTorontoRec(
         });
 
   const picks = await rankPicksByDistance(
-    picksAfterOffered(
-      intent === 'swim'
-        ? swimPicks
-        : intent === 'skate'
-          ? skatePicks
-          : [...swimPicks, ...skatePicks],
+    markAlreadyShownPicks(
+      picksAfterOffered(
+        intent === 'swim'
+          ? swimPicks
+          : intent === 'skate'
+            ? skatePicks
+            : [...swimPicks, ...skatePicks],
+        options.offered,
+      ),
       options.offered,
     ),
     options.near,

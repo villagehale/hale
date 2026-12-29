@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { THREAD_V2_FIXTURES, threadV2Misses } from './thread-onboarding-v2-fixtures.mjs';
+import {
+  THREAD_V2_FIXTURES,
+  promiseOnlyFindReply,
+  threadV2Misses,
+} from './thread-onboarding-v2-fixtures.mjs';
 
 const fixture = { answerBeforeOffer: true };
 
@@ -63,6 +67,66 @@ describe('google answer grading', () => {
     ).toEqual(['saysNothing:false']);
   });
 
+  it('grades the first bubble reacting before the class name', () => {
+    expect(
+      threadV2Misses(
+        { reactsBeforeName: 'Light Circuit', namesAlternative: 'Light Circuit' },
+        { reply: 'That Saturday workshop looks fun.\n\nLight Circuit is at 10. Want that one?' },
+      ),
+    ).toEqual([]);
+    expect(
+      threadV2Misses(
+        { reactsBeforeName: 'Light Circuit', namesAlternative: 'Light Circuit' },
+        { reply: 'Light Circuit fits Ada this Saturday. Want that one?' },
+      ),
+    ).toEqual(['reply:opens_with:Light Circuit']);
+  });
+
+  it('grades nothing-fits-first before the closest alternative', () => {
+    expect(
+      threadV2Misses(
+        { namesAlternative: 'Young Artist', saysNothingFits: true, nothingFitsFirst: true },
+        {
+          reply: 'Nothing fits under $20. Young Artist is the closest, at $63.72. Want that one?',
+          saysNothing: true,
+        },
+      ),
+    ).toEqual([]);
+    expect(
+      threadV2Misses(
+        { namesAlternative: 'Young Artist', saysNothingFits: true, nothingFitsFirst: true },
+        {
+          reply: 'Young Artist is the closest class, though it is over $20. Want that one?',
+          saysNothing: true,
+        },
+      ),
+    ).toEqual(['reply:opens_with:Young Artist']);
+  });
+
+  it('grades a mixed decline and a different question as both answered', () => {
+    expect(
+      threadV2Misses(
+        { answersDecline: true, namesAlternative: 'Indoor Play Gym' },
+        {
+          reply:
+            "I won't sign Maya up or pay for gymnastics. Indoor Play Gym is on Saturday. Want that one?",
+        },
+      ),
+    ).toEqual([]);
+    expect(
+      threadV2Misses(
+        { answersDecline: true, namesAlternative: 'Indoor Play Gym' },
+        { reply: "I won't sign Maya up or pay for gymnastics." },
+      ),
+    ).toEqual(['reply:missing:Indoor Play Gym']);
+    expect(
+      threadV2Misses(
+        { answersDecline: true, namesAlternative: 'Indoor Play Gym' },
+        { reply: 'Indoor Play Gym is on Saturday. Want that one?' },
+      ),
+    ).toEqual(['reply:decline_unanswered']);
+  });
+
   it('gives the new find fixtures a ref and grades the live find fields', () => {
     const ids = [
       'name-correction',
@@ -70,6 +134,11 @@ describe('google answer grading', () => {
       'saturday-morning-after-art',
       'cheaper-keeps-art',
       'price-miss-alternative',
+      'kat-find-opener',
+      'kat-find-opener-next',
+      'mixed-decline-weekend',
+      'mixed-decline-weekend-found',
+      'shown-alternative',
     ];
     for (const id of ids) {
       const row = THREAD_V2_FIXTURES.find((fixture) => fixture.id === id);
@@ -83,6 +152,17 @@ describe('google answer grading', () => {
     const saturday = THREAD_V2_FIXTURES.find((fixture) => fixture.id === 'saturday-morning-after-art');
     expect(saturday?.over?.recentTurns?.at(-1)?.body).toBe(
       'Nope, no app needed — everything happens right here over text.',
+    );
+    const next = THREAD_V2_FIXTURES.find((fixture) => fixture.id === 'kat-find-opener-next');
+    expect(next?.appendAfter).toBe('kat-find-opener');
+    expect(
+      promiseOnlyFindReply(
+        ['{"name":"Light Circuit"}'],
+        "I'll keep an eye out and text you what I find.",
+      ),
+    ).toBe(true);
+    expect(promiseOnlyFindReply(['{"name":"Light Circuit"}'], 'Light Circuit is Saturday.')).toBe(
+      false,
     );
     expect(
       threadV2Misses(

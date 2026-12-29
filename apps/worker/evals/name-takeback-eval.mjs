@@ -35,12 +35,18 @@ import {
 } from './lib/harness.mjs';
 import { NAME_ASK_STORED } from './lib/name-ask-stored.mjs';
 import { NAME_TAKEBACK_FIXTURES, nameTakebackMatches } from './name-takeback-fixtures.mjs';
+import {
+  appendCallFields,
+  armIntakeAppendEval,
+  countingCacheMisses,
+} from './lib/intake-append-eval.mjs';
 
 const HARD_CAP_USD = 5;
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const SKILL_PATH = join(REPO_ROOT, 'packages', 'agent', 'skills', 'onboarding-friend.md');
 const VOICE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'friend-voice.ts');
+const CATALOG_SRC = join(REPO_ROOT, 'packages', 'flags', 'src', 'catalog.ts');
 const CALL_NAME_SRC = join(
   REPO_ROOT,
   'apps',
@@ -76,11 +82,14 @@ function priced(model, input, output) {
 
 /** The request production sends: the open name ask, or the reply to a held-name confirm
  * as parentCallNameVoice builds it. */
-function fixtureMessage({ voice, callName }, fixture) {
-  const input = fixture.held
+function fixtureInput({ voice, callName }, fixture) {
+  return fixture.held
     ? callName.nameReplyVoiceInput(fixture.parentWords, fixture.held.name, fixture.held.language)
     : voice.nameAskVoiceInput(fixture.parentWords, null, NAME_ASK_STORED);
-  return JSON.stringify(voice.friendVoiceContext(input));
+}
+
+function fixtureMessage({ voice, callName }, fixture) {
+  return voice.intakeComposerAppend(fixtureInput({ voice, callName }, fixture)).userMessage;
 }
 
 function suiteUsd({ lane, skill, voice, callName }) {
@@ -101,6 +110,7 @@ function suiteUsd({ lane, skill, voice, callName }) {
 }
 
 async function loadSubject() {
+  await armIntakeAppendEval(importTs, CATALOG_SRC);
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
   const callName = await importTs(CALL_NAME_SRC);
@@ -195,26 +205,36 @@ async function record() {
   const getClient = lazyAnthropic('name-takeback');
   const cost = makeCost();
   const cachedOnly = process.argv.includes('--cached-only');
-  const { skill, voice, callName, lane } = await loadSubject();
+  const { voice, callName, lane } = await loadSubject();
 
   let failed = 0;
+  let missing = 0;
+  const countMisses = countingCacheMisses();
   for (const fixture of NAME_TAKEBACK_FIXTURES) {
-    const userMessage = fixtureMessage({ voice, callName }, fixture);
+    const input = fixtureInput({ voice, callName }, fixture);
+    const fields = appendCallFields(voice, input);
     const result = await cachedToolCall({
       tag: `name-takeback:${fixture.id}`,
       lane,
-      system: skill.instructions,
-      userMessage,
+      system: (await voice.friendVoiceSystem(input, false)).system,
+      userMessage: fields.userMessage,
+      ...(fields.priorMessages ? { priorMessages: fields.priorMessages } : {}),
       toolName: voice.ONBOARDING_REPLY_TOOL,
       toolDescription: voice.ONBOARDING_REPLY_TOOL_DESCRIPTION,
       toolSchema: voice.onboardingReplyToolSchema(),
       maxTokens: voice.ONBOARDING_REPLY_MAX_TOKENS,
       cachedOnly,
+      allowMiss: countMisses,
       getClient,
       cost,
     });
     if (result.dry) {
       console.info(`DRY   ${fixture.id}`);
+      continue;
+    }
+    if (result.miss) {
+      missing += 1;
+      console.info(`MISS  ${fixture.id}`);
       continue;
     }
     const parentName = result.value?.parentName ?? null;
@@ -241,8 +261,10 @@ async function record() {
     console.info(dryReportLine('name-takeback'));
     process.exit(0);
   }
-  console.info(`overall: ${failed === 0 ? 'PASS (exit 0)' : 'FAIL (exit 1)'}`);
-  process.exit(failed === 0 ? 0 : 1);
+  if (countMisses) console.info(`missing keys: ${missing}`);
+  const ok = failed === 0 && missing === 0;
+  console.info(`overall: ${ok ? 'PASS (exit 0)' : 'FAIL (exit 1)'}`);
+  process.exit(ok ? 0 : 1);
 }
 
 async function main() {

@@ -723,6 +723,7 @@ async function replayThroughGuard(opts, value) {
     ...(opts.systemExtras?.length ? { systemExtras: opts.systemExtras } : {}),
     ...(opts.cacheTtl ? { cacheTtl: opts.cacheTtl } : {}),
     userMessage: opts.userMessage,
+    ...(opts.priorMessages?.length ? { priorMessages: opts.priorMessages } : {}),
     toolName: opts.toolName,
     toolDescription: opts.toolDescription ?? 'Return the result.',
     inputJsonSchema: opts.toolSchema,
@@ -760,6 +761,11 @@ export async function cachedToolCall(opts) {
     ...(opts.systemExtras?.length ? { systemExtras: opts.systemExtras } : {}),
     ...(opts.cacheTtl ? { cacheTtl: opts.cacheTtl } : {}),
     userMessage: canonicalEvalUserContent(userMessage),
+    // Earlier append-prompt contents. Keyed only when present, so a first-turn
+    // recording keeps its key.
+    ...(opts.priorMessages?.length
+      ? { priorMessages: canonicalEvalMessages(opts.priorMessages) }
+      : {}),
     // Image and document blocks ride after the text (VIL-413). Keyed only when present,
     // so every recording made without them keeps its key.
     ...(opts.attachments?.length ? { attachments: opts.attachments } : {}),
@@ -796,7 +802,11 @@ export async function cachedToolCall(opts) {
   }
 
   if (cachedOnly) {
-    if (opts.allowMiss) {
+    if (
+      opts.allowMiss ||
+      process.argv.includes('--count-misses') ||
+      process.env.EVAL_COUNT_MISSES === '1'
+    ) {
       return { value: null, miss: true, latencyMs: 0, cached: false, usage: null };
     }
     failCachedMiss(tag, key);
@@ -834,6 +844,7 @@ export async function cachedToolCall(opts) {
       ...(opts.systemExtras?.length ? { systemExtras: opts.systemExtras } : {}),
       ...(opts.cacheTtl ? { cacheTtl: opts.cacheTtl } : {}),
       userMessage,
+      ...(opts.priorMessages?.length ? { priorMessages: opts.priorMessages } : {}),
       ...(opts.attachments?.length ? { attachments: opts.attachments } : {}),
       toolName,
       toolDescription: opts.toolDescription ?? 'Return the result.',
@@ -860,7 +871,10 @@ export async function cachedToolCall(opts) {
       tool_choice: opts.toolChoice ?? { type: 'tool', name: toolName },
       ...(opts.thinking ? { thinking: opts.thinking } : {}),
       ...(opts.effort ? { output_config: { effort: opts.effort } } : {}),
-      messages: [{ role: 'user', content: userMessage }],
+      messages: [
+        ...(opts.priorMessages?.length ? opts.priorMessages : []),
+        { role: 'user', content: userMessage },
+      ],
     });
     const response = await getClient().messages.create(request);
     if (response.stop_reason === 'max_tokens') {
@@ -958,7 +972,7 @@ export function dryRequestPlanEntry(tag, request, plan = DRY_SUBJECT_PLAN) {
  * reach a model needs an explicit `--live`. `--cached-only` and `--dry` never call one.
  */
 export function assertRunFlags(known, argv = process.argv.slice(2)) {
-  const allowed = new Set([...known, '--live', '--dry', '--cached-only']);
+  const allowed = new Set([...known, '--live', '--dry', '--cached-only', '--count-misses']);
   const unknown = argv.filter((a) => a.startsWith('--') && !allowed.has(a.split('=')[0]));
   if (unknown.length > 0) {
     console.error(`unknown flag(s): ${unknown.join(' ')} - nothing run`);
@@ -1100,7 +1114,13 @@ export async function cachedTextCall(opts) {
   }
 
   if (cachedOnly) {
-    if (opts.allowMiss) return { text: null, miss: true, latencyMs: 0, cached: false };
+    if (
+      opts.allowMiss ||
+      process.argv.includes('--count-misses') ||
+      process.env.EVAL_COUNT_MISSES === '1'
+    ) {
+      return { text: null, miss: true, latencyMs: 0, cached: false };
+    }
     failCachedMiss(tag, key);
   }
   requireLane(tag, model, opts);
