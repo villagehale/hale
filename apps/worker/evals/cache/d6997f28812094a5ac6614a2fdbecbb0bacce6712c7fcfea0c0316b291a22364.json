@@ -1,0 +1,26 @@
+{
+  "value": {
+    "connectorsOffered": [],
+    "children": [
+      {
+        "ageMonths": 72,
+        "name": "Maya",
+        "theirs": true,
+        "agePrecision": "years"
+      }
+    ],
+    "reply": "There's a Swim class for ages 6-8 at the rec centre on Saturdays at 10:00.\n\nWhat activities or classes is Maya already doing right now?",
+    "asks": true,
+    "claimsSaved": false,
+    "parentQuestion": false,
+    "joinPointer": null,
+    "language": "en"
+  },
+  "latencyMs": 8972,
+  "usage": {
+    "input_tokens": 9926,
+    "output_tokens": 728,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

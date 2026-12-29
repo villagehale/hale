@@ -76,6 +76,16 @@ export interface OnboardingCapture {
     dateOfBirth?: string | null;
     /** Civil due date YYYY-MM-DD. Not a birth date. Absent when they named no day. */
     dueDate?: string | null;
+    /**
+     * The stored name this child corrects. The model sets it only when this
+     * message corrects that child's name. Absent otherwise.
+     */
+    corrects?: string | null;
+    /**
+     * True when the model read this child as one of this parent's own children.
+     * A new named child is stored only when this is true.
+     */
+    theirs?: boolean;
   }[];
   parentName: string | null;
   /**
@@ -671,6 +681,8 @@ export function acceptOnboardingCapture(
     const name = acceptName(item.name);
     const dateOfBirth = acceptCalendarDate(item.dateOfBirth);
     const dueDate = acceptCalendarDate(item.dueDate);
+    const corrects = acceptName(item.corrects);
+    const theirs = item.theirs === true ? true : item.theirs === false ? false : undefined;
     if (ageMonths === null && !name && !dateOfBirth && !dueDate) return [];
     const agePrecision: 'years' | 'months' | null =
       ageMonths === null
@@ -685,6 +697,8 @@ export function acceptOnboardingCapture(
         agePrecision,
         ...(dateOfBirth ? { dateOfBirth } : {}),
         ...(dueDate ? { dueDate } : {}),
+        ...(corrects ? { corrects } : {}),
+        ...(theirs === undefined ? {} : { theirs }),
       },
     ];
   });
@@ -894,6 +908,57 @@ function sameAdd(a: ScheduleAdd, b: ScheduleAdd): boolean {
   return a.line === b.line && a.date === b.date && a.cadence === b.cadence;
 }
 
+function sameCaptureName(left: string | null | undefined, right: string | null | undefined): boolean {
+  return Boolean(left && right && left.toLowerCase() === right.toLowerCase());
+}
+
+/** The later speak may repeat a child and omit the correction or family mark. */
+function carryChildReadings(
+  prior: OnboardingCapture['children'],
+  next: OnboardingCapture['children'],
+): OnboardingCapture['children'] {
+  const used = new Set<number>();
+  const matched: (number | undefined)[] = next.map(() => undefined);
+  next.forEach((child, n) => {
+    const index = prior.findIndex((row, i) => {
+      if (used.has(i)) return false;
+      if (child.name && row.name) return sameCaptureName(child.name, row.name);
+      return !child.name && !row.name && child.ageMonths === row.ageMonths;
+    });
+    if (index < 0) return;
+    used.add(index);
+    matched[n] = index;
+  });
+  next.forEach((child, n) => {
+    if (matched[n] != null) return;
+    const index = prior.findIndex(
+      (row, i) =>
+        !used.has(i) &&
+        Boolean(row.corrects) &&
+        (sameCaptureName(child.name, row.corrects) || sameCaptureName(child.corrects, row.name)),
+    );
+    if (index < 0) return;
+    used.add(index);
+    matched[n] = index;
+  });
+  const carried = next.map((child, n) => {
+    const matchIndex = matched[n];
+    const match = matchIndex != null ? prior[matchIndex] : undefined;
+    const keptCorrection =
+      match?.corrects && sameCaptureName(child.name, match.corrects) ? match : undefined;
+    const corrects = child.corrects ?? match?.corrects;
+    const theirs = child.theirs ?? match?.theirs;
+    return {
+      ...child,
+      ...(keptCorrection ? { name: keptCorrection.name } : {}),
+      ...(corrects ? { corrects } : {}),
+      ...(theirs === undefined ? {} : { theirs }),
+    };
+  });
+  const omitted = prior.filter((row, i) => !used.has(i) && Boolean(row.corrects));
+  return [...carried, ...omitted];
+}
+
 /** Prefer the later capture, and keep a prior fact when the new one is empty. */
 export function mergeCaptures(
   prior: OnboardingCapture,
@@ -906,7 +971,8 @@ export function mergeCaptures(
   return {
     postalCode: next.postalCode ?? prior.postalCode,
     city: next.city ?? prior.city,
-    children: next.children.length > 0 ? next.children : prior.children,
+    children:
+      next.children.length > 0 ? carryChildReadings(prior.children, next.children) : prior.children,
     parentName: next.parentName ?? prior.parentName,
     parentRole: preferParentRole(prior.parentRole, next.parentRole),
     nameConfirmed: next.nameConfirmed ?? prior.nameConfirmed,
@@ -1017,6 +1083,10 @@ export interface StoredOnboarding {
  * A named child updates that child. One unnamed age updates the only child,
  * which is how "actually 5" lands. A name with no age is kept so the age
  * question can come back for that child.
+ * A stored name changes only when the model set `corrects` to that stored name.
+ * A new name at the same age is another child, a nickname, or someone else's
+ * child, and it does not replace the child already stored.
+ * A new named child is kept only when the model set `theirs` true.
  */
 export function mergeChildFacts(
   prior: readonly ExtractedChild[],
@@ -1026,23 +1096,36 @@ export function mergeChildFacts(
     agePrecision: 'years' | 'months' | null;
     dateOfBirth?: string | null;
     dueDate?: string | null;
+    corrects?: string | null;
+    theirs?: boolean;
   }[],
 ): ExtractedChild[] {
   if (incoming.length === 0) return prior.map((child) => ({ ...child }));
   if (prior.length === 0) {
-    return incoming.map((child) => ({
-      name: child.name,
-      ageMonths: child.ageMonths,
-      agePrecision: child.ageMonths == null ? null : (child.agePrecision ?? 'months'),
-      ...(child.dateOfBirth ? { dateOfBirth: child.dateOfBirth } : {}),
-      ...(child.dueDate ? { dueDate: child.dueDate } : {}),
-    }));
+    return incoming
+      .filter((child) => child.theirs !== false)
+      .map((child) => ({
+        name: child.name,
+        ageMonths: child.ageMonths,
+        agePrecision: child.ageMonths == null ? null : (child.agePrecision ?? 'months'),
+        ...(child.dateOfBirth ? { dateOfBirth: child.dateOfBirth } : {}),
+        ...(child.dueDate ? { dueDate: child.dueDate } : {}),
+        ...(child.theirs === true ? { theirs: true } : {}),
+      }));
   }
   const next = prior.map((child) => ({ ...child }));
   const used = new Set<number>();
   for (const child of incoming) {
     let index = -1;
-    if (child.name) {
+    // A rename is the model's reading of a correction, named by the stored
+    // child it corrects. Age alone does not say which child a new name is.
+    const corrects = child.corrects?.trim() ?? '';
+    if (corrects && child.name) {
+      index = next.findIndex(
+        (row, i) => !used.has(i) && row.name?.toLowerCase() === corrects.toLowerCase(),
+      );
+    }
+    if (index < 0 && child.name) {
       index = next.findIndex(
         (row, i) => !used.has(i) && row.name?.toLowerCase() === child.name?.toLowerCase(),
       );
@@ -1089,12 +1172,16 @@ export function mergeChildFacts(
       if (child.dateOfBirth) row.dateOfBirth = child.dateOfBirth;
       if (child.dueDate) row.dueDate = child.dueDate;
     } else if (child.name || child.ageMonths != null || child.dateOfBirth || child.dueDate) {
+      // Lit, a new named child is this family's only when the model said so.
+      // Dark keeps the earlier append: the shared schema does not ask for theirs.
+      if (threadOnboardingV2Enabled() && child.name && child.theirs !== true) continue;
       next.push({
         name: child.name,
         ageMonths: child.ageMonths,
         agePrecision: child.ageMonths == null ? null : (child.agePrecision ?? 'months'),
         ...(child.dateOfBirth ? { dateOfBirth: child.dateOfBirth } : {}),
         ...(child.dueDate ? { dueDate: child.dueDate } : {}),
+        ...(child.theirs === true ? { theirs: true } : {}),
       });
     }
   }

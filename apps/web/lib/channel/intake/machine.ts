@@ -292,7 +292,7 @@ import {
 } from './pending-signup';
 import { withIntakePhoneLock } from './phone-lock';
 import { bindFirstTextInbound, firstTextCityAgesForInbound } from './plan-v2-turn';
-import { type ProvisionChild, provisionFromIntake } from './provision';
+import { type ProvisionChild, childNameForStorage, provisionFromIntake } from './provision';
 import { INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY, type RadarComposer } from './radar';
 import { FIRST_FIND_BEAT, FIRST_FIND_DUE_HOURS } from './radar-voice';
 import { registrationLinesAlreadySent } from './registration-bubbles';
@@ -3205,6 +3205,7 @@ function givenFromStored(
     scheduled?: FirstTouchScheduled[];
     coarseCodeAsked?: boolean;
     kidsNameAsked?: boolean;
+    clearFindInterest?: boolean;
   } = {},
 ): FirstTouchGiven | null {
   const scheduled = [...(prior?.scheduled ?? []), ...(extra.scheduled ?? [])];
@@ -3245,7 +3246,9 @@ function givenFromStored(
       : {}),
     ...(prior?.ageGiven === true || capture.ageGiven === true ? { ageGiven: true } : {}),
   };
-  const findKeywords = findKeywordsThisTurnOrKept(capture, prior);
+  const findKeywords = extra.clearFindInterest
+    ? []
+    : findKeywordsThisTurnOrKept(capture, prior);
   const findAsk = findKeywords[0];
   const findWindow =
     acceptCatalogWindow(capture.findWindow) ?? acceptCatalogWindow(prior?.findWindow);
@@ -4253,32 +4256,233 @@ async function retryFailedLinqContactCard(
   }
 }
 
+function sameKidName(left: string | null | undefined, right: string | null | undefined): boolean {
+  const a = statedKidName(left) ? kidFirstName(left)?.toLowerCase() : null;
+  const b = statedKidName(right) ? kidFirstName(right)?.toLowerCase() : null;
+  return Boolean(a && b && a === b);
+}
+
+/** The stand-in written when a parent has not given a name is not a child's name. */
+function statedKidName(name: string | null | undefined): string | null {
+  const trimmed = name?.trim() ?? '';
+  if (!trimmed || trimmed.toLowerCase() === 'your child') return null;
+  return trimmed;
+}
+
+function unnamedKid(name: string | null | undefined): boolean {
+  return statedKidName(name) == null;
+}
+
+/**
+ * Pair this turn's children with the ones already stored. Exact names and
+ * corrections first, across the whole list, then unnamed children. A newly
+ * named child does not take an unnamed child of a different age.
+ */
+function pairPriorChildren<T extends { name: string | null; ageMonths?: number | null }>(
+  next: readonly { name: string | null; ageMonths?: number | null }[],
+  prior: readonly T[],
+  readings: readonly { name: string | null; corrects?: string | null }[],
+): (T | undefined)[] {
+  const used = new Set<number>();
+  const paired: (T | undefined)[] = next.map(() => undefined);
+  next.forEach((child, n) => {
+    const reading = readings.find((row) => sameKidName(row.name, child.name));
+    const wanted = reading?.corrects?.trim() || statedKidName(child.name);
+    if (!wanted) return;
+    const index = prior.findIndex((row, i) => !used.has(i) && sameKidName(row.name, wanted));
+    if (index < 0) return;
+    used.add(index);
+    paired[n] = prior[index];
+  });
+  next.forEach((child, n) => {
+    if (paired[n] || statedKidName(child.name)) return;
+    const index = prior.findIndex((row, i) => !used.has(i) && unnamedKid(row.name));
+    if (index < 0) return;
+    used.add(index);
+    paired[n] = prior[index];
+  });
+  next.forEach((child, n) => {
+    if (paired[n] || !statedKidName(child.name)) return;
+    const index = prior.findIndex((row, i) => {
+      if (used.has(i) || !unnamedKid(row.name)) return false;
+      if (child.ageMonths != null && row.ageMonths != null && child.ageMonths !== row.ageMonths) {
+        return false;
+      }
+      return true;
+    });
+    if (index < 0) return;
+    used.add(index);
+    paired[n] = prior[index];
+  });
+  return paired;
+}
+
 function childAgesChanged(
-  prior: readonly { ageMonths: number | null; dateOfBirth?: string | null }[],
-  next: readonly { ageMonths: number | null; dateOfBirth?: string | null }[],
+  prior: readonly {
+    name: string | null;
+    ageMonths: number | null;
+    dateOfBirth?: string | null;
+  }[],
+  next: readonly {
+    name: string | null;
+    ageMonths: number | null;
+    dateOfBirth?: string | null;
+  }[],
+  readings: readonly { name: string | null; corrects?: string | null }[] = [],
 ): boolean {
+  if (!threadOnboardingV2Enabled()) {
+    return next.some((child, index) => {
+      const before = prior[index];
+      if (child.dateOfBirth && child.dateOfBirth !== before?.dateOfBirth) return true;
+      return child.ageMonths != null && child.ageMonths !== before?.ageMonths;
+    });
+  }
+  const before = pairPriorChildren(next, prior, readings);
   return next.some((child, index) => {
-    const before = prior[index];
-    if (child.dateOfBirth && child.dateOfBirth !== before?.dateOfBirth) return true;
-    return child.ageMonths != null && child.ageMonths !== before?.ageMonths;
+    const priorChild = before[index];
+    if (child.dateOfBirth && child.dateOfBirth !== priorChild?.dateOfBirth) return true;
+    return child.ageMonths != null && child.ageMonths !== priorChild?.ageMonths;
   });
 }
 
 function childNamesChanged(
   prior: readonly { name: string | null }[],
   next: readonly { name: string | null }[],
+  readings: readonly { name: string | null; corrects?: string | null }[] = [],
 ): boolean {
+  if (!threadOnboardingV2Enabled()) {
+    return next.some((child, index) => {
+      const name = child.name?.trim();
+      if (!name) return false;
+      return name !== prior[index]?.name;
+    });
+  }
+  const before = pairPriorChildren(next, prior, readings);
   return next.some((child, index) => {
     const name = child.name?.trim();
     if (!name) return false;
-    return name !== prior[index]?.name;
+    return name !== before[index]?.name;
   });
 }
 
 /** Onboarding never carries more children than this. The read is this family only. */
 const ONBOARDING_CHILD_LIMIT = 24;
 
-/** Write a corrected age or a newly given first name onto the child row. */
+/**
+ * When the family already exists, the children rows are the names replies
+ * should use. A session that still holds an earlier name would otherwise
+ * show that stale name beside the stored one.
+ */
+async function reconcileSessionChildrenWithFamily(
+  database: Database,
+  familyId: string,
+  sessionChildren: readonly ExtractedChild[],
+  now: Date,
+): Promise<ExtractedChild[]> {
+  const rows = await database
+    .select({
+      name: schema.children.name,
+      dateOfBirth: schema.children.dateOfBirth,
+      dobPrecision: schema.children.dobPrecision,
+    })
+    .from(schema.children)
+    .where(eq(schema.children.familyId, familyId))
+    .orderBy(asc(schema.children.createdAt))
+    .limit(ONBOARDING_CHILD_LIMIT);
+  if (rows.length === 0) return sessionChildren.map((child) => ({ ...child }));
+  const unused = sessionChildren.map((child) => ({ ...child }));
+  const paired: (ExtractedChild | undefined)[] = rows.map(() => undefined);
+  const take = (index: number): ExtractedChild | undefined => {
+    if (index < 0) return undefined;
+    return unused.splice(index, 1)[0];
+  };
+  rows.forEach((row, i) => {
+    const dbName = statedKidName(row.name);
+    const index = dbName
+      ? unused.findIndex((child) => sameKidName(child.name, dbName))
+      : unused.findIndex((child) => unnamedKid(child.name));
+    paired[i] = take(index);
+  });
+  rows.forEach((row, i) => {
+    if (paired[i]) return;
+    // A rename outside the session leaves the old session name unmatched. Pair
+    // that leftover with the stored row of the same age so the stale name does
+    // not come back, and so another child's age is not copied onto this row.
+    let best = -1;
+    let bestDelta = Number.POSITIVE_INFINITY;
+    unused.forEach((child, index) => {
+      const delta = sessionChildAgeDelta(child, row, now);
+      if (delta == null || delta >= bestDelta) return;
+      best = index;
+      bestDelta = delta;
+    });
+    paired[i] = take(best);
+  });
+  const unmatched = rows.flatMap((_, i) => (paired[i] ? [] : [i]));
+  // One stored row and one session child left are the same child, even when
+  // the ages no longer line up.
+  const onlyUnmatched = unmatched[0];
+  if (unmatched.length === 1 && unused.length === 1 && onlyUnmatched != null) {
+    paired[onlyUnmatched] = take(0);
+  }
+  const reconciled = rows.map((row, i) => {
+    const prior = paired[i];
+    const dbName = statedKidName(row.name);
+    const exact = row.dobPrecision === 'exact' ? row.dateOfBirth : (prior?.dateOfBirth ?? null);
+    return {
+      name: dbName ?? statedKidName(prior?.name) ?? null,
+      ageMonths: prior?.ageMonths ?? ageInMonths(row.dateOfBirth, now),
+      agePrecision: prior?.agePrecision ?? (row.dobPrecision === 'exact' ? 'months' : 'years'),
+      ...(exact ? { dateOfBirth: exact } : {}),
+      ...(prior?.dueDate ? { dueDate: prior.dueDate } : {}),
+      ...(prior?.theirs === true ? { theirs: true } : {}),
+    };
+  });
+  return [
+    ...reconciled,
+    ...unused.filter(
+      (child) =>
+        sessionOnlyChildToKeep(child) &&
+        !(
+          unnamedKid(child.name) &&
+          child.ageMonths != null &&
+          rows.some((row, i) => {
+            if (!paired[i]) return false;
+            if (paired[i]?.ageMonths != null && paired[i]?.ageMonths === child.ageMonths) {
+              return true;
+            }
+            const delta = sessionChildAgeDelta(child, row, now);
+            return delta != null && delta <= 2;
+          })
+        ),
+    ),
+  ];
+}
+
+function sessionChildAgeDelta(
+  child: ExtractedChild,
+  row: { dateOfBirth: string },
+  now: Date,
+): number | null {
+  if (child.dateOfBirth && child.dateOfBirth === row.dateOfBirth) return 0;
+  if (child.ageMonths == null) return null;
+  const storedAge = ageInMonths(row.dateOfBirth, now);
+  // A spoken year is stored at the middle of that year, so compare against that
+  // midpoint. A later day moves the stored age by a month or so, not by a year.
+  const midpoint = child.agePrecision === 'months' ? 0 : 6;
+  const slack = child.agePrecision === 'months' ? 2 : 12;
+  const delta = Math.abs(storedAge - (child.ageMonths + midpoint));
+  return delta <= slack ? delta : null;
+}
+
+/** Sync cannot store these, so a missing children row is not a reason to drop them. */
+function sessionOnlyChildToKeep(child: ExtractedChild): boolean {
+  if (unnamedKid(child.name)) return true;
+  if (child.dueDate && child.ageMonths == null && !child.dateOfBirth) return true;
+  return child.ageMonths == null && !child.dateOfBirth;
+}
+
+/** Write a corrected age, a newly given first name, or a newly named child onto the family. */
 async function syncOnboardingChildren(
   database: Database,
   familyId: string,
@@ -4293,8 +4497,14 @@ async function syncOnboardingChildren(
     ageMonths: number | null;
     agePrecision: 'years' | 'months' | null;
     dateOfBirth?: string | null;
+    theirs?: boolean;
   }[],
   now: Date,
+  readings: readonly {
+    name: string | null;
+    corrects?: string | null;
+    theirs?: boolean;
+  }[] = [],
 ): Promise<void> {
   const mine = await database
     .select({
@@ -4306,16 +4516,106 @@ async function syncOnboardingChildren(
     .where(eq(schema.children.familyId, familyId))
     .orderBy(asc(schema.children.createdAt))
     .limit(ONBOARDING_CHILD_LIMIT);
-  for (let index = 0; index < next.length; index++) {
-    const child = next[index];
-    const before = prior[index];
-    if (!child) continue;
-    const row =
-      mine[index] ?? mine.find((candidate) => child.name != null && candidate.name === child.name);
+  // Dark keeps the main walk: update a row that is already there, and insert none.
+  if (!threadOnboardingV2Enabled()) {
+    for (let index = 0; index < next.length; index++) {
+      const child = next[index];
+      const before = prior[index];
+      if (!child) continue;
+      const row =
+        mine[index] ?? mine.find((candidate) => child.name != null && candidate.name === child.name);
+      if (!row) continue;
+      const patch: { name?: string; dateOfBirth?: string; dobPrecision?: string } = {};
+      const first = kidFirstName(child.name);
+      if (first && row.name !== first) patch.name = first;
+      const exact = child.dateOfBirth ? acceptCalendarDate(child.dateOfBirth) : null;
+      if (exact && exact !== before?.dateOfBirth) {
+        patch.dateOfBirth = exact;
+        patch.dobPrecision = 'exact';
+      } else if (child.ageMonths != null && child.ageMonths !== before?.ageMonths && !exact) {
+        patch.dateOfBirth = deriveDateOfBirth(child.ageMonths, child.agePrecision ?? 'years', now);
+        patch.dobPrecision = 'derived';
+      }
+      if (patch.name == null && patch.dateOfBirth == null) continue;
+      await database.update(schema.children).set(patch).where(eq(schema.children.id, row.id));
+    }
+    return;
+  }
+  const used = new Set<string>();
+  // A stored name changes only when this turn's correction names that row, or
+  // when the row is still unnamed. Pairing is by the name the child had before
+  // this turn, not by list index.
+  for (const reading of readings) {
+    const corrects = reading.corrects?.trim() ?? '';
+    const first = kidFirstName(reading.name);
+    if (!corrects || !first) continue;
+    const row = mine.find(
+      (candidate) => !used.has(candidate.id) && sameKidName(candidate.name, corrects),
+    );
     if (!row) continue;
+    if (row.name === first) continue;
+    await database
+      .update(schema.children)
+      .set({ name: first })
+      .where(eq(schema.children.id, row.id));
+    row.name = first;
+  }
+  const beforeTurn = pairPriorChildren(next, prior, readings);
+  for (const [index, child] of next.entries()) {
+    const before = beforeTurn[index];
+    const first = statedKidName(child.name) ? kidFirstName(child.name) : null;
+    const beforeName = statedKidName(before?.name);
+    let row =
+      (beforeName
+        ? mine.find(
+            (candidate) => !used.has(candidate.id) && sameKidName(candidate.name, beforeName),
+          )
+        : undefined) ??
+      (first
+        ? mine.find((candidate) => !used.has(candidate.id) && sameKidName(candidate.name, first))
+        : undefined);
+    if (!row && before && unnamedKid(before.name)) {
+      row = mine.find((candidate) => !used.has(candidate.id) && unnamedKid(candidate.name));
+    }
+    if (!row) {
+      // An unnamed age is not a new children row. A named child already stored
+      // is that same row. A family with no child row yet does not get one here.
+      // A family that already has a child gets a new row only when the model
+      // read this named child as one of theirs.
+      if (!first) continue;
+      if (mine.length === 0) continue;
+      if (mine.some((candidate) => sameKidName(candidate.name, first))) {
+        continue;
+      }
+      if (child.theirs !== true) {
+        continue;
+      }
+      const exact = child.dateOfBirth ? acceptCalendarDate(child.dateOfBirth) : null;
+      if (!exact && child.ageMonths == null) continue;
+      const [inserted] = await database
+        .insert(schema.children)
+        .values({
+          familyId,
+          name: childNameForStorage(child.name),
+          dateOfBirth:
+            exact ?? deriveDateOfBirth(child.ageMonths ?? 0, child.agePrecision ?? 'years', now),
+          dobPrecision: exact ? 'exact' : 'derived',
+        })
+        .returning({
+          id: schema.children.id,
+          familyId: schema.children.familyId,
+          name: schema.children.name,
+        });
+      if (!inserted) {
+        throw new Error('syncOnboardingChildren: children insert returned no row');
+      }
+      mine.push(inserted);
+      used.add(inserted.id);
+      continue;
+    }
+    used.add(row.id);
     const patch: { name?: string; dateOfBirth?: string; dobPrecision?: string } = {};
-    const first = kidFirstName(child.name);
-    if (first && row.name !== first) patch.name = first;
+    if (first && unnamedKid(row.name)) patch.name = first;
     const exact = child.dateOfBirth ? acceptCalendarDate(child.dateOfBirth) : null;
     if (exact && exact !== before?.dateOfBirth) {
       patch.dateOfBirth = exact;
@@ -4326,6 +4626,7 @@ async function syncOnboardingChildren(
     }
     if (patch.name == null && patch.dateOfBirth == null) continue;
     await database.update(schema.children).set(patch).where(eq(schema.children.id, row.id));
+    if (patch.name) row.name = patch.name;
   }
 }
 
@@ -4436,9 +4737,9 @@ function findRefinedThisTurn(capture: OnboardingCapture): boolean {
 
 /**
  * Catalog words for this turn. The model sets findAsk and findKeywords. A class
- * they already take stays in `activities` and is not a search word. A later
- * cheaper, nearer, or window ask reuses the find they already named. A named
+ * they already take stays in `activities` and is not a search word. A named
  * find whose last search did not land stays the search on the next turn.
+ * Empty words on this speak are not a clear.
  */
 function keywordsForFind(
   capture: OnboardingCapture,
@@ -4450,7 +4751,7 @@ function keywordsForFind(
     ...(capture.findKeywords ?? []),
   ]);
   if (askedNow.length > 0) return askedNow;
-  if (!findRefinedThisTurn(capture) && !retryStoredFind) return [];
+  if (!retryStoredFind) return [];
   return findKeywordsThisTurnOrKept(capture, given);
 }
 
@@ -4484,6 +4785,7 @@ function findMaxPriceFor(
 function statedFindFacts(
   given: FirstTouchGiven | null | undefined,
   capture?: OnboardingCapture | null,
+  clearFindInterest = false,
 ): {
   findAsk?: string;
   findKeywords?: string[];
@@ -4500,8 +4802,12 @@ function statedFindFacts(
   kidsNameAsked?: boolean;
   activitiesAsked?: boolean;
 } {
-  const findAsk = capture?.findAsk || given?.findAsk;
-  const findKeywords = findKeywordsThisTurnOrKept(capture ?? {}, given);
+  const findKeywords = clearFindInterest
+    ? []
+    : capture
+      ? findKeywordsThisTurnOrKept(capture, given)
+      : findKeywordsThisTurnOrKept({}, given);
+  const findAsk = findKeywords[0];
   const findWindow = capture?.findWindow ?? given?.findWindow;
   const findArea = capture?.findArea || given?.findArea;
   const findExclude = acceptCatalogKeywords([
@@ -4512,8 +4818,13 @@ function statedFindFacts(
   const findDay = capture?.findDay ?? given?.findDay;
   const findMaxPrice = capture?.findMaxPrice ?? given?.findMaxPrice;
   return {
-    ...(findAsk ? { findAsk } : {}),
-    ...(findKeywords.length > 0 ? { findKeywords } : {}),
+    // A clear has to overwrite the stored ask already spread onto the speak fields.
+    ...(clearFindInterest
+      ? { findAsk: undefined, findKeywords: [] }
+      : {
+          ...(findAsk ? { findAsk } : {}),
+          ...(findKeywords.length > 0 ? { findKeywords } : {}),
+        }),
     ...(findWindow ? { findWindow } : {}),
     ...(findArea ? { findArea } : {}),
     ...(findExclude.length > 0 ? { findExclude } : {}),
@@ -4557,7 +4868,10 @@ function storedNamedFindUnfinished(
   return Boolean(
     given?.findAsk ||
       (given?.findKeywords?.length ?? 0) > 0 ||
-      acceptCatalogWindow(given?.findWindow),
+      acceptCatalogWindow(given?.findWindow) ||
+      given?.findDay ||
+      given?.findTimeOfDay ||
+      given?.findMaxPrice != null,
   );
 }
 
@@ -4751,6 +5065,14 @@ async function friendColdTurn(
   const handedOff = async () =>
     threadOnboardingV2Enabled() && (await walkTurnHandedOff(database, inbound.providerId));
   if (await handedOff()) return { status: 'duplicate' };
+  if (threadOnboardingV2Enabled()) {
+    session.collected.children = await reconcileSessionChildrenWithFamily(
+      database,
+      familyId,
+      session.collected.children,
+      now,
+    );
+  }
   const linkIsOut = progress.googleOffered === true;
   const language = session.ladderLanguage ?? session.firstTouch?.language ?? null;
   const ctx = sendContext(args);
@@ -5119,8 +5441,12 @@ async function friendColdTurn(
   }
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
   const retryStoredFind = storedNamedFindUnfinished(given, findSearched);
-  const findKeywords = keywordsForFind(spoken.capture, given, retryStoredFind);
-  const findAsk = findKeywords[0] ?? null;
+  const firstNamed = acceptCatalogKeywords([
+    ...(spoken.capture.findAsk ? [spoken.capture.findAsk] : []),
+    ...(spoken.capture.findKeywords ?? []),
+  ]);
+  let findKeywords = keywordsForFind(spoken.capture, given, retryStoredFind);
+  let findAsk = findKeywords[0] ?? null;
   const findWindow = findWindowFor(spoken.capture, given, retryStoredFind);
   const findTown = session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null;
   const findAges = session.collected.children.flatMap((child) =>
@@ -5140,11 +5466,7 @@ async function friendColdTurn(
   // A yes to the one Google link is that card. The activity is kept, and the
   // find waits, so this turn still sends the card instead of a second draft.
   const connectorYes = spoken.capture.connectGoogle === true;
-  // Age and a city are enough. A named activity narrows the live search; it is
-  // not required before the first class. A stored find is searched again only
-  // when this turn named an activity, a window, a neighbourhood, or a constraint,
-  // or when the last named search did not finish.
-  if (
+  const runsFind =
     threadOnboardingV2Enabled() &&
     spoken.capture.stopAsking !== true &&
     !connectorYes &&
@@ -5152,8 +5474,25 @@ async function friendColdTurn(
     (askedThisTurn ||
       Boolean(acceptCatalogWindow(spoken.capture.findWindow)) ||
       retryStoredFind ||
-      (Boolean(findTown) && findAges.length > 0 && (!storedFind || refinedThisTurn)))
-  ) {
+      (Boolean(findTown) && findAges.length > 0 && (!storedFind || refinedThisTurn)));
+  // Clear only when the first speak of a new search left the interest empty.
+  // An off-topic turn, a pending retry, and the second speak keep what is stored.
+  const clearFindInterest =
+    runsFind &&
+    !retryStoredFind &&
+    firstNamed.length === 0 &&
+    Boolean(given?.findAsk || (given?.findKeywords?.length ?? 0) > 0);
+  if (clearFindInterest) {
+    findKeywords = [];
+    findAsk = null;
+  }
+  const findGiven: FirstTouchGiven | null | undefined =
+    clearFindInterest && given ? { ...given, findAsk: undefined, findKeywords: undefined } : given;
+  // Age and a city are enough. A named activity narrows the live search; it is
+  // not required before the first class. A stored find is searched again only
+  // when this turn named an activity, a window, a neighbourhood, or a constraint,
+  // or when the last named search did not finish.
+  if (runsFind) {
     const findInput = {
       finder: deps.weekFinder ?? null,
       town: findTown,
@@ -5194,7 +5533,7 @@ async function friendColdTurn(
       { transcript: heardTranscript, door: ctx.pipe, session, database },
       friendFields(step, language, friendAddress(ctx), {
         ...coldFields,
-        ...statedFindFacts(given, spoken.capture),
+        ...statedFindFacts(findGiven, spoken.capture, clearFindInterest),
         checklist: checklistAfter(checklist, spoken.capture),
         findLines: found.lines,
         findGroups: [],
@@ -5208,6 +5547,12 @@ async function friendColdTurn(
       speakOptions,
     );
     spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
+    if (clearFindInterest) {
+      spoken = {
+        ...spoken,
+        capture: { ...spoken.capture, findAsk: undefined, findKeywords: [] },
+      };
+    }
     if (found.pending && found.subject) owedSubject = found.subject;
     const nextPages = findPagesFrom(found);
     catalogPages = nextPages;
@@ -5287,23 +5632,43 @@ async function friendColdTurn(
     readColdStartAges(inbound.body).children,
   );
   const mergedChildren = fillAgesFromDates(stored.collectedChildren, now);
-  const agesChanged = childAgesChanged(session.collected.children, mergedChildren);
-  if (agesChanged || childNamesChanged(session.collected.children, mergedChildren)) {
+  const agesChanged = childAgesChanged(
+    session.collected.children,
+    mergedChildren,
+    spoken.capture.children,
+  );
+  const correctionThisTurn =
+    threadOnboardingV2Enabled() &&
+    spoken.capture.children.some(
+      (child) => Boolean(child.corrects?.trim()) && Boolean(child.name?.trim()),
+    );
+  if (
+    agesChanged ||
+    childNamesChanged(session.collected.children, mergedChildren, spoken.capture.children) ||
+    mergedChildren.length !== session.collected.children.length ||
+    correctionThisTurn
+  ) {
     await syncOnboardingChildren(
       database,
       familyId,
       session.collected.children,
       mergedChildren,
       now,
+      spoken.capture.children,
     );
     // VIL-721. What the model just read about these kids, kept with where it came from.
     if (threadOnboardingV2Enabled()) {
+      const keptBefore = pairPriorChildren(
+        mergedChildren,
+        session.collected.children,
+        spoken.capture.children,
+      );
       await keepKidProfiles(database, {
         familyId,
         parentUserId: userId,
         sessionId: session.id,
         children: mergedChildren.filter((child, index) => {
-          const before = session.collected.children[index];
+          const before = keptBefore[index];
           return child.name !== before?.name || child.ageMonths !== before?.ageMonths;
         }),
         heardIn: ctx.pipe.isGroup ? 'family' : 'one_to_one',
@@ -5312,10 +5677,21 @@ async function friendColdTurn(
     }
   }
   if (agesChanged) {
-    const corrected = mergedChildren.find(
-      (child, index) =>
-        child.ageMonths != null && child.ageMonths !== session.collected.children[index]?.ageMonths,
+    const ageBefore = pairPriorChildren(
+      mergedChildren,
+      session.collected.children,
+      spoken.capture.children,
     );
+    const corrected = threadOnboardingV2Enabled()
+      ? mergedChildren.find(
+          (child, index) =>
+            child.ageMonths != null && child.ageMonths !== ageBefore[index]?.ageMonths,
+        )
+      : mergedChildren.find(
+          (child, index) =>
+            child.ageMonths != null &&
+            child.ageMonths !== session.collected.children[index]?.ageMonths,
+        );
     if (corrected?.ageMonths != null) {
       await writeFact(
         database,
@@ -5369,6 +5745,7 @@ async function friendColdTurn(
   const nextGiven = givenFromStored(given, stored, spoken.capture, {
     scheduled: written.scheduled,
     kidsNameAsked: spoken.asksKidsName === true,
+    clearFindInterest,
   });
   await recordOnboardingChoices(database, {
     familyId,

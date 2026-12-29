@@ -1,0 +1,38 @@
+{
+  "value": {
+    "stillAsksAge": false,
+    "reply": "Art Studio Drawing is $12, Sat 10-11 at East York Cmty Centre [link-880fb7].\n\nIt's for ages 6 to 12. Does that one work better?",
+    "expecting": false,
+    "dueDate": null,
+    "connectorsOffered": [],
+    "signupAsk": false,
+    "joinPointer": null,
+    "wantsLinks": false,
+    "deniesCapability": false,
+    "ageGiven": false,
+    "nameArgument": null,
+    "asksKidsName": false,
+    "findPreferCheap": true,
+    "childName": null,
+    "parentNameMisfiled": false,
+    "asksActivities": false,
+    "claimsSaved": false,
+    "signupPage": "",
+    "findAsk": "art",
+    "findKeywords": [
+      "art",
+      "young artist"
+    ],
+    "parentQuestion": true,
+    "reasked": false,
+    "asks": true,
+    "arguedName": false
+  },
+  "latencyMs": 8275,
+  "usage": {
+    "input_tokens": 8795,
+    "output_tokens": 904,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

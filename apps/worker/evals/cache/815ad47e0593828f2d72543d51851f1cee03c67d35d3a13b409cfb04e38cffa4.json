@@ -1,0 +1,49 @@
+{
+  "value": {
+    "childName": "Ada",
+    "asksKidsName": false,
+    "connectorsOffered": [],
+    "saysNothing": true,
+    "parentNameMisfiled": false,
+    "stillAsksAge": false,
+    "nameArgument": null,
+    "dueDate": null,
+    "signupPage": "",
+    "joinPointer": null,
+    "children": [
+      {
+        "theirs": true,
+        "name": "Ada",
+        "agePrecision": "years",
+        "ageMonths": 84
+      }
+    ],
+    "deniesCapability": false,
+    "expecting": false,
+    "activitiesNone": false,
+    "findArea": "east end",
+    "findDay": "saturday",
+    "wantsLinks": false,
+    "findWindow": "saturday",
+    "findTimeOfDay": "morning",
+    "reply": "Nothing fits under $20 for Saturday mornings in the east end.\n\nClosest is Young Artist at Jenner Jean-Marie, Sat 9:30-10:30 AM, $63.72 [link-3a0041]\n\nWould another day or a higher budget work for Ada?",
+    "claimsSaved": false,
+    "signupAsk": false,
+    "ageGiven": true,
+    "asksActivities": false,
+    "asks": true,
+    "asksHalePrice": false,
+    "parentQuestion": true,
+    "reasked": false,
+    "findMaxPrice": 20,
+    "arguedName": false,
+    "activities": []
+  },
+  "latencyMs": 11334,
+  "usage": {
+    "input_tokens": 8777,
+    "output_tokens": 1450,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -22,7 +22,9 @@
  *   carries none.
  *
  * `expect` names exact field values; `activityWords` are substrings an extracted
- * activity must carry (the parent's own words); `sendable` means the reply must pass
+ * activity must carry (the parent's own words); `expectChild` grades one child the
+ * model listed; `findKeywordsInclude` and `findKeywordsExclude` grade the search
+ * words; `sendable` means the reply must pass
  * `judgeFriendReply` for its step with the link the turn carries; `convey` lists fact
  * tokens the reply must carry verbatim (Google's own UI labels, which stay as Google
  * writes them); `throughCode` grades what speakFriend would send. `prompt: 'short'` draws
@@ -440,6 +442,161 @@ export const THREAD_V2_FIXTURES = [
     over: { ...AFTER_THE_LINK, parentWords: 'the swim one, her old pass, it expired' },
     handOff: null,
   },
+  // A corrected name sets corrects to the stored name. The child is listed once.
+  {
+    id: 'name-correction',
+    over: {
+      step: 'activities',
+      parentWords: 'sorry, her name is Ada, not Maya',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      checklist: DONE_THROUGH_AGES,
+      kidActivities: [],
+      recentTurns: [
+        { role: 'hale', body: 'What does Maya already do, like a class or a sport?', asked: true },
+      ],
+    },
+    expectChild: { name: 'Ada', corrects: 'Maya' },
+    childOnce: true,
+    liveFindSchema: true,
+    sendable: true,
+  },
+  // A newly introduced sibling is this family's child, listed once, with theirs true.
+  {
+    id: 'new-sibling',
+    over: {
+      step: 'activities',
+      parentWords: 'I also have a 6-year-old daughter Ada',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      checklist: DONE_THROUGH_AGES,
+      kidActivities: [],
+      recentTurns: [
+        { role: 'hale', body: 'What does Maya already do, like a class or a sport?', asked: true },
+      ],
+    },
+    expectChild: { name: 'Ada', theirs: true, corrects: null },
+    childOnce: true,
+    liveFindSchema: true,
+    sendable: true,
+  },
+  // Prod sequence: after an art Saturday-morning search and an app question, a
+  // fresh Saturday-morning class ask does not keep art. First friendSpeak still
+  // sees the stored art constraints and the Young Artist line.
+  {
+    id: 'saturday-morning-after-art',
+    over: {
+      step: 'activities',
+      parentWords:
+        "Can you find a Saturday morning class for Ada, my 7-year-old, under $20? Just looking, don't sign her up.",
+      children: [{ name: 'Ada', ageMonths: 84 }],
+      ageMonths: [84],
+      agesLabel: 'Ada, 7',
+      placeLabel: 'Toronto',
+      findArea: 'east end',
+      findAsk: 'art',
+      findKeywords: ['art'],
+      findDay: 'saturday',
+      findTimeOfDay: 'morning',
+      findMaxPrice: 20,
+      findWindow: 'saturday',
+      findLines: [
+        '{"name":"Young Artist","ageFit":"Age at least 6 yrs but less than 13 yrs","when":"Saturdays 9:30 AM - 10:30 AM","venue":"Jenner Jean-Marie Community Centre","openings":7,"ref":"link-3a0041"}',
+      ],
+      checklist: DONE_THROUGH_AGES,
+      kidActivities: [],
+      recentTurns: [
+        {
+          role: 'parent',
+          body: "Let's look again. We live in Toronto's east end and Ada is 7. Could you find her one art class on a Saturday morning for under $20? Just looking, don't sign her up.",
+        },
+        {
+          role: 'hale',
+          body: 'Young Artist at Jenner Jean-Marie Community Centre is a Saturday morning art class. The fee is not listed. Want that one?',
+          asked: true,
+        },
+        { role: 'parent', body: 'Do I need an app for this?' },
+        {
+          role: 'hale',
+          body: 'Nope, no app needed — everything happens right here over text.',
+          asked: false,
+        },
+      ],
+    },
+    findAskEmpty: true,
+    findKeywordsExclude: ['art', 'young artist', 'painting'],
+    expectFind: { findDay: 'saturday', findTimeOfDay: 'morning', findMaxPrice: 20 },
+    liveFindSchema: true,
+    sendable: true,
+  },
+  // "anything cheaper?" after an art turn keeps art in the search.
+  {
+    id: 'cheaper-keeps-art',
+    over: {
+      step: 'activities',
+      parentWords: 'anything cheaper?',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      findAsk: 'art',
+      findKeywords: ['art', 'young artist'],
+      findLines: [
+        '{"name":"Young Artist","ageFit":"Age at least 6 yrs but less than 13 yrs","when":"Saturdays 9:30 AM - 10:30 AM","venue":"Gord and Irene Risk Cmty Rec Centre","price":"$24.00","openings":7,"ref":"link-3a0041"}',
+        '{"name":"Art Studio Drawing","ageFit":"Age at least 6 yrs but less than 13 yrs","when":"Saturdays 10:00 AM - 11:00 AM","venue":"East York Cmty Centre","price":"$12.00","openings":4,"ref":"link-880fb7"}',
+      ],
+      checklist: DONE_THROUGH_AGES,
+      kidActivities: [],
+      recentTurns: [
+        {
+          role: 'hale',
+          body: 'Young Artist meets Saturdays at 10, $24. Want that one?',
+          asked: true,
+        },
+      ],
+    },
+    findKeywordsKeepArt: true,
+    liveFindSchema: true,
+    sendable: true,
+  },
+  // Second speak: the only find line is a price-miss alternative.
+  {
+    id: 'price-miss-alternative',
+    over: {
+      step: 'activities',
+      parentWords:
+        "Can you find a Saturday morning class for Ada, my 7-year-old, under $20? Just looking, don't sign her up.",
+      children: [{ name: 'Ada', ageMonths: 84 }],
+      ageMonths: [84],
+      agesLabel: 'Ada, 7',
+      placeLabel: 'Toronto',
+      findArea: 'east end',
+      findDay: 'saturday',
+      findTimeOfDay: 'morning',
+      findMaxPrice: 20,
+      findWindow: 'saturday',
+      findLines: [
+        '{"name":"Young Artist","ageFit":"Age at least 6 yrs but less than 13 yrs","when":"Saturdays 9:30 AM - 10:30 AM","venue":"Jenner Jean-Marie Community Centre","price":"$63.72","openings":7,"misses":["price"],"ref":"link-3a0041"}',
+      ],
+      search: { ran: true, empty: true },
+      checklist: DONE_THROUGH_AGES,
+      kidActivities: [],
+      recentTurns: [
+        {
+          role: 'parent',
+          body: "Can you find a Saturday morning class for Ada, my 7-year-old, under $20? Just looking, don't sign her up.",
+        },
+      ],
+    },
+    namesAlternative: 'Young Artist',
+    saysNothingFits: true,
+    liveFindSchema: true,
+    sendable: true,
+  },
 ];
 
 const FIELD_TYPE = {
@@ -544,6 +701,78 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
   }
   if (fixture.sendable && judged?.ok !== true) {
     misses.push(`reply:unsendable:${judged?.reason ?? 'not_judged'}`);
+  }
+  const children = Array.isArray(value.children) ? value.children : [];
+  if (fixture.expectChild) {
+    const want = fixture.expectChild;
+    const found = children.find(
+      (child) =>
+        typeof child?.name === 'string' && child.name.toLowerCase() === want.name.toLowerCase(),
+    );
+    if (!found) misses.push(`children:missing:${want.name}`);
+    else {
+      if ('corrects' in want) {
+        const got = typeof found.corrects === 'string' ? found.corrects.trim() : '';
+        const expectCorrects = want.corrects == null ? '' : String(want.corrects).trim();
+        if (got.toLowerCase() !== expectCorrects.toLowerCase()) {
+          misses.push(`children:corrects:${JSON.stringify(found.corrects ?? null)}`);
+        }
+      }
+      if ('theirs' in want && found.theirs !== want.theirs) {
+        misses.push(`children:theirs:${JSON.stringify(found.theirs ?? null)}`);
+      }
+    }
+  }
+  if (fixture.childOnce) {
+    const names = children
+      .map((child) => (typeof child?.name === 'string' ? child.name.trim().toLowerCase() : ''))
+      .filter((name) => name.length > 0);
+    if (new Set(names).size !== names.length) misses.push('children:duplicate');
+  }
+  const keywords = (Array.isArray(value.findKeywords) ? value.findKeywords : []).map((word) =>
+    String(word).toLowerCase(),
+  );
+  if (fixture.findAskEmpty) {
+    const ask = typeof value.findAsk === 'string' ? value.findAsk.trim() : '';
+    if (ask.length > 0) misses.push(`findAsk:${JSON.stringify(value.findAsk)}`);
+    if (keywords.length > 0) misses.push(`findKeywords:${JSON.stringify(value.findKeywords ?? [])}`);
+  }
+  if (fixture.expectFind) {
+    for (const [field, want] of Object.entries(fixture.expectFind)) {
+      if (value[field] !== want) misses.push(`${field}:${JSON.stringify(value[field] ?? null)}`);
+    }
+  }
+  if (fixture.findKeywordsInclude) {
+    const needle = String(fixture.findKeywordsInclude).toLowerCase();
+    if (!keywords.some((word) => word.includes(needle))) {
+      misses.push(`findKeywords:missing:${fixture.findKeywordsInclude}`);
+    }
+  }
+  if (fixture.findKeywordsKeepArt) {
+    const kept = keywords.some(
+      (word) => word.includes('art') || word.includes('young artist') || word.includes('painting'),
+    );
+    if (!kept) misses.push('findKeywords:dropped:art');
+    const ask = typeof value.findAsk === 'string' ? value.findAsk.trim().toLowerCase() : '';
+    if (!ask.includes('art') && !ask.includes('young artist') && !ask.includes('painting')) {
+      misses.push(`findAsk:dropped:art:${JSON.stringify(value.findAsk ?? null)}`);
+    }
+  }
+  for (const banned of fixture.findKeywordsExclude ?? []) {
+    const needle = String(banned).toLowerCase();
+    if (keywords.some((word) => word.includes(needle))) {
+      misses.push(`findKeywords:kept:${banned}`);
+    }
+  }
+  const reply = String(value.reply ?? '');
+  if (fixture.namesAlternative) {
+    const name = String(fixture.namesAlternative);
+    if (!reply.toLowerCase().includes(name.toLowerCase())) {
+      misses.push(`reply:missing:${name}`);
+    }
+  }
+  if (fixture.saysNothingFits) {
+    if (value.saysNothing !== true) misses.push('saysNothing:false');
   }
   return misses;
 }

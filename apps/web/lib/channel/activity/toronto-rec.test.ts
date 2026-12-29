@@ -77,6 +77,96 @@ function danceItem(input: {
     total_open: 8,
   };
 }
+function catalogRow(input: {
+  id: number;
+  name: string;
+  day: string;
+  time: string;
+  age: string;
+  fee: string;
+  open: number;
+  enrolled: number;
+  venue?: string;
+}): ActiveNetItem {
+  return {
+    id: input.id,
+    name: input.name,
+    age_description: input.age,
+    days_of_week: input.day,
+    time_range: input.time,
+    date_range: 'January 9, 2027 to March 6, 2027',
+    date_range_end: '2027-03-06',
+    detail_url: `https://ca.apm.activecommunities.com/toronto/Activity_Search/class/${input.id}?locale=en-US`,
+    fee: { label: input.fee },
+    location: { label: input.venue ?? 'East York Cmty Centre' },
+    total_open: input.open + input.enrolled,
+    already_enrolled: input.enrolled,
+  };
+}
+
+function textureArt(): ActiveNetItem {
+  return catalogRow({
+    id: 223435,
+    name: 'Workshop: Winter Texture Art with Caregiver',
+    day: 'Sat',
+    time: '11:00 AM - Noon',
+    age: 'Age at least 3 yrs but less than 5 yrs,',
+    fee: '$7.36',
+    open: 0,
+    enrolled: 12,
+    venue: 'Edithvale Cmty Centre',
+  });
+}
+
+function lightCircuit(): ActiveNetItem {
+  return catalogRow({
+    id: 205724,
+    name: 'Workshop: Light Circuit (Lewis Latimer)',
+    day: 'Sat',
+    time: '10:30 AM - 11:15 AM',
+    age: 'Age at least 6 yrs but less than 9 yrs,',
+    fee: '$5.52',
+    open: 6,
+    enrolled: 2,
+    venue: 'Toronto Pan Am Sports Centre',
+  });
+}
+
+function youngArtistOverBudget(): ActiveNetItem {
+  return catalogRow({
+    id: 204604,
+    name: 'Young Artist',
+    day: 'Sat',
+    time: '9:30 AM - 10:30 AM',
+    age: 'Age at least 6 yrs but less than 13 yrs,',
+    fee: '$63.72',
+    open: 7,
+    enrolled: 3,
+    venue: 'Gord and Irene Risk Cmty Rec Centre',
+  });
+}
+
+/** Pages of 20. A Saturday mask returns only Saturday rows, matching ActiveNet. */
+function pagedCatalogClient(rows: readonly ActiveNetItem[]): TorontoRecClient {
+  return {
+    async activeNet(input) {
+      const days = (input as { daysOfWeek?: string | null }).daysOfWeek;
+      const source =
+        days === '0000001'
+          ? rows.filter((row) => (row.days_of_week ?? '').toLowerCase().includes('sat'))
+          : [...rows];
+      const page = input.page ?? 1;
+      return source.slice((page - 1) * 20, page * 20);
+    },
+    async dropIn() {
+      return [];
+    },
+    async location() {
+      return null;
+    },
+  };
+}
+
 const QUERY = {
   subject: 'kids swimming lessons',
   window: null,
@@ -1685,6 +1775,688 @@ describe('City of Toronto recreation catalogs', () => {
         },
       }),
     ).toBe('$63.72');
+  });
+
+  it('picks an open Saturday morning class under $20 for a seven-year-old before a full wrong-age near miss', async () => {
+    const client = pagedCatalogClient([textureArt(), lightCircuit(), youngArtistOverBudget()]);
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'class', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'class',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.name)).toEqual([
+      'Workshop: Light Circuit (Lewis Latimer)',
+    ]);
+    expect(read.picks[0]?.openings).toBe(6);
+    expect(read.picks[0]?.misses).toBeUndefined();
+    expect(read.picks[0]?.price).toBe('$5.52');
+    expect(read.picks.some((pick) => pick.name.includes('Winter Texture Art'))).toBe(false);
+  });
+
+  it('asks ActiveNet for Saturday before the page cap, so a later fitting class is not cut', async () => {
+    const fillers = Array.from({ length: 400 * 20 }, (_, index) =>
+      catalogRow({
+        id: 10_000 + index,
+        name: `Adapted Cooking ${String(index).padStart(4, '0')}`,
+        day: 'Mon',
+        time: '4:00 PM - 5:00 PM',
+        age: 'Age at least 6 yrs but less than 12 yrs,',
+        fee: '$12.00',
+        open: 4,
+        enrolled: 0,
+      }),
+    );
+    const client = pagedCatalogClient([...fillers, textureArt(), lightCircuit()]);
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'class', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'class',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks[0]?.name).toBe('Workshop: Light Circuit (Lewis Latimer)');
+    expect(read.picks[0]?.openings).toBe(6);
+    expect(read.picks.some((pick) => /Winter Texture Art/.test(pick.name))).toBe(false);
+  });
+
+  it('offers the unnamed Saturday class closest above a $1 max when a cheaper later row is in the walk', async () => {
+    const badminton = catalogRow({
+      id: 210001,
+      name: 'Badminton',
+      day: 'Sat',
+      time: '10:00 AM - 11:00 AM',
+      age: 'Age at least 6 yrs but less than 13 yrs,',
+      fee: '$63.72',
+      open: 5,
+      enrolled: 1,
+      venue: 'East York Cmty Centre',
+    });
+    const client = pagedCatalogClient([badminton, lightCircuit()]);
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'kids week drop-ins', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keywords: [],
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 1,
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks).toHaveLength(1);
+    expect(read.picks[0]?.name).toBe('Workshop: Light Circuit (Lewis Latimer)');
+    expect(read.picks[0]?.price).toBe('$5.52');
+    expect(read.picks[0]?.misses).toEqual(['price']);
+  });
+
+  it('returns one open age-fit alternative when no Saturday morning class fits the budget', async () => {
+    const client = pagedCatalogClient([textureArt(), youngArtistOverBudget()]);
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'art', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'art',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks).toHaveLength(1);
+    expect(read.picks[0]?.name).toBe('Young Artist');
+    expect(read.picks[0]?.openings).toBe(7);
+    expect(read.picks[0]?.misses).toEqual(['price']);
+    expect(read.picks[0]?.price).toBe('$63.72');
+  });
+
+  it('does not offer Adapted Young Artist as the Saturday art alternative when Young Artist is open', async () => {
+    const adapted = catalogRow({
+      id: 221916,
+      name: 'Adapted Young Artist',
+      day: 'Sat',
+      time: '10:00 AM - 11:00 AM',
+      age: 'Age at least 6 yrs but less than 13 yrs,',
+      fee: '$63.72',
+      open: 6,
+      enrolled: 2,
+      venue: 'Centennial Park Cmty Rec Centre',
+    });
+    const client = pagedCatalogClient([adapted, textureArt(), youngArtistOverBudget()]);
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'art', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'art',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks).toHaveLength(1);
+    expect(read.picks[0]?.name).toBe('Young Artist');
+    expect(read.picks[0]?.adapted).toBeUndefined();
+    expect(read.picks[0]?.misses).toEqual(['price']);
+  });
+
+  it('keeps open-first keyword order when the search has an age and no day, time, or price', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          {
+            ...danceItem({
+              id: 3,
+              name: 'Full Dance',
+              venue: 'East York',
+              fee: '$40.00',
+            }),
+            total_open: 8,
+            already_enrolled: 8,
+          },
+          {
+            ...danceItem({
+              id: 1,
+              name: 'Zebra Dance',
+              venue: 'East York',
+              fee: '$40.00',
+            }),
+            total_open: 8,
+            already_enrolled: 0,
+          },
+          {
+            ...danceItem({
+              id: 2,
+              name: 'Alpha Dance',
+              venue: 'East York',
+              fee: '$40.00',
+            }),
+            total_open: 8,
+            already_enrolled: 0,
+          },
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'dance' },
+      { ageMonths: [48], client, program: 'keyword', keyword: 'dance' },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.name)).toEqual(['Alpha Dance', 'Zebra Dance']);
+    expect(read.picks[0]?.alternative).toBeUndefined();
+    expect(read.picks[0]?.misses).toBeUndefined();
+  });
+
+  it('keeps weekend keyword preference and nearby-age marks when no day, time, or price was set', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          {
+            ...danceItem({
+              id: 1,
+              name: 'Monday Dance',
+              venue: 'East York',
+              fee: '$40.00',
+            }),
+            days_of_week: 'Mon',
+          },
+          danceItem({
+            id: 2,
+            name: 'Saturday Dance',
+            venue: 'East York',
+            fee: '$40.00',
+          }),
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const weekend = await readTorontoRec(
+      { ...QUERY, subject: 'dance', window: 'weekend' },
+      {
+        ageMonths: [48],
+        client,
+        program: 'keyword',
+        keyword: 'dance',
+        window: 'weekend',
+      },
+    );
+    expect(weekend.status).toBe('picks');
+    if (weekend.status !== 'picks' || !weekend.picks) throw new Error('expected picks');
+    expect(weekend.picks.map((pick) => pick.name)).toEqual(['Saturday Dance']);
+
+    const nearAge: TorontoRecClient = {
+      async activeNet() {
+        return [
+          {
+            ...danceItem({
+              id: 3,
+              name: 'Older Dance',
+              venue: 'East York',
+              fee: '$40.00',
+            }),
+            age_description: 'Age at least 8 yrs but less than 11 yrs',
+          },
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const nearby = await readTorontoRec(
+      { ...QUERY, subject: 'dance' },
+      { ageMonths: [48], client: nearAge, program: 'keyword', keyword: 'dance' },
+    );
+    expect(nearby.status).toBe('picks');
+    if (nearby.status !== 'picks' || !nearby.picks) throw new Error('expected picks');
+    expect(nearby.picks[0]?.name).toBe('Older Dance');
+    expect(nearby.picks[0]?.alternative).toBe('nearby_age');
+  });
+
+  it('sorts constrained fits by name after keeping open rows first', async () => {
+    const client = pagedCatalogClient([
+      catalogRow({
+        id: 1,
+        name: 'Zebra Studio',
+        day: 'Sat',
+        time: '10:00 AM - 11:00 AM',
+        age: 'Age at least 6 yrs but less than 10 yrs,',
+        fee: '$12.00',
+        open: 4,
+        enrolled: 0,
+      }),
+      catalogRow({
+        id: 2,
+        name: 'Alpha Studio',
+        day: 'Sat',
+        time: '10:30 AM - 11:15 AM',
+        age: 'Age at least 6 yrs but less than 10 yrs,',
+        fee: '$10.00',
+        open: 3,
+        enrolled: 0,
+      }),
+    ]);
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'class', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'class',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.name)).toEqual(['Alpha Studio', 'Zebra Studio']);
+  });
+
+  it('offers another unoffered alternative when the closest one was already offered', async () => {
+    const client = pagedCatalogClient([
+      youngArtistOverBudget(),
+      catalogRow({
+        id: 204605,
+        name: 'Art Club',
+        day: 'Sat',
+        time: '10:00 AM - 11:00 AM',
+        age: 'Age at least 6 yrs but less than 13 yrs,',
+        fee: '$48.00',
+        open: 5,
+        enrolled: 1,
+        venue: 'East York Cmty Centre',
+      }),
+    ]);
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'art', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'art',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+        offered: ['Young Artist @ Gord and Irene Risk Cmty Rec Centre'],
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks).toHaveLength(1);
+    expect(read.picks[0]?.name).toBe('Art Club');
+    expect(read.picks[0]?.misses).toEqual(['price']);
+  });
+
+  it('resolves unknown fees only for open age-fit rows, a few at a time', async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const seen: number[] = [];
+    const rows = [
+      catalogRow({
+        id: 1,
+        name: 'Wrong Age Studio',
+        day: 'Sat',
+        time: '10:00 AM - 11:00 AM',
+        age: 'Age at least 3 yrs but less than 5 yrs,',
+        fee: 'View fee details',
+        open: 4,
+        enrolled: 0,
+      }),
+      catalogRow({
+        id: 2,
+        name: 'Full Studio',
+        day: 'Sat',
+        time: '10:00 AM - 11:00 AM',
+        age: 'Age at least 6 yrs but less than 10 yrs,',
+        fee: 'View fee details',
+        open: 0,
+        enrolled: 8,
+      }),
+      ...Array.from({ length: 6 }, (_, index) =>
+        catalogRow({
+          id: 10 + index,
+          name: `Open Studio ${index}`,
+          day: 'Sat',
+          time: '10:00 AM - 11:00 AM',
+          age: 'Age at least 6 yrs but less than 10 yrs,',
+          fee: 'View fee details',
+          open: 4,
+          enrolled: 0,
+        }),
+      ),
+    ];
+    const client: TorontoRecClient = {
+      ...pagedCatalogClient(rows),
+      async feeDetails(activityId) {
+        seen.push(activityId);
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        inFlight -= 1;
+        return '$12.00';
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'class', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'class',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(seen.sort((a, b) => a - b)).toEqual([10, 11, 12, 13, 14, 15]);
+    expect(maxInFlight).toBeLessThanOrEqual(8);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(read.status).toBe('picks');
+  });
+
+  it('sends age and open spots on an empty-keyword search, and stops at the unnamed page cap', async () => {
+    const seen: Array<{
+      keyword: string;
+      page?: number;
+      minAge?: number | null;
+      maxAge?: number | null;
+      openSpots?: number | null;
+    }> = [];
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        seen.push({
+          keyword: input.keyword,
+          page: input.page,
+          minAge: input.minAge,
+          maxAge: input.maxAge,
+          openSpots: input.openSpots,
+        });
+        return Array.from({ length: 20 }, (_, index) =>
+          catalogRow({
+            id: (input.page ?? 1) * 100 + index,
+            name: `Saturday Studio ${index}`,
+            day: 'Sat',
+            time: '10:00 AM - 11:00 AM',
+            age: 'Age at least 6 yrs but less than 10 yrs,',
+            fee: '$12.00',
+            open: 4,
+            enrolled: 0,
+          }),
+        );
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    await readTorontoRec(
+      { ...QUERY, subject: 'kids week drop-ins', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keywords: [],
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(seen.length).toBe(80);
+    expect(seen.every((call) => call.keyword === '')).toBe(true);
+    expect(seen.every((call) => call.minAge === 5 && call.maxAge === 12)).toBe(true);
+    expect(seen.every((call) => call.minAge !== 7 && call.maxAge !== 7)).toBe(true);
+    expect(seen.every((call) => call.openSpots === 1)).toBe(true);
+  });
+
+  it('sends one 0-4 band for a newborn, toddler, or preschool age', async () => {
+    const seen: Array<{ minAge?: number | null; maxAge?: number | null }> = [];
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        seen.push({ minAge: input.minAge, maxAge: input.maxAge });
+        return [
+          catalogRow({
+            id: 1,
+            name: 'Saturday Studio',
+            day: 'Sat',
+            time: '10:00 AM - 11:00 AM',
+            age: 'Age at least 1 yrs but less than 5 yrs,',
+            fee: '$12.00',
+            open: 4,
+            enrolled: 0,
+          }),
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    for (const ageMonths of [6, 36, 54]) {
+      seen.length = 0;
+      await readTorontoRec(
+        { ...QUERY, subject: 'kids week drop-ins', today: '2026-12-29 (Tuesday)' },
+        {
+          ageMonths: [ageMonths],
+          client,
+          program: 'keyword',
+          keywords: [],
+          day: 'saturday',
+          time: 'morning',
+          maxPrice: 20,
+        },
+      );
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen.every((call) => call.minAge === 0 && call.maxAge === 4)).toBe(true);
+    }
+  });
+
+  it('widens the ActiveNet age band to cover every household child', async () => {
+    const seen: Array<{ minAge?: number | null; maxAge?: number | null }> = [];
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        seen.push({ minAge: input.minAge, maxAge: input.maxAge });
+        return [
+          catalogRow({
+            id: 1,
+            name: 'Saturday Studio',
+            day: 'Sat',
+            time: '10:00 AM - 11:00 AM',
+            age: 'Age at least 3 yrs but less than 13 yrs,',
+            fee: '$12.00',
+            open: 4,
+            enrolled: 0,
+          }),
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    await readTorontoRec(
+      { ...QUERY, subject: 'kids week drop-ins', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [36, 84],
+        client,
+        program: 'keyword',
+        keywords: [],
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((call) => call.minAge === 0 && call.maxAge === 12)).toBe(true);
+    expect(seen.every((call) => call.minAge !== 3 && call.maxAge !== 7)).toBe(true);
+  });
+
+  it('skips fee details for a class that was already offered', async () => {
+    const seen: number[] = [];
+    const client: TorontoRecClient = {
+      ...pagedCatalogClient([
+        catalogRow({
+          id: 10,
+          name: 'Open Studio 0',
+          day: 'Sat',
+          time: '10:00 AM - 11:00 AM',
+          age: 'Age at least 6 yrs but less than 10 yrs,',
+          fee: 'View fee details',
+          open: 4,
+          enrolled: 0,
+        }),
+        catalogRow({
+          id: 11,
+          name: 'Open Studio 1',
+          day: 'Sat',
+          time: '10:00 AM - 11:00 AM',
+          age: 'Age at least 6 yrs but less than 10 yrs,',
+          fee: 'View fee details',
+          open: 4,
+          enrolled: 0,
+        }),
+      ]),
+      async feeDetails(activityId) {
+        seen.push(activityId);
+        return '$12.00';
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'class', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'class',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+        offered: ['Open Studio 0 @ East York Cmty Centre'],
+      },
+    );
+    expect(seen).toEqual([11]);
+    expect(read.status).toBe('picks');
+  });
+
+  it('does not send age or open spots on a named keyword search', async () => {
+    const seen: Array<{ minAge?: number | null; openSpots?: number | null }> = [];
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        seen.push({ minAge: input.minAge, openSpots: input.openSpots });
+        return [youngArtistOverBudget()];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    await readTorontoRec(
+      { ...QUERY, subject: 'art', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'art',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((call) => call.minAge == null && call.openSpots == null)).toBe(true);
+  });
+
+  it('does not read fee details when a priced fit is already in hand', async () => {
+    const seen: number[] = [];
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          catalogRow({
+            id: 1,
+            name: 'Unknown Fee Studio',
+            day: 'Sat',
+            time: '10:00 AM - 11:00 AM',
+            age: 'Age at least 6 yrs but less than 10 yrs,',
+            fee: 'View fee details',
+            open: 4,
+            enrolled: 0,
+          }),
+          lightCircuit(),
+        ];
+      },
+      async feeDetails(activityId) {
+        seen.push(activityId);
+        return '$12.00';
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'class', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'class',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(seen).toEqual([]);
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks[0]?.name).toBe('Workshop: Light Circuit (Lewis Latimer)');
   });
 
   it('falls through to web search when the catalog cannot be read', async () => {

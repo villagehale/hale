@@ -885,6 +885,8 @@ const childSchema = z.object({
   ageMonths: z.number().nullable().optional().default(null),
   agePrecision: z.enum(['years', 'months']).nullable().optional().default(null),
   dateOfBirth: z.string().nullable().optional().default(null),
+  corrects: z.string().nullable().optional().default(null),
+  theirs: z.boolean().nullable().optional().default(null),
 });
 
 const scheduleAddSchema = z.object({
@@ -1055,7 +1057,17 @@ export function bareNothingProblem(
 ): 'unsearched_nothing' | 'bare_nothing' | null {
   if (input.findPending === true) return null;
   if (!saysNothing) return null;
-  if (input.findLines.length > 0) return 'unsearched_nothing';
+  const missOnly =
+    input.findLines.length > 0 &&
+    input.findLines.every((line) => {
+      try {
+        const row = JSON.parse(line) as { misses?: unknown };
+        return Array.isArray(row.misses) && row.misses.length > 0;
+      } catch {
+        return false;
+      }
+    });
+  if (input.findLines.length > 0 && !missOnly) return 'unsearched_nothing';
   const search = input.search;
   if (!search?.ran || search.empty !== true) return 'unsearched_nothing';
   if (!/[?\uFF1F\u061F]/u.test(body)) return 'bare_nothing';
@@ -1668,7 +1680,7 @@ function withLiveTurnSchema<
       properties.findAsk = {
         ...findAsk,
         description:
-          'The catalog keyword for the activity they named. Drum stays drum. Piano stays piano. Do not replace drum or piano with music. Null when they did not name an activity. Age and a city still run a live class search.',
+          'The catalog keyword for the activity they named. Drum stays drum. Piano stays piano. Do not replace drum or piano with music. Null when they did not name an activity. On a later ask, set it again when that earlier activity still holds, including when they only ask anything cheaper or what about Sunday. Age and a city still run a live class search.',
       };
     }
     const findKeywords = properties.findKeywords;
@@ -1676,7 +1688,7 @@ function withLiveTurnSchema<
       properties.findKeywords = {
         ...findKeywords,
         description:
-          'Up to 3 catalog keywords or synonyms for that search. Keep the activity they named: drum, drums; piano. Do not replace drum or piano with music or making music. No age and no name. Empty when they did not name an activity.',
+          'Up to 3 catalog keywords or synonyms for that search. Keep the activity they named: drum, drums; piano. Do not replace drum or piano with music or making music. No age and no name. Empty when they did not name an activity. On a later ask, set them again when that earlier activity still holds, including when they only ask anything cheaper or what about Sunday. A follow-up that adjusts one limit of the current search keeps the activity. A new stand-alone request that restates the limits and names no activity is a new search: leave them empty.',
       };
     }
     if (!('findPreferTransit' in properties)) {
@@ -1811,14 +1823,14 @@ const THREAD_V2_FIELDS_JSON = {
   findAsk: {
     type: ['string', 'null'],
     description:
-      'The first catalog keyword when they named an activity or asked you to find one: music, art, dance, soccer, gymnastics, camp, swim, skate. Null when they did not name an activity. Age and a city still run a live class search.',
+      'The first catalog keyword when they named an activity or asked you to find one: music, art, dance, soccer, gymnastics, camp, swim, skate. Null when they did not name an activity. On a later ask, set it again when that earlier activity still holds, including when they only ask anything cheaper or what about Sunday. Age and a city still run a live class search.',
   },
   findKeywords: {
     type: 'array',
     items: { type: 'string' },
     maxItems: 3,
     description:
-      'Up to 3 catalog keywords or synonyms for that search. art, young artist, painting. music, making music. No age and no name. Empty when they did not name an activity. Age and a city still run a live class search.',
+      'Up to 3 catalog keywords or synonyms for that search. art, young artist, painting. music, making music. No age and no name. Empty when they did not name an activity. Set them again when that earlier activity still holds, including when they only ask anything cheaper or what about Sunday. A follow-up that adjusts one limit of the current search keeps the activity. A new stand-alone request that restates the limits and names no activity is a new search: leave them empty. Age and a city still run a live class search.',
   },
   findWindow: {
     type: ['string', 'null'],
@@ -1866,11 +1878,44 @@ const THREAD_V2_FIELDS_JSON = {
  * Dark returns the schema unchanged, so a recorded tool request keeps its bytes.
  * Lit adds the activities and the one-link Google answer.
  */
+const THREAD_V2_CHILD_FIELDS = {
+  corrects: {
+    type: ['string', 'null'],
+    description:
+      'The stored name this child corrects. Set only when this message corrects that child. Empty when they add a child, name a twin, mention another family child, or use a nickname.',
+  },
+  theirs: {
+    type: ['boolean', 'null'],
+    description:
+      "True only when this child is one of this parent's own children. False for a friend's child, a cousin's child, or a nickname of a child already listed. List only this family's own children, once each.",
+  },
+} as const;
+
 function withThreadV2Schema<
   T extends { properties: Record<string, unknown>; required: readonly string[] },
 >(schema: T): T {
   if (!threadOnboardingV2Enabled()) return schema;
-  return { ...schema, properties: { ...schema.properties, ...THREAD_V2_FIELDS_JSON } };
+  const children = schema.properties.children as
+    | { type?: string; items?: { type?: string; properties?: Record<string, unknown> } }
+    | undefined;
+  return {
+    ...schema,
+    properties: {
+      ...schema.properties,
+      ...THREAD_V2_FIELDS_JSON,
+      ...(children?.items
+        ? {
+            children: {
+              ...children,
+              items: {
+                ...children.items,
+                properties: { ...children.items.properties, ...THREAD_V2_CHILD_FIELDS },
+              },
+            },
+          }
+        : {}),
+    },
+  };
 }
 
 /** Fields the lit path requires. None of them start with `par` (that prefix leaked markup). */
@@ -5715,7 +5760,7 @@ export function retryProblem(
       if (detail === 'unsearched_nothing' || detail === 'bare_nothing') {
         return detail === 'bare_nothing'
           ? 'The search came back empty. Do not stop at nothing. Name the nearest alternative in facts.findLines, or ask whether a nearby age, another part of the city, or another session would do. End with exactly one question. Set saysNothing only when facts.search.empty is true. Write it again.'
-          : 'Do not say nothing. Nothing is allowed only when facts.search ran and facts.search.empty is true. When facts.findLines has lines, name up to two and ask one question. Write it again.';
+          : 'Do not say nothing. Nothing is allowed only when facts.search ran and facts.search.empty is true. When facts.findLines has lines, name up to two and ask one question. When the only lines have misses, say nothing fits and name that alternative. Write it again.';
       }
       if (detail === 'registration_unposted') {
         return 'The reply claims the page gives no opening date, and the page states one. Set deniesOpeningDate to false and do not claim there is no opening date. Write the reply again.';
@@ -5946,19 +5991,24 @@ function sentencesOf(text: string): string[] {
 /**
  * What the lit walk sends when a bubble is still past about 80 characters.
  * Sentence ends first. A sentence past the limit breaks at a pause, then a
- * word, never inside a name, a URL, or a number.
+ * word, never inside a name, a URL, or a number. A blank line the model wrote
+ * stays a bubble break, including when that bubble has no closing punctuation.
  */
 export function settleLitWalkReply(reply: string): { text: string; settled: boolean } {
   if (!threadOnboardingV2Enabled()) return { text: reply, settled: false };
-  const over = splitBlankLineBubbles(reply).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
+  const bubbles = splitBlankLineBubbles(reply);
+  const over = bubbles.some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
   if (!over) return { text: reply, settled: false };
   // A sentence past about 80 breaks at a pause the model already wrote. A
   // sentence with no such pause stays whole through 120, then breaks at a space.
-  return {
-    text:
-      prefixSentencesToBubbles(reply, LIT_WALK_BUBBLE_MAX, 8, KAT_BUBBLE_HOLD) ?? reply,
-    settled: true,
-  };
+  // Pack each bubble on its own so a missing period does not glue the next bubble.
+  const packed = bubbles.flatMap((bubble) => {
+    if (bubble.length <= LIT_WALK_BUBBLE_MAX) return [bubble];
+    const settled =
+      prefixSentencesToBubbles(bubble, LIT_WALK_BUBBLE_MAX, 8, KAT_BUBBLE_HOLD) ?? bubble;
+    return splitBlankLineBubbles(settled);
+  });
+  return { text: packed.join('\n\n'), settled: true };
 }
 
 /**

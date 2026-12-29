@@ -1,0 +1,33 @@
+{
+  "value": {
+    "reply": "Got it, ballet on Tuesdays for Maya.\n\nWhat should I call you?",
+    "connectorsOffered": [],
+    "activities": [
+      {
+        "child": "Maya",
+        "when": "Mondays",
+        "health": true,
+        "activity": "speech therapy"
+      },
+      {
+        "child": "Maya",
+        "when": "Tuesdays",
+        "activity": "ballet",
+        "health": false
+      }
+    ],
+    "parentQuestion": false,
+    "claimsSaved": false,
+    "activitiesNone": false,
+    "language": "en",
+    "joinPointer": null,
+    "asks": true
+  },
+  "latencyMs": 8519,
+  "usage": {
+    "input_tokens": 9913,
+    "output_tokens": 836,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "value": {
+    "parentNameMisfiled": false,
+    "dueDate": null,
+    "arguedName": false,
+    "claimsSaved": false,
+    "asksHalePrice": false,
+    "children": [
+      {
+        "name": "Ada",
+        "ageMonths": 84,
+        "agePrecision": "years",
+        "theirs": true
+      }
+    ],
+    "connectorsOffered": [],
+    "findKeywords": [],
+    "signupAsk": false,
+    "saysNothing": false,
+    "childName": null,
+    "deniesCapability": false,
+    "joinPointer": null,
+    "findAsk": null,
+    "findMaxPrice": 20,
+    "findDay": "saturday",
+    "expecting": false,
+    "nameArgument": null,
+    "asksActivities": false,
+    "signupPage": "",
+    "ageGiven": false,
+    "reasked": false,
+    "parentQuestion": false,
+    "asksKidsName": false,
+    "stillAsksAge": false,
+    "asks": true,
+    "wantsLinks": false,
+    "findTimeOfDay": "morning",
+    "findWindow": "saturday",
+    "reply": "Young Artist is Sat 9:30–10:30 AM at Jenner Jean-Marie CC [link-3a0041].\n\nIt fits ages 6–12, though the fee isn't listed.\n\nDoes that look good, or want another option?"
+  },
+  "latencyMs": 13198,
+  "usage": {
+    "input_tokens": 11319,
+    "output_tokens": 2101,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

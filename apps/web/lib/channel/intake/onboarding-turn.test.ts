@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fillAgesFromDates } from './derive';
 import {
   EMPTY_CHECKLIST,
   ONBOARDING_ORDER,
@@ -198,12 +199,249 @@ describe('onboarding capture', () => {
     expect(agesAreComplete(dropped.children)).toBe(false);
   });
 
+  it('keeps the stored name a correction names', () => {
+    const kept = acceptOnboardingCapture({
+      children: [{ name: 'Ada', ageMonths: 84, corrects: 'Maya' }],
+    });
+    expect(kept.children[0]?.corrects).toBe('Maya');
+  });
+
+  it('keeps the family mark the model set on a child', () => {
+    const kept = acceptOnboardingCapture({
+      children: [{ name: 'Ada', ageMonths: 72, theirs: true }],
+    });
+    expect(kept.children[0]?.theirs).toBe(true);
+    const other = acceptOnboardingCapture({
+      children: [{ name: 'Leo', ageMonths: 84, theirs: false }],
+    });
+    expect(other.children[0]?.theirs).toBe(false);
+  });
+
   it('updates the only child when the model returns a corrected age', () => {
     const merged = mergeChildFacts(
       [{ name: 'Maya', ageMonths: 48, agePrecision: 'years' }],
       [{ name: null, ageMonths: 60, agePrecision: 'years' }],
     );
     expect(merged).toEqual([{ name: 'Maya', ageMonths: 60, agePrecision: 'years' }]);
+  });
+
+  it('puts a corrected name on the stored child of that age', () => {
+    const merged = mergeChildFacts(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Ada', ageMonths: 84, agePrecision: 'years', corrects: 'Maya' }],
+    );
+    expect(merged).toEqual([{ name: 'Ada', ageMonths: 84, agePrecision: 'years' }]);
+  });
+
+  it('puts a corrected name on the only child when the model returned no age', () => {
+    const merged = mergeChildFacts(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Ada', ageMonths: null, agePrecision: null, corrects: 'Maya' }],
+    );
+    expect(merged).toEqual([{ name: 'Ada', ageMonths: 84, agePrecision: 'years' }]);
+  });
+
+  it('does not rename a child when the model returns a same-age sibling', () => {
+    const merged = mergeChildFacts(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Ada', ageMonths: 84, agePrecision: 'years', theirs: true }],
+    );
+    expect(merged.map((child) => child.name)).toEqual(['Maya', 'Ada']);
+  });
+
+  it('does not rename a child when the model returns a same-age twin', () => {
+    const merged = mergeChildFacts(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Zoe', ageMonths: 84, agePrecision: 'years', theirs: true }],
+    );
+    expect(merged.map((child) => child.name)).toEqual(['Maya', 'Zoe']);
+  });
+
+  it("does not rename a child when the model returns a friend's same-age child", () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const merged = mergeChildFacts(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Leo', ageMonths: 84, agePrecision: 'years' }],
+    );
+    expect(merged.map((child) => child.name)).toEqual(['Maya']);
+  });
+
+  it("does not rename a child when the model returns a cousin's same-age child", () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const merged = mergeChildFacts(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Nora', ageMonths: 84, agePrecision: 'years' }],
+    );
+    expect(merged.map((child) => child.name)).toEqual(['Maya']);
+  });
+
+  it('does not rename a child when the model returns a nickname', () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const merged = mergeChildFacts(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'May', ageMonths: 84, agePrecision: 'years' }],
+    );
+    expect(merged.map((child) => child.name)).toEqual(['Maya']);
+  });
+
+  it('does not add a same-age sibling the model did not read as this family', () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const merged = mergeChildFacts(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Ada', ageMonths: 84, agePrecision: 'years', theirs: false }],
+    );
+    expect(merged.map((child) => child.name)).toEqual(['Maya']);
+  });
+
+  it('dark, still adds a newly named child without a theirs mark', () => {
+    const merged = mergeChildFacts(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Ada', ageMonths: 72, agePrecision: 'years' }],
+    );
+    expect(merged.map((child) => child.name)).toEqual(['Maya', 'Ada']);
+  });
+
+  it('keeps theirs through fillAgesFromDates, addAgesTheTextStated, and mergeCaptures', () => {
+    const filled = fillAgesFromDates(
+      [
+        {
+          name: 'Ada',
+          ageMonths: null,
+          agePrecision: null,
+          dateOfBirth: '2019-05-01',
+          theirs: true,
+        },
+      ],
+      new Date('2026-12-29T21:44:00.000Z'),
+    );
+    expect(filled[0]?.theirs).toBe(true);
+    const stated = addAgesTheTextStated(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years', theirs: true }],
+      [
+        { name: 'Maya', ageMonths: 84, agePrecision: 'years', theirs: true },
+        { name: 'Ada', ageMonths: 72, agePrecision: 'years', theirs: true },
+      ],
+    );
+    expect(stated.find((child) => child.name === 'Ada')?.theirs).toBe(true);
+    const prior = acceptOnboardingCapture({
+      children: [{ name: 'Maya', ageMonths: 84, agePrecision: 'years', theirs: true }],
+    });
+    const next = acceptOnboardingCapture({
+      children: [{ name: 'Ada', ageMonths: 72, agePrecision: 'years', theirs: true }],
+    });
+    expect(mergeCaptures(prior, next).children.find((child) => child.name === 'Ada')?.theirs).toBe(
+      true,
+    );
+  });
+
+  it('keeps corrects and theirs when the later capture repeats the same child', () => {
+    const first = acceptOnboardingCapture({
+      children: [
+        {
+          name: 'Addie',
+          ageMonths: 72,
+          agePrecision: 'years',
+          corrects: 'Ada',
+          theirs: true,
+        },
+      ],
+    });
+    const second = acceptOnboardingCapture({
+      children: [{ name: 'Addie', ageMonths: 72, agePrecision: 'years' }],
+    });
+    const merged = mergeCaptures(first, second).children.find((child) => child.name === 'Addie');
+    expect(merged?.corrects).toBe('Ada');
+    expect(merged?.theirs).toBe(true);
+  });
+
+  it('keeps the correction when the later capture still uses the old name', () => {
+    const first = acceptOnboardingCapture({
+      children: [
+        {
+          name: 'Addie',
+          ageMonths: 72,
+          agePrecision: 'years',
+          corrects: 'Ada',
+          theirs: true,
+        },
+      ],
+    });
+    const second = acceptOnboardingCapture({
+      children: [{ name: 'Ada', ageMonths: 72, agePrecision: 'years' }],
+    });
+    const merged = mergeCaptures(first, second).children;
+    expect(merged).toEqual([
+      {
+        name: 'Addie',
+        ageMonths: 72,
+        agePrecision: 'years',
+        corrects: 'Ada',
+        theirs: true,
+      },
+    ]);
+  });
+
+  it('keeps a corrected child the later capture omitted', () => {
+    const first = acceptOnboardingCapture({
+      children: [
+        { name: 'Maya', ageMonths: 84, agePrecision: 'years' },
+        {
+          name: 'Addie',
+          ageMonths: 72,
+          agePrecision: 'years',
+          corrects: 'Ada',
+          theirs: true,
+        },
+      ],
+    });
+    const second = acceptOnboardingCapture({
+      children: [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+    });
+    expect(mergeCaptures(first, second).children.map((child) => child.name)).toEqual([
+      'Maya',
+      'Addie',
+    ]);
+    expect(mergeCaptures(first, second).children.find((child) => child.name === 'Addie')?.corrects).toBe(
+      'Ada',
+    );
+  });
+
+  it('still adds a child whose age is not already stored', () => {
+    const merged = mergeChildFacts(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Ada', ageMonths: 72, agePrecision: 'years', theirs: true }],
+    );
+    expect(merged.map((child) => child.name)).toEqual(['Maya', 'Ada']);
+  });
+
+  it('puts a corrected name on the child of that age when another child already has the new name', () => {
+    const withSibling = mergeChildFacts(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Ada', ageMonths: 72, agePrecision: 'years', theirs: true }],
+    );
+    const merged = mergeChildFacts(withSibling, [
+      { name: 'Ada', ageMonths: 84, agePrecision: 'years', corrects: 'Maya' },
+    ]);
+    expect(merged.find((child) => child.ageMonths === 84)?.name).toBe('Ada');
+    expect(merged.some((child) => child.name === 'Maya')).toBe(false);
+  });
+
+  it('still moves a named child to a new age when no other child has that age', () => {
+    const merged = mergeChildFacts(
+      [
+        { name: 'Maya', ageMonths: 84, agePrecision: 'years' },
+        { name: 'Ada', ageMonths: 72, agePrecision: 'years' },
+      ],
+      [{ name: 'Ada', ageMonths: 96, agePrecision: 'years' }],
+    );
+    expect(merged).toEqual([
+      { name: 'Maya', ageMonths: 84, agePrecision: 'years' },
+      { name: 'Ada', ageMonths: 96, agePrecision: 'years' },
+    ]);
   });
 
   it("puts kids' names that come with their ages on the unnamed kids already stored", () => {

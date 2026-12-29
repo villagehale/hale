@@ -298,12 +298,13 @@ function fromPicks(
       catalogOutside: null,
     };
   }
+  const fit = picks.some((pick) => !pick.misses || pick.misses.length === 0);
   return {
     status: 'picks',
     lines,
     urls,
     subject,
-    search: { ran: true, empty: false },
+    search: { ran: true, empty: !fit },
     pending: false,
     catalogOutside: null,
   };
@@ -356,14 +357,21 @@ export async function runNamedFind(input: {
       catalogOutside: null,
     };
   }
-  const unnamed = keywords.length === 0 && !windowIsWeekendDropIn(input.window);
+  const day = input.day ?? acceptFindDay(windowWeekdayName(input.window));
+  // An unnamed walk with no day only sees the alphabetically first classes.
+  // A named day narrows ActiveNet first, so that walk can finish the list.
+  const unnamedDayCatalog = keywords.length === 0 && Boolean(day);
+  const unnamed =
+    keywords.length === 0 && !unnamedDayCatalog && !windowIsWeekendDropIn(input.window);
   const subjectSeed =
     choice.keywords[0] ??
-    (choice.program === 'weekend'
-      ? 'weekend drop-in'
-      : unnamed
-        ? WEEK_FIND_SUBJECT
-        : choice.program);
+    (unnamedDayCatalog
+      ? WEEK_FIND_SUBJECT
+      : choice.program === 'weekend'
+        ? 'weekend drop-in'
+        : unnamed
+          ? WEEK_FIND_SUBJECT
+          : choice.program);
   const today = input.timeZone ? dayKeyIn(input.now, input.timeZone) : null;
   const query = deidentifyActivityQuery({
     subject: subjectSeed,
@@ -393,7 +401,6 @@ export async function runNamedFind(input: {
           priorReply: input.priorReply,
         })
       : input.offered;
-  const day = input.day ?? acceptFindDay(windowWeekdayName(input.window));
   const toronto = isTorontoTown(query.query.town);
   const controller = new AbortController();
   const kill = setTimeout(() => controller.abort(), NAMED_FIND_BUDGET_MS);
@@ -414,10 +421,10 @@ export async function runNamedFind(input: {
       ...(day ? { day } : {}),
       ...(input.timeOfDay ? { timeOfDay: input.timeOfDay } : {}),
       ...(typeof input.maxPrice === 'number' ? { maxPrice: input.maxPrice } : {}),
-      ...(toronto && !unnamed
+      ...(toronto && (unnamedDayCatalog || !unnamed)
         ? {
             toronto: {
-              catalog: choice.program,
+              catalog: unnamedDayCatalog ? 'keyword' : choice.program,
               keyword: choice.keywords[0] ?? null,
               ...(choice.keywords.length > 0 ? { keywords: choice.keywords } : {}),
               ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),

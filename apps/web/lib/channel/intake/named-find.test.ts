@@ -8,6 +8,177 @@ import {
   runNamedFind,
 } from './named-find';
 
+it('seeds an unnamed constrained class search with the week subject, not the catalog program', async () => {
+  let seenSubject: string | undefined;
+  const finder: ActivityFinder = {
+    async find(query) {
+      seenSubject = query.subject;
+      return { found: true, picks: [] };
+    },
+  };
+  const found = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    keyword: null,
+    keywords: [],
+    window: 'saturday',
+    day: 'saturday',
+    timeOfDay: 'morning',
+    maxPrice: 20,
+    ageMonths: [84],
+    now: new Date('2026-12-29T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(found.subject).not.toBe('keyword');
+  expect(seenSubject).not.toBe('keyword');
+  expect(found.subject).toMatch(/kids week/i);
+});
+
+it('reads the keyword catalog for an unnamed search with a named day', async () => {
+  let seenCatalog: string | undefined;
+  let seenDay: string | null | undefined;
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      seenCatalog = options?.toronto?.catalog;
+      seenDay = options?.toronto?.day;
+      return { found: true, picks: [] };
+    },
+  };
+  await runNamedFind({
+    finder,
+    town: 'Toronto',
+    keyword: null,
+    keywords: [],
+    window: 'saturday',
+    day: 'saturday',
+    timeOfDay: 'morning',
+    maxPrice: 20,
+    ageMonths: [84],
+    now: new Date('2026-12-29T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(seenCatalog).toBe('keyword');
+  expect(seenDay).toBe('saturday');
+});
+
+it('keeps the unnamed week search when no day is named', async () => {
+  let seenToronto: unknown;
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      seenToronto = options?.toronto;
+      return { found: true, picks: [] };
+    },
+  };
+  await runNamedFind({
+    finder,
+    town: 'Toronto',
+    keyword: null,
+    keywords: [],
+    window: null,
+    maxPrice: 20,
+    ageMonths: [84],
+    now: new Date('2026-12-29T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(seenToronto).toBeUndefined();
+});
+
+it('offers the finder pick closest above the max when no returned class fits the budget', async () => {
+  const finder: ActivityFinder = {
+    async find() {
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Badminton',
+            ageFit: 'Age at least 6 yrs but less than 13 yrs',
+            when: 'Saturdays 10:00 AM - 11:00 AM',
+            price: '$63.72',
+            openings: 5,
+            sourceName: 'City of Toronto',
+            source: 'web',
+          },
+          {
+            name: 'Workshop: Light Circuit (Lewis Latimer)',
+            ageFit: 'Age at least 6 yrs but less than 9 yrs',
+            when: 'Saturdays 10:30 AM - 11:15 AM',
+            price: '$5.52',
+            openings: 6,
+            sourceName: 'City of Toronto',
+            source: 'web',
+          },
+        ],
+      };
+    },
+  };
+  const found = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    keyword: null,
+    keywords: [],
+    window: 'saturday',
+    day: 'saturday',
+    timeOfDay: 'morning',
+    maxPrice: 1,
+    ageMonths: [84],
+    now: new Date('2026-12-29T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(found.search?.empty).toBe(true);
+  expect(found.lines).toHaveLength(1);
+  const row = JSON.parse(found.lines[0] ?? '{}') as {
+    name?: string;
+    price?: string;
+    misses?: string[];
+  };
+  expect(row.name).toBe('Workshop: Light Circuit (Lewis Latimer)');
+  expect(row.price).toBe('$5.52');
+  expect(row.misses).toEqual(['price']);
+});
+
+it('marks a price-miss alternative as an empty fit so the reply can say nothing fits', async () => {
+  const finder: ActivityFinder = {
+    async find() {
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Young Artist',
+            ageFit: 'Age at least 6 yrs but less than 13 yrs',
+            when: 'Saturdays 9:30 AM - 10:30 AM',
+            price: '$63.72',
+            openings: 7,
+            sourceName: 'City of Toronto',
+            source: 'web',
+            misses: ['price'],
+          },
+        ],
+      };
+    },
+  };
+  const found = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    keyword: null,
+    keywords: [],
+    window: 'saturday',
+    day: 'saturday',
+    timeOfDay: 'morning',
+    maxPrice: 20,
+    ageMonths: [84],
+    now: new Date('2026-12-29T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(found.search?.empty).toBe(true);
+  expect(found.lines).toHaveLength(1);
+  expect(JSON.parse(found.lines[0] ?? '{}').misses).toEqual(['price']);
+});
+
 it('ranks a cold-start find from the area the family named', async () => {
   let seen: ActivityFindOptions | undefined;
   const finder: ActivityFinder = {

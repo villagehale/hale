@@ -1,0 +1,20 @@
+{
+  "value": {
+    "joinPointer": null,
+    "scheduleAdds": [],
+    "parentQuestion": false,
+    "handOff": null,
+    "asks": true,
+    "claimsSaved": false,
+    "connectorsOffered": [],
+    "scheduleDone": false,
+    "reply": "Want a weekly reminder for Maya's swim on Saturdays at 10:00?"
+  },
+  "latencyMs": 7445,
+  "usage": {
+    "input_tokens": 9950,
+    "output_tokens": 709,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
