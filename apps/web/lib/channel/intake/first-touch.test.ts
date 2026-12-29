@@ -1981,6 +1981,53 @@ describe('friend voice onboarding', () => {
     ).toHaveLength(1);
   });
 
+  it('keeps the shown week pick when provision would search again', async () => {
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+    let finds = 0;
+    const shownUrl = 'https://www.kelowna.ca/parks/drop-in';
+    const laterUrl = 'https://www.kelowna.ca/parks/swim';
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find() {
+          finds += 1;
+          const later = finds > 1;
+          return {
+            found: true,
+            picks: [
+              {
+                name: later ? 'Kelowna Swim' : 'Kelowna Drop-in',
+                ageFit: 'all ages',
+                when: 'Saturday',
+                price: null,
+                sourceName: 'City of Kelowna',
+                source: 'web',
+                url: later ? laterUrl : shownUrl,
+              },
+            ],
+          };
+        },
+      },
+    });
+    deps.radar = {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    };
+    await handleInboundSms(fake.db, inbound(transport, 'Kelowna'), deps);
+    const findsAfterShow = finds;
+    expect(findsAfterShow).toBeGreaterThan(0);
+    expect(transport.bodies()).toContain(shownUrl);
+    const followed = await handleInboundSms(fake.db, inbound(transport, '4 and 7'), deps);
+    expect(followed.status).toBe('provisioned');
+    expect(finds).toBe(findsAfterShow);
+    expect(transport.bodies()).not.toContain(laterUrl);
+    expect(transport.bodies().join('\n')).not.toContain('Kelowna Swim');
+    const offers = fake.rows(schema.familyActivityHistory);
+    expect(offers.map((row) => row.title)).not.toContain('Kelowna Swim');
+    expect(offers.map((row) => row.sourceUrl)).not.toContain(laterUrl);
+  });
+
   it('says the week is empty without a catalog line or a postal ask', async () => {
     vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
     const { fake, transport, deps } = harness({

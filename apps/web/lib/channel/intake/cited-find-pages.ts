@@ -109,6 +109,26 @@ function previouslyOfferedPages(
   return [];
 }
 
+/** The reply names a stored class, or cites a class ref. */
+export function replyNamesFind(
+  voiced: string,
+  titles: readonly string[],
+  pages: readonly FindPage[] = [],
+): boolean {
+  const lower = voiced.toLowerCase();
+  if (
+    titles.some((title) => title.trim().length >= 2 && lower.includes(title.trim().toLowerCase()))
+  ) {
+    return true;
+  }
+  const refs = new Set(pages.map((page) => page.ref.trim().toLowerCase()).filter(Boolean));
+  for (const match of voiced.matchAll(REF_MARKER)) {
+    const ref = match[1]?.toLowerCase();
+    if (ref && refs.has(ref)) return true;
+  }
+  return false;
+}
+
 /** Cite a named class, then place only the pages that belong to the class named. */
 export function attachFindPages(
   voiced: string,

@@ -3474,7 +3474,20 @@ function unpricedFindMiss(body: string, input: FriendVoiceInput, options: JudgeO
   if (options.allowUnpricedSend === true) return false;
   if (options.asksHalePrice === true) return false;
   if (!findLinesHaveNoPrice(input.findLines)) return false;
+  // A question that is not about the stored find is answered on its own. The
+  // unpriced next step is for a reply that names that find or cites its ref.
+  if (!replyAboutStoredFind(body, input.findLines)) return false;
   return !replyHasUnpricedNextStep(body, input.findLines, options.lastDitch === true);
+}
+
+/** The reply names a stored class, or cites that class's ref. */
+function replyAboutStoredFind(body: string, lines: readonly string[]): boolean {
+  if (citesFindRef(body, lines)) return true;
+  const lower = body.toLowerCase();
+  return lines.some((line) => {
+    const name = findLineFields(line).name?.trim() ?? '';
+    return name.length >= 2 && lower.includes(name.toLowerCase());
+  });
 }
 
 /** The answer may cross a bubble break. A question mark before it ends is asking first. */
@@ -5666,7 +5679,7 @@ export function retryProblem(
         if (threadOnboardingV2Enabled() && input?.step === 'google') {
           return 'They asked what connecting does. The first bubble answers that in plain words from facts.access: the whole inbox and calendar are shared, Hale keeps only what is about the kids, Hale never sends mail or changes events, and they can disconnect any time. The next bubble is the offer, one question about watching Gmail and the calendar, then the unverified-app heads-up. Each bubble about 80 characters. Set parentQuestion true. questionAnswer is that first bubble, with no question mark. connectorsOffered lists gmail and calendar. Leave connectGoogle empty. Do not answer by only asking the question again. Write it again.';
         }
-        return 'They asked something. Answer it from facts.findLines when those lines are there, in one short bubble of about 80 characters, then exactly one question. Set asksCount to 1 and parentQuestion true. Leave connectGoogle empty. connectorsOffered is empty. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, ask which of a nearby age, another part of the city, or another session they want. Write it again.';
+        return 'They asked something. Answer what they asked, in one short bubble of about 80 characters, then exactly one question. Use facts.findLines only when the question is about that find. Set asksCount to 1 and parentQuestion true. Leave connectGoogle empty. connectorsOffered is empty. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, ask which of a nearby age, another part of the city, or another session they want. Write it again.';
       }
       if (detail === 'needs_next') {
         return 'This reply asks nothing, and a search just ran. End with exactly one question: the listing, a nearby age, another part of the city, or another session. Set asksCount to 1. Write it again.';
