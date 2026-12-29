@@ -3534,7 +3534,12 @@ async function deliverColdStartWeek(
     /** Already sent this turn, when the page was read. Null when it was not. */
     registrationOpening: RegistrationHand | null;
   },
-): Promise<{ transcript: TranscriptEntry[]; sent: boolean }> {
+): Promise<{
+  transcript: TranscriptEntry[];
+  sent: boolean;
+  findBody: string;
+  findSearched: boolean;
+}> {
   const common = {
     parentWords: args.inbound.body,
     placeLabel: args.place.city || args.place.areaCoarse,
@@ -3548,6 +3553,16 @@ async function deliverColdStartWeek(
     ...registrationVoice(args.registrationOpening),
   };
   const sentLines = new Set<string>();
+  for (const entry of args.transcript) {
+    if (entry.direction !== 'out') continue;
+    const body = entry.body.trim();
+    if (!body) continue;
+    sentLines.add(body);
+    for (const line of body.split('\n')) {
+      const trimmed = line.trim();
+      if (trimmed) sentLines.add(trimmed);
+    }
+  }
   let transcript = args.transcript;
   const send = async (bubbles: readonly string[]) => {
     for (const bubble of bubbles) {
@@ -3556,6 +3571,17 @@ async function deliverColdStartWeek(
       ({ transcript } = await sendAndRecord(database, ctx, text, deps, transcript));
     }
   };
+  const prior = ctx.session.firstTouch?.coldStart;
+  if (prior?.findSearched === true) {
+    const knownBubbles = !args.stalePlaceAsk && args.voiced ? [args.voiced] : [];
+    if (knownBubbles.length > 0) await send(knownBubbles);
+    return {
+      transcript,
+      sent: knownBubbles.length > 0,
+      findBody: prior.findBody,
+      findSearched: true,
+    };
+  }
   const known = async (): Promise<string[]> => {
     if (!args.stalePlaceAsk) return args.voiced ? [args.voiced] : [];
     const ages = await friendSpeak(
@@ -3617,7 +3643,41 @@ async function deliverColdStartWeek(
     ...(deps.findLeadClock ? { clock: deps.findLeadClock } : {}),
     keepTyping: () => deps.keepTyping?.(),
   });
-  return { transcript, sent: lead.knownSent || lead.resultsSent };
+  const found = lead.value;
+  const findBody = found?.line?.trim() ? found.line : '';
+  const findSearched =
+    found != null &&
+    (found.outcome === 'found' || found.outcome === 'empty' || found.outcome === 'refused');
+  return {
+    transcript,
+    sent: lead.knownSent || lead.resultsSent,
+    findBody,
+    findSearched,
+  };
+}
+
+function agesWaitColdStart(
+  group: boolean,
+  findBody: string,
+  prior: ColdStartProgress | null | undefined,
+): ColdStartProgress {
+  return {
+    step: prior?.step ?? 'pick',
+    group,
+    findBody,
+    activity: prior?.activity ?? null,
+    day: prior?.day ?? null,
+    nameLineSent: prior?.nameLineSent === true,
+    signupDateKnown: prior?.signupDateKnown === true,
+    signupAsked: prior?.signupAsked === true,
+    calendarAsked: prior?.calendarAsked === true,
+    emailAsked: prior?.emailAsked === true,
+    schoolMentioned: prior?.schoolMentioned === true,
+    findSearched: true,
+    ...(prior?.offeredFinds && prior.offeredFinds.length > 0
+      ? { offeredFinds: prior.offeredFinds }
+      : {}),
+  };
 }
 
 /**
@@ -3882,6 +3942,7 @@ async function friendOnboardingTurn(
     locationRequest,
     given,
     clarify: session.firstTouch?.clarify ?? null,
+    ...(session.firstTouch?.coldStart ? { coldStart: session.firstTouch.coldStart } : {}),
     ...(afterAsk ? { lastAsk: afterAsk } : {}),
   };
   const provisionKids = childrenForProvision(children, agesKnown(collected.children, given));
@@ -3905,7 +3966,8 @@ async function friendOnboardingTurn(
       },
     );
   }
-  if (!spoken.activityOffer && cityAges && settled && nextPlace) {
+  const weekAlreadySearched = session.firstTouch?.coldStart?.findSearched === true;
+  if (!spoken.activityOffer && cityAges && settled && nextPlace && !weekAlreadySearched) {
     const stalePlaceAsk = spoken.step === 'place' || spoken.step === 'place_card';
     const preview = await deliverColdStartWeek(database, ctx, deps, {
       transcript,
@@ -3928,7 +3990,18 @@ async function friendOnboardingTurn(
           collected,
           lastProviderId: inbound.providerId,
           ladderLanguage: language,
-          firstTouch: baseTouch,
+          firstTouch: {
+            ...baseTouch,
+            ...(preview.findSearched
+              ? {
+                  coldStart: agesWaitColdStart(
+                    ctx.pipe.isGroup,
+                    preview.findBody,
+                    session.firstTouch?.coldStart,
+                  ),
+                }
+              : {}),
+          },
         },
         now,
       );
@@ -6088,6 +6161,16 @@ async function provision(
   let weekPick: Awaited<ReturnType<typeof findOneThisWeek>>['pick'] = null;
   let resultsSent = false;
   const sentBodies = new Set<string>();
+  for (const entry of gathered.transcript) {
+    if (entry.direction !== 'out') continue;
+    const body = entry.body.trim();
+    if (!body) continue;
+    sentBodies.add(body);
+    for (const line of body.split('\n')) {
+      const trimmed = line.trim();
+      if (trimmed) sentBodies.add(trimmed);
+    }
+  }
   const placeLabel =
     session.firstTouch?.place?.city ||
     session.firstTouch?.place?.areaCoarse ||
@@ -6101,6 +6184,20 @@ async function provision(
       // The week line is not spoken on its own. The live find below runs once
       // the city and an age are known, including when no activity was named.
       weekOutcome = null;
+    } else if (stored && location && session.firstTouch?.coldStart?.findSearched === true) {
+      // The ages-wait turn already showed this week's pick. Find again only
+      // for the stored line and the offer row. Do not send the class again.
+      const week = await findOneThisWeek({
+        finder: deps.weekFinder ?? null,
+        place: stored as FirstTouchPlace,
+        ageMonths: gathered.children.map((child) => child.ageMonths),
+      });
+      const shownBody = session.firstTouch.coldStart.findBody.trim();
+      weekLine = shownBody || week.line;
+      weekUrl = week.url;
+      weekOutcome = shownBody ? 'found' : week.outcome;
+      weekPick = week.pick;
+      resultsSent = true;
     } else if (stored && location) {
       deps.keepTyping?.();
       const given = session.firstTouch?.given ?? null;
@@ -6443,8 +6540,8 @@ async function provision(
       ),
     ]);
     // A map that did not all land is owed, exactly as one the model could not write.
-    // A slow find already sent its bubbles from the lead. Record the offer, and
-    // do not send the same lines again.
+    // A find already shown on the ages-wait turn, or sent by the lead, is not
+    // sent again. Record the offer.
     const offered = (radar?.groups?.flatMap((group) => group.picks ?? []) ?? []).map(withSourceUrl);
     if (resultsSent) {
       if (offered.length) await recordActivityOffers(database, familyId, offered, now);
