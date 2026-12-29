@@ -87,7 +87,6 @@ export async function prepareAutoFill(
         loaded,
       )
     : loaded;
-  const required = requiredFromPage(input.html, input.streetRequired);
   const known = {
     ...(memory.pageAnswers ?? {}),
     ...(memory.parentEmail ? { parent_email: memory.parentEmail } : {}),
@@ -104,6 +103,10 @@ export async function prepareAutoFill(
     providerHost: input.providerHost,
     now: input.now,
   });
+  const required = requiredFromPage(input.html, input.streetRequired, { savedLogin });
+  // Ask only what this signup still needs. Grant every known field the page
+  // would have required without a saved login, so the run still receives them.
+  const grantRequired = requiredFromPage(input.html, input.streetRequired);
   const prior = {
     ...(input.state ?? freshAutoRun()),
     hasStoredLogin: savedLogin || input.state?.hasStoredLogin === true,
@@ -131,7 +134,7 @@ export async function prepareAutoFill(
       messageId: input.messageId,
       activityKey: input.activityKey,
       providerHost: input.providerHost,
-      fields: slotsToGrant(memory, required),
+      fields: slotsToGrant(memory, grantRequired),
       now: input.now,
     });
   }

@@ -134,6 +134,7 @@ import {
 import { optOutGuestRemindersOnStop } from '~/lib/party/store';
 import { RATE_LIMITS } from '~/lib/rate-limit/config';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
+import { inboundSignupConsumed } from '~/lib/signup/consumed';
 import { authorizedSignupEnabled } from '~/lib/signup/flag';
 import { answerPendingLoginSave } from '~/lib/signup/login-save';
 import type { SignupLoginSaveReader } from '~/lib/signup/login-save-reader';
@@ -3246,9 +3247,7 @@ function givenFromStored(
       : {}),
     ...(prior?.ageGiven === true || capture.ageGiven === true ? { ageGiven: true } : {}),
   };
-  const findKeywords = extra.clearFindInterest
-    ? []
-    : findKeywordsThisTurnOrKept(capture, prior);
+  const findKeywords = extra.clearFindInterest ? [] : findKeywordsThisTurnOrKept(capture, prior);
   const findAsk = findKeywords[0];
   const findWindow =
     acceptCatalogWindow(capture.findWindow) ?? acceptCatalogWindow(prior?.findWindow);
@@ -4523,7 +4522,8 @@ async function syncOnboardingChildren(
       const before = prior[index];
       if (!child) continue;
       const row =
-        mine[index] ?? mine.find((candidate) => child.name != null && candidate.name === child.name);
+        mine[index] ??
+        mine.find((candidate) => child.name != null && candidate.name === child.name);
       if (!row) continue;
       const patch: { name?: string; dateOfBirth?: string; dobPrecision?: string } = {};
       const first = kidFirstName(child.name);
@@ -5177,6 +5177,19 @@ async function friendColdTurn(
       }
       alreadyRecorded = recordedSignup;
     }
+  }
+  // A text signup already took is handled even when that turn sent nothing and
+  // the field ask is no longer open. Onboarding must not read it again.
+  if (
+    familyId &&
+    (await inboundSignupConsumed(database, {
+      familyId,
+      providerMessageId: inbound.providerId,
+      inboundChannelMessageId: alreadyRecorded?.channelMessageId ?? null,
+    }))
+  ) {
+    await saveSession(database, session, { lastProviderId: inbound.providerId }, now);
+    return { status: 'first_touch', step: 'authorized_signup' };
   }
   // A save-or-update login ask on a pending offer gets the login link here, before
   // the onboarding model, which has no login-link tool. Private thread only.

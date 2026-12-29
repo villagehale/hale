@@ -26,7 +26,21 @@ export type AutoPhase =
   | 'pay_link'
   | 'walkthrough'
   | 'pending_approval'
+  /** Approved, and the field decision has not been saved yet. Not a parent question. */
+  | 'awaiting_field_decision'
   | ParkedPhase;
+
+export const FIELD_DECISION_PHASE = 'awaiting_field_decision' as const;
+
+/** Written in the same update that moves a yes to planned, so the sweep cannot claim it. */
+export function fieldDecisionHoldState(): AutoRunState {
+  return {
+    ...freshAutoRun(),
+    phase: FIELD_DECISION_PHASE,
+    parentSaidYes: true,
+    actions: ['yes'],
+  };
+}
 
 export type PendingNotice = 'unsent' | 'sent' | 'unwritten';
 

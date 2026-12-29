@@ -3,6 +3,7 @@ import { type SQL, and, eq, gt, inArray, isNotNull, isNull, lte, not, or, sql } 
 import { isParentHeld } from '~/lib/channel/intake/opt-out-hold';
 import { loadSmsChannelState } from '~/lib/channels/sms-consent-core';
 import { redactSignupAudit } from '../audit';
+import { FIELD_DECISION_PHASE, fieldDecisionHoldState } from '../auto-registration/flow';
 import {
   type ShareableSignupField,
   ensureSignupConsent,
@@ -77,6 +78,11 @@ export async function approveSignupPlan(
     alreadyOpen?: boolean;
     /** VIL-715 · what this yes bound, written in the same transaction as the move. */
     terms?: { approved: SignupTermsApproved };
+    /**
+     * Write the field-decision hold in the same update as planned, so the sweep
+     * cannot claim the plan before the yes has decided whether a field is missing.
+     */
+    holdFieldDecision?: boolean;
   },
 ): Promise<{ ok: true } | { ok: false; reason: ApprovePlanRefusal }> {
   // The named ask, not the newest: a family can hold several, and a yes may name an older one.
@@ -152,6 +158,27 @@ export async function approveSignupPlan(
         planApprovedAt: input.now,
         authorizingMessageId: input.messageId,
         planAlreadyOpen: input.alreadyOpen === true,
+        ...(input.holdFieldDecision
+          ? {
+              // Keep state the plan already had. The hold only changes the phase.
+              autoRegistration: sql`
+                case
+                  when ${schema.authorizedSignupOffers.autoRegistration} is null
+                    then ${JSON.stringify({
+                      ...fieldDecisionHoldState(),
+                      required: [],
+                      fieldDecisionPrior: null,
+                    })}::jsonb
+                  else ${schema.authorizedSignupOffers.autoRegistration}
+                    || jsonb_build_object(
+                      'phase', ${FIELD_DECISION_PHASE}::text,
+                      'parentSaidYes', true,
+                      'fieldDecisionPrior', ${schema.authorizedSignupOffers.autoRegistration}
+                    )
+                end
+              `,
+            }
+          : {}),
         updatedAt: input.now,
       })
       .where(
@@ -366,7 +393,7 @@ export async function claimDuePlan(
             o.plan_availability is null
             or o.plan_availability->>'kind' in ('join_waitlist', 'take_option')
           )
-          and coalesce(o.auto_registration->>'phase', '') not in ('awaiting_field', 'awaiting_parent_account', 'awaiting_parent_code', 'pending_approval')
+          and coalesce(o.auto_registration->>'phase', '') not in ('awaiting_field', 'awaiting_parent_account', 'awaiting_parent_code', 'pending_approval', 'awaiting_field_decision')
           and not exists (
             select 1 from authorized_signup_offers busy
             where busy.family_id = o.family_id and busy.status = 'submitting'
@@ -435,7 +462,7 @@ export async function releaseUnstartedPlansBeforeOpen(
         gt(offers.planOpensAt, input.now),
         or(isNull(offers.planAlreadyOpen), eq(offers.planAlreadyOpen, false)),
         not(hasOpsStop),
-        sql`coalesce(${offers.autoRegistration}->>'phase', '') not in ('awaiting_field', 'awaiting_parent_account', 'awaiting_parent_code', 'pending_approval')`,
+        sql`coalesce(${offers.autoRegistration}->>'phase', '') not in ('awaiting_field', 'awaiting_parent_account', 'awaiting_parent_code', 'pending_approval', 'awaiting_field_decision')`,
         sql`(
           ${offers.planResume} is null
           or (
@@ -481,7 +508,7 @@ export async function claimResumablePlan(
             or o.plan_cancel_requested_at is not null
           )
           and (o.plan_lease_until is null or o.plan_lease_until <= ${now}::timestamptz)
-          and coalesce(o.auto_registration->>'phase', '') not in ('awaiting_field', 'awaiting_parent_account', 'awaiting_parent_code', 'pending_approval')
+          and coalesce(o.auto_registration->>'phase', '') not in ('awaiting_field', 'awaiting_parent_account', 'awaiting_parent_code', 'pending_approval', 'awaiting_field_decision')
         order by o.plan_opens_at
         limit 1
         for update skip locked

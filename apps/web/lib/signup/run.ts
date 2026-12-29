@@ -1,4 +1,3 @@
-import { withSignupRunSend } from '~/lib/channel/parent-text-send-gate';
 import { type Database, schema } from '@hale/db';
 import type { PlanTier } from '@hale/types';
 import { and, eq } from 'drizzle-orm';
@@ -11,6 +10,7 @@ import { familyOutboundTarget } from '~/lib/channel/linq/family-outbound';
 import { isUuid } from '~/lib/channel/mid-activity/claim';
 import { createOutboundTransport } from '~/lib/channel/outbound-transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
+import { withSignupRunSend } from '~/lib/channel/parent-text-send-gate';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import type { Asked } from '~/lib/channel/router/open-questions';
 import { pageOps } from '~/lib/monitoring/failure-page';
@@ -30,7 +30,7 @@ import { authorizeSignup, consentForProposed } from './authorize';
 import { answerParkedAuto } from './auto-registration/answer';
 import { prepareAutoFill } from './auto-registration/fill';
 import { autoRegistrationEngineInput } from './auto-registration/flag';
-import { freshAutoRun } from './auto-registration/flow';
+import { fieldDecisionHoldState, freshAutoRun } from './auto-registration/flow';
 import {
   probeFamilyActivationLink,
   readFamilyGmailVerification,
@@ -43,9 +43,14 @@ import {
   signInResumeEngineFlags,
 } from './auto-registration/pending-approval';
 import {
+  type FieldDecisionHold,
   type ParkedOffer,
+  clearFieldDecisionHold,
+  fieldDecisionStillHeld,
+  loadFieldDecisionHold,
   loadPersistedAuto,
   loadSignupOffer,
+  releaseFieldDecisionClaim,
   savePersistedAuto,
 } from './auto-registration/persist';
 import { handWalkthrough, oneShotAutoRegistration } from './auto-registration/turn';
@@ -88,11 +93,11 @@ import {
   type SignupConsentReading,
   createSignupConsentReader,
 } from './consent-reader';
+import { markInboundSignupConsumed } from './consumed';
 import { providerAccountCreateEnabled, providerCredentialsEnabled } from './credentials/flag';
 import { readCredentialsForRun } from './credentials/store';
 import { deliverSignupBubbles } from './deliver-bubbles';
 import { type ReportDoor, chooseReportDoor } from './door';
-import { paymentHandoffEnabled } from './payment-handoff/flag';
 import { signupVerifiedConfirmationEnabled } from './flag';
 import { authorizedSignupEnabled } from './flag';
 import { type RushSignal, rushOpensAt } from './forms/rush';
@@ -111,12 +116,14 @@ import {
 } from './outcome-reply';
 import { type InfoPackSlot, signupInfoPack } from './pack';
 import { namesFacts } from './parent-quote';
+import { paymentHandoffEnabled } from './payment-handoff/flag';
 import {
   type PlanTurnDeps,
   childFirstName,
   runPlanAsk,
   runPlanTakeBack,
 } from './plan/conversation';
+import { decideFieldsAfterClaim, sendApprovedAfterLastField } from './plan/fill-ask';
 import type { PlanPrepWriter } from './plan/prep';
 import { bindProviderEmailSender } from './plan/provider-email';
 import { untrustedActivityLabel } from './plan/reader';
@@ -338,6 +345,117 @@ export async function runAuthorizedSignup(
   input: SignupRunInput,
   deps: SignupRunDeps = {},
 ): Promise<SignupRunResult> {
+  const result = await runAuthorizedSignupTurn(database, input, deps);
+  if (result.claimed && input.inboundChannelMessageId && signupTurnHandled(result)) {
+    await markInboundSignupConsumed(database, {
+      familyId: input.familyId,
+      inboundChannelMessageId: input.inboundChannelMessageId,
+      now: input.now,
+    });
+  }
+  return result;
+}
+
+/** A reply went out, or the turn meant to send nothing. An unwritten reply stays retryable. */
+function signupTurnHandled(result: SignupRunResult): boolean {
+  return result.unsent !== 'reply_unwritten';
+}
+
+/**
+ * A yes already stored the plan and left the field decision unfinished. Only a
+ * retry of that authorizing inbound, in the asker's private thread, finishes it.
+ * Any later message is read by the plan ask, including a take-back.
+ */
+async function resumeFieldDecision(
+  database: Database,
+  input: SignupRunInput,
+  deps: SignupRunDeps,
+): Promise<SignupRunResult | null> {
+  const hold = await loadFieldDecisionHold(database, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+  });
+  if (!hold) return null;
+  if ((await yesThread(database, input)) !== 'private') return null;
+  if (
+    !input.inboundChannelMessageId ||
+    input.inboundChannelMessageId !== hold.authorizingMessageId
+  ) {
+    return null;
+  }
+  const asked = await decideFieldsAfterClaim(database, input, hold, {
+    ...(deps.fetchRegistrationPage ? { fetchRegistrationPage: deps.fetchRegistrationPage } : {}),
+    ...(deps.fieldAskWrite ? { fieldAskWrite: deps.fieldAskWrite } : {}),
+  });
+  if (asked === 'busy') {
+    return {
+      claimed: true,
+      outcome: 'awaiting_parent',
+      reply: null,
+      deliverOnThread: false,
+      unsent: 'reply_unwritten',
+    };
+  }
+  if (asked !== 'no_field') return asked;
+  if (
+    !(await fieldDecisionStillHeld(database, { offerId: hold.offerId, familyId: input.familyId }))
+  ) {
+    return {
+      claimed: true,
+      outcome: 'plan_cancelled',
+      reply: null,
+      deliverOnThread: false,
+    };
+  }
+  const approved = await sendApprovedAfterLastField(
+    database,
+    {
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      now: input.now,
+      ...(deps.planWriter ? { planWriter: deps.planWriter } : {}),
+    },
+    parkedFromHold(hold),
+  );
+  if (approved.unsent) {
+    await releaseFieldDecisionClaim(database, {
+      offerId: hold.offerId,
+      familyId: input.familyId,
+      now: input.now,
+    });
+    return approved;
+  }
+  await clearFieldDecisionHold(database, {
+    offerId: hold.offerId,
+    familyId: input.familyId,
+    now: input.now,
+  });
+  return approved;
+}
+
+function parkedFromHold(hold: FieldDecisionHold): ParkedOffer {
+  return {
+    offerId: hold.offerId,
+    childId: hold.childId,
+    parentUserId: hold.parentUserId,
+    registrationUrl: hold.registrationUrl,
+    providerHost: hold.providerHost,
+    activityKey: hold.activityKey,
+    activityLabel: hold.activityLabel,
+    authorizingMessageId: null,
+    authorizedSessionId: null,
+    planOpensAt: hold.planOpensAt,
+    approvedPriceCents: hold.approvedPriceCents,
+    sessions: hold.sessions,
+    persisted: { state: fieldDecisionHoldState(), required: [] },
+  };
+}
+
+async function runAuthorizedSignupTurn(
+  database: Database,
+  input: SignupRunInput,
+  deps: SignupRunDeps = {},
+): Promise<SignupRunResult> {
   if (!authorizedSignupEnabled(input.familyId)) return { ...UNCLAIMED, outcome: 'flag_off' };
   const planDeps: PlanTurnDeps = {
     planReader: deps.planReader,
@@ -353,6 +471,8 @@ export async function runAuthorizedSignup(
         const { createGmailEmailSender } = await import('~/lib/integrations/gmail-send-service');
         await createGmailEmailSender(database)(email, who);
       }),
+    fetchRegistrationPage: deps.fetchRegistrationPage,
+    fieldAskWrite: deps.fieldAskWrite,
   };
   // This parent's asks, newest first, plan and one-shot alike: each is read by its own lane,
   // and a message one ask's reader finds unrelated goes on to the next. No ask left:
@@ -399,6 +519,7 @@ export async function runAuthorizedSignup(
     ...(deps.fieldAnswerRead ? { fieldAnswerRead: deps.fieldAnswerRead } : {}),
     ...(deps.parentInRead ? { parentInRead: deps.parentInRead } : {}),
     ...(deps.fieldAskWrite ? { fieldAskWrite: deps.fieldAskWrite } : {}),
+    ...(deps.planWriter ? { planWriter: deps.planWriter } : {}),
   });
   if (parked.kind === 'reply') return parked.reply;
   if (parked.kind === 'walkthrough') {
@@ -435,6 +556,13 @@ export async function runAuthorizedSignup(
   // A tapback or a poll is already tied to one ask message, so it is not held. A typed yes
   // in the group counts only when that ask was sent in the group.
   const structured = input.askSurface === 'tapback' || input.askSurface === 'poll';
+  // A retry of the authorizing yes finishes a hold the yes left open. A later
+  // message, and any group message, is read below so a take-back still acts and
+  // an unrelated question is not swallowed.
+  if (!structured) {
+    const heldDecision = await resumeFieldDecision(database, input, deps);
+    if (heldDecision) return heldDecision;
+  }
   if (asks.length > 0 && !structured) {
     const thread = await yesThread(database, input);
     if (thread !== 'private') {

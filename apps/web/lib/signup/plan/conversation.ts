@@ -5,12 +5,20 @@ import { parentSeasonClock } from '~/lib/channel/family-tz';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { pageOps } from '~/lib/monitoring/failure-page';
+import type { RegistrationPageFetch } from '~/lib/registration/page';
 import {
   type AskPlace,
   PICK_ASK_BACK_QUESTION,
   PLAN_ASK_BACK_QUESTION,
   stoppedTurn,
 } from '../asks';
+import { autoRegistrationEnabled } from '../auto-registration/flag';
+import type { writeFieldAsk } from '../auto-registration/parent-ask';
+import {
+  clearFieldDecisionHold,
+  fieldDecisionStillHeld,
+  releaseFieldDecisionClaim,
+} from '../auto-registration/persist';
 import {
   browserUseSignupHardeningEnabled,
   browserUseSignupPaymentEnabled,
@@ -46,6 +54,7 @@ import {
 } from '../terms/store';
 import type { SignupTermsShown } from '../terms/types';
 import type { SignupSession } from '../types';
+import { decideFieldsAfterClaim, fieldAskAfterPlanYes } from './fill-ask';
 import { type MismatchReader, createMismatchReader } from './mismatch-reader';
 import { noticeOpensAt } from './open-clock';
 import { hasPlanNotice } from './prep';
@@ -120,6 +129,9 @@ export interface PlanTurnDeps {
   declineSeat?: () => Promise<boolean>;
   /** VIL-715 · reads a date of birth from a reply to Hale's ask for it. */
   dobReader?: DobReader;
+  /** Registration page read when a yes may still need a field. */
+  fetchRegistrationPage?: (url: string) => Promise<RegistrationPageFetch>;
+  fieldAskWrite?: typeof writeFieldAsk;
 }
 
 /**
@@ -275,6 +287,7 @@ export async function runPlanAsk(
       planReadAuditOf(reading),
     );
   }
+  const holdFieldDecision = autoRegistrationEnabled();
   const approved = await approveSignupPlan(database, {
     offerId: plan.offerId,
     familyId: input.familyId,
@@ -285,6 +298,7 @@ export async function runPlanAsk(
     opensAt: plan.opensAt,
     waiverAccepted: reading.waiverAccepted,
     alreadyOpen: plan.alreadyOpen,
+    holdFieldDecision,
     now: input.now,
   });
   if (!approved.ok) {
@@ -294,13 +308,53 @@ export async function runPlanAsk(
       readAudit: planReadAuditOf(reading),
     });
   }
-  return reply(database, input, deps, plan, 'approved', {
+  const parked = holdFieldDecision
+    ? await decideFieldsAfterClaim(database, input, plan, deps)
+    : await fieldAskAfterPlanYes(database, input, plan, deps);
+  if (parked === 'busy') {
+    return {
+      claimed: true,
+      outcome: 'awaiting_parent',
+      reply: null,
+      deliverOnThread: false,
+      unsent: 'reply_unwritten',
+    };
+  }
+  if (parked && parked !== 'no_field') return parked;
+  if (
+    holdFieldDecision &&
+    !(await fieldDecisionStillHeld(database, { offerId: plan.offerId, familyId: input.familyId }))
+  ) {
+    return {
+      claimed: true,
+      outcome: 'plan_cancelled',
+      reply: null,
+      deliverOnThread: false,
+    };
+  }
+  const approvedReply = await reply(database, input, deps, plan, 'approved', {
     choiceIds: reading.choiceIds,
     maxPriceCents: reading.maxPriceCents,
     waiverAccepted: reading.waiverAccepted,
     boundBy,
     readAudit: planReadAuditOf(reading),
   });
+  if (holdFieldDecision && approvedReply.unsent) {
+    await releaseFieldDecisionClaim(database, {
+      offerId: plan.offerId,
+      familyId: input.familyId,
+      now: input.now,
+    });
+    return approvedReply;
+  }
+  if (holdFieldDecision) {
+    await clearFieldDecisionHold(database, {
+      offerId: plan.offerId,
+      familyId: input.familyId,
+      now: input.now,
+    });
+  }
+  return approvedReply;
 }
 
 /** The plan as its reader sees it, in the private thread and outside it. */
@@ -690,6 +744,7 @@ async function approveOnTerms(
   }
   const approved = { ...bound.approved, seasonKey };
   const alreadyOpen = opensNow;
+  const holdFieldDecision = autoRegistrationEnabled();
   const stored = await approveSignupPlan(database, {
     offerId: plan.offerId,
     familyId: input.familyId,
@@ -701,6 +756,7 @@ async function approveOnTerms(
     waiverAccepted: reading.waiverAccepted,
     alreadyOpen,
     terms: { approved },
+    holdFieldDecision,
     now: input.now,
   });
   if (!stored.ok) {
@@ -717,7 +773,31 @@ async function approveOnTerms(
       readAudit,
     });
   }
-  return reply(database, input, deps, plan, 'approved', {
+  const parked = holdFieldDecision
+    ? await decideFieldsAfterClaim(database, input, plan, deps)
+    : await fieldAskAfterPlanYes(database, input, plan, deps);
+  if (parked === 'busy') {
+    return {
+      claimed: true,
+      outcome: 'awaiting_parent',
+      reply: null,
+      deliverOnThread: false,
+      unsent: 'reply_unwritten',
+    };
+  }
+  if (parked && parked !== 'no_field') return parked;
+  if (
+    holdFieldDecision &&
+    !(await fieldDecisionStillHeld(database, { offerId: plan.offerId, familyId: input.familyId }))
+  ) {
+    return {
+      claimed: true,
+      outcome: 'plan_cancelled',
+      reply: null,
+      deliverOnThread: false,
+    };
+  }
+  const approvedReply = await reply(database, input, deps, plan, 'approved', {
     choiceIds: reading.choiceIds,
     maxPriceCents: boundPriceCents(approved),
     waiverAccepted: reading.waiverAccepted,
@@ -725,6 +805,22 @@ async function approveOnTerms(
     boundBy,
     readAudit,
   });
+  if (holdFieldDecision && approvedReply.unsent) {
+    await releaseFieldDecisionClaim(database, {
+      offerId: plan.offerId,
+      familyId: input.familyId,
+      now: input.now,
+    });
+    return approvedReply;
+  }
+  if (holdFieldDecision) {
+    await clearFieldDecisionHold(database, {
+      offerId: plan.offerId,
+      familyId: input.familyId,
+      now: input.now,
+    });
+  }
+  return approvedReply;
 }
 
 /**

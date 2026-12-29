@@ -8034,6 +8034,10 @@ describe('the reply row, written to a real database', () => {
       await db.exec(
         'ALTER TABLE channel_messages ADD COLUMN IF NOT EXISTS send_recorded_at timestamptz',
       );
+      // And the signup consume stamp (0299), which drizzle names on every ledger row.
+      await db.exec(
+        'ALTER TABLE channel_messages ADD COLUMN IF NOT EXISTS signup_consumed_at timestamptz',
+      );
     });
 
     afterAll(async () => {

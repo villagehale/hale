@@ -1933,6 +1933,13 @@
       "when": 1797981133251,
       "tag": "0297_channel_turn_checkpoints",
       "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1798569262000,
+      "tag": "0299_channel_messages_signup_consumed",
+      "breakpoints": true
     }
   ]
 }

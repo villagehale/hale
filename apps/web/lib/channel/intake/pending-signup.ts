@@ -3,6 +3,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { declinePrivilegedGroupSeat } from '~/lib/channel/linq/group-members';
 import type { Asked } from '~/lib/channel/router/open-questions';
 import { loadLiveAsks } from '~/lib/signup/asks';
+import { loadParkedOffer } from '~/lib/signup/auto-registration/persist';
 import { authorizedSignupEnabled } from '~/lib/signup/flag';
 import { type SignupRunDeps, type SignupRunResult, runAuthorizedSignup } from '~/lib/signup/run';
 import { loadLastAsked, loadPendingOffers } from '~/lib/signup/store';
@@ -22,6 +23,7 @@ export async function intakeSignupAskOpen(
   if (!authorizedSignupEnabled(input.familyId)) return false;
   const asks = await loadLiveAsks(database, input);
   if (asks.length > 0) return true;
+  if (await loadParkedOffer(database, input)) return true;
   return (await loadPendingOffers(database, input.familyId)).some(
     (offer) => offer.parentUserId === input.parentUserId,
   );
@@ -162,7 +164,11 @@ export async function answerIntakeSignupTurn(
   const pending = (await loadPendingOffers(database, input.familyId)).some(
     (offer) => offer.parentUserId === input.parentUserId,
   );
-  if (asks.length === 0 && !pending) return null;
+  const parked = await loadParkedOffer(database, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+  });
+  if (asks.length === 0 && !pending && !parked) return null;
 
   await stampIntakeOffersAlreadySent(database, {
     familyId: input.familyId,

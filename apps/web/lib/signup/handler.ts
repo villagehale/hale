@@ -6,6 +6,7 @@ import type {
   HandlerVerdict,
 } from '~/lib/channel/router/route';
 import { type AskStop, loadLiveAsks } from './asks';
+import { loadParkedOffer } from './auto-registration/persist';
 import { AUTHORIZED_SIGNUP_TEMPLATE_KEY } from './copy';
 import { authorizedSignupEnabled } from './flag';
 import type { GroupSignupDelivery } from './report';
@@ -86,7 +87,13 @@ export function authorizedSignupHandler(
         now: ctx.now,
         openQuestions: [],
       });
-      return asks.length > 0;
+      if (asks.length > 0) return true;
+      return (
+        (await loadParkedOffer(database, {
+          familyId: ctx.familyId,
+          parentUserId: ctx.parentUserId,
+        })) !== null
+      );
     },
     // Hale's last text about any of their asks, live or not, as `loadLiveAsks` ranks it.
     async offListAsks(database, ctx) {

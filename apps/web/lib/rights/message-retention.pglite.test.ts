@@ -998,6 +998,10 @@ describe('sweepMessageRetention on a database without migration 0167', () => {
     await before0167.exec(
       'ALTER TABLE channel_messages ADD COLUMN IF NOT EXISTS send_recorded_at timestamptz',
     );
+    // And the signup consume stamp (0299), which drizzle names on every ledger row.
+    await before0167.exec(
+      'ALTER TABLE channel_messages ADD COLUMN IF NOT EXISTS signup_consumed_at timestamptz',
+    );
   });
 
   afterAll(async () => {

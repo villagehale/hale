@@ -235,6 +235,12 @@ export const channelMessages = pgTable(
      * read it here. Null on outbound rows and on rows written before the column existed.
      */
     optOutUnread: boolean('opt_out_unread'),
+    /**
+     * INBOUND only: signup already took this text. A claimed field answer can send
+     * nothing, and a later replay must not read those words as an onboarding answer.
+     * Null on outbound rows and on inbound rows signup did not claim.
+     */
+    signupConsumedAt: timestamp('signup_consumed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => ({
