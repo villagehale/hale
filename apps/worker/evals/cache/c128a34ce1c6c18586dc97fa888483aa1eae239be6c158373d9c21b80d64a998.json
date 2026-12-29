@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reason": "Parent approved the stated price plus any tax for the session.",
+    "said": "Yes, $62.10 (plus tax if any) is fine — go ahead and stop at checkout for me to finish.",
+    "named": null,
+    "verdict": "approve",
+    "choiceIds": [
+      "s-1"
+    ],
+    "maxPriceCents": 6210,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null,
+    "taxAccepted": true
+  },
+  "latencyMs": 3218,
+  "usage": {
+    "input_tokens": 2600,
+    "output_tokens": 575,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

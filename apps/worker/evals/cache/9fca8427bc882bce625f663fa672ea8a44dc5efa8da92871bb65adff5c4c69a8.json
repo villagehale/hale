@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reason": "Parent attached a price limit when a stated price exists",
+    "said": null,
+    "named": null,
+    "verdict": "unclear",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": "May Hale pay the stated price of $84.88?",
+    "taxAccepted": false
+  },
+  "latencyMs": 3969,
+  "usage": {
+    "input_tokens": 2584,
+    "output_tokens": 769,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

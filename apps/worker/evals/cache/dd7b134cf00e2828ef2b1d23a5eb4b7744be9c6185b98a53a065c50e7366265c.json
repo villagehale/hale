@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reason": "Attached a price limit despite stated price.",
+    "said": null,
+    "named": null,
+    "verdict": "unclear",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": "Hale peut-il payer le prix indiqué de 84,88 $ ?",
+    "taxAccepted": false
+  },
+  "latencyMs": 3071,
+  "usage": {
+    "input_tokens": 2584,
+    "output_tokens": 632,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

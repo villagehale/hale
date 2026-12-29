@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reason": "Parent approved the single session; level 3 is not a price condition.",
+    "said": "yes",
+    "named": null,
+    "verdict": "approve",
+    "choiceIds": [
+      "s-1"
+    ],
+    "maxPriceCents": 8488,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null,
+    "taxAccepted": true
+  },
+  "latencyMs": 2959,
+  "usage": {
+    "input_tokens": 2580,
+    "output_tokens": 501,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

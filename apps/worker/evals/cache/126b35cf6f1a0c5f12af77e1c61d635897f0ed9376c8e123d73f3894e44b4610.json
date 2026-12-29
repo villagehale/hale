@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reason": "Does not settle whether to register",
+    "said": null,
+    "named": null,
+    "verdict": "unclear",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": "Should I go ahead and register her for Get Ready Public Speaking Sat 9:30?",
+    "taxAccepted": false
+  },
+  "latencyMs": 3317,
+  "usage": {
+    "input_tokens": 2579,
+    "output_tokens": 624,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
