@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reason": "Parent declined the plan",
+    "said": "no thanks",
+    "named": null,
+    "verdict": "take_back",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null,
+    "taxAccepted": false
+  },
+  "latencyMs": 2430,
+  "usage": {
+    "input_tokens": 2659,
+    "output_tokens": 308,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

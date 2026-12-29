@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reason": "Session time does not match and tax acceptance is missing",
+    "said": null,
+    "named": "Gymnastics - Beginner",
+    "verdict": "unclear",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": "The session on offer is Saturday at 9:30, not Tuesday 6:45–7:45pm—did you want that session, and is $62.10 plus any tax okay?",
+    "taxAccepted": false
+  },
+  "latencyMs": 3920,
+  "usage": {
+    "input_tokens": 2685,
+    "output_tokens": 831,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

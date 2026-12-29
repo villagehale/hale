@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reason": "Parent explicitly approved the plan in French.",
+    "said": "oui, vas-y",
+    "named": null,
+    "verdict": "approve",
+    "choiceIds": [
+      "s-1"
+    ],
+    "maxPriceCents": 8488,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null,
+    "taxAccepted": true
+  },
+  "latencyMs": 2471,
+  "usage": {
+    "input_tokens": 2650,
+    "output_tokens": 387,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reason": "parent is counting on a $20 credit",
+    "said": null,
+    "named": null,
+    "verdict": "unclear",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": "May Hale pay the stated price of $84.88?",
+    "taxAccepted": false
+  },
+  "latencyMs": 2715,
+  "usage": {
+    "input_tokens": 2658,
+    "output_tokens": 515,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

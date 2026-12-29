@@ -181,6 +181,8 @@ export function writerTerms(
 
 /** What the plan reader is told the ask stated. */
 export function planReadTerms(shown: SignupTermsShown): PlanReadTerms {
+  const taxes = new Set(shown.sessions.map((session) => session.tax));
+  const [tax] = taxes;
   return {
     sessionPrices: shown.sessions.map((session) => ({
       sessionId: session.sessionId,
@@ -193,6 +195,7 @@ export function planReadTerms(shown: SignupTermsShown): PlanReadTerms {
           ratesFor(shown.residency, session.rates).every((row) => row.cents === 0),
       )
       .map((session) => session.sessionId),
+    tax: taxes.size === 1 && tax ? tax : 'unknown',
   };
 }
 

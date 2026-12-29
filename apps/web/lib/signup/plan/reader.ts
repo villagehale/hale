@@ -5,7 +5,6 @@ import { hasLinkShape, noteLinkGate, withoutLinks } from '~/lib/format/link-shap
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { foldWords, namesFacts, quotesParentWords } from '../parent-quote';
 import { SITE_CHOICE_LABEL_MAX_CHARS } from '../site-choices';
-import { moneyCentsWritten } from '../terms/money';
 import { untrustedPageWords } from '../terms/page-words';
 import type { SignupSession } from '../types';
 import { MAX_PLAN_CHOICES } from './store';
@@ -21,8 +20,8 @@ import { MAX_PLAN_CHOICES } from './store';
  * it reaches the model marked as such, cleaned and cut short, and nothing in it can carry
  * an approval. An approval holds only on the parent's own words, copied whole (`said`); its
  * maximum only on a price Hale's offer stated or an amount of money they wrote (on an ask
- * with terms, a yes takes the stated price, money of theirs beside it is a question, and a
- * class with no stated price binds no amount at all); the waiver
+ * with terms, a yes takes the stated price the model read, tax acceptance is the model's
+ * `taxAccepted`, and a class with no stated price binds no amount at all); the waiver
  * only on a plan whose waiver question Hale sent, and only on their own words, whole, that
  * are no part of the go-ahead (`waiverSaid`), or on a reply that is only the go-ahead to an
  * offer that asked the signup and the waiver as one yes. A plan is named only by their own
@@ -72,6 +71,11 @@ export interface PlanReadTerms {
   sessionPrices: { sessionId: string; cents: number[] }[];
   /** Sessions that cost nothing: a yes to only these has a $0 maximum. */
   freeSessionIds: string[];
+  /**
+   * Whether tax is added to those prices. `unknown`: Hale could not tell. Absent on an
+   * older ask recorded before the reader was told.
+   */
+  tax?: 'included' | 'plus_tax' | 'unknown';
 }
 
 /**
@@ -88,6 +92,8 @@ export type PlanReading =
       maxPriceCents: number;
       waiverAccepted: boolean;
       named: PlanNaming | null;
+      /** The model read that the parent accepted the stated price plus any tax. */
+      taxAccepted?: boolean;
     }
   | { verdict: 'take_back'; named: PlanNaming | null }
   | { verdict: 'unclear'; question: string; named: PlanNaming | null }
@@ -108,9 +114,12 @@ export const SIGNUP_PLAN_READ_TOOL = 'signup_plan_read';
 export const SIGNUP_PLAN_READ_TOOL_DESCRIPTION =
   'Decide whether the parent approved the registration plan, took it back, or neither.';
 export const SIGNUP_PLAN_READ_MAX_TOKENS = 2048;
-/** A fact for the writer, who words it. Asked when a yes carries an amount of money. */
+/** A fact for the writer, who words it. Asked when the model's maximum is not the stated price. */
 const TERMS_STATED_PRICE_QUESTION =
-  'They wrote an amount beside their yes. May Hale pay the stated price?';
+  'The maximum is not the stated price. May Hale pay the stated price?';
+/** A fact for the writer, who words it. Asked when tax is unknown and the yes did not cover it. */
+const TERMS_TAX_UNKNOWN_QUESTION =
+  'Tax on the stated price is unknown. May Hale go ahead at that price plus any tax?';
 
 const VERDICTS = ['approve', 'take_back', 'unclear', 'unrelated'] as const;
 
@@ -125,6 +134,8 @@ export const signupPlanReadSchema = z
     waiverSaid: z.string().nullable(),
     waiverAccepted: z.boolean(),
     question: z.string().nullable(),
+    /** Terms asks only: the parent accepted the stated price plus any tax. */
+    taxAccepted: z.boolean().optional(),
   })
   .strict();
 
@@ -153,6 +164,20 @@ export const SIGNUP_PLAN_READ_TOOL_SCHEMA = {
     'question',
   ],
   additionalProperties: false,
+} as const;
+
+/** Terms asks: the same read, plus whether the parent accepted the stated price plus any tax. */
+export const signupPlanReadTermsSchema = signupPlanReadSchema.extend({
+  taxAccepted: z.boolean(),
+});
+
+export const SIGNUP_PLAN_READ_TERMS_TOOL_SCHEMA = {
+  ...SIGNUP_PLAN_READ_TOOL_SCHEMA,
+  properties: {
+    ...SIGNUP_PLAN_READ_TOOL_SCHEMA.properties,
+    taxAccepted: { type: 'boolean' },
+  },
+  required: [...SIGNUP_PLAN_READ_TOOL_SCHEMA.required, 'taxAccepted'],
 } as const;
 
 /** An offer's activity name as a reader may see it: a page or the coach model wrote it. */
@@ -343,7 +368,10 @@ export function toPlanReading(
     raw.said !== null &&
     quotesParentWords(text, raw.said);
   if (valid && max !== null) {
-    if (offer.terms && !yesTakesStatedPrice(offer.terms, ids, max, text)) {
+    if (offer.terms && taxUnknownUncovered(offer.terms, ids, raw.taxAccepted === true)) {
+      return { verdict: 'unclear', question: TERMS_TAX_UNKNOWN_QUESTION, named };
+    }
+    if (offer.terms && !yesTakesStatedPrice(offer.terms, ids, max)) {
       return { verdict: 'unclear', question: TERMS_STATED_PRICE_QUESTION, named };
     }
     return {
@@ -352,6 +380,7 @@ export function toPlanReading(
       maxPriceCents: max,
       waiverAccepted: waiverGranted(raw, offer, text),
       named,
+      ...(raw.taxAccepted === true ? { taxAccepted: true } : {}),
     };
   }
   const question = cleanQuestion(raw.question);
@@ -359,27 +388,30 @@ export function toPlanReading(
 }
 
 /**
- * Backs up the model's read of a yes to a stated price, and only ever makes Hale ask. Any
- * money beside the yes is a question, even the price said back: with two rates or a tax on
- * top, an echo and a cap are the same digits. A bare number is the model's to read, so
- * "the 4pm one" is never a question.
+ * When tax is unknown, a priced yes binds only if the model recorded that the parent
+ * accepted the stated price plus any tax. Code does not read that acceptance from the
+ * parent's words.
  */
-function yesTakesStatedPrice(
+function taxUnknownUncovered(
   terms: PlanReadTerms,
   ids: readonly string[],
-  max: number,
-  text: string,
+  taxAccepted: boolean,
 ): boolean {
+  return terms.tax === 'unknown' && statesAPrice(terms, ids) && !taxAccepted;
+}
+
+/**
+ * On a terms ask the model reads the yes, including any tax. Code checks the model's
+ * maximum against the prices Hale stated. It does not scan the parent's words for a
+ * price, a keyword, or a pattern. A maximum at the lower of two rates would bind a
+ * condition those stated prices cannot settle.
+ */
+function yesTakesStatedPrice(terms: PlanReadTerms, ids: readonly string[], max: number): boolean {
   if (!statesAPrice(terms, ids)) return true;
   const stated = terms.sessionPrices
     .filter((session) => ids.includes(session.sessionId))
     .flatMap((session) => session.cents);
-  // A maximum at the lower of two rates would bind a condition the words alone cannot settle.
-  return (
-    max === Math.max(...stated) &&
-    moneyWritten(text).length === 0 &&
-    moneyCentsWritten(text).length === 0
-  );
+  return max === Math.max(...stated);
 }
 
 function statesAPrice(terms: PlanReadTerms, ids: readonly string[]): boolean {
@@ -421,6 +453,7 @@ export function createPlanReader(
       } catch (err) {
         return unreadable('skill_unavailable', className(err));
       }
+      const termsAsk = planReadUsesTermsSkill(input.offer);
       try {
         const { value } = await forceToolJson({
           client: resolved,
@@ -429,8 +462,10 @@ export function createPlanReader(
           userMessage: signupPlanReadUserMessage(input),
           toolName: SIGNUP_PLAN_READ_TOOL,
           toolDescription: SIGNUP_PLAN_READ_TOOL_DESCRIPTION,
-          inputJsonSchema: SIGNUP_PLAN_READ_TOOL_SCHEMA,
-          schema: signupPlanReadSchema,
+          inputJsonSchema: termsAsk
+            ? SIGNUP_PLAN_READ_TERMS_TOOL_SCHEMA
+            : SIGNUP_PLAN_READ_TOOL_SCHEMA,
+          schema: termsAsk ? signupPlanReadTermsSchema : signupPlanReadSchema,
           maxTokens: SIGNUP_PLAN_READ_MAX_TOKENS,
         });
         return toPlanReading(value, input.offer, input.text) ?? unreadable('unreadable');

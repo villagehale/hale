@@ -27,6 +27,11 @@ export interface BindInput {
   /** The tax a `plus_tax` rate may add. */
   taxBound: SignupTermsTaxBound;
   timeZone: string;
+  /**
+   * The parent accepted the stated price plus any tax, on a class whose tax Hale could
+   * not tell. Recorded on the approval. Does not raise the maximum.
+   */
+  taxUnknownAccepted?: boolean;
 }
 
 export type BindResult =
@@ -147,6 +152,7 @@ export function bindApproval(input: BindInput): BindResult {
       countsAgainstSeason: input.shown.countsAgainstSeason,
       seasonKey: null,
       hold: holdFor(input, picked, sessions),
+      ...(input.taxUnknownAccepted === true ? { taxUnknownAccepted: true } : {}),
     },
   };
 }

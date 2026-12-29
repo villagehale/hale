@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reason": "parent declined, child lacks prerequisite",
+    "said": "no she hasn't done it",
+    "named": null,
+    "verdict": "take_back",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null,
+    "taxAccepted": false
+  },
+  "latencyMs": 2087,
+  "usage": {
+    "input_tokens": 2652,
+    "output_tokens": 345,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

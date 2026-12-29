@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reason": "Parent attached a price limit",
+    "said": null,
+    "named": null,
+    "verdict": "unclear",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": "Puis-je payer le prix indiqué de 84,88 $ ?",
+    "taxAccepted": false
+  },
+  "latencyMs": 3580,
+  "usage": {
+    "input_tokens": 2657,
+    "output_tokens": 545,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

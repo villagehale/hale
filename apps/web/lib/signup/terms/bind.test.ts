@@ -147,6 +147,26 @@ describe('bindApproval', () => {
     expect(got.kind === 'bound' && got.approved.maxCents).toBe(33627 + 4372 + 1);
   });
 
+  it('tax-unknown acceptance is recorded and does not raise the maximum', () => {
+    const unknown = shown({
+      sessions: [
+        {
+          sessionId: 's-1',
+          rates: [{ rate: 'flat', cents: 6210 }],
+          tax: 'unknown',
+          source: 'page_quote',
+        },
+      ],
+    });
+    const got = bindApproval(input({ shown: unknown, taxUnknownAccepted: true }));
+    expect(got.kind === 'bound' && got.approved.sessions[0]?.amount).toMatchObject({
+      cents: [6210],
+      plusTax: null,
+    });
+    expect(got.kind === 'bound' && got.approved.maxCents).toBe(6210);
+    expect(got.kind === 'bound' && got.approved.taxUnknownAccepted).toBe(true);
+  });
+
   describe('a class that needs something first', () => {
     const needs = { prerequisite: { required: 'yes' as const, quote: 'Level 2 required' } };
     const holdOf = (result: ReturnType<typeof bindApproval>) =>
