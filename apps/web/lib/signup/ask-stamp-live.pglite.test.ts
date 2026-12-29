@@ -114,9 +114,10 @@ function deps(
   options: {
     transport: FakeReplyTransport;
     coachReply: string;
-    signupOffers?: { offerId: string; text: string }[];
+    signupOffers?: { offerId: string; text: string; replacedDifferentProgram?: true }[];
     planReader?: PlanReader;
     recordOffer?: () => Promise<string>;
+    replacedDifferentProgram?: true;
   },
 ): ChannelRouterDeps {
   return {
@@ -141,7 +142,15 @@ function deps(
           activityPromise: null,
           spotWatch: null,
           signupOffers: recorded
-            ? [{ offerId: recorded, text: OFFER_TEXT }]
+            ? [
+                {
+                  offerId: recorded,
+                  text: OFFER_TEXT,
+                  ...(options.replacedDifferentProgram
+                    ? { replacedDifferentProgram: true as const }
+                    : {}),
+                },
+              ]
             : (options.signupOffers ?? []),
         };
       },
@@ -198,9 +207,10 @@ async function parentTexts(
   options: {
     transport?: FakeReplyTransport;
     coachReply: string;
-    signupOffers?: { offerId: string; text: string }[];
+    signupOffers?: { offerId: string; text: string; replacedDifferentProgram?: true }[];
     planReader?: PlanReader;
     recordOffer?: () => Promise<string>;
+    replacedDifferentProgram?: true;
     channel?: 'sms' | 'imessage';
   },
 ) {
@@ -241,6 +251,7 @@ async function parentTexts(
       signupOffers: options.signupOffers,
       planReader: options.planReader,
       recordOffer: options.recordOffer,
+      replacedDifferentProgram: options.replacedDifferentProgram,
     }),
     job,
   );
@@ -505,6 +516,23 @@ describe('a signup ask that went out as iMessage bubbles', () => {
     });
     expect(asked.transport.bodies()).toEqual([ASK, PAGE]);
     expect(asked.transport.bodies().join('\n')).not.toContain('Sure thing.');
+    const stamped = await offerRow(offerId);
+    expect(stamped.lastAskedSeq).not.toBeNull();
+  });
+
+  it('keeps the coach words before a replaced offer when the reply already carries that text', async () => {
+    const f = await household();
+    let offerId = '';
+    const asked = await parentTexts(f, 'Forget gymnastics, sign Ada up for kickers.', NOW, {
+      coachReply: `Gymnastics is off.\n${OFFER_TEXT}`,
+      replacedDifferentProgram: true,
+      recordOffer: async () => {
+        offerId = await recordGym(f);
+        return offerId;
+      },
+    });
+    expect(asked.transport.bodies().join('\n')).toContain('Gymnastics is off.');
+    expect(asked.transport.bodies()).toEqual(['Gymnastics is off.', ASK, PAGE]);
     const stamped = await offerRow(offerId);
     expect(stamped.lastAskedSeq).not.toBeNull();
   });

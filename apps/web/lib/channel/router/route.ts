@@ -196,6 +196,7 @@ import {
   offerAskTextSurvived,
   presentCoachSignupOffer,
   signupAskBubbleAnchors,
+  signupOfferReplyFixed,
 } from '~/lib/signup/ask-anchors';
 import {
   SIGNUP_ASK_UNMOVED_REJECTION,
@@ -203,6 +204,7 @@ import {
   withoutSignupStartClaims,
 } from '~/lib/signup/ask-unmoved';
 import type { RecordedSignupOffer } from '~/lib/signup/offer-tool';
+import { unreadOptOutBodiesForTurn } from '~/lib/signup/opt-out-reread';
 import { AskOrderUnmarked, type SendStamp, askStamp } from '~/lib/signup/store';
 import { registrationPreflightEnabled } from '~/lib/signup/terms/flag';
 import { rememberVolunteeredBirthDates } from '~/lib/signup/terms/remember-exact-dob';
@@ -1675,10 +1677,11 @@ async function routeChannelMessageInner(
     (burst.kind === 'anchor' && burst.members.some((member) => member.optOutUnread))
       ? {
           optOutUnread: true as const,
-          optOutUnreadBodies:
-            burst.kind === 'anchor'
-              ? burst.members.filter((member) => member.optOutUnread).map((member) => member.body)
-              : [context.body],
+          optOutUnreadBodies: unreadOptOutBodiesForTurn({
+            jobUnread: job.opt_out_unread === true,
+            loneBody: context.body,
+            burstMembers: burst.kind === 'anchor' ? burst.members : null,
+          }),
         }
       : {}),
     // A handler that answers for itself sends on the SAME route this turn resolved, and
@@ -2942,11 +2945,11 @@ async function recordCoachOfferFromReply(
 }
 
 /**
- * Each bubble's sign-up stamp. The bubble that first delivers an offer's registration
- * link replaces that offer's anchors, by offer id. Every later bubble that is not only
- * a link appends, so a tapback on any line of the ask counts. A set that stops before
- * the completing bubble leaves the offer unstamped. The coach may rewrite the prose;
- * the stamp does not match that prose.
+ * Each bubble's sign-up stamp. The bubble that first delivers the recorded offer
+ * text replaces that offer's anchors, by offer id. Every later bubble that is not
+ * only a link appends, so a tapback on any line of the ask counts. A set that
+ * stops before the completing bubble leaves the offer unstamped. The creating
+ * turn sends that recorded text, so the stamp follows the words the parent saw.
  */
 function signupStamps(
   deps: ChannelRouterDeps,
@@ -3925,7 +3928,10 @@ async function composeReconciledReply(
     }
     // Intake sends the writer's offer as the reply. The coach path does the same
     // once this turn recorded an offer, so a rewrite is not sent beside it.
-    result = presentCoachSignupOffer(result);
+    result = presentCoachSignupOffer(result, (drop) => {
+      deps.log.info(drop, 'channel router: coach signup offer');
+    });
+    const offerReplyFixed = signupOfferReplyFixed(result);
     if (args.signupAskStopped && claimsSignupStarted(result.reply)) {
       deps.log.error(
         { outcome: 'signup_start_unbacked' },
@@ -4026,6 +4032,15 @@ async function composeReconciledReply(
         reason,
         familyId: args.turn.familyId,
       });
+    }
+    // The recorded offer text is fixed once this turn presented it. Asking the
+    // coach again cannot change that text, so the existing cut path runs instead.
+    if (offerReplyFixed) {
+      deps.log.error(
+        { attempt, reason: 'signup_offer_fixed' },
+        'channel router: the recorded offer text was refused - not asking the coach again',
+      );
+      break;
     }
   }
 

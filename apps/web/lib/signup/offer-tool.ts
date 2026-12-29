@@ -64,6 +64,11 @@ export const OFFER_SIGNUP_TOOL = 'offer_signup';
 export interface RecordedSignupOffer {
   offerId: string;
   text: string;
+  /**
+   * This offer closed an earlier ask for a different program. The router keeps
+   * the coach's words before the offer when the reply already carries that text.
+   */
+  replacedDifferentProgram?: true;
 }
 
 export interface SignupOfferToolPorts {
@@ -363,7 +368,16 @@ export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
             : {}),
         };
       }
-      ports.onRecorded({ offerId: result.offerId, text: result.text });
+      const nextLabel = activityLabel?.trim().toLowerCase() ?? '';
+      const replacedDifferentProgram = result.replaced.some((prior) => {
+        const priorLabel = prior.activityLabel?.trim().toLowerCase() ?? '';
+        return priorLabel.length === 0 || nextLabel.length === 0 || priorLabel !== nextLabel;
+      });
+      ports.onRecorded({
+        offerId: result.offerId,
+        text: result.text,
+        ...(replacedDifferentProgram ? { replacedDifferentProgram: true as const } : {}),
+      });
       // A page wrote the session labels on an ask with terms: the coach gets no words of them.
       const fromPage = new Set(
         earlier.filter((prior) => prior.labelsFromPage).map((prior) => prior.offerId),

@@ -290,6 +290,34 @@ describe('a signup yes whose door opt-out read was unread', () => {
     expect(await offerStatus(f.offerId)).toBe('pending');
   });
 
+  it('does not re-read the joined burst body when the unread members were not listed', async () => {
+    const f = await household();
+    const yes = 'yes, sign Ada up, reread-burst-joined';
+    const stop = 'please stop texting, reread-burst-joined-stop';
+    const read = vi.fn(async () => ({
+      intent: 'none' as const,
+      confirmation: '',
+      language: null,
+    }));
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        body: `${yes}\n${stop}`,
+        inboundChannelMessageId: await inbound(f, yes),
+        existingThread: true,
+        now: NOW,
+        optOutUnread: true,
+        burstSize: 2,
+      },
+      { planReader: reader(), planWriter, optOutReader: { read } },
+    );
+    expect(read).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ claimed: false, outcome: 'opt_out_unread' });
+    expect(await offerStatus(f.offerId)).toBe('pending');
+  });
+
   it('keeps a held parent blocked even when a re-read would clear the text', async () => {
     const f = await household();
     await db.database.insert(schema.optOutHeldMessages).values({

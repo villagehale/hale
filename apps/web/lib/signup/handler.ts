@@ -114,6 +114,7 @@ export function authorizedSignupHandler(
           now: ctx.now,
           optOutUnread: ctx.optOutUnread === true,
           ...(ctx.optOutUnreadBodies ? { optOutUnreadBodies: ctx.optOutUnreadBodies } : {}),
+          ...(ctx.burstSize ? { burstSize: ctx.burstSize } : {}),
           openQuestions: await ctx.openQuestions(),
         },
         {

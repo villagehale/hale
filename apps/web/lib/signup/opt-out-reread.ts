@@ -27,21 +27,49 @@ export function optOutReadingClearsStop(reading: OptOutReading | null): boolean 
 }
 
 /**
+ * The unread texts a turn must re-read. A lone turn re-reads this message. A
+ * burst re-reads each unread member on its own. When the job itself is unread,
+ * the anchor member's own body is included even if its row flag is false.
+ * The joined burst body is never one of these texts.
+ */
+export function unreadOptOutBodiesForTurn(input: {
+  jobUnread: boolean;
+  loneBody: string;
+  burstMembers: readonly { body: string; optOutUnread: boolean }[] | null;
+}): readonly string[] {
+  if (input.burstMembers === null) return [input.loneBody];
+  const bodies: string[] = [];
+  const add = (body: string) => {
+    if (!bodies.includes(body)) bodies.push(body);
+  };
+  const anchor = input.burstMembers[0];
+  if (input.jobUnread && anchor) add(anchor.body);
+  for (const member of input.burstMembers) {
+    if (member.optOutUnread) add(member.body);
+  }
+  return bodies;
+}
+
+/**
  * Which texts the signup re-read must see. `mergeBurstContext` joins every
  * non-empty burst member into the turn body, but a joined read is a different
  * text from the unread member the door failed to read. Each unread member is
  * re-read on its own. An unread member with no words cannot be cleared, so the
- * turn stays fail-closed.
+ * turn stays fail-closed. A burst never falls back to the joined body.
  */
 export function unreadOptOutRereadTexts(
   body: string,
   unreadBodies: readonly string[] | undefined,
+  options?: { joinedBurst?: boolean },
 ): readonly string[] | null {
-  const members =
-    unreadBodies && unreadBodies.length > 0 ? unreadBodies : body.trim().length > 0 ? [body] : [];
-  if (members.length === 0) return null;
-  if (members.some((text) => text.trim().length === 0)) return null;
-  return members;
+  if (unreadBodies !== undefined) {
+    if (unreadBodies.length === 0) return null;
+    if (unreadBodies.some((text) => text.trim().length === 0)) return null;
+    return unreadBodies;
+  }
+  if (options?.joinedBurst) return null;
+  if (body.trim().length === 0) return null;
+  return [body];
 }
 
 async function readWithinBudget(

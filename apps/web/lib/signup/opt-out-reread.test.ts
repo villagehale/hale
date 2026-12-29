@@ -3,6 +3,7 @@ import type { OptOutReader } from '~/lib/channel/intake/opt-out-reader';
 import {
   optOutReadingClearsStop,
   rereadUnreadOptOut,
+  unreadOptOutBodiesForTurn,
   unreadOptOutRereadTexts,
 } from './opt-out-reread';
 
@@ -75,5 +76,40 @@ describe('signup opt-out re-read', () => {
 
   it('stays fail-closed when an unread member has no words', () => {
     expect(unreadOptOutRereadTexts('yes, sign Ada up', ['yes, sign Ada up', ''])).toBeNull();
+  });
+
+  it('never falls back to the joined burst body', () => {
+    expect(
+      unreadOptOutRereadTexts('yes, sign Ada up\nplease stop', undefined, { joinedBurst: true }),
+    ).toBeNull();
+    expect(
+      unreadOptOutRereadTexts('yes, sign Ada up\nplease stop', [], { joinedBurst: true }),
+    ).toBeNull();
+  });
+
+  it('includes the anchor body when the job is unread even if its row flag is false', () => {
+    expect(
+      unreadOptOutBodiesForTurn({
+        jobUnread: true,
+        loneBody: 'yes, sign Ada up\n$900',
+        burstMembers: [
+          { body: 'yes, sign Ada up', optOutUnread: false },
+          { body: '$900', optOutUnread: false },
+        ],
+      }),
+    ).toEqual(['yes, sign Ada up']);
+  });
+
+  it('re-reads a folded unread member without the joined body', () => {
+    expect(
+      unreadOptOutBodiesForTurn({
+        jobUnread: false,
+        loneBody: 'yes, sign Ada up\n$900',
+        burstMembers: [
+          { body: 'yes, sign Ada up', optOutUnread: false },
+          { body: '$900', optOutUnread: true },
+        ],
+      }),
+    ).toEqual(['$900']);
   });
 });

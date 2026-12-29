@@ -24,9 +24,46 @@ export function isLinkOnlyBubble(bubble: string): boolean {
 export interface AskBubbleOffer {
   offerId: string;
   text: string;
+  /**
+   * This offer closed an earlier ask for a different program. The coach may say
+   * so in a few words before the offer.
+   */
+  replacedDifferentProgram?: true;
 }
 
 export type AskBubbleAnchor = { mode: 'replace' | 'append'; offerIds: readonly string[] };
+
+/** Side effects that rode on the coach reply this turn discarded. */
+export const DISCARDED_SIGNUP_REPLY_FIELDS = [
+  'planOffer',
+  'activityPromise',
+  'spotWatch',
+  'capabilityNotes',
+  'experienceCard',
+  'promiseOnlyWithFinds',
+  'photoDate.offer',
+] as const;
+
+export type DiscardedSignupReplyField = (typeof DISCARDED_SIGNUP_REPLY_FIELDS)[number];
+
+export interface CoachSignupOfferTurn {
+  reply: string;
+  signupOffers?: readonly AskBubbleOffer[];
+  groupLeave?: unknown;
+  planOffer?: unknown;
+  activityPromise?: unknown;
+  spotWatch?: unknown;
+  capabilityNotes?: unknown;
+  experienceCard?: unknown;
+  promiseOnlyWithFinds?: true;
+  emailRead?: boolean;
+  photoDate?: { offer: unknown };
+}
+
+export type CoachSignupOfferLog = (event: {
+  outcome: string;
+  field?: DiscardedSignupReplyField;
+}) => void;
 
 /** Whitespace folded, so a newline and a space are the same break. */
 export function foldAskText(text: string): string {
@@ -62,18 +99,137 @@ export function offerAskTextSurvived(reply: string, offerText: string): boolean 
 }
 
 /**
+ * After presentation, a remaining recorded offer means the reply is that offer
+ * text. Asking the coach again cannot change it.
+ */
+export function signupOfferReplyFixed(result: {
+  signupOffers?: readonly { text: string }[];
+}): boolean {
+  return (result.signupOffers ?? []).some((offer) => offer.text.trim().length > 0);
+}
+
+/** Folded reply plus the original index of each folded character. */
+function foldWithOrigin(text: string): { folded: string; origin: number[] } {
+  const origin: number[] = [];
+  let folded = '';
+  let pendingSpace = false;
+  let started = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === undefined) continue;
+    if (/\s/.test(ch)) {
+      if (started) pendingSpace = true;
+      continue;
+    }
+    if (pendingSpace) {
+      folded += ' ';
+      origin.push(i);
+      pendingSpace = false;
+    }
+    folded += ch;
+    origin.push(i);
+    started = true;
+  }
+  return { folded, origin };
+}
+
+/** Where this offer text starts in the reply, or null when the reply does not carry it. */
+export function offerTextStart(reply: string, offerText: string): number | null {
+  const needle = foldAskText(offerText);
+  if (needle.length === 0) return null;
+  const { folded, origin } = foldWithOrigin(reply);
+  const at = folded.indexOf(needle);
+  if (at < 0) return null;
+  return origin[at] ?? null;
+}
+
+function earliestOfferStart(reply: string, texts: readonly string[]): number | null {
+  let earliest: number | null = null;
+  for (const text of texts) {
+    const start = offerTextStart(reply, text);
+    if (start === null) return null;
+    if (earliest === null || start < earliest) earliest = start;
+  }
+  return earliest;
+}
+
+function dropDiscardedReplySideEffects<T extends CoachSignupOfferTurn>(
+  result: T,
+  log?: CoachSignupOfferLog,
+): T {
+  const next = { ...result };
+  if (next.planOffer != null) {
+    log?.({ outcome: 'signup_offer_side_effect_dropped', field: 'planOffer' });
+    next.planOffer = null;
+  }
+  if (next.activityPromise != null) {
+    log?.({ outcome: 'signup_offer_side_effect_dropped', field: 'activityPromise' });
+    next.activityPromise = null;
+  }
+  if (next.spotWatch != null) {
+    log?.({ outcome: 'signup_offer_side_effect_dropped', field: 'spotWatch' });
+    next.spotWatch = null;
+  }
+  if (next.capabilityNotes != null) {
+    log?.({ outcome: 'signup_offer_side_effect_dropped', field: 'capabilityNotes' });
+    next.capabilityNotes = null;
+  }
+  if (next.experienceCard != null) {
+    log?.({ outcome: 'signup_offer_side_effect_dropped', field: 'experienceCard' });
+    next.experienceCard = null;
+  }
+  if (next.promiseOnlyWithFinds === true) {
+    log?.({ outcome: 'signup_offer_side_effect_dropped', field: 'promiseOnlyWithFinds' });
+    next.promiseOnlyWithFinds = undefined;
+  }
+  if (next.photoDate != null && next.photoDate.offer != null) {
+    log?.({ outcome: 'signup_offer_side_effect_dropped', field: 'photoDate.offer' });
+    next.photoDate = { ...next.photoDate, offer: null };
+  }
+  return next;
+}
+
+/**
  * The turn that recorded an offer sends the writer's offer text as the reply.
  * A coach rewrite is not sent beside it, so the parent sees the offer once.
  * Empty recorded texts present nothing and are dropped from the stamp list.
+ *
+ * An empty coach reply, or a goodbye that leaves the group, is left as written
+ * and the offer is not stamped. When an earlier ask for a different program was
+ * replaced and the coach reply already carries the offer text, the coach's words
+ * before that text stay in front of the recorded offer. Side effects that
+ * belonged to a discarded reply are dropped. `emailRead` and `photoDate` stay,
+ * so the thread source stays marked.
  */
-export function presentCoachSignupOffer<
-  T extends { reply: string; signupOffers?: readonly AskBubbleOffer[] },
->(result: T): T {
+export function presentCoachSignupOffer<T extends CoachSignupOfferTurn>(
+  result: T,
+  log?: CoachSignupOfferLog,
+): T {
   const offers = result.signupOffers ?? [];
   if (offers.length === 0) return result;
   const presented = offers.map((offer) => offer.text.trim()).filter((text) => text.length > 0);
   if (presented.length === 0) return { ...result, signupOffers: [] };
-  return { ...result, reply: presented.join('\n') };
+  if (result.groupLeave || result.reply.trim().length === 0) {
+    log?.({ outcome: 'signup_offer_not_presented' });
+    return { ...result, signupOffers: [] };
+  }
+
+  const offerReply = presented.join('\n');
+  const replaced = offers.some((offer) => offer.replacedDifferentProgram === true);
+  let reply = offerReply;
+  if (replaced) {
+    const start = earliestOfferStart(result.reply, presented);
+    if (start !== null) {
+      const prefix = result.reply.slice(0, start).trimEnd();
+      reply = prefix.length > 0 ? `${prefix}\n${offerReply}` : offerReply;
+    } else {
+      log?.({ outcome: 'signup_replaced_note_unseparated' });
+    }
+  }
+
+  let next: T = { ...result, reply };
+  if (reply !== result.reply) next = dropDiscardedReplySideEffects(next, log);
+  return next;
 }
 
 /** Through this bubble, plus any link-only bubbles that follow it. */

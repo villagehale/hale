@@ -3087,6 +3087,25 @@ describe('back-to-back texts read as one turn', () => {
         ?.optOutUnreadBodies,
     ).toEqual(['$900']);
 
+    const unreadJob: BurstMember[] = [
+      { ...(members[0] as BurstMember), optOutUnread: false },
+      { ...(members[1] as BurstMember), optOutUnread: false },
+    ];
+    const jobUnread = capturingCoach();
+    await routeChannelMessage(
+      harness({
+        burst: fakeBurst(anchorPlan({ members: unreadJob, replyTo: unreadJob[1] })),
+        coach: jobUnread.coach,
+        context: { reply: IMESSAGE },
+      }).deps,
+      job({ opt_out_unread: true }),
+    );
+    expect(jobUnread.turns[0]?.optOutUnread).toBe(true);
+    expect(
+      (jobUnread.turns[0] as { optOutUnreadBodies?: readonly string[] } | undefined)
+        ?.optOutUnreadBodies,
+    ).toEqual(['$600 budget for a fall program']);
+
     // Positive control: every text read, nothing marked.
     const read = capturingCoach();
     await routeChannelMessage(
@@ -11206,6 +11225,8 @@ describe('several bubbles through the production ledger and database', () => {
         reply?: string;
         voiceMemo?: true;
         offers?: false;
+        replacedDifferentProgram?: true;
+        refuseWatch?: true;
         beforeSend?: (ids: { swim: string; gym: string; kickers: string }) => Promise<void>;
       } = {},
     ) {
@@ -11239,14 +11260,32 @@ describe('several bubbles through the production ledger and database', () => {
         gym: await offer('gym-tots', 'https://gym.example-rec.test/register'),
         kickers: await offer('kickers-sat', 'https://kickers.example-sport.test/register'),
       };
-      const coach: ChannelCoachRuntime = {
+      let coachCalls = 0;
+      const coach: ChannelCoachRuntime & { calls: number } = {
+        calls: 0,
         async respond() {
+          coachCalls += 1;
+          coach.calls = coachCalls;
+          const offerText = options.refuseWatch
+            ? `${OFFER} I'm watching that class and I'll text you when a spot opens.`
+            : OFFER;
           return {
             reply: options.reply ?? `Kickers opens Dec 8 at 7.\n${OFFER}`,
             planOffer: null,
             activityPromise: null,
             spotWatch: null,
-            signupOffers: options.offers === false ? [] : [{ offerId: ids.kickers, text: OFFER }],
+            signupOffers:
+              options.offers === false
+                ? []
+                : [
+                    {
+                      offerId: ids.kickers,
+                      text: offerText,
+                      ...(options.replacedDifferentProgram
+                        ? { replacedDifferentProgram: true as const }
+                        : {}),
+                    },
+                  ],
             ...(options.voiceMemo ? { voiceMemo: true } : {}),
           };
         },
@@ -11292,7 +11331,16 @@ describe('several bubbles through the production ledger and database', () => {
           .where(eq(schema.authorizedSignupOffers.id, offerId));
         return row?.seq ?? null;
       };
-      return { result, said: h.transport.bodies(), voiced, ids, seq };
+      return {
+        result,
+        said: h.transport.bodies(),
+        voiced,
+        ids,
+        seq,
+        coach,
+        logs: h.logs,
+        harness: h,
+      };
     }
 
     /** Another send about another ask, starting now: it draws the next number. */
@@ -11384,6 +11432,142 @@ describe('several bubbles through the production ledger and database', () => {
         stickerDecide.mockReset();
         vi.unstubAllGlobals();
       }
+    });
+
+    it('drops the discarded rewrite side effects and logs each drop', async () => {
+      const planned: unknown[] = [];
+      const promised: unknown[] = [];
+      const armed: unknown[] = [];
+      const notes: unknown[] = [];
+      const parent = await seedFamily(db.database);
+      const childId = await seedChild(db.database, parent.familyId, 'Ada', 40);
+      const recorded = await recordSignupOffer(db.database, {
+        ...parent,
+        childId,
+        activityKey: 'kickers-sat',
+        registrationUrl: 'https://kickers.example-sport.test/register',
+        sessions: [
+          {
+            id: 'sat-0900',
+            label: 'Sat 9:00',
+            startsAt: '2027-01-09T14:00:00.000Z',
+            endsAt: '2027-01-09T14:45:00.000Z',
+            full: false,
+            priceCents: 9800,
+          },
+        ],
+        approvedPriceCents: null,
+        now: new Date(),
+      });
+      if (!recorded.ok) throw new Error(recorded.reason);
+      const coach: ChannelCoachRuntime = {
+        async respond() {
+          return {
+            reply: 'Kickers opens Dec 8 at 7. I will come back with more.',
+            planOffer: {
+              topic: 'sleep',
+              childId: null,
+              sentence: 'Want a plan for Saturday?',
+            },
+            activityPromise: { subject: 'saturday activities', childId: null },
+            spotWatch: {
+              url: 'https://kickers.example-sport.test/register',
+              host: 'kickers.example-sport.test',
+              portalLabel: 'Kickers',
+              label: 'Saturday',
+              instant: false,
+              lastState: 'full',
+              sessionStartsAt: null,
+              sessionAnchor: null,
+            },
+            capabilityNotes: { declined: [], corrected: [] },
+            experienceCard: {
+              url: 'https://kickers.example-sport.test/card',
+              title: 'Kickers',
+            },
+            promiseOnlyWithFinds: true,
+            emailRead: true,
+            photoDate: { offer: null },
+            signupOffers: [{ offerId: recorded.id, text: OFFER }],
+          };
+        },
+      };
+      const h = harness({
+        coach,
+        context: { body: 'and kickers?', reply: IMESSAGE },
+        recordPlanOffer: async (_db, input) => {
+          planned.push(input);
+          return { status: 'recorded' };
+        },
+        recordActivityPromise: async (_db, input) => {
+          promised.push(input);
+          return { status: 'recorded' as const, commitmentId: PROMISE_COMMITMENT_ID };
+        },
+        armWatchedSpot: async (_db, input) => {
+          armed.push(input);
+          return { status: 'armed' as const, spotId: 'spot-1' };
+        },
+        recordCapabilityNotes: async (_db, input) => {
+          notes.push(input);
+          return { status: 'recorded' as const, declined: 0, corrected: 0 };
+        },
+      });
+      h.deps.database = db.database;
+      h.deps.turns = auditTurnLedger(db.database);
+      const [inbound] = await db.database
+        .insert(schema.channelMessages)
+        .values({
+          ...parent,
+          channel: 'imessage',
+          providerChatId: IMESSAGE.chatId,
+          direction: 'in',
+          category: 'reply',
+          status: 'delivered',
+          body: 'and kickers?',
+        })
+        .returning({ id: schema.channelMessages.id });
+      await routeChannelMessage(
+        h.deps,
+        job({
+          family_id: parent.familyId,
+          parent_user_id: parent.parentUserId,
+          channel_message_id: inbound?.id as string,
+        }),
+      );
+      expect(h.transport.bodies()).toEqual([OFFER]);
+      expect(planned).toEqual([]);
+      expect(promised).toEqual([]);
+      expect(armed).toEqual([]);
+      expect(notes).toEqual([]);
+      expect(
+        h.logs.some(
+          (entry) =>
+            Array.isArray(entry) &&
+            typeof entry[0] === 'object' &&
+            entry[0] !== null &&
+            (entry[0] as { field?: string }).field === 'planOffer',
+        ),
+      ).toBe(true);
+    });
+
+    it('keeps the coach words before a replaced offer when the reply already carries that text', async () => {
+      const turn = await offerTurn(async () => {}, {
+        reply: `Gymnastics is off.\n${OFFER}`,
+        replacedDifferentProgram: true,
+      });
+      expect(turn.said.join('\n')).toContain('Gymnastics is off.');
+      expect(turn.said.join('\n')).toContain(OFFER);
+      expect(turn.said.join('\n').split(OFFER)).toHaveLength(2);
+      expect(await turn.seq(turn.ids.kickers)).not.toBeNull();
+    });
+
+    it('asks the coach once when reconcile refuses the recorded offer text', async () => {
+      const turn = await offerTurn(async () => {}, {
+        reply: `${OFFER} I'm watching that class and I'll text you when a spot opens.`,
+        refuseWatch: true,
+      });
+      expect(turn.coach.calls).toBe(1);
+      expect(turn.said.join('\n')).not.toContain("I'm watching that class");
     });
 
     it('leaves it unstamped when the set stops before the bubble that carries its text', async () => {

@@ -179,4 +179,121 @@ describe('signup ask bubble anchors', () => {
       signupOffers: [offer],
     });
   });
+
+  it('drops the discarded reply side effects and keeps the thread source marks', () => {
+    const offer = {
+      offerId: 'offer-ada',
+      text: 'Want me to sign Ada up?\nhttps://register.example/ada',
+    };
+    const dropped: string[] = [];
+    const presented = presentCoachSignupOffer(
+      {
+        reply: 'Ada fits the age range. I will come back with more.',
+        signupOffers: [offer],
+        planOffer: { sentence: 'Want a plan?' },
+        activityPromise: { subject: 'swim' },
+        spotWatch: { host: 'register.example' },
+        capabilityNotes: { declined: ['book'] },
+        experienceCard: { url: 'https://example.test/card', title: 'Swim' },
+        promiseOnlyWithFinds: true,
+        emailRead: true,
+        photoDate: { offer: { title: 'Picture day' } },
+      },
+      (event) => {
+        if (event.field) dropped.push(event.field);
+      },
+    );
+    expect(presented.reply).toBe(offer.text);
+    expect(presented.planOffer).toBeNull();
+    expect(presented.activityPromise).toBeNull();
+    expect(presented.spotWatch).toBeNull();
+    expect(presented.capabilityNotes).toBeNull();
+    expect(presented.experienceCard).toBeNull();
+    expect(presented.promiseOnlyWithFinds).toBeUndefined();
+    expect(presented.emailRead).toBe(true);
+    expect(presented.photoDate).toEqual({ offer: null });
+    expect(dropped).toEqual([
+      'planOffer',
+      'activityPromise',
+      'spotWatch',
+      'capabilityNotes',
+      'experienceCard',
+      'promiseOnlyWithFinds',
+      'photoDate.offer',
+    ]);
+  });
+
+  it('does not replace an empty reply or a group goodbye, and does not stamp', () => {
+    const offer = {
+      offerId: 'offer-ada',
+      text: 'Want me to sign Ada up?',
+    };
+    expect(
+      presentCoachSignupOffer({
+        reply: '   ',
+        signupOffers: [offer],
+        planOffer: { sentence: 'Want a plan?' },
+      }),
+    ).toEqual({
+      reply: '   ',
+      signupOffers: [],
+      planOffer: { sentence: 'Want a plan?' },
+    });
+    expect(
+      presentCoachSignupOffer({
+        reply: 'Leaving the group.',
+        signupOffers: [offer],
+        groupLeave: { ifLeaveFails: 'I could not leave.' },
+        spotWatch: { host: 'register.example' },
+      }),
+    ).toEqual({
+      reply: 'Leaving the group.',
+      signupOffers: [],
+      groupLeave: { ifLeaveFails: 'I could not leave.' },
+      spotWatch: { host: 'register.example' },
+    });
+  });
+
+  it('keeps the coach words before a replaced offer when the reply already carries that text', () => {
+    const offer = {
+      offerId: 'offer-kickers',
+      text: 'Want me to sign Ada up for Little Kickers?',
+      replacedDifferentProgram: true as const,
+    };
+    expect(
+      presentCoachSignupOffer({
+        reply: `Gymnastics is off.\n${offer.text}\nAnything else?`,
+        signupOffers: [offer],
+        activityPromise: { subject: 'gymnastics' },
+      }),
+    ).toEqual({
+      reply: `Gymnastics is off.\n${offer.text}`,
+      signupOffers: [offer],
+      activityPromise: null,
+    });
+  });
+
+  it('sends the offer once when a replaced ask was rewritten without the offer text', () => {
+    const offer = {
+      offerId: 'offer-kickers',
+      text: 'Want me to sign Ada up for Little Kickers?',
+      replacedDifferentProgram: true as const,
+    };
+    const outcomes: string[] = [];
+    expect(
+      presentCoachSignupOffer(
+        {
+          reply: 'Gymnastics is off. Want me to put Ada in Kickers?',
+          signupOffers: [offer],
+        },
+        (event) => {
+          outcomes.push(event.outcome);
+        },
+      ),
+    ).toEqual({
+      reply: offer.text,
+      signupOffers: [offer],
+    });
+    expect(outcomes).toContain('signup_replaced_note_unseparated');
+  });
 });

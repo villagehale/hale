@@ -185,9 +185,15 @@ export interface SignupRunInput {
   optOutUnread?: boolean;
   /**
    * The unread texts this turn carries. A burst lists each unread member. Absent
-   * means this turn's `body` is the one unread text.
+   * on a lone turn means this turn's `body` is the one unread text. A burst never
+   * falls back to the joined body.
    */
   optOutUnreadBodies?: readonly string[];
+  /**
+   * How many texts this turn reads as one. Absent or 1 is a lone turn. Two or
+   * more means `body` is the joined burst text.
+   */
+  burstSize?: number;
   /**
    * The parent's open questions on the router's list (`HandlerContext.openQuestions`). One
    * asked after Hale's last text about their sign-up asks takes a bare yes or no instead
@@ -517,7 +523,9 @@ async function runAuthorizedSignupTurn(
     return { ...UNCLAIMED, outcome: 'opt_out_unread' };
   }
   if (asks.length > 0 && input.optOutUnread === true) {
-    const texts = unreadOptOutRereadTexts(input.body, input.optOutUnreadBodies);
+    const texts = unreadOptOutRereadTexts(input.body, input.optOutUnreadBodies, {
+      joinedBurst: (input.burstSize ?? 1) > 1,
+    });
     let cleared = texts !== null;
     let fail: string | null = texts === null ? 'uncovered' : null;
     let intent: string | null = null;
