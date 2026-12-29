@@ -1,5 +1,5 @@
 import { schema } from '@hale/db';
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ActivityFinder } from '~/lib/channel/activity/lane';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
@@ -459,6 +459,182 @@ it('stores a newly introduced sibling the model put in children', async () => {
 
 it('does not store a second row when that sibling is mentioned again', async () => {
   expect(await siblingWalk(2)).toEqual(['Maya', 'Ada']);
+});
+
+/**
+ * Prod dummy d8e6a431 after #2141. The session had used Maya, then Ada. The
+ * family's one children row was later renamed to Ada outside the session. On
+ * "Sorry, her name is Addie, not Ada" the reply named Maya or Addie, and the
+ * stored row became Maya.
+ */
+it('renames the stored child the correction named, even when the session still has an earlier name', async () => {
+  const seen: { words: string; names: (string | null)[] }[] = [];
+  const finder: ActivityFinder = {
+    async find() {
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const transport = new FakeTransport();
+  const ADDIE = 'Sorry, her name is Addie, not Ada.';
+  const deps: IntakeDeps = {
+    transport,
+    threadMessage: async () => 'conv-1',
+    openQuestions: fakeNoOpenQuestions,
+    extractor: new FakeExtractor([EMPTY]),
+    intentReader: new FakeIntentReader([
+      { intent: 'assent', verbatim: 'yes', interpretation: 'plain yes' },
+    ]),
+    radar: {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    },
+    answerComposer: fakeSilentAnswerComposer,
+    identityAsk: new FakeIdentityAsk(),
+    limiter: new FakeRateLimiter(() => NOW.getTime()),
+    weekFinder: finder,
+    friendVoice: {
+      async compose(input: FriendVoiceInput) {
+        const words = input.parentWords.trim();
+        seen.push({
+          words,
+          names: (input.children ?? []).map((child) => child.name),
+        });
+        if (words === 'Toronto, Maya is 7') {
+          return withModelFields(input, {
+            reply: 'Maya is 7, in Toronto.\n\nWant me to keep going?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              city: 'Toronto',
+              children: [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' as const }],
+              language: 'en' as const,
+            },
+          });
+        }
+        if (words === 'Alex') {
+          return withModelFields(input, {
+            reply: 'Thanks, Alex.\n\nWant me to keep going?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              parentName: 'Alex',
+              language: 'en' as const,
+            },
+          });
+        }
+        if (words === SIBLING) {
+          return withModelFields(input, {
+            reply: 'Ada is 6, and Maya is 7.\n\nWant me to keep going?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              children: [
+                { name: 'Ada', ageMonths: 72, agePrecision: 'years' as const, theirs: true },
+              ],
+              language: 'en' as const,
+            },
+          });
+        }
+        if (words === ADDIE) {
+          const names = (input.children ?? []).map((child) => child.name).filter(Boolean);
+          return withModelFields(input, {
+            reply: `Got it, Addie. I'll use ${names.join(' and ')}.\n\nWant me to keep going?`,
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              children: [
+                {
+                  name: 'Addie',
+                  ageMonths: 72,
+                  agePrecision: 'years' as const,
+                  corrects: 'Ada',
+                },
+              ],
+              language: 'en' as const,
+            },
+          });
+        }
+        if (words === NEXT) {
+          const stored = (input.children ?? []).map((child) => child.name).filter(Boolean);
+          return withModelFields(input, {
+            reply: `Yes. We can keep talking over text, and I'll use ${stored.join(' and ')}.\n\nWant me to keep going?`,
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              language: 'en' as const,
+            },
+          });
+        }
+        return withModelFields(input, {
+          reply: 'Hey. What city are you in, and how old are the kids?',
+          asks: true,
+          capture: {
+            ...EMPTY_ONBOARDING_CAPTURE,
+            language: 'en' as const,
+          },
+        });
+      },
+    },
+    now: NOW,
+  };
+  let sequence = 0;
+  const say = (body: string) => {
+    sequence += 1;
+    const inbound: InboundMessage = transport.inbound(PHONE, body, {
+      providerId: `stale-${sequence}`,
+      receivedAt: new Date(NOW.getTime() + sequence * 60_000),
+    });
+    return handleInboundSms(db.database, inbound, { ...deps, now: new Date(NOW) });
+  };
+
+  await say('Hey Hale');
+  await say('Toronto, Maya is 7');
+  await say('Alex');
+  await say(SIBLING);
+  const rows = await db.database
+    .select({ id: schema.children.id, name: schema.children.name })
+    .from(schema.children)
+    .orderBy(asc(schema.children.createdAt));
+  expect(rows.map((row) => row.name)).toEqual(['Maya', 'Ada']);
+  const maya = rows.find((row) => row.name === 'Maya');
+  const ada = rows.find((row) => row.name === 'Ada');
+  expect(maya?.id).toBeTruthy();
+  expect(ada?.id).toBeTruthy();
+  // The prod family had one row. Drop the sibling row and rename the remaining
+  // child to Ada outside the session, which still holds Maya.
+  if (ada) await db.database.delete(schema.children).where(eq(schema.children.id, ada.id));
+  if (maya) {
+    await db.database
+      .update(schema.children)
+      .set({ name: 'Ada' })
+      .where(eq(schema.children.id, maya.id));
+  }
+  const storedOutside = await db.database
+    .select({ name: schema.children.name })
+    .from(schema.children);
+  expect(storedOutside.map((row) => row.name)).toEqual(['Ada']);
+
+  const beforeCorrection = transport.bodies().length;
+  await say(ADDIE);
+  const stored = await db.database
+    .select({ name: schema.children.name })
+    .from(schema.children)
+    .orderBy(asc(schema.children.createdAt));
+  expect(stored.map((row) => row.name)).toEqual(['Addie']);
+  const correctionTurn = seen.find((turn) => turn.words === ADDIE);
+  expect(correctionTurn?.names).toEqual(['Ada']);
+  expect(correctionTurn?.names.includes('Maya')).toBe(false);
+  const correctionReply = transport.bodies().slice(beforeCorrection).join('\n');
+  expect(correctionReply).toContain('Addie');
+  expect(correctionReply).not.toContain('Maya');
+
+  const beforeNext = transport.bodies().length;
+  await say(NEXT);
+  const nextTurn = seen.find((turn) => turn.words === NEXT);
+  expect(nextTurn?.names).toEqual(['Addie']);
+  expect(transport.bodies().slice(beforeNext).join('\n')).toContain('Addie');
+  expect(transport.bodies().slice(beforeNext).join('\n')).not.toContain('Maya');
 });
 
 it('does not insert an unnamed child row', async () => {
