@@ -351,9 +351,14 @@ function chatIdOf(path: string): string | null {
   }
 }
 
-/** Text bubbles, and a media-only bubble so the matrix can see it. An effect has neither. */
+/**
+ * Every outbound part the Linq transport can send: text, a rich-link `link`
+ * part (the connect URL, token included), media, and an experience card.
+ * An effect has none. Probe capture is the only store that keeps the full
+ * URL; `messages.content` still strips the token.
+ */
 function messageBodies(body: unknown): string[] {
-  const texts: string[] = [];
+  const spoken: string[] = [];
   const media: string[] = [];
   const visit = (value: unknown): void => {
     if (Array.isArray(value)) {
@@ -363,18 +368,35 @@ function messageBodies(body: unknown): string[] {
     if (typeof value !== 'object' || value === null) return;
     const record = value as Record<string, unknown>;
     if (record.type === 'text' && typeof record.value === 'string' && record.value.trim()) {
-      texts.push(record.value);
+      spoken.push(record.value);
+    }
+    if (record.type === 'link' && typeof record.value === 'string' && record.value.trim()) {
+      spoken.push(record.value);
     }
     if (record.type === 'media') {
-      media.push(
-        typeof record.url === 'string' && record.url ? `[media] ${record.url}` : '[media]',
-      );
+      const url = typeof record.url === 'string' && record.url ? record.url : null;
+      const attachment =
+        typeof record.attachment_id === 'string' && record.attachment_id
+          ? record.attachment_id
+          : null;
+      media.push(url ? `[media] ${url}` : attachment ? `[media] ${attachment}` : '[media]');
+    }
+    // An experience card is the whole message: `{ message: { experience } }`, no parts.
+    if (
+      typeof record.name === 'string' &&
+      typeof record.action === 'string' &&
+      isRecord(record.params) &&
+      typeof record.params.url === 'string' &&
+      record.params.url.trim()
+    ) {
+      spoken.push(record.params.url);
     }
     if (record.message) visit(record.message);
     if (record.parts) visit(record.parts);
+    if (record.experience) visit(record.experience);
   };
   visit(body);
-  return texts.length > 0 ? texts : media;
+  return spoken.length > 0 ? spoken : media;
 }
 
 function heldPayload(messageId: string, chatId: string): { status: number; payload: unknown } {
