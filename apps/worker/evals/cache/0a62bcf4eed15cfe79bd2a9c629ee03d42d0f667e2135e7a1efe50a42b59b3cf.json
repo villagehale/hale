@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_M-4ya_jqHfiNytMPxbLP0AY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"reason\": \"EarlyON reminder naming the child for tonight's dinner\",\n  \"about_the_kids\": \"yes\",\n  \"clear\": true,\n  \"text\": \"Just a heads-up from Cedar Grove EarlyON: Robin's holiday dinner is tonight at 5:00 PM (runs for 2 hours) at the Cedar Grove centre.\",\n  \"asks_to_add\": false\n}",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2403,
+      "output_tokens": 549,
+      "candidate_tokens": 107,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3087
+}

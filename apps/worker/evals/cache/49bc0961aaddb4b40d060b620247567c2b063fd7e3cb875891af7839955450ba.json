@@ -1,0 +1,10 @@
+{
+  "value": {
+    "about_the_kids": "yes",
+    "asks_to_add": false,
+    "clear": true,
+    "reason": "Family matinee show with know-before-you-go details",
+    "text": "Heads up for The Snow Queen at Willow Playhouse this Saturday, Sept 19 — curtain's at 1:00 PM and doors open at 12:15 PM. They have booster seats at the usher stand, and kids under 3 sit on a lap."
+  },
+  "stopReason": "tool_use"
+}

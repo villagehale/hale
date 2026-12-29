@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_O-4ya6n8OZHgytMPk9WRsAg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"reason\": \"Early years center reminder for child's holiday dinner tonight.\",\n  \"about_the_kids\": \"yes\",\n  \"clear\": true,\n  \"text\": \"Robin's holiday dinner at the Cedar Grove centre is tonight at 5:00 PM for 2 hours, from Cedar Grove EarlyON.\",\n  \"asks_to_add\": false\n}",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2403,
+      "output_tokens": 776,
+      "candidate_tokens": 99,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4173
+}

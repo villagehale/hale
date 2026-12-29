@@ -1,0 +1,10 @@
+{
+  "value": {
+    "clear": false,
+    "about_the_kids": "unsure",
+    "asks_to_add": false,
+    "reason": "unknown sender and placeholder title with no details",
+    "text": ""
+  },
+  "stopReason": "tool_use"
+}

@@ -1,0 +1,10 @@
+{
+  "value": {
+    "text": "Little Kickers has a spot held for Robin's winter toddler soccer session if you reply by Friday — the first class is Saturday, Sep 19 at 9:00 AM. Want me to add it to your week?",
+    "reason": "toddler soccer program for ages 2-4 matching the 3-year-old, with clear start time",
+    "about_the_kids": "yes",
+    "asks_to_add": true,
+    "clear": true
+  },
+  "stopReason": "tool_use"
+}

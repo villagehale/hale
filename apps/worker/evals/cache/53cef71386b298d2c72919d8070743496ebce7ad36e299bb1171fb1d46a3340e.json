@@ -1,0 +1,10 @@
+{
+  "value": {
+    "reason": "dental cleaning addressed to someone other than the child",
+    "about_the_kids": "no",
+    "asks_to_add": false,
+    "text": "",
+    "clear": true
+  },
+  "stopReason": "tool_use"
+}
