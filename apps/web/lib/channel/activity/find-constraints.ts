@@ -33,12 +33,28 @@ export function catalogDayFits(
   return (raw ?? '').toLowerCase().includes(DAY_TOKEN[day]);
 }
 
-/** Catalog fee text. Not a parent's message. Unknown fees are not a confirmed over-budget miss. */
+/** Catalog fee text. Not a parent's message. */
 export function catalogFeeAmount(label: string | null | undefined): number | null {
-  const match = /\$?\s*(\d+(?:\.\d+)?)/.exec(label ?? '');
-  if (!match?.[1]) return null;
-  const value = Number(match[1]);
-  return Number.isFinite(value) ? value : null;
+  const amounts = catalogFeeAmounts(label);
+  return amounts[0] ?? null;
+}
+
+/** Highest listed dollar fee. A range is a confirmed fit only when every charge is within the cap. */
+export function catalogFeeCeiling(label: string | null | undefined): number | null {
+  const amounts = catalogFeeAmounts(label);
+  if (amounts.length === 0) return null;
+  return Math.max(...amounts);
+}
+
+function catalogFeeAmounts(label: string | null | undefined): number[] {
+  const text = label ?? '';
+  if (/^view fee/i.test(text.trim())) return [];
+  const amounts: number[] = [];
+  for (const match of text.matchAll(/\$?\s*(\d+(?:\.\d+)?)/g)) {
+    const value = Number(match[1]);
+    if (Number.isFinite(value)) amounts.push(value);
+  }
+  return amounts;
 }
 
 export function catalogFeeFitsMax(
@@ -46,8 +62,8 @@ export function catalogFeeFitsMax(
   maxPrice: number | null | undefined,
 ): boolean {
   if (maxPrice == null) return true;
-  const amount = catalogFeeAmount(label);
-  if (amount == null) return true;
+  const amount = catalogFeeCeiling(label);
+  if (amount == null) return false;
   return amount <= maxPrice;
 }
 

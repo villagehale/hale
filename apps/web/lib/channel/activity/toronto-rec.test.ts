@@ -13,6 +13,7 @@ import {
   TORONTO_DROP_IN_PAGE,
   TORONTO_DROP_IN_SOURCE,
   type TorontoRecClient,
+  feeLabelFromEstimate,
   isTorontoTown,
   omitOfferedPicks,
   picksFromTorontoCatalog,
@@ -1500,6 +1501,190 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.picks[0]?.misses).toBeUndefined();
     expect(read.picks[0]?.when).toMatch(/Saturday/);
     expect(read.picks[0]?.price).toBe('$18.00');
+  });
+
+  it('resolves a View fee details row before ranking against a max price', async () => {
+    const seen: number[] = [];
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          {
+            id: 215119,
+            name: 'Cartooning',
+            age_description: 'Age at least 6 yrs but less than 10 yrs,',
+            days_of_week: 'Sat',
+            time_range: '10:00 AM - 11:00 AM',
+            date_range: 'January 9, 2027 to March 6, 2027',
+            date_range_end: '2027-03-06',
+            detail_url:
+              'https://ca.apm.activecommunities.com/toronto/Activity_Search/cartooning/215119?locale=en-US',
+            fee: { label: 'View fee details' },
+            location: { label: 'Oakridge Cmty Rec Centre' },
+            total_open: 20,
+            already_enrolled: 6,
+          },
+        ];
+      },
+      async feeDetails(activityId) {
+        seen.push(activityId);
+        return '$63.72';
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'cartooning' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'cartooning',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(seen).toEqual([215119]);
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks).toHaveLength(1);
+    expect(read.picks[0]?.price).toBe('$63.72');
+    expect(read.picks[0]?.misses).toEqual(['price']);
+  });
+
+  it('keeps a known under-cap Saturday class and does not offer an unresolved fee as a fit', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          {
+            id: 1,
+            name: 'Cartooning',
+            age_description: 'Age at least 6 yrs but less than 10 yrs,',
+            days_of_week: 'Sat',
+            time_range: '10:00 AM - 11:00 AM',
+            date_range: 'January 9, 2027 to March 6, 2027',
+            date_range_end: '2027-03-06',
+            detail_url:
+              'https://ca.apm.activecommunities.com/toronto/Activity_Search/cartooning/1?locale=en-US',
+            fee: { label: 'View fee details' },
+            location: { label: 'Oakridge Cmty Rec Centre' },
+            total_open: 8,
+          },
+          {
+            id: 2,
+            name: 'Saturday studio',
+            age_description: 'Age at least 6 yrs but less than 10 yrs,',
+            days_of_week: 'Sat',
+            time_range: '10:00 AM - 11:00 AM',
+            date_range: 'January 9, 2027 to March 6, 2027',
+            date_range_end: '2027-03-06',
+            detail_url:
+              'https://ca.apm.activecommunities.com/toronto/Activity_Search/saturday-studio/2?locale=en-US',
+            fee: { label: '$18.00' },
+            location: { label: 'East York Cmty Centre' },
+            total_open: 4,
+          },
+        ];
+      },
+      async feeDetails() {
+        return null;
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'cartooning' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'cartooning',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.name)).toEqual(['Saturday studio']);
+    expect(read.picks[0]?.misses).toBeUndefined();
+    expect(read.picks[0]?.price).toBe('$18.00');
+  });
+
+  it('uses remaining openings, not list capacity, when the catalog names both', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          {
+            id: 215119,
+            name: 'Cartooning',
+            age_description: 'Age at least 6 yrs but less than 10 yrs,',
+            days_of_week: 'Sat',
+            time_range: '10:00 AM - 11:00 AM',
+            date_range: 'January 9, 2027 to March 6, 2027',
+            date_range_end: '2027-03-06',
+            detail_url:
+              'https://ca.apm.activecommunities.com/toronto/Activity_Search/cartooning/215119?locale=en-US',
+            fee: { label: '$63.72' },
+            location: { label: 'Oakridge Cmty Rec Centre' },
+            total_open: 20,
+            already_enrolled: 6,
+          },
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'cartooning' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'cartooning',
+        day: 'saturday',
+        time: 'morning',
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks[0]?.openings).toBe(14);
+  });
+
+  it('reads the standard charge off a fee-details document and ignores a percent discount', () => {
+    expect(
+      feeLabelFromEstimate({
+        body: {
+          estimateprice: {
+            estimate_price: '',
+            free: false,
+            prices: [
+              {
+                details: [
+                  { price: '$63.72', description: 'Standard charge' },
+                  {
+                    price: '100.00%',
+                    description: 'Activity Free Centre Resident Discount 100%',
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      }),
+    ).toBe('$63.72');
   });
 
   it('falls through to web search when the catalog cannot be read', async () => {
