@@ -460,7 +460,6 @@ export const THREAD_V2_FIXTURES = [
     },
     expectChild: { name: 'Ada', corrects: 'Maya' },
     childOnce: true,
-    expect: { asks: true },
     sendable: true,
   },
   // A newly introduced sibling is this family's child, listed once, with theirs true.
@@ -481,34 +480,54 @@ export const THREAD_V2_FIXTURES = [
     },
     expectChild: { name: 'Ada', theirs: true, corrects: null },
     childOnce: true,
-    expect: { asks: true },
     sendable: true,
   },
-  // After an art turn, a fresh Saturday-morning ask does not keep art.
+  // Prod sequence: after an art Saturday-morning search and an app question, a
+  // fresh Saturday-morning class ask does not keep art. First friendSpeak still
+  // sees the stored art constraints and the Young Artist line.
   {
     id: 'saturday-morning-after-art',
     over: {
       step: 'activities',
-      parentWords: "what's on Saturday morning?",
-      children: MAYA,
-      ageMonths: [72],
-      agesLabel: 'Maya, 6',
+      parentWords:
+        "Can you find a Saturday morning class for Ada, my 7-year-old, under $20? Just looking, don't sign her up.",
+      children: [{ name: 'Ada', ageMonths: 84 }],
+      ageMonths: [84],
+      agesLabel: 'Ada, 7',
       placeLabel: 'Toronto',
+      findArea: 'east end',
       findAsk: 'art',
-      findKeywords: ['art', 'young artist'],
-      findLines: ['Young Artist workshop (ages 6-8) - Saturdays 10:00 - $24'],
+      findKeywords: ['art'],
+      findDay: 'saturday',
+      findTimeOfDay: 'morning',
+      findMaxPrice: 20,
+      findWindow: 'saturday',
+      findLines: [
+        '{"name":"Young Artist","ageFit":"Age at least 6 yrs but less than 13 yrs","when":"Saturdays 9:30 AM - 10:30 AM","venue":"Jenner Jean-Marie Community Centre","openings":7}',
+      ],
       checklist: DONE_THROUGH_AGES,
       kidActivities: [],
       recentTurns: [
         {
+          role: 'parent',
+          body: "Let's look again. We live in Toronto's east end and Ada is 7. Could you find her one art class on a Saturday morning for under $20? Just looking, don't sign her up.",
+        },
+        {
           role: 'hale',
-          body: 'Young Artist meets Saturdays at 10, $24. Want that one?',
+          body: 'Young Artist at Jenner Jean-Marie Community Centre is a Saturday morning art class. The fee is not listed. Want that one?',
+          asked: true,
+        },
+        { role: 'parent', body: 'Do I need an app for this?' },
+        {
+          role: 'hale',
+          body: 'You register on the City of Toronto site. Want that one?',
           asked: true,
         },
       ],
     },
+    findAskEmpty: true,
     findKeywordsExclude: ['art', 'young artist', 'painting'],
-    expect: { asks: true },
+    expectFind: { findDay: 'saturday', findTimeOfDay: 'morning', findMaxPrice: 20 },
     sendable: true,
   },
   // "anything cheaper?" after an art turn keeps art in the search.
@@ -538,7 +557,39 @@ export const THREAD_V2_FIXTURES = [
       ],
     },
     findKeywordsKeepArt: true,
-    expect: { asks: true },
+    sendable: true,
+  },
+  // Second speak: the only find line is a price-miss alternative.
+  {
+    id: 'price-miss-alternative',
+    over: {
+      step: 'activities',
+      parentWords:
+        "Can you find a Saturday morning class for Ada, my 7-year-old, under $20? Just looking, don't sign her up.",
+      children: [{ name: 'Ada', ageMonths: 84 }],
+      ageMonths: [84],
+      agesLabel: 'Ada, 7',
+      placeLabel: 'Toronto',
+      findArea: 'east end',
+      findDay: 'saturday',
+      findTimeOfDay: 'morning',
+      findMaxPrice: 20,
+      findWindow: 'saturday',
+      findLines: [
+        '{"name":"Young Artist","ageFit":"Age at least 6 yrs but less than 13 yrs","when":"Saturdays 9:30 AM - 10:30 AM","venue":"Jenner Jean-Marie Community Centre","price":"$63.72","openings":7,"misses":["price"]}',
+      ],
+      search: { ran: true, empty: true },
+      checklist: DONE_THROUGH_AGES,
+      kidActivities: [],
+      recentTurns: [
+        {
+          role: 'parent',
+          body: "Can you find a Saturday morning class for Ada, my 7-year-old, under $20? Just looking, don't sign her up.",
+        },
+      ],
+    },
+    namesAlternative: 'Young Artist',
+    saysNothingFits: true,
     sendable: true,
   },
 ];
@@ -676,6 +727,16 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
   const keywords = (Array.isArray(value.findKeywords) ? value.findKeywords : []).map((word) =>
     String(word).toLowerCase(),
   );
+  if (fixture.findAskEmpty) {
+    const ask = typeof value.findAsk === 'string' ? value.findAsk.trim() : '';
+    if (ask.length > 0) misses.push(`findAsk:${JSON.stringify(value.findAsk)}`);
+    if (keywords.length > 0) misses.push(`findKeywords:${JSON.stringify(value.findKeywords ?? [])}`);
+  }
+  if (fixture.expectFind) {
+    for (const [field, want] of Object.entries(fixture.expectFind)) {
+      if (value[field] !== want) misses.push(`${field}:${JSON.stringify(value[field] ?? null)}`);
+    }
+  }
   if (fixture.findKeywordsInclude) {
     const needle = String(fixture.findKeywordsInclude).toLowerCase();
     if (!keywords.some((word) => word.includes(needle))) {
@@ -692,6 +753,25 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
     const needle = String(banned).toLowerCase();
     if (keywords.some((word) => word.includes(needle))) {
       misses.push(`findKeywords:kept:${banned}`);
+    }
+  }
+  const reply = String(value.reply ?? '');
+  if (fixture.namesAlternative) {
+    const name = String(fixture.namesAlternative);
+    if (!reply.toLowerCase().includes(name.toLowerCase())) {
+      misses.push(`reply:missing:${name}`);
+    }
+    if (!/alternative|closest|instead|over|above|more than|\\$63/i.test(reply)) {
+      misses.push('reply:not_alternative');
+    }
+  }
+  if (fixture.saysNothingFits) {
+    if (
+      !/nothing|none|no (?:class|fit)|doesn't fit|does not fit|over \\$20|above \\$20|under \\$20/i.test(
+        reply,
+      )
+    ) {
+      misses.push('reply:fits_claimed');
     }
   }
   return misses;

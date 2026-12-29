@@ -245,6 +245,30 @@ describe('the capture', () => {
     expect(findKeywordsThisTurnOrKept({}, first)).toEqual(['drum', 'drums']);
   });
 
+  it('lit, an empty findKeywords list clears the stored interest', () => {
+    lit();
+    const first = acceptOnboardingCapture({
+      findAsk: 'art',
+      findKeywords: ['art', 'young artist'],
+      findDay: 'saturday',
+      findMaxPrice: 20,
+    });
+    const cleared = acceptOnboardingCapture({
+      findAsk: null,
+      findKeywords: [],
+      findDay: 'saturday',
+      findTimeOfDay: 'morning',
+      findMaxPrice: 20,
+    });
+    expect(cleared.findKeywords).toEqual([]);
+    expect(findKeywordsThisTurnOrKept(cleared, first)).toEqual([]);
+    const merged = mergeCaptures(first, cleared);
+    expect(merged.findAsk).toBeUndefined();
+    expect(merged.findKeywords ?? []).toEqual([]);
+    expect(merged.findDay).toBe('saturday');
+    expect(merged.findMaxPrice).toBe(20);
+  });
+
   it('keeps a too-far reading from this turn and does not keep it as a later constraint', () => {
     lit();
     const tooFar = acceptOnboardingCapture({ findTooFar: true, findAsk: 'music' });

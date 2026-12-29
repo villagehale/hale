@@ -13,7 +13,7 @@ import {
   catalogDayFits,
   catalogFeeCeiling,
   catalogFeeFitsMax,
-  hasFindConstraints,
+  hasClassFindConstraints,
   rankPicksByConstraints,
 } from '~/lib/channel/activity/find-constraints';
 import type { ActivityPick } from '~/lib/channel/activity/lane';
@@ -61,13 +61,14 @@ const DROP_IN_PAGE_BATCH = 8;
 const DROP_IN_PAGE_CAP = 40;
 /** ActiveNet ignores a larger page, so a keyword read walks pages of 20. */
 const KEYWORD_PAGE_SIZE = 20;
-/** Pages after the first are read together. Eight matches the old sequential cap. */
-const KEYWORD_PAGE_BATCH = 8;
+/** Pages after the first are read together. Thirty-two keeps the full unnamed walk inside the find budget. */
+const KEYWORD_PAGE_BATCH = 32;
 /**
- * Stop a catalog that never returns a short page. Art is the long keyword
- * read; 400 pages is past every live Toronto ActiveNet list we have seen.
+ * Stop a catalog that never returns a short page. The live unnamed Toronto
+ * class list is about 16,500 rows, so 900 pages covers that walk and still
+ * stops a catalog that never ends.
  */
-const KEYWORD_PAGE_CAP = 400;
+const KEYWORD_PAGE_CAP = 900;
 /** After-school starts at 3 PM, the city's own after-school clock. */
 const AFTER_SCHOOL_HOUR = 15;
 
@@ -726,29 +727,125 @@ export function feeLabelFromEstimate(payload: unknown): string | null {
   return `$${low.toFixed(2)}–$${high.toFixed(2)}`;
 }
 
+const FEE_DETAIL_CONCURRENCY = 8;
+
+async function mapPool<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      const item = items[index];
+      if (item === undefined) continue;
+      out[index] = await fn(item);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
+function needsFeeDetails(
+  item: ActiveNetItem,
+  constraints: TorontoFindConstraints | undefined,
+  ageMonths: readonly number[] | undefined,
+): boolean {
+  if (constraints?.maxPrice == null) return false;
+  if (catalogPrice(item.fee?.label)) return false;
+  if (typeof item.id !== 'number') return false;
+  const withoutPrice = { ...constraints, maxPrice: null };
+  if (!matchesConstraints(item, withoutPrice)) return false;
+  const pick = swimPick(item);
+  if (!pick || !fitsAge(pick.ageFit, ageMonths)) return false;
+  return catalogOpenings(item) !== 0;
+}
+
+async function resolveOneFee(item: ActiveNetItem, client: TorontoRecClient): Promise<ActiveNetItem> {
+  if (typeof item.id !== 'number') return item;
+  try {
+    const label = await client.feeDetails?.(item.id);
+    if (!label) return item;
+    return { ...item, fee: { label } };
+  } catch (error) {
+    console.error({ reason: 'activenet_fee' }, 'activity lane: toronto fee details unread');
+    void error;
+    return item;
+  }
+}
+
 async function resolveUnknownFees(
   items: readonly ActiveNetItem[],
   client: TorontoRecClient,
   constraints: TorontoFindConstraints | undefined,
+  ageMonths: readonly number[] | undefined,
 ): Promise<ActiveNetItem[]> {
   if (constraints?.maxPrice == null || !client.feeDetails) return [...items];
-  const withoutPrice = { ...constraints, maxPrice: null };
-  return Promise.all(
-    items.map(async (item) => {
-      if (catalogPrice(item.fee?.label)) return item;
-      if (typeof item.id !== 'number') return item;
-      if (!matchesConstraints(item, withoutPrice)) return item;
-      try {
-        const label = await client.feeDetails?.(item.id);
-        if (!label) return item;
-        return { ...item, fee: { label } };
-      } catch (error) {
-        console.error({ reason: 'activenet_fee' }, 'activity lane: toronto fee details unread');
-        void error;
-        return item;
+  return mapPool(items, FEE_DETAIL_CONCURRENCY, async (item) => {
+    if (!needsFeeDetails(item, constraints, ageMonths)) return item;
+    return resolveOneFee(item, client);
+  });
+}
+
+/** Starts fee reads as pages arrive, so the unnamed walk does not wait on the last page. */
+function startFeeWalk(
+  client: TorontoRecClient,
+  constraints: TorontoFindConstraints | undefined,
+  ageMonths: readonly number[] | undefined,
+): {
+  add: (items: readonly ActiveNetItem[]) => void;
+  finish: (items: readonly ActiveNetItem[]) => Promise<ActiveNetItem[]>;
+} {
+  if (constraints?.maxPrice == null || !client.feeDetails) {
+    return {
+      add: () => undefined,
+      finish: async (items) => [...items],
+    };
+  }
+  const pending = new Map<number, Promise<ActiveNetItem>>();
+  let active = 0;
+  const waiting: Array<() => void> = [];
+  const acquire = async () => {
+    if (active < FEE_DETAIL_CONCURRENCY) {
+      active += 1;
+      return;
+    }
+    await new Promise<void>((resolve) => waiting.push(resolve));
+  };
+  const release = () => {
+    const next = waiting.shift();
+    if (next) next();
+    else active -= 1;
+  };
+  const run = async (item: ActiveNetItem): Promise<ActiveNetItem> => {
+    await acquire();
+    try {
+      return await resolveOneFee(item, client);
+    } finally {
+      release();
+    }
+  };
+  return {
+    add(items) {
+      for (const item of items) {
+        if (typeof item.id !== 'number' || pending.has(item.id)) continue;
+        if (!needsFeeDetails(item, constraints, ageMonths)) continue;
+        pending.set(item.id, run(item));
       }
-    }),
-  );
+    },
+    async finish(items) {
+      return Promise.all(
+        items.map((item) =>
+          typeof item.id === 'number' && pending.has(item.id)
+            ? (pending.get(item.id) as Promise<ActiveNetItem>)
+            : Promise.resolve(item),
+        ),
+      );
+    },
+  };
 }
 
 function weekendDay(raw: string | null | undefined): boolean {
@@ -1083,12 +1180,14 @@ async function readPagedActiveNet(
   dateAfter: string | null,
   signal?: AbortSignal,
   daysOfWeek?: string | null,
+  onItems?: (items: readonly ActiveNetItem[]) => void,
 ): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
   const items: ActiveNetItem[] = [];
   if (signal?.aborted) return { items, failed: false };
   try {
     const first = await readActiveNetPage(client, keyword, dateAfter, 1, daysOfWeek);
     items.push(...first);
+    onItems?.(first);
     if (first.length < KEYWORD_PAGE_SIZE) return { items, failed: false };
   } catch (error) {
     if (signal?.aborted) return { items, failed: items.length === 0 };
@@ -1122,6 +1221,7 @@ async function readPagedActiveNet(
         continue;
       }
       items.push(...result.value);
+      onItems?.(result.value);
       if (result.value.length < KEYWORD_PAGE_SIZE) stop = true;
     }
     if (batchFailed && items.length === 0) return { items, failed: true };
@@ -1139,6 +1239,7 @@ async function readOneKeyword(
   _window: 'weekend' | null,
   signal: AbortSignal | undefined,
   _constraints?: TorontoFindConstraints,
+  onItems?: (items: readonly ActiveNetItem[]) => void,
 ): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
   return readPagedActiveNet(
     client,
@@ -1146,6 +1247,7 @@ async function readOneKeyword(
     today,
     signal,
     daysOfWeekMask(_constraints?.day),
+    onItems,
   );
 }
 
@@ -1169,16 +1271,13 @@ async function readKeywordCatalog(
   const words = acceptCatalogKeywords([...keywords]);
   // An empty word is the city class catalog: age and a city, with no activity named.
   const searchWords = words.length > 0 ? words : [''];
+  const fees = startFeeWalk(client, constraints, ageMonths);
   const parts = await Promise.all(
     searchWords.map((keyword) =>
-      readOneKeyword(client, keyword, today, ageMonths, window, signal, constraints),
+      readOneKeyword(client, keyword, today, ageMonths, window, signal, constraints, fees.add),
     ),
   );
-  const items = await resolveUnknownFees(
-    parts.flatMap((part) => part.items),
-    client,
-    constraints,
-  );
+  const items = await fees.finish(parts.flatMap((part) => part.items));
   const constraintInput = {
     day: constraints?.day,
     time: constraints?.time,
@@ -1186,22 +1285,27 @@ async function readKeywordCatalog(
     ageMonths,
     openSpots: Boolean(constraints?.day || constraints?.time || constraints?.maxPrice != null),
   };
-  const fitted = hasFindConstraints(constraintInput)
-    ? rankPicksByConstraints(
-        keywordRows(items, {
-          ...constraints,
-          // Day, time, and price stay on the ranker so a miss can still be the
-          // one alternative. Window, weekday band, level, and avoid-midday stay
-          // on the candidate set.
-          day: null,
-          time: null,
-          maxPrice: null,
-        }).map((row) => row.pick),
-        constraintInput,
-      )
+  const classConstrained = hasClassFindConstraints(constraintInput);
+  const candidates = classConstrained
+    ? keywordRows(items, {
+        ...constraints,
+        // Day, time, and price stay on the ranker so a miss can still be the
+        // one alternative. Window, weekday band, level, and avoid-midday stay
+        // on the candidate set.
+        day: null,
+        time: null,
+        maxPrice: null,
+      }).map((row) => row.pick)
+    : [];
+  const unused = classConstrained ? omitOfferedPicks(candidates, offered) : [];
+  const pool = unused.length > 0 ? unused : candidates;
+  const fitted = classConstrained
+    ? rankPicksByConstraints(pool, constraintInput)
     : chooseKeywordPicks(items, ageMonths, window, constraints);
   const picks = await rankPicksByDistance(
-    picksAfterOffered(preferKeywordNamePicks(fitted, words), offered),
+    classConstrained
+      ? preferKeywordNamePicks(fitted, words)
+      : picksAfterOffered(preferKeywordNamePicks(fitted, words), offered),
     near,
     locate,
     constraints?.preferCheap,

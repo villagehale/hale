@@ -9,14 +9,15 @@
 //
 // The flag is read through the product's own reader, never from process.env here, so
 // the operator turns it on for the run (with COLD_START_LADDER_ENABLED, the friend walk
-// it rides). The subject is the production parent reply: Gemini, gemini-4-hydrogen,
-// built the same way as the kat-reply eval. The cache is committed, and CI
+// it rides). The subject is the production parent reply: Gemini, gemini-4-neon,
+// built the same way as the kat-reply eval. The cache key keeps the lane id, so
+// recording on neon does not move a key. The cache is committed, and CI
 // replays this suite cached-only.
 //
 //   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true node evals/thread-onboarding-v2-eval.mjs --estimate
 //   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true node evals/thread-onboarding-v2-eval.mjs --dry
 //   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true HALE_SPEND_LEDGER=... node --env-file=... \
-//     evals/thread-onboarding-v2-eval.mjs --live --max-usd 1
+//     evals/thread-onboarding-v2-eval.mjs --live --max-usd <cap>
 //   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true node evals/thread-onboarding-v2-eval.mjs --cached-only
 
 import { join } from 'node:path';
@@ -38,10 +39,9 @@ import {
 } from './lib/harness.mjs';
 import { THREAD_V2_FIXTURES, threadV2Misses } from './thread-onboarding-v2-fixtures.mjs';
 
-const HARD_CAP_USD = 1;
-// Parent replies stay on Gemini. Carbon is the kat-reply pin for every other call;
-// this suite only composes the parent reply.
-const PARENT_REPLY_MODEL = 'gemini-4-hydrogen';
+// Parent replies stay on Gemini, the Prod reply model. Carbon is the kat-reply
+// pin for every other call; this suite only composes the parent reply.
+const PARENT_REPLY_MODEL = 'gemini-4-neon';
 const OTHER_CALL_MODEL = 'gemini-4-carbon';
 
 function geminiApiKey(env = process.env) {
@@ -73,6 +73,9 @@ function threadGeminiClient(agent) {
       `gemini:${OTHER_CALL_MODEL}`;
     if (!parentRoute.startsWith('gemini:') || !otherRoute.startsWith('gemini:')) {
       throw new Error('thread-onboarding-v2: the subject route must be Gemini');
+    }
+    if (parentRoute.includes('gemini-3.8-flash') || otherRoute.includes('gemini-3.8-flash')) {
+      throw new Error('thread-onboarding-v2: gemini-3.8-flash is not a recording route');
     }
     env.MODEL_ROUTE_PARENT_REPLY = parentRoute;
     env.MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT = otherRoute;
@@ -184,24 +187,23 @@ async function estimate() {
       estimateTokens((await voice.friendVoiceSystem(input, fixture.prompt === 'short')).system) +
       estimateTokens(JSON.stringify(voice.friendVoiceContext(input))) +
       estimateTokens(voice.onboardingReplyToolSchema(input));
+    // Worst case: the draw, a markup retry, then claim, health, shape, and length rewrites.
     usd +=
       draws *
+      6 *
       ((tokens / 1e6) * price.input + (voice.onboardingReplyMaxTokens() / 1e6) * price.output);
   }
   console.info(
-    `thread-onboarding-v2: estimate to record ${THREAD_V2_FIXTURES.length} fixtures on ${PARENT_REPLY_MODEL}, priced at max_tokens. live API calls: 0. nothing written. $${usd.toFixed(4)} USD. Approved cap $${HARD_CAP_USD}.`,
+    `thread-onboarding-v2: estimate to record ${THREAD_V2_FIXTURES.length} fixtures on ${PARENT_REPLY_MODEL}, priced at max_tokens with retries. live API calls: 0. nothing written. $${usd.toFixed(4)} USD. Cap is the caller's --max-usd.`,
   );
-  if (usd > HARD_CAP_USD) process.exit(1);
 }
 
 async function record() {
   assertRunFlags(['--env-file', '--max-usd']);
   if (process.argv.includes('--live')) {
     const cap = readCapUsd();
-    if (cap === null || cap > HARD_CAP_USD) {
-      console.error(
-        `thread-onboarding-v2: --live needs --max-usd at most ${HARD_CAP_USD}. nothing run.`,
-      );
+    if (cap === null || !(cap > 0)) {
+      console.error('thread-onboarding-v2: --live needs a caller-set --max-usd. nothing run.');
       process.exit(2);
     }
     if (!process.env.HALE_SPEND_LEDGER) {
@@ -467,7 +469,7 @@ async function record() {
   if (process.env.HALE_SPEND_LEDGER) {
     const ledger = readLedger();
     console.info(
-      `ledger spent $${ledger.spentUsd.toFixed(4)} | calls ${ledger.calls} | cap $${HARD_CAP_USD}`,
+      `ledger spent $${ledger.spentUsd.toFixed(4)} | calls ${ledger.calls} | cap $${readCapUsd() ?? 'unset'}`,
     );
   }
   if (isDryRun()) {

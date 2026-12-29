@@ -138,10 +138,16 @@ describe('dark: the model reads what it read before VIL-721', () => {
   });
 
   it('keeps the tool schema without any VIL-721 field', () => {
-    const schema = onboardingReplyToolSchema({ step: 'email' });
+    const schema = onboardingReplyToolSchema({ step: 'email' }) as unknown as {
+      properties: {
+        children: { items: { properties: Record<string, unknown> } };
+      } & Record<string, unknown>;
+    };
     for (const field of ['activities', 'activitiesNone', 'connectGoogle', 'googleLater']) {
       expect(schema.properties).not.toHaveProperty(field);
     }
+    expect(schema.properties.children.items.properties).not.toHaveProperty('theirs');
+    expect(schema.properties.children.items.properties).not.toHaveProperty('corrects');
   });
 
   it('keeps the system prompt without the in-thread addendum', async () => {

@@ -298,12 +298,13 @@ function fromPicks(
       catalogOutside: null,
     };
   }
+  const fit = picks.some((pick) => !pick.misses || pick.misses.length === 0);
   return {
     status: 'picks',
     lines,
     urls,
     subject,
-    search: { ran: true, empty: false },
+    search: { ran: true, empty: !fit },
     pending: false,
     catalogOutside: null,
   };
@@ -359,15 +360,19 @@ export async function runNamedFind(input: {
   const classLimits = Boolean(
     input.day || input.timeOfDay || typeof input.maxPrice === 'number',
   );
+  // Empty keywords with a day, time, or price still read the class catalog.
+  // Without that, an unnamed under-$20 ask never reaches the keyword walk.
   const unnamed =
-    keywords.length === 0 && !windowIsWeekendDropIn(input.window) && !classLimits;
+    keywords.length === 0 && !classLimits && !windowIsWeekendDropIn(input.window);
   const subjectSeed =
     choice.keywords[0] ??
-    (choice.program === 'weekend'
-      ? 'weekend drop-in'
-      : unnamed
-        ? WEEK_FIND_SUBJECT
-        : choice.program);
+    (keywords.length === 0 && classLimits
+      ? WEEK_FIND_SUBJECT
+      : choice.program === 'weekend'
+        ? 'weekend drop-in'
+        : unnamed
+          ? WEEK_FIND_SUBJECT
+          : choice.program);
   const today = input.timeZone ? dayKeyIn(input.now, input.timeZone) : null;
   const query = deidentifyActivityQuery({
     subject: subjectSeed,

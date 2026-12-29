@@ -584,6 +584,78 @@ export function lazyAnthropic(tag = 'eval', clientOptions = {}) {
   };
 }
 
+/** Prod parent reply. Eval recording uses this Gemini id, never gemini-3.8-flash. */
+export const EVAL_GEMINI_RECORD_MODEL = 'gemini-4-neon';
+
+export function evalGeminiRouteEnabled(env = process.env) {
+  return env.EVAL_SUBJECT_ROUTE === 'gemini';
+}
+
+function assertEvalGeminiModel(model) {
+  if (typeof model !== 'string' || model.length === 0 || model.includes('gemini-3.8-flash')) {
+    throw new Error(`eval: refusing Gemini model ${JSON.stringify(model)}`);
+  }
+}
+
+/**
+ * EVAL_SUBJECT_ROUTE=gemini. A live cache miss is answered on Gemini. The
+ * request, and so the cache key, keeps the lane's Claude id. Failover stays
+ * off. Judges record on the same Gemini id. --dry and --cached-only never
+ * build a client.
+ */
+export function lazyGeminiRoutedEval(suite, { judgeModel = null } = {}) {
+  const built = new Map();
+  const lazy = (stage, taskClass, scope, routeName) => {
+    const existing = built.get(stage);
+    if (existing) return existing;
+    if (isDryRun()) {
+      const dry = dryClient(suite);
+      built.set(stage, dry);
+      return dry;
+    }
+    requireSpendGuard(`${suite}:${stage}`);
+    const apiKey =
+      (process.env.GEMINI_API_KEY ?? '').trim() ||
+      (process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? '').trim();
+    if (!apiKey) throw new Error(`${suite}: GEMINI_API_KEY is not set`);
+    const model = EVAL_GEMINI_RECORD_MODEL;
+    assertEvalGeminiModel(model);
+    const env = { ...process.env, GEMINI_API_KEY: apiKey };
+    for (const key of Object.keys(env)) {
+      if (key.startsWith('MODEL_FALLBACK_') || key === 'MODEL_ROUTES' || key === 'LLM_PROVIDER') {
+        delete env[key];
+      }
+    }
+    env[routeName] = `gemini:${model}`;
+    const client = capSdkClient(
+      wrapEvalAnthropic(
+        createRoutedClient({
+          taskClass,
+          scope,
+          fetch: globalThis.fetch,
+          failover: false,
+          env,
+        }),
+        { suite, stage },
+      ),
+      { rates: priceRates, tag: `${suite}:${stage}` },
+    );
+    built.set(stage, client);
+    return client;
+  };
+  const pick = (request) =>
+    judgeModel && request?.model === judgeModel
+      ? lazy('gemini-judge', 'eval_grader', 'eval', 'MODEL_ROUTE_EVAL_GRADER')
+      : lazy('gemini-reply', 'parent_reply', 'runtime', 'MODEL_ROUTE_PARENT_REPLY');
+  return () => ({
+    messages: {
+      countTokens: (request, options) => pick(request).messages.countTokens(request, options),
+      create: (request, options) => pick(request).messages.create(request, options),
+      stream: (request, options) => pick(request).messages.stream(request, options),
+    },
+  });
+}
+
 let gatewayAnthropic;
 
 /** Anthropic-compatible Gateway client for eval subjects only. Judges keep their

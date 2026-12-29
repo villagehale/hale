@@ -251,6 +251,7 @@ import {
   agesAreComplete,
   checklistAfter,
   coldStartQuestionIsStale,
+  findInterestCleared,
   findKeywordsThisTurnOrKept,
   googleAnswered,
   kidsAreNamed,
@@ -4321,9 +4322,22 @@ async function syncOnboardingChildren(
       );
     }
     if (!row) {
-      // A family that already has a child gets a new row only when the model
-      // read this named child as one of theirs.
-      if (mine.length > 0 && kidFirstName(child.name) && child.theirs !== true) continue;
+      // An unnamed age is not a new children row. A named child already stored
+      // is that same row. Lit, a family that already has a child gets a new
+      // row only when the model read this named child as one of theirs.
+      if (!first) continue;
+      if (
+        mine.some((candidate) => kidFirstName(candidate.name) === first)
+      ) {
+        continue;
+      }
+      if (
+        threadOnboardingV2Enabled() &&
+        mine.length > 0 &&
+        child.theirs !== true
+      ) {
+        continue;
+      }
       const exact = child.dateOfBirth ? acceptCalendarDate(child.dateOfBirth) : null;
       if (!exact && child.ageMonths == null) continue;
       const [inserted] = await database
@@ -4484,6 +4498,7 @@ function keywordsForFind(
     ...(capture.findKeywords ?? []),
   ]);
   if (askedNow.length > 0) return askedNow;
+  if (findInterestCleared(capture)) return [];
   if (!retryStoredFind) return [];
   return findKeywordsThisTurnOrKept(capture, given);
 }
@@ -4534,8 +4549,11 @@ function statedFindFacts(
   kidsNameAsked?: boolean;
   activitiesAsked?: boolean;
 } {
-  const findAsk = capture?.findAsk || given?.findAsk;
-  const findKeywords = findKeywordsThisTurnOrKept(capture ?? {}, given);
+  const findKeywords = capture
+    ? findKeywordsThisTurnOrKept(capture, given)
+    : findKeywordsThisTurnOrKept({}, given);
+  const findAsk = findKeywords[0];
+  const interestCleared = capture ? findInterestCleared(capture) : false;
   const findWindow = capture?.findWindow ?? given?.findWindow;
   const findArea = capture?.findArea || given?.findArea;
   const findExclude = acceptCatalogKeywords([
@@ -4546,8 +4564,13 @@ function statedFindFacts(
   const findDay = capture?.findDay ?? given?.findDay;
   const findMaxPrice = capture?.findMaxPrice ?? given?.findMaxPrice;
   return {
-    ...(findAsk ? { findAsk } : {}),
-    ...(findKeywords.length > 0 ? { findKeywords } : {}),
+    // A clear has to overwrite the stored ask already on the speak fields.
+    ...(interestCleared
+      ? { findAsk: undefined, findKeywords: [] }
+      : {
+          ...(findAsk ? { findAsk } : {}),
+          ...(findKeywords.length > 0 ? { findKeywords } : {}),
+        }),
     ...(findWindow ? { findWindow } : {}),
     ...(findArea ? { findArea } : {}),
     ...(findExclude.length > 0 ? { findExclude } : {}),
@@ -4591,7 +4614,10 @@ function storedNamedFindUnfinished(
   return Boolean(
     given?.findAsk ||
       (given?.findKeywords?.length ?? 0) > 0 ||
-      acceptCatalogWindow(given?.findWindow),
+      acceptCatalogWindow(given?.findWindow) ||
+      given?.findDay ||
+      given?.findTimeOfDay ||
+      given?.findMaxPrice != null,
   );
 }
 

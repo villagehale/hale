@@ -146,8 +146,8 @@ export interface OnboardingCapture {
   /** VIL-721, lit only. This text is not an answer to the walk: see walk-hand-off.ts. */
   handOff?: WalkHandOff | null;
   /** Lit only. The catalog word when they asked for a class. Absent when they did not. */
-  findAsk?: string;
-  /** Lit only. Up to three catalog words or synonyms for that search. */
+  findAsk?: string | null;
+  /** Lit only. Up to three catalog words or synonyms for that search. Empty clears a stored interest. */
   findKeywords?: string[];
   /** Lit only. Weekend, a weekday, a month, or a season they named. */
   findWindow?: string;
@@ -404,8 +404,21 @@ export function activitiesAnswered(
  * does not keep drum or music from an earlier search. When this turn named
  * none, the stored words stay.
  */
+export function findInterestCleared(next: {
+  findAsk?: string | null;
+  findKeywords?: readonly string[] | null;
+}): boolean {
+  const named = acceptCatalogKeywords([
+    ...(next.findAsk ? [next.findAsk] : []),
+    ...(next.findKeywords ?? []),
+  ]);
+  if (named.length > 0) return false;
+  if (next.findKeywords !== undefined && next.findKeywords !== null) return true;
+  return next.findAsk === null;
+}
+
 export function findKeywordsThisTurnOrKept(
-  next: { findAsk?: string; findKeywords?: readonly string[] },
+  next: { findAsk?: string | null; findKeywords?: readonly string[] | null },
   prior?: { findAsk?: string; findKeywords?: readonly string[] } | null,
 ): string[] {
   const named = acceptCatalogKeywords([
@@ -413,6 +426,7 @@ export function findKeywordsThisTurnOrKept(
     ...(next.findKeywords ?? []),
   ]);
   if (named.length > 0) return named;
+  if (findInterestCleared(next)) return [];
   return acceptCatalogKeywords([
     ...(prior?.findAsk ? [prior.findAsk] : []),
     ...(prior?.findKeywords ?? []),
@@ -770,6 +784,9 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
     ...(Array.isArray(row.findKeywords) ? row.findKeywords : []),
   ]);
   const findAsk = findKeywords[0];
+  const interestCleared =
+    findKeywords.length === 0 &&
+    (row.findAsk === null || Array.isArray(row.findKeywords));
   const findWindow = acceptCatalogWindow(row.findWindow);
   const watchRef = acceptWatchRef(row.watchRef);
   const findArea = acceptFindArea(row.findArea);
@@ -783,7 +800,7 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
     connectGoogle: acceptBool(row.connectGoogle),
     googleLater: row.googleLater === true,
     handOff: acceptWalkHandOff(row.handOff),
-    ...(findAsk ? { findAsk, findKeywords } : {}),
+    ...(findAsk ? { findAsk, findKeywords } : interestCleared ? { findKeywords: [] } : {}),
     ...(findWindow ? { findWindow } : {}),
     ...(watchRef ? { watchRef } : {}),
     ...(findArea ? { findArea } : {}),
@@ -973,6 +990,7 @@ function mergeThreadV2(
   const priorActivities = prior.activities ?? [];
   const activities = [...priorActivities, ...newActivities(priorActivities, next.activities ?? [])];
   const findKeywords = findKeywordsThisTurnOrKept(next, prior);
+  const interestCleared = findInterestCleared(next);
   const findExclude = acceptFindExcludes([
     ...(next.findExclude ?? []),
     ...(prior.findExclude ?? []),
@@ -984,7 +1002,13 @@ function mergeThreadV2(
     connectGoogle: next.connectGoogle ?? prior.connectGoogle ?? null,
     handOff: next.handOff ?? null,
     googleLater: next.googleLater === true || prior.googleLater === true,
-    ...(findKeywords[0] ? { findAsk: findKeywords[0], findKeywords } : {}),
+    ...(findKeywords[0]
+      ? { findAsk: findKeywords[0], findKeywords }
+      : interestCleared
+        ? { findKeywords: [] }
+        : prior.findKeywords
+          ? { findAsk: prior.findAsk, findKeywords: prior.findKeywords }
+          : {}),
     ...(next.findWindow || prior.findWindow
       ? { findWindow: next.findWindow ?? prior.findWindow }
       : {}),
@@ -1120,9 +1144,9 @@ export function mergeChildFacts(
       if (child.dateOfBirth) row.dateOfBirth = child.dateOfBirth;
       if (child.dueDate) row.dueDate = child.dueDate;
     } else if (child.name || child.ageMonths != null || child.dateOfBirth || child.dueDate) {
-      // A new named child is this family's only when the model said so. A
-      // friend's child, a cousin's child, or a nickname stays out.
-      if (child.name && child.theirs !== true) continue;
+      // Lit, a new named child is this family's only when the model said so.
+      // Dark keeps the earlier append: the shared schema does not ask for theirs.
+      if (threadOnboardingV2Enabled() && child.name && child.theirs !== true) continue;
       next.push({
         name: child.name,
         ageMonths: child.ageMonths,

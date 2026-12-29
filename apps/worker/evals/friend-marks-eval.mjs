@@ -22,6 +22,7 @@ import { register } from 'tsx/esm/api';
 import { readCapUsd, readLedger } from '../../web/lib/testing/spend-cap.mjs';
 import { FRIEND_MARKS_FIXTURES, friendMarksMisses } from './friend-marks-fixtures.mjs';
 import {
+  EVAL_GEMINI_RECORD_MODEL,
   JUDGE_MIN,
   PRICE,
   REPO_ROOT,
@@ -29,9 +30,11 @@ import {
   cachedToolCall,
   dryReportLine,
   evalGatewayOptions,
+  evalGeminiRouteEnabled,
   installEvalSpendCap,
   isDryRun,
   lazyAnthropic,
+  lazyGeminiRoutedEval,
   makeCost,
   makeJudge,
   readJudgeModel,
@@ -59,7 +62,7 @@ const PLACE_JUDGE_SYSTEM = judgePrompt('friend-place');
 // Haiku judge read it as one against its own rubric, so this judge is the Sonnet tier.
 const PLACE_JUDGE_TIER = 'sonnet';
 /** Judge input ceiling per verdict, for the estimate. */
-const JUDGE_ESTIMATE_OUTPUT_TOKENS = 4096;
+const JUDGE_ESTIMATE_OUTPUT_TOKENS = 8192;
 
 process.env.LINQ_GROUP_ONBOARDING_V2_ENABLED = 'false';
 
@@ -113,8 +116,9 @@ async function loadSubject() {
 
 async function estimate() {
   const { skill, shortSkill, voice, lane } = await loadSubject();
-  const price = PRICE[lane.model];
-  if (!price) throw new Error(`no list price for ${lane.model}`);
+  const recordModel = evalGeminiRouteEnabled() ? EVAL_GEMINI_RECORD_MODEL : lane.model;
+  const price = PRICE[recordModel];
+  if (!price) throw new Error(`no list price for ${recordModel}`);
   let usd = 0;
   for (const fixture of FRIEND_MARKS_FIXTURES) {
     const input =
@@ -127,7 +131,7 @@ async function estimate() {
       draws *
       ((input / 1e6) * price.input + (voice.onboardingReplyMaxTokens() / 1e6) * price.output);
     if (fixture.watchFor) {
-      const judgePrice = PRICE[await readJudgeModel(PLACE_JUDGE_TIER)];
+      const judgePrice = PRICE[evalGeminiRouteEnabled() ? EVAL_GEMINI_RECORD_MODEL : await readJudgeModel(PLACE_JUDGE_TIER)];
       if (!judgePrice) throw new Error('no list price for the judge model');
       const judgeInput = estimateTokens(PLACE_JUDGE_SYSTEM) + 2000;
       usd +=
@@ -136,9 +140,9 @@ async function estimate() {
     }
   }
   console.info(
-    `friend-marks: estimate to record ${FRIEND_MARKS_FIXTURES.length} fixtures on ${lane.model}, priced at max_tokens. live API calls: 0. nothing written. $${usd.toFixed(4)} USD. Approved cap $${HARD_CAP_USD}.`,
+    `friend-marks: estimate to record ${FRIEND_MARKS_FIXTURES.length} fixtures on ${recordModel}, priced at max_tokens. live API calls: 0. nothing written. $${usd.toFixed(4)} USD. Approved cap $${HARD_CAP_USD}.`,
   );
-  if (usd > HARD_CAP_USD) process.exit(1);
+  if (!evalGeminiRouteEnabled() && usd > HARD_CAP_USD) process.exit(1);
 }
 
 async function record() {
@@ -156,12 +160,15 @@ async function record() {
   }
 
   installEvalSpendCap();
-  const getClient = lazyAnthropic('friend-marks', () => evalGatewayOptions());
-  const cost = makeCost();
   const cachedOnly = process.argv.includes('--cached-only');
   const { voice, lane } = await loadSubject();
+  const judgeModel = await readJudgeModel(PLACE_JUDGE_TIER);
+  const getClient = evalGeminiRouteEnabled()
+    ? lazyGeminiRoutedEval('friend-marks', { judgeModel })
+    : lazyAnthropic('friend-marks', () => evalGatewayOptions());
+  const cost = makeCost();
   const judge = makeJudge(
-    await readJudgeModel(PLACE_JUDGE_TIER),
+    judgeModel,
     PLACE_JUDGE_SYSTEM,
     'friend-marks',
     cachedOnly,

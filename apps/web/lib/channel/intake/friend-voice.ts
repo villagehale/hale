@@ -83,6 +83,7 @@ import {
   type ScheduleLimits,
   THREAD_V2_ORDER,
   acceptOnboardingCapture,
+  findInterestCleared,
   checklistAfter,
   countRejectedScheduleAdds,
   dropTakeBackName,
@@ -1057,7 +1058,17 @@ export function bareNothingProblem(
 ): 'unsearched_nothing' | 'bare_nothing' | null {
   if (input.findPending === true) return null;
   if (!saysNothing) return null;
-  if (input.findLines.length > 0) return 'unsearched_nothing';
+  const missOnly =
+    input.findLines.length > 0 &&
+    input.findLines.every((line) => {
+      try {
+        const row = JSON.parse(line) as { misses?: unknown };
+        return Array.isArray(row.misses) && row.misses.length > 0;
+      } catch {
+        return false;
+      }
+    });
+  if (input.findLines.length > 0 && !missOnly) return 'unsearched_nothing';
   const search = input.search;
   if (!search?.ran || search.empty !== true) return 'unsearched_nothing';
   if (!/[?\uFF1F\u061F]/u.test(body)) return 'bare_nothing';
@@ -1261,16 +1272,6 @@ const replyJsonSchema = {
             enum: ['years', 'months', null],
           },
           dateOfBirth: { type: ['string', 'null'] },
-          corrects: {
-            type: ['string', 'null'],
-            description:
-              'The stored name this child corrects. Set only when this message corrects that child. Empty when they add a child, name a twin, mention another family child, or use a nickname.',
-          },
-          theirs: {
-            type: ['boolean', 'null'],
-            description:
-              "True only when this child is one of this parent's own children. False for a friend's child, a cousin's child, or a nickname of a child already listed. List only this family's own children, once each.",
-          },
         },
       },
     },
@@ -1878,11 +1879,44 @@ const THREAD_V2_FIELDS_JSON = {
  * Dark returns the schema unchanged, so a recorded tool request keeps its bytes.
  * Lit adds the activities and the one-link Google answer.
  */
+const THREAD_V2_CHILD_FIELDS = {
+  corrects: {
+    type: ['string', 'null'],
+    description:
+      'The stored name this child corrects. Set only when this message corrects that child. Empty when they add a child, name a twin, mention another family child, or use a nickname.',
+  },
+  theirs: {
+    type: ['boolean', 'null'],
+    description:
+      "True only when this child is one of this parent's own children. False for a friend's child, a cousin's child, or a nickname of a child already listed. List only this family's own children, once each.",
+  },
+} as const;
+
 function withThreadV2Schema<
   T extends { properties: Record<string, unknown>; required: readonly string[] },
 >(schema: T): T {
   if (!threadOnboardingV2Enabled()) return schema;
-  return { ...schema, properties: { ...schema.properties, ...THREAD_V2_FIELDS_JSON } };
+  const children = schema.properties.children as
+    | { type?: string; items?: { type?: string; properties?: Record<string, unknown> } }
+    | undefined;
+  return {
+    ...schema,
+    properties: {
+      ...schema.properties,
+      ...THREAD_V2_FIELDS_JSON,
+      ...(children?.items
+        ? {
+            children: {
+              ...children,
+              items: {
+                ...children.items,
+                properties: { ...children.items.properties, ...THREAD_V2_CHILD_FIELDS },
+              },
+            },
+          }
+        : {}),
+    },
+  };
 }
 
 /** Fields the lit path requires. None of them start with `par` (that prefix leaked markup). */
@@ -4383,7 +4417,7 @@ export async function speakFriend(
       // or an expecting parent was asked for an age. An earlier draft goes back.
       // The last draft does not go out when that flag is the whole reply.
       const activitiesAgain = activitiesAskProblem(composed, input.recentTurns, {
-        findAsk: capture.findAsk ?? input.findAsk,
+        findAsk: findInterestCleared(capture) ? null : (capture.findAsk ?? input.findAsk),
         activitiesAsked: input.activitiesAsked,
       });
       const kidsNameAgain =
@@ -5727,7 +5761,7 @@ export function retryProblem(
       if (detail === 'unsearched_nothing' || detail === 'bare_nothing') {
         return detail === 'bare_nothing'
           ? 'The search came back empty. Do not stop at nothing. Name the nearest alternative in facts.findLines, or ask whether a nearby age, another part of the city, or another session would do. End with exactly one question. Set saysNothing only when facts.search.empty is true. Write it again.'
-          : 'Do not say nothing. Nothing is allowed only when facts.search ran and facts.search.empty is true. When facts.findLines has lines, name up to two and ask one question. Write it again.';
+          : 'Do not say nothing. Nothing is allowed only when facts.search ran and facts.search.empty is true. When facts.findLines has lines, name up to two and ask one question. When the only lines have misses, say nothing fits and name that alternative. Write it again.';
       }
       if (detail === 'registration_unposted') {
         return 'The reply claims the page gives no opening date, and the page states one. Set deniesOpeningDate to false and do not claim there is no opening date. Write the reply again.';
@@ -6346,7 +6380,9 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       ...(value.connectGoogle !== undefined ? { connectGoogle: value.connectGoogle } : {}),
       ...(value.googleLater !== undefined ? { googleLater: value.googleLater } : {}),
       ...(value.handOff !== undefined ? { handOff: value.handOff } : {}),
-      ...(typeof value.findAsk === 'string' ? { findAsk: value.findAsk } : {}),
+      ...(value.findAsk === null || typeof value.findAsk === 'string'
+        ? { findAsk: value.findAsk }
+        : {}),
       ...(Array.isArray(value.findKeywords) ? { findKeywords: value.findKeywords } : {}),
       ...(typeof value.findWindow === 'string' ? { findWindow: value.findWindow } : {}),
       ...(typeof value.watchRef === 'string' ? { watchRef: value.watchRef } : {}),

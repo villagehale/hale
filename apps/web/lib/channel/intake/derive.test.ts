@@ -123,6 +123,20 @@ describe('deriveDateOfBirth', () => {
     expect(filled[0]?.dateOfBirth).toBe('2016-05-01');
     expect(filled[0]?.ageMonths).toBe(ageInMonths('2016-05-01', now));
     expect(filled[0]?.agePrecision).toBe('months');
+    expect(
+      fillAgesFromDates(
+        [
+          {
+            name: 'Lin',
+            ageMonths: null,
+            agePrecision: null,
+            dateOfBirth: '2016-05-01',
+            theirs: true,
+          },
+        ],
+        now,
+      )[0]?.theirs,
+    ).toBe(true);
     // The Preview bug: deriving a DOB from months on a Nov 2 UTC clock stored May 2.
     expect(deriveDateOfBirth(filled[0]?.ageMonths ?? 0, 'months', now)).not.toBe('2016-05-01');
   });

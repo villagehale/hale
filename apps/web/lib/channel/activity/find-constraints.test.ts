@@ -144,6 +144,31 @@ it('keeps an adapted alternative when it is the only open age-fit row', () => {
   expect(ranked[0]?.misses).toEqual(['price']);
 });
 
+it('sorts constrained fits by name', () => {
+  const zebra: ActivityPick = {
+    name: 'Zebra Studio',
+    ageFit: 'Age at least 6 yrs but less than 10 yrs',
+    when: 'Saturdays 10:00 AM - 11:00 AM',
+    price: '$12.00',
+    openings: 4,
+    sourceName: 'City of Toronto',
+    source: 'web',
+  };
+  const alpha: ActivityPick = {
+    ...zebra,
+    name: 'Alpha Studio',
+    price: '$10.00',
+    openings: 3,
+  };
+  const ranked = rankPicksByConstraints([zebra, alpha], {
+    day: 'saturday',
+    time: 'morning',
+    maxPrice: 20,
+    ageMonths: [84],
+  });
+  expect(ranked.map((pick) => pick.name)).toEqual(['Alpha Studio', 'Zebra Studio']);
+});
+
 it('returns a general fit instead of an adapted fit when both meet the limits', () => {
   const adapted: ActivityPick = {
     name: 'Adapted Young Artist',

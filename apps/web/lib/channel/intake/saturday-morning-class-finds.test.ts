@@ -15,6 +15,7 @@ import {
 import type { FriendVoiceInput } from './friend-voice';
 import { type IntakeDeps, handleInboundSms } from './machine';
 import { EMPTY_ONBOARDING_CAPTURE, type OnboardingCapture } from './onboarding-turn';
+import { loadOpenSession } from './session';
 import { withModelFields } from './scripted-friend-voice.fixture';
 import { FakeTransport, type InboundMessage } from './transport';
 
@@ -212,6 +213,8 @@ async function classVoice(input: FriendVoiceInput) {
   }
 
   if (/saturday morning/i.test(words) || /under \$20/i.test(words)) {
+    capture.findAsk = undefined;
+    capture.findKeywords = [];
     capture.findArea = 'east end';
     capture.findDay = 'saturday';
     capture.findTimeOfDay = 'morning';
@@ -402,8 +405,13 @@ it('a Saturday morning art search with no fit returns one open age-fit alternati
 it('after an art turn, anything cheaper keeps the art search', async () => {
   const seenKeywords: string[] = [];
   const seenLines: string[] = [];
+  let artSearches = 0;
   const finder = classFinder((keyword) => {
-    if (keyword === 'art') return [YOUNG_ARTIST, CHEAPER_ART];
+    if (keyword === 'art') {
+      artSearches += 1;
+      // The first art turn offers the dearer class, so cheaper can still name the other.
+      return artSearches === 1 ? [YOUNG_ARTIST] : [YOUNG_ARTIST, CHEAPER_ART];
+    }
     return [LIGHT_CIRCUIT, YOUNG_ARTIST, CHEAPER_ART];
   }, seenKeywords);
   const { fake, transport, deps } = harness(finder);
@@ -504,4 +512,123 @@ it('after an art turn, what about Sunday keeps the art search', async () => {
   const sent = transport.bodies().slice(before).join('\n');
   expect(sent).toMatch(/Sunday Young Artist/);
   expect(sent).not.toMatch(/Light Circuit/);
+});
+
+it('persists a cleared interest and does not hand art to the second speak', async () => {
+  const firstSpeakFacts: { findAsk?: string; findKeywords?: readonly string[] }[] = [];
+  const secondSpeakFacts: { findAsk?: string; findKeywords?: readonly string[] }[] = [];
+  const finder = classFinder((keyword) => {
+    if (keyword === 'art') return [TEXTURE_ART, YOUNG_ARTIST];
+    return [TEXTURE_ART, LIGHT_CIRCUIT, YOUNG_ARTIST];
+  });
+  const { fake, transport, deps } = harness(finder);
+  deps.friendVoice = {
+    async compose(input) {
+      if (/saturday morning/i.test(input.parentWords)) {
+        const facts = { findAsk: input.findAsk, findKeywords: input.findKeywords };
+        if (input.search?.ran === true) secondSpeakFacts.push(facts);
+        else firstSpeakFacts.push(facts);
+      }
+      return classVoice(input);
+    },
+  };
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+
+  await say('Hey Hale');
+  await say('Toronto east end, Ada is 7');
+  await say('Can you find an art class?');
+  await say(
+    'Can you find a Saturday morning class for Ada, my 7-year-old, under $20? Just looking, don\'t sign her up.',
+  );
+
+  expect(firstSpeakFacts[0]?.findAsk).toBe('art');
+  expect(secondSpeakFacts[0]?.findAsk ?? '').not.toMatch(/art/i);
+  expect(secondSpeakFacts[0]?.findKeywords ?? []).not.toEqual(expect.arrayContaining(['art']));
+  const given = (await loadOpenSession(fake.db, PHONE))?.firstTouch?.given;
+  expect(given?.findAsk ?? '').not.toMatch(/art/i);
+  expect(given?.findKeywords ?? []).not.toEqual(expect.arrayContaining(['art']));
+});
+
+it('retries a pending broad search without restoring the cleared art interest', async () => {
+  const seenKeywords: string[] = [];
+  const finder = classFinder((keyword) => {
+    if (keyword === 'art') return [TEXTURE_ART, YOUNG_ARTIST];
+    return [TEXTURE_ART, LIGHT_CIRCUIT, YOUNG_ARTIST];
+  }, seenKeywords);
+  const pendingFinder = {
+    async find(query: Parameters<typeof finder.find>[0], options?: Parameters<typeof finder.find>[1]) {
+      if (options?.day === 'saturday' || options?.toronto?.day === 'saturday') {
+        return { found: false as const, reason: 'ground_failed' as const };
+      }
+      return finder.find(query, options);
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  deps.weekFinder = pendingFinder;
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+
+  await say('Hey Hale');
+  await say('Toronto east end, Ada is 7');
+  await say('Can you find an art class?');
+  seenKeywords.length = 0;
+  await say(
+    'Can you find a Saturday morning class for Ada, my 7-year-old, under $20? Just looking, don\'t sign her up.',
+  );
+  const afterClear = (await loadOpenSession(fake.db, PHONE))?.firstTouch?.given;
+  expect(afterClear?.findAsk ?? '').not.toMatch(/art/i);
+  expect(afterClear?.findDay).toBe('saturday');
+  expect(afterClear?.findMaxPrice).toBe(20);
+
+  seenKeywords.length = 0;
+  deps.weekFinder = finder;
+  await say('ok');
+  expect(seenKeywords.length).toBeGreaterThan(0);
+  expect(seenKeywords.some((keyword) => keyword === 'art')).toBe(false);
+});
+
+it('after a cleared interest, a later cheaper refinement does not restore art', async () => {
+  const seenKeywords: string[] = [];
+  const finder = classFinder((keyword) => {
+    if (keyword === 'art') return [TEXTURE_ART, YOUNG_ARTIST];
+    return [TEXTURE_ART, LIGHT_CIRCUIT, YOUNG_ARTIST];
+  }, seenKeywords);
+  const { fake, transport, deps } = harness(finder);
+  deps.friendVoice = {
+    async compose(input) {
+      if (/anything cheaper/i.test(input.parentWords)) {
+        const capture: OnboardingCapture = {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          language: 'en',
+          findPreferCheap: true,
+          findDay: 'saturday',
+          findTimeOfDay: 'morning',
+          findMaxPrice: 20,
+        };
+        return withModelFields(input, {
+          reply: 'Looking for a cheaper Saturday morning class.\n\nWant that one?',
+          asks: true,
+          capture,
+        });
+      }
+      return classVoice(input);
+    },
+  };
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+
+  await say('Hey Hale');
+  await say('Toronto east end, Ada is 7');
+  await say('Can you find an art class?');
+  await say(
+    'Can you find a Saturday morning class for Ada, my 7-year-old, under $20? Just looking, don\'t sign her up.',
+  );
+  const afterClear = (await loadOpenSession(fake.db, PHONE))?.firstTouch?.given;
+  expect(afterClear?.findAsk ?? '').not.toMatch(/art/i);
+
+  seenKeywords.length = 0;
+  await say('anything cheaper?');
+  expect(seenKeywords.length).toBeGreaterThan(0);
+  expect(seenKeywords.some((keyword) => keyword === 'art')).toBe(false);
 });

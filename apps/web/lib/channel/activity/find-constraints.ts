@@ -122,6 +122,11 @@ export function hasFindConstraints(constraints: FindConstraintInput): boolean {
   );
 }
 
+/** Day, time, or a max price. Age alone stays on the ordinary keyword ranking. */
+export function hasClassFindConstraints(constraints: FindConstraintInput): boolean {
+  return Boolean(constraints.day || constraints.time || constraints.maxPrice != null);
+}
+
 function pickIsOpen(pick: ActivityPick): boolean {
   return pick.openings !== 0;
 }
@@ -161,7 +166,13 @@ export function rankPicksByConstraints(
   }));
   const fits = preferGeneralPrograms(
     scored.filter((entry) => entry.misses.length === 0 && (!openRequired || entry.open)),
-  );
+  ).sort((left, right) => {
+    if (left.open !== right.open) return left.open ? -1 : 1;
+    const leftAdapted = left.pick.adapted ? 1 : 0;
+    const rightAdapted = right.pick.adapted ? 1 : 0;
+    if (leftAdapted !== rightAdapted) return leftAdapted - rightAdapted;
+    return left.pick.name.localeCompare(right.pick.name);
+  });
   if (fits.length > 0) return fits.map((entry) => entry.pick);
   const open = scored.filter((entry) => entry.open);
   const pool = preferGeneralPrograms(open.length > 0 ? open : scored);
