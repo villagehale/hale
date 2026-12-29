@@ -1,8 +1,11 @@
 import {
+  type FindDay,
   type FindTimeOfDay,
   acceptCatalogKeywords,
   acceptCatalogWindow,
+  acceptFindDay,
   acceptFindExcludes,
+  acceptFindMaxPrice,
   acceptFindTimeOfDay,
 } from '~/lib/channel/activity/catalog-keyword';
 import {
@@ -152,6 +155,10 @@ export interface OnboardingCapture {
   findPreferTransit?: boolean;
   /** Lit only. The time of day they asked for. */
   findTimeOfDay?: FindTimeOfDay;
+  /** Lit only. The weekday they asked for. */
+  findDay?: FindDay;
+  /** Lit only. The most they want to pay for a class, in dollars. */
+  findMaxPrice?: number;
   /** Lit only. They said a middle-of-the-day time does not work. */
   findAvoidMidday?: boolean;
   /** Lit only. This turn, they said the offered class is too far. Not kept as a later constraint. */
@@ -754,6 +761,8 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
   const findArea = acceptFindArea(row.findArea);
   const findExclude = acceptFindExcludes(row.findExclude);
   const findTimeOfDay = acceptFindTimeOfDay(row.findTimeOfDay);
+  const findDay = acceptFindDay(row.findDay);
+  const findMaxPrice = acceptFindMaxPrice(row.findMaxPrice);
   return {
     activities,
     activitiesNone: row.activitiesNone === true && activities.length === 0,
@@ -769,6 +778,8 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
     ...(row.findShortCommitment === true ? { findShortCommitment: true } : {}),
     ...(row.findPreferTransit === true ? { findPreferTransit: true } : {}),
     ...(findTimeOfDay ? { findTimeOfDay } : {}),
+    ...(findDay ? { findDay } : {}),
+    ...(findMaxPrice != null ? { findMaxPrice } : {}),
     ...(row.findAvoidMidday === true ? { findAvoidMidday: true } : {}),
     ...(row.findTooFar === true ? { findTooFar: true } : {}),
   };
@@ -940,6 +951,8 @@ function mergeThreadV2(
     capture.findShortCommitment !== undefined ||
     capture.findPreferTransit !== undefined ||
     capture.findTimeOfDay !== undefined ||
+    capture.findDay !== undefined ||
+    capture.findMaxPrice !== undefined ||
     capture.findAvoidMidday !== undefined ||
     capture.findTooFar !== undefined;
   if (!carries(prior) && !carries(next)) return {};
@@ -976,6 +989,10 @@ function mergeThreadV2(
       : {}),
     ...(next.findTimeOfDay || prior.findTimeOfDay
       ? { findTimeOfDay: next.findTimeOfDay ?? prior.findTimeOfDay }
+      : {}),
+    ...(next.findDay || prior.findDay ? { findDay: next.findDay ?? prior.findDay } : {}),
+    ...(next.findMaxPrice != null || prior.findMaxPrice != null
+      ? { findMaxPrice: next.findMaxPrice ?? prior.findMaxPrice }
       : {}),
     ...(next.findAvoidMidday === true || prior.findAvoidMidday === true
       ? { findAvoidMidday: true }

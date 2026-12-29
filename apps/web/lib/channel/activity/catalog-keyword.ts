@@ -243,6 +243,32 @@ export function acceptFindTimeOfDay(value: unknown): FindTimeOfDay | null {
     : null;
 }
 
+export const FIND_DAY = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+] as const;
+
+export type FindDay = (typeof FIND_DAY)[number];
+
+/** The model's weekday field. Never read off the parent's message. */
+export function acceptFindDay(value: unknown): FindDay | null {
+  return typeof value === 'string' && (FIND_DAY as readonly string[]).includes(value)
+    ? (value as FindDay)
+    : null;
+}
+
+/** The model's max class price, in dollars. Never read off the parent's message. */
+export function acceptFindMaxPrice(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  if (value <= 0 || value > 10_000) return null;
+  return value;
+}
+
 /**
  * Swim and skate stay on the catalogs they already use. Any other word is an
  * ActiveNet keyword. This reads the model's field, not the parent's message.

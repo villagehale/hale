@@ -1,12 +1,17 @@
 import {
+  type FindDay,
   type FindTimeOfDay,
   acceptCatalogKeywords,
+  acceptFindDay,
   catalogForKeywords,
   whenFitsWindow,
   windowDaysConstraint,
   windowIsWeekendDropIn,
+  windowMonths,
+  windowWeekdayName,
 } from '~/lib/channel/activity/catalog-keyword';
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
+import { rankPicksByConstraints } from '~/lib/channel/activity/find-constraints';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { locateTorontoPlace } from '~/lib/channel/activity/toronto-place';
 import {
@@ -74,6 +79,7 @@ export function namedFindLine(pick: ActivityPick, requested?: string | null): st
     ...(typeof pick.openings === 'number' ? { openings: pick.openings } : {}),
     ...(pick.openings === 0 ? { full: true } : {}),
     ...(pick.alternative ? { alternative: pick.alternative } : {}),
+    ...(pick.misses && pick.misses.length > 0 ? { misses: pick.misses } : {}),
     ...(page ? { ref: linkRef(page) } : {}),
   });
 }
@@ -321,6 +327,8 @@ export async function runNamedFind(input: {
   preferTransit?: boolean | null;
   timeOfDay?: FindTimeOfDay | null;
   avoidMidday?: boolean | null;
+  day?: FindDay | null;
+  maxPrice?: number | null;
   /** Venue keys or page refs already offered to this parent. */
   offered?: readonly string[] | null;
   /** The parent said the offered class is too far. */
@@ -385,6 +393,7 @@ export async function runNamedFind(input: {
           priorReply: input.priorReply,
         })
       : input.offered;
+  const day = input.day ?? acceptFindDay(windowWeekdayName(input.window));
   const toronto = isTorontoTown(query.query.town);
   const controller = new AbortController();
   const kill = setTimeout(() => controller.abort(), NAMED_FIND_BUDGET_MS);
@@ -402,6 +411,9 @@ export async function runNamedFind(input: {
           }
         : {}),
       ...(offered && offered.length > 0 ? { offered } : {}),
+      ...(day ? { day } : {}),
+      ...(input.timeOfDay ? { timeOfDay: input.timeOfDay } : {}),
+      ...(typeof input.maxPrice === 'number' ? { maxPrice: input.maxPrice } : {}),
       ...(toronto && !unnamed
         ? {
             toronto: {
@@ -417,6 +429,8 @@ export async function runNamedFind(input: {
               ...(input.window ? { window: input.window } : {}),
               ...(input.timeOfDay ? { time: input.timeOfDay } : {}),
               ...(input.avoidMidday === true ? { avoidMidday: true } : {}),
+              ...(day ? { day } : {}),
+              ...(typeof input.maxPrice === 'number' ? { maxPrice: input.maxPrice } : {}),
             },
           }
         : {}),
@@ -479,8 +493,13 @@ export async function runNamedFind(input: {
       catalogOutside: null,
     };
   }
+  const monthWindow = windowMonths(input.window)
+    ? input.window
+    : windowWeekdayName(input.window)
+      ? null
+      : input.window;
   const named = preferKeywordNamePicks(
-    found.picks.filter((pick) => whenFitsWindow(pick.when, input.window)),
+    found.picks.filter((pick) => whenFitsWindow(pick.when, monthWindow)),
     keywords,
   );
   const unused = omitOfferedPicks(named, offered).filter(
@@ -490,5 +509,12 @@ export async function runNamedFind(input: {
   );
   // When every remaining row was already offered, keep the closest of those so
   // the reply can name it and say none is closer.
-  return fromPicks(unused.length > 0 ? unused : named, query.query.subject, keywords[0] ?? null);
+  const kept = unused.length > 0 ? unused : named;
+  const ranked = rankPicksByConstraints(kept, {
+    day,
+    time: input.timeOfDay,
+    maxPrice: input.maxPrice,
+    ageMonths: input.ageMonths,
+  });
+  return fromPicks(ranked, query.query.subject, keywords[0] ?? null);
 }

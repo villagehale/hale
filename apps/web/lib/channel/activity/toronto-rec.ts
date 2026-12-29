@@ -1,12 +1,19 @@
 import {
+  type FindDay,
   type FindTimeOfDay,
   acceptCatalogKeywords,
+  acceptFindDay,
   windowDaysConstraint,
   windowIsWeekendDropIn,
   windowMonths,
   windowWeekdayName,
 } from '~/lib/channel/activity/catalog-keyword';
 import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
+import {
+  catalogDayFits,
+  catalogFeeFitsMax,
+  rankPicksByConstraints,
+} from '~/lib/channel/activity/find-constraints';
 import type { ActivityPick } from '~/lib/channel/activity/lane';
 import { torontoNeighbourhoodAt } from '~/lib/channel/activity/toronto-place';
 import { linkRef } from '~/lib/channel/coach/activity-links';
@@ -147,6 +154,10 @@ export interface TorontoFindConstraints {
   shortCommitment?: boolean | null;
   /** The model's find window: a weekday, a month, or a season. */
   window?: string | null;
+  /** Named weekday. Saturday is saturday, not the weekend bucket. */
+  day?: FindDay | null;
+  /** Max listed fee in dollars. */
+  maxPrice?: number | null;
 }
 
 const ACTIVE_NET_ORIGIN = 'https://anc.ca.apm.activecommunities.com';
@@ -277,19 +288,18 @@ function catalogNamesAdapted(name: string | null | undefined): boolean {
   return word === 'adapted' || word.startsWith('adapted ');
 }
 
-/** Keep the latest session of each name at each venue. */
+/** Keep the latest session of each name at each venue on each day. */
 function keepLatestSession(items: readonly ActiveNetItem[]): ActiveNetItem[] {
-  const byNameAndVenue = new Map<string, ActiveNetItem>();
+  const bySession = new Map<string, ActiveNetItem>();
   for (const item of items) {
     const name = item.name?.trim() ?? '';
     if (name === '') continue;
-    const venue = item.location?.label?.trim() ?? '';
-    const key = `${name}\n${venue}`;
-    const current = byNameAndVenue.get(key);
+    const key = `${name}\n${item.location?.label?.trim() ?? ''}\n${item.days_of_week?.trim() ?? ''}`;
+    const current = bySession.get(key);
     if (!current || (item.date_range_end ?? '') > (current.date_range_end ?? ''))
-      byNameAndVenue.set(key, item);
+      bySession.set(key, item);
   }
-  return [...byNameAndVenue.values()].sort((left, right) => {
+  return [...bySession.values()].sort((left, right) => {
     const leftAdapted = catalogNamesAdapted(left.name) ? 1 : 0;
     const rightAdapted = catalogNamesAdapted(right.name) ? 1 : 0;
     if (leftAdapted !== rightAdapted) return leftAdapted - rightAdapted;
@@ -762,12 +772,14 @@ function matchesConstraints(
   if (constraints.days === 'weekend' && !weekendDay(item.days_of_week)) return false;
   if (!namedWeekdayFits(item.days_of_week, windowWeekdayName(constraints.window))) return false;
   if (!sessionOverlapsMonths(item.date_range, windowMonths(constraints.window))) return false;
+  if (!catalogDayFits(item.days_of_week, constraints.day)) return false;
   if (constraints.level && !catalogNamesLevel(item.name, constraints.level)) return false;
   if (!hourFitsTime(startHour(item.time_range), constraints.time, constraints.avoidMidday)) {
     return false;
   }
   if (nameIsExcluded(item.name, constraints.exclude)) return false;
   if (constraints.shortCommitment === true && sessionIsLong(item.date_range)) return false;
+  if (!catalogFeeFitsMax(item.fee?.label, constraints.maxPrice)) return false;
   return true;
 }
 
@@ -809,17 +821,6 @@ function rankByPrice(
   return [...picks].sort(comparePrice);
 }
 
-/** Weekend and weekday asks keep the matching swim. When none match, the other session stays, marked. */
-function swimForDays(
-  picks: readonly ActivityPick[],
-  days: TorontoFindConstraints['days'],
-): ActivityPick[] {
-  if (days !== 'weekend' && days !== 'weekday') return [...picks];
-  const matched = picks.filter((pick) => skateDayFits(pick, days));
-  if (matched.length > 0) return matched;
-  return picks.map((pick) => ({ ...pick, alternative: 'other_session' as const }));
-}
-
 function skateDayFits(pick: ActivityPick, days: 'weekday' | 'weekend'): boolean {
   const when = pick.when ?? '';
   const weekend = /saturday|sunday/i.test(when);
@@ -835,6 +836,9 @@ function skateMatchesConstraints(
   const when = pick.when ?? '';
   if (constraints.days === 'weekday' && !skateDayFits(pick, 'weekday')) return false;
   if (constraints.days === 'weekend' && !skateDayFits(pick, 'weekend')) return false;
+  if (!namedWeekdayFits(when, windowWeekdayName(constraints.window))) return false;
+  if (!catalogDayFits(when, constraints.day)) return false;
+  if (!catalogFeeFitsMax(pick.price, constraints.maxPrice)) return false;
   if (constraints.level && !catalogNamesLevel(pick.name, constraints.level)) return false;
   if (
     !hourFitsTime(
@@ -1058,11 +1062,24 @@ async function readKeywordCatalog(
     ),
   );
   const items = parts.flatMap((part) => part.items);
+  const chosen = chooseKeywordPicks(items, ageMonths, window, constraints);
+  const fitted =
+    chosen.length > 0
+      ? chosen
+      : rankPicksByConstraints(
+          keywordRows(items, {
+            exclude: constraints?.exclude ?? null,
+            level: constraints?.level ?? null,
+          }).map((row) => row.pick),
+          {
+            day: constraints?.day,
+            time: constraints?.time,
+            maxPrice: constraints?.maxPrice,
+            ageMonths,
+          },
+        );
   const picks = await rankPicksByDistance(
-    picksAfterOffered(
-      preferKeywordNamePicks(chooseKeywordPicks(items, ageMonths, window, constraints), words),
-      offered,
-    ),
+    picksAfterOffered(preferKeywordNamePicks(fitted, words), offered),
     near,
     locate,
     constraints?.preferCheap,
@@ -1139,6 +1156,8 @@ export async function readTorontoRec(
     shortCommitment?: TorontoFindConstraints['shortCommitment'];
     /** The model's find window. Never read off the parent's text. */
     window?: string | null;
+    day?: TorontoFindConstraints['day'];
+    maxPrice?: TorontoFindConstraints['maxPrice'];
     /** Coarse home area used only to rank picks. Never sent to ActiveNet. */
     near?: string | null;
     locate?: (label: string) => Promise<{ lat: number; lng: number } | null>;
@@ -1160,6 +1179,8 @@ export async function readTorontoRec(
     preferCheap: options.preferCheap ?? null,
     shortCommitment: options.shortCommitment ?? null,
     window,
+    day: options.day ?? acceptFindDay(windowWeekdayName(window)),
+    maxPrice: options.maxPrice ?? null,
   };
   const client = options.client ?? defaultTorontoRecClient(options.signal);
   const today = todayOf(query);
@@ -1234,20 +1255,39 @@ export async function readTorontoRec(
   if (skateRead.failed)
     console.error({ reason: 'drop_in' }, 'activity lane: toronto official read failed');
 
-  const swimAged = keepLatestSession(
+  const swimCandidates = keepLatestSession(swimRead.items)
+    .map(swimPick)
+    .filter((pick): pick is ActivityPick => pick !== null)
+    .filter((pick) => !nameIsExcluded(pick.name, constraints.exclude));
+  const swimFits = keepLatestSession(
     swimRead.items.filter((item) => matchesConstraints(item, constraints)),
   )
     .map(swimPick)
     .filter((pick): pick is ActivityPick => pick !== null)
     .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths))
     .filter((pick) => !nameIsExcluded(pick.name, constraints.exclude));
-  const swimPicks = swimForDays(swimAged, constraints.days).filter((pick) =>
-    namedWeekdayFits(pick.when, windowWeekdayName(constraints.window)),
-  );
-  const skatePicks = preferCaregiver(skateRead.picks)
+  const swimPicks =
+    swimFits.length > 0
+      ? swimFits
+      : rankPicksByConstraints(swimCandidates, {
+          day: constraints.day,
+          time: constraints.time,
+          maxPrice: constraints.maxPrice,
+          ageMonths: options.ageMonths,
+        });
+  const skateCandidates = preferCaregiver(skateRead.picks);
+  const skateFits = skateCandidates
     .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths))
-    .filter((pick) => skateMatchesConstraints(pick, constraints))
-    .filter((pick) => namedWeekdayFits(pick.when, windowWeekdayName(constraints.window)));
+    .filter((pick) => skateMatchesConstraints(pick, constraints));
+  const skatePicks =
+    skateFits.length > 0
+      ? skateFits
+      : rankPicksByConstraints(skateCandidates, {
+          day: constraints.day,
+          time: constraints.time,
+          maxPrice: constraints.maxPrice,
+          ageMonths: options.ageMonths,
+        });
 
   const picks = await rankPicksByDistance(
     picksAfterOffered(

@@ -1434,6 +1434,74 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.picks[0]?.venue).toBe('Nathan Phillips Square');
   });
 
+  it('keeps a Saturday morning swim under $20 for a seven-year-old and drops Monday over-budget rows', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          {
+            id: 1,
+            name: 'Guardian Swim 1',
+            age_description: 'Age at least 6m but less than 6 yrs',
+            days_of_week: 'Mon',
+            time_range: '4:30 PM - 5:00 PM',
+            date_range: 'January 4, 2027 to March 8, 2027',
+            date_range_end: '2027-03-08',
+            detail_url:
+              'https://ca.apm.activecommunities.com/toronto/Activity_Search/guardian-swim-1/1?locale=en-US',
+            fee: { label: '$56.43' },
+            location: { label: 'Agincourt Cmty Rec Centre' },
+          },
+          {
+            id: 2,
+            name: 'Adapted Ultra Swim Beginner',
+            age_description: 'Age at least 5 yrs but less than 17 yrs',
+            days_of_week: 'Mon',
+            time_range: '5:00 PM - 5:30 PM',
+            date_range: 'January 4, 2027 to March 8, 2027',
+            date_range_end: '2027-03-08',
+            detail_url:
+              'https://ca.apm.activecommunities.com/toronto/Activity_Search/adapted-ultra-swim/2?locale=en-US',
+            fee: { label: '$117.32' },
+            location: { label: 'Agincourt Cmty Rec Centre' },
+          },
+          {
+            id: 3,
+            name: 'Ultra Swim 1',
+            age_description: 'Age at least 5 yrs but less than 17 yrs',
+            days_of_week: 'Sat',
+            time_range: '9:00 AM - 9:30 AM',
+            date_range: 'January 9, 2027 to March 6, 2027',
+            date_range_end: '2027-03-06',
+            detail_url:
+              'https://ca.apm.activecommunities.com/toronto/Activity_Search/ultra-swim-1/3?locale=en-US',
+            fee: { label: '$18.00' },
+            location: { label: 'East York Cmty Centre' },
+          },
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [84],
+      client,
+      program: 'swim',
+      day: 'saturday',
+      time: 'morning',
+      maxPrice: 20,
+    });
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.name)).toEqual(['Ultra Swim 1']);
+    expect(read.picks[0]?.misses).toBeUndefined();
+    expect(read.picks[0]?.when).toMatch(/Saturday/);
+    expect(read.picks[0]?.price).toBe('$18.00');
+  });
+
   it('falls through to web search when the catalog cannot be read', async () => {
     let calls = 0;
     const finder = createActivityFinder(

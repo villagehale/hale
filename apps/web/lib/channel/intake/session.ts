@@ -300,6 +300,10 @@ export interface FirstTouchGiven {
     | 'late_afternoon'
     | 'evening'
     | 'after_school';
+  /** The weekday they asked for. */
+  findDay?: 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday';
+  /** The most they want to pay for a class, in dollars. */
+  findMaxPrice?: number;
   /** They said a middle-of-the-day time does not work. */
   findAvoidMidday?: boolean;
   /** A reply already asked the child's name. */
@@ -613,6 +617,8 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     findShortCommitment?: unknown;
     findPreferTransit?: unknown;
     findTimeOfDay?: unknown;
+    findDay?: unknown;
+    findMaxPrice?: unknown;
     findAvoidMidday?: unknown;
     kidsNameAsked?: unknown;
   };
@@ -663,6 +669,8 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
   const findShortCommitment = row.findShortCommitment === true;
   const findPreferTransit = row.findPreferTransit === true;
   const findTimeOfDay = decodeFindTimeOfDay(row.findTimeOfDay);
+  const findDay = decodeFindDay(row.findDay);
+  const findMaxPrice = decodeFindMaxPrice(row.findMaxPrice);
   const findAvoidMidday = row.findAvoidMidday === true;
   const kidsNameAsked = row.kidsNameAsked === true;
   if (
@@ -696,6 +704,8 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     !findShortCommitment &&
     !findPreferTransit &&
     !findTimeOfDay &&
+    !findDay &&
+    findMaxPrice == null &&
     !findAvoidMidday &&
     !kidsNameAsked
   ) {
@@ -732,6 +742,8 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     ...(findShortCommitment ? { findShortCommitment } : {}),
     ...(findPreferTransit ? { findPreferTransit } : {}),
     ...(findTimeOfDay ? { findTimeOfDay } : {}),
+    ...(findDay ? { findDay } : {}),
+    ...(findMaxPrice != null ? { findMaxPrice } : {}),
     ...(findAvoidMidday ? { findAvoidMidday } : {}),
     ...(kidsNameAsked ? { kidsNameAsked } : {}),
   };
@@ -748,6 +760,26 @@ function decodeFindTimeOfDay(
     value === 'after_school'
     ? value
     : null;
+}
+
+function decodeFindDay(
+  value: unknown,
+): 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday' | null {
+  return value === 'monday' ||
+    value === 'tuesday' ||
+    value === 'wednesday' ||
+    value === 'thursday' ||
+    value === 'friday' ||
+    value === 'saturday' ||
+    value === 'sunday'
+    ? value
+    : null;
+}
+
+function decodeFindMaxPrice(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  if (value <= 0 || value > 10_000) return null;
+  return value;
 }
 
 function decodeFindKeywords(value: unknown, ask: unknown): string[] {
