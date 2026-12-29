@@ -28,6 +28,18 @@ describe('intake recording route', () => {
       expect(source, file).toContain('parentReplyGeminiClient');
       expect(source, file).not.toContain('lazyAnthropic');
       expect(source, file).not.toContain('evalGatewayOptions');
+      expect(source, file).toContain('armIntakeAppendEval');
+      expect(source, file).toContain('--append-on');
+      expect(source, file).toContain('--append-off');
+    }
+  });
+
+  it('lets a shared recording ledger run up to $13', () => {
+    const helper = readFileSync(join(DIR, 'lib/intake-append-eval.mjs'), 'utf8');
+    expect(helper).toContain('SHARED_RECORDING_CAP_USD');
+    for (const file of SUITES) {
+      const source = readFileSync(join(DIR, file), 'utf8');
+      expect(source, file).toContain('SHARED_RECORDING_CAP_USD');
     }
   });
 

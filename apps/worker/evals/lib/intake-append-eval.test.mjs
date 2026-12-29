@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { withLaterTurnAppend } from './intake-append-eval.mjs';
+import {
+  SHARED_RECORDING_CAP_USD,
+  intakeAppendMode,
+  withAppendMode,
+  withLaterTurnAppend,
+} from './intake-append-eval.mjs';
 
 function appendApi() {
   return {
@@ -108,5 +113,39 @@ describe('later-turn append replay', () => {
     expect(fields.priorMessages[0]?.content).toContain(ask);
     expect(fields.priorMessages[0]?.content).not.toContain('Light Circuit');
     expect(fields.userMessage).toContain('"delta":true');
+  });
+});
+
+describe('intake append eval mode', () => {
+  it('defaults to append on, and --append-off selects the prod path', () => {
+    expect(intakeAppendMode(['node', 'eval.mjs', '--cached-only'])).toBe('on');
+    expect(intakeAppendMode(['node', 'eval.mjs', '--live', '--append-on'])).toBe('on');
+    expect(intakeAppendMode(['node', 'eval.mjs', '--live', '--append-off'])).toBe('off');
+    expect(SHARED_RECORDING_CAP_USD).toBe(13);
+  });
+
+  it('refuses both append flags together', () => {
+    expect(() => intakeAppendMode(['node', 'eval.mjs', '--append-on', '--append-off'])).toThrow(
+      /append-on.*append-off|append-off.*append-on/,
+    );
+  });
+
+  it('replays later-turn append only when the mode is on', () => {
+    const voice = voiceApi();
+    const input = {
+      parentWords: 'anything Saturday under $1?',
+      recentTurns: [
+        {
+          role: 'hale',
+          body: 'That Saturday workshop looks fun. Light Circuit is at 10. Want that one?',
+        },
+      ],
+      findLines: ['{"name":"Light Circuit"}'],
+    };
+    const on = withAppendMode(voice, appendApi(), input, 'on');
+    const off = withAppendMode(voice, appendApi(), input, 'off');
+    expect(voice.intakeComposerAppend(on).userMessage).toContain('"delta":true');
+    expect(off).toBe(input);
+    expect(off.priorIntakePrompt).toBeUndefined();
   });
 });

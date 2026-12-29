@@ -343,6 +343,29 @@ describe('ci.yml wiring', () => {
     expect(jobBlock('verify')).not.toContain('eval:name-takeback');
   });
 
+  it('replays the intake recording suites cached-only with append on and off', () => {
+    const evals = jobBlock('worker-evals');
+    for (const command of [
+      'eval:thread-onboarding-v2',
+      'eval:friend-marks',
+      'eval:name-takeback',
+      'eval:household-group',
+    ]) {
+      expect(evals, command).toContain(command);
+    }
+    const scripts = readFileSync(new URL('../../apps/worker/package.json', import.meta.url), 'utf8');
+    for (const command of [
+      'eval:thread-onboarding-v2',
+      'eval:friend-marks',
+      'eval:name-takeback',
+      'eval:household-group',
+    ]) {
+      const line = scripts.split('\n').find((row) => row.includes(`"${command}"`));
+      expect(line, command).toContain('--append-on');
+      expect(line, command).toContain('--append-off');
+    }
+  });
+
 });
 
 describe('the outputs the workflow reads', () => {

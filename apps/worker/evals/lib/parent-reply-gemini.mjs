@@ -8,6 +8,49 @@ export const PARENT_REPLY_MODEL = 'gemini-4-neon';
 export const JUDGE_MODEL = 'gemini-4-neon';
 const OTHER_CALL_MODEL = 'gemini-4-carbon';
 
+/**
+ * The speak request still carries the lane id. Price the call that actually
+ * runs: gemini-4-neon at $3 input and $15 output per million. Thinking is
+ * already inside output_tokens.
+ */
+export function neonSpendRates(_model) {
+  return priceRates(PARENT_REPLY_MODEL);
+}
+
+/** Bill every prompt token at the neon input rate, including a cache read. */
+export function billedNeonMessage(message) {
+  const usage = message?.usage;
+  if (!usage) return message;
+  const cached = usage.cache_read_input_tokens ?? 0;
+  if (!cached) return message;
+  return {
+    ...message,
+    usage: {
+      ...usage,
+      input_tokens: (usage.input_tokens ?? 0) + cached,
+      cache_read_input_tokens: 0,
+    },
+  };
+}
+
+function billedNeonClient(client) {
+  const messages = client.messages;
+  return {
+    ...client,
+    messages: {
+      countTokens: (request) => messages.countTokens(request),
+      create: async (request, options) => billedNeonMessage(await messages.create(request, options)),
+      stream: (request, options) => {
+        const stream = messages.stream(request, options);
+        return {
+          ...stream,
+          finalMessage: async () => billedNeonMessage(await stream.finalMessage()),
+        };
+      },
+    },
+  };
+}
+
 /** Judge route for this recording: Gemini neon, no Claude and no Bedrock peer. */
 export function geminiJudgeEnv(env = process.env) {
   const next = { ...env, MODEL_ROUTE_EVAL_GRADER: `gemini:${JUDGE_MODEL}` };
@@ -56,16 +99,18 @@ export function parentReplyGeminiClient(agent, suite) {
     env.MODEL_ROUTE_PARENT_REPLY = parentRoute;
     env.MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT = otherRoute;
     client = capSdkClient(
-      wrapEvalAnthropic(
-        agent.createRoutedClient({
-          taskClass: 'parent_reply',
-          fetch: globalThis.fetch,
-          failover: false,
-          env,
-        }),
-        { suite, stage: 'gemini-reply' },
+      billedNeonClient(
+        wrapEvalAnthropic(
+          agent.createRoutedClient({
+            taskClass: 'parent_reply',
+            fetch: globalThis.fetch,
+            failover: false,
+            env,
+          }),
+          { suite, stage: 'gemini-reply' },
+        ),
       ),
-      { rates: priceRates, tag: suite },
+      { rates: neonSpendRates, tag: suite },
     );
     return client;
   };

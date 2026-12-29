@@ -12,7 +12,8 @@
 //
 //   node evals/name-takeback-eval.mjs --estimate
 //   HALE_SPEND_LEDGER=... node --env-file=... evals/name-takeback-eval.mjs --live --max-usd 5
-//   node evals/name-takeback-eval.mjs --cached-only
+//   node evals/name-takeback-eval.mjs --cached-only --append-on
+//   node evals/name-takeback-eval.mjs --cached-only --append-off
 //
 // --estimate prices one call per fixture at max_tokens and writes nothing.
 // --live records under the approved $5 ceiling. --cached-only replays.
@@ -35,14 +36,15 @@ import {
 import { NAME_ASK_STORED } from './lib/name-ask-stored.mjs';
 import { NAME_TAKEBACK_FIXTURES, nameTakebackMatches } from './name-takeback-fixtures.mjs';
 import {
+  SHARED_RECORDING_CAP_USD,
   appendCallFields,
   armIntakeAppendEval,
   countingCacheMisses,
-  withLaterTurnAppend,
+  withAppendMode,
 } from './lib/intake-append-eval.mjs';
 import { PARENT_REPLY_MODEL, parentReplyGeminiClient } from './lib/parent-reply-gemini.mjs';
 
-const HARD_CAP_USD = 5;
+const HARD_CAP_USD = SHARED_RECORDING_CAP_USD;
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const SKILL_PATH = join(REPO_ROOT, 'packages', 'agent', 'skills', 'onboarding-friend.md');
@@ -112,14 +114,14 @@ function suiteUsd({ lane, skill, voice, callName }) {
 }
 
 async function loadSubject() {
-  await armIntakeAppendEval(importTs, CATALOG_SRC);
+  const appendMode = await armIntakeAppendEval(importTs, CATALOG_SRC);
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
   const callName = await importTs(CALL_NAME_SRC);
   const append = await importTs(APPEND_SRC);
   const skill = await agent.loadSkill(SKILL_PATH);
   const lane = agent.pickLane(skill.meta.task);
-  return { agent, voice, callName, append, skill, lane };
+  return { agent, voice, callName, append, skill, lane, appendMode };
 }
 
 async function estimate() {
@@ -207,14 +209,20 @@ async function record() {
   installEvalSpendCap();
   const cost = makeCost();
   const cachedOnly = process.argv.includes('--cached-only');
-  const { agent, voice, callName, append, lane } = await loadSubject();
+  const { agent, voice, callName, append, lane, appendMode } = await loadSubject();
   const getClient = parentReplyGeminiClient(agent, 'name-takeback');
+  console.info(`append: ${appendMode}`);
 
   let failed = 0;
   let missing = 0;
   const countMisses = countingCacheMisses();
   for (const fixture of NAME_TAKEBACK_FIXTURES) {
-    const input = withLaterTurnAppend(voice, append, fixtureInput({ voice, callName }, fixture));
+    const input = withAppendMode(
+      voice,
+      append,
+      fixtureInput({ voice, callName }, fixture),
+      appendMode,
+    );
     const fields = appendCallFields(voice, input);
     const result = await cachedToolCall({
       tag: `name-takeback:${fixture.id}`,
@@ -264,6 +272,9 @@ async function record() {
     console.info(dryReportLine('name-takeback'));
     process.exit(0);
   }
+  const graded = NAME_TAKEBACK_FIXTURES.length - missing;
+  console.info(`append: ${appendMode}`);
+  console.info(`pass rate: ${graded - failed}/${graded}`);
   if (countMisses) console.info(`missing keys: ${missing}`);
   const ok = failed === 0 && missing === 0;
   console.info(`overall: ${ok ? 'PASS (exit 0)' : 'FAIL (exit 1)'}`);

@@ -14,7 +14,8 @@
 //
 //   node evals/friend-marks-eval.mjs --estimate
 //   HALE_SPEND_LEDGER=... node --env-file=... evals/friend-marks-eval.mjs --live --max-usd 2
-//   node evals/friend-marks-eval.mjs --cached-only
+//   node evals/friend-marks-eval.mjs --cached-only --append-on
+//   node evals/friend-marks-eval.mjs --cached-only --append-off
 
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -38,10 +39,11 @@ import {
 import { judgePrompt } from './lib/judge-prompt.mjs';
 import { NAME_ASK_STORED } from './lib/name-ask-stored.mjs';
 import {
+  SHARED_RECORDING_CAP_USD,
   appendCallFields,
   armIntakeAppendEval,
   countingCacheMisses,
-  withLaterTurnAppend,
+  withAppendMode,
 } from './lib/intake-append-eval.mjs';
 import {
   PARENT_REPLY_MODEL,
@@ -49,7 +51,7 @@ import {
   parentReplyGeminiClient,
 } from './lib/parent-reply-gemini.mjs';
 
-const HARD_CAP_USD = 2;
+const HARD_CAP_USD = SHARED_RECORDING_CAP_USD;
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const SKILL_PATH = join(REPO_ROOT, 'packages', 'agent', 'skills', 'onboarding-friend.md');
@@ -114,14 +116,14 @@ function refusal(err) {
 }
 
 async function loadSubject() {
-  await armIntakeAppendEval(importTs, CATALOG_SRC);
+  const appendMode = await armIntakeAppendEval(importTs, CATALOG_SRC);
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
   const append = await importTs(APPEND_SRC);
   const skill = await agent.loadSkill(SKILL_PATH);
   const shortSkill = await agent.loadSkill(SHORT_SKILL_PATH);
   const lane = agent.pickLane(skill.meta.task);
-  return { agent, voice, append, skill, shortSkill, lane };
+  return { agent, voice, append, skill, shortSkill, lane, appendMode };
 }
 
 async function estimate() {
@@ -171,7 +173,8 @@ async function record() {
   installEvalSpendCap();
   const cost = makeCost();
   const cachedOnly = process.argv.includes('--cached-only');
-  const { agent, voice, append, lane } = await loadSubject();
+  const { agent, voice, append, lane, appendMode } = await loadSubject();
+  console.info(`append: ${appendMode}`);
   const getClient = parentReplyGeminiClient(agent, 'friend-marks');
   const judgeEnv = geminiJudgeEnv();
   const judge = makeJudge(
@@ -210,7 +213,7 @@ async function record() {
   // A metric, not a gate: how often speakFriend refused the first draft and rewrote it.
   const firstDrafts = { graded: 0, refused: 0 };
   for (const fixture of FRIEND_MARKS_FIXTURES) {
-    const input = withLaterTurnAppend(voice, append, inputFor(voice, fixture));
+    const input = withAppendMode(voice, append, inputFor(voice, fixture), appendMode);
     const tag = `friend-marks:${fixture.id}`;
     let result;
     let sent = null;
@@ -306,6 +309,11 @@ async function record() {
         })
       : null;
     if (meaning?.dry) continue;
+    if (meaning?.miss) {
+      missing += 1;
+      console.info(`MISS  ${fixture.id.padEnd(24)} judge`);
+      continue;
+    }
     const misses = friendMarksMisses(fixture, result.value, {
       keptGroupBubbles: kept,
       judged,
@@ -344,6 +352,9 @@ async function record() {
     console.info(dryReportLine('friend-marks'));
     process.exit(0);
   }
+  const graded = FRIEND_MARKS_FIXTURES.length - missing;
+  console.info(`append: ${appendMode}`);
+  console.info(`pass rate: ${graded - failed}/${graded}`);
   if (countMisses) console.info(`missing keys: ${missing}`);
   const ok = failed === 0 && missing === 0;
   console.info(`overall: ${ok ? 'PASS (exit 0)' : 'FAIL (exit 1)'}`);

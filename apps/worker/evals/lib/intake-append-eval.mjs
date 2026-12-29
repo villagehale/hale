@@ -3,11 +3,39 @@
  * The flag is armed through @hale/flags so the eval file does not name the env.
  * Request bytes come from friend-voice's intakeComposerAppend, the same helper
  * the live composer uses.
+ *
+ * `--append-on` (the default) records and replays the lit append request.
+ * `--append-off` leaves the flag off, which is the Prod path: one user JSON.
+ * One shared ledger may run up to SHARED_RECORDING_CAP_USD across suites.
  */
 
-export async function armIntakeAppendEval(importTs, catalogSrc) {
-  const { armExactForEval } = await importTs(catalogSrc);
-  armExactForEval('intake-append-prompt');
+export const SHARED_RECORDING_CAP_USD = 13;
+
+export function intakeAppendMode(argv = process.argv) {
+  const on = argv.includes('--append-on');
+  const off = argv.includes('--append-off');
+  if (on && off) {
+    throw new Error('pass only one of --append-on or --append-off');
+  }
+  return off ? 'off' : 'on';
+}
+
+export async function armIntakeAppendEval(importTs, catalogSrc, argv = process.argv) {
+  const mode = intakeAppendMode(argv);
+  const catalog = await importTs(catalogSrc);
+  if (mode === 'on') {
+    catalog.armExactForEval('intake-append-prompt');
+    return mode;
+  }
+  const spec = catalog.FLAG_BY_KEY['intake-append-prompt'];
+  process.env[spec.env] = '';
+  return mode;
+}
+
+/** Later-turn append replay is the lit path. Flag off keeps the fixture input. */
+export function withAppendMode(voice, append, input, mode) {
+  if (mode !== 'on') return input;
+  return withLaterTurnAppend(voice, append, input);
 }
 
 export function appendCall(voice, input) {

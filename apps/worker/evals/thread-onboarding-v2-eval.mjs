@@ -19,7 +19,8 @@
 //   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true node evals/thread-onboarding-v2-eval.mjs --dry
 //   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true HALE_SPEND_LEDGER=... node --env-file=... \
 //     evals/thread-onboarding-v2-eval.mjs --live --max-usd <cap>
-//   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true node evals/thread-onboarding-v2-eval.mjs --cached-only
+//   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true node evals/thread-onboarding-v2-eval.mjs --cached-only --append-on
+//   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true node evals/thread-onboarding-v2-eval.mjs --cached-only --append-off
 
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -42,18 +43,19 @@ import {
   threadV2Misses,
 } from './thread-onboarding-v2-fixtures.mjs';
 import {
+  SHARED_RECORDING_CAP_USD,
   appendCallFields,
   armIntakeAppendEval,
   countingCacheMisses,
   rememberAppend,
+  withAppendMode,
   withAppendPrior,
-  withLaterTurnAppend,
 } from './lib/intake-append-eval.mjs';
 import { PARENT_REPLY_MODEL, parentReplyGeminiClient } from './lib/parent-reply-gemini.mjs';
 
 // Parent replies stay on Gemini, the Prod reply model. Carbon is the kat-reply
 // pin for every other call; this suite only composes the parent reply.
-const HARD_CAP_USD = 4;
+const HARD_CAP_USD = SHARED_RECORDING_CAP_USD;
 
 const BALLET_OFF_WORDS = [
   'set up',
@@ -130,13 +132,13 @@ async function loadSubject() {
     );
     process.exit(2);
   }
-  await armIntakeAppendEval(importTs, CATALOG_SRC);
+  const appendMode = await armIntakeAppendEval(importTs, CATALOG_SRC);
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
   const append = await importTs(APPEND_SRC);
   const skill = await agent.loadSkill(SKILL_PATH);
   const lane = agent.pickLane(skill.meta.task);
-  return { agent, voice, append, lane };
+  return { agent, voice, append, lane, appendMode };
 }
 
 async function estimate() {
@@ -184,14 +186,18 @@ async function record() {
   installEvalSpendCap();
   const cost = makeCost();
   const cachedOnly = process.argv.includes('--cached-only');
-  const { agent, voice, append, lane } = await loadSubject();
+  const { agent, voice, append, lane, appendMode } = await loadSubject();
   const getClient = parentReplyGeminiClient(agent, 'thread-onboarding-v2');
   const countMisses = countingCacheMisses();
   const appendLogs = new Map();
+  console.info(`append: ${appendMode}`);
 
   let failed = 0;
   let missing = 0;
+  let passed = 0;
+  let graded = 0;
   let promiseOnly = 0;
+  const katStyle = [];
   const judgeOpts = (fixture, input, value, lengthSettled) => ({
     linkFollows: fixture.linkFollows === true,
     linkAbove: fixture.linkAbove === true,
@@ -217,7 +223,7 @@ async function record() {
     const drawCount = fixture.draws ?? 1;
     for (let drawN = 1; drawN <= drawCount; drawN += 1) {
       let input = inputFor(fixture);
-      if (fixture.appendAfter) {
+      if (fixture.appendAfter && appendMode === 'on') {
         const prior = appendLogs.get(fixture.appendAfter);
         if (!prior) {
           missing += 1;
@@ -226,7 +232,7 @@ async function record() {
         }
         input = withAppendPrior(append, input, prior);
       } else {
-        input = withLaterTurnAppend(voice, append, input);
+        input = withAppendMode(voice, append, input, appendMode);
       }
       const tagId = drawCount > 1 ? `${fixture.id}:draw-${drawN}` : fixture.id;
       const tag = `thread-onboarding-v2:${tagId}`;
@@ -475,7 +481,12 @@ async function record() {
         const trimmed = bubble.trim();
         if (trimmed.length > 80 && trimmed.includes(' ')) misses.push('bubble:over');
       }
+      graded += 1;
       if (misses.length > 0) failed += 1;
+      else passed += 1;
+      if (fixture.id === 'kat-find-opener' || fixture.id === 'kat-find-opener-next') {
+        katStyle.push(`${tagId}:${misses.length === 0 ? 'PASS' : 'FAIL'}`);
+      }
       console.info(
         `${(misses.length === 0 ? 'PASS' : 'FAIL').padEnd(5)} ${tagId.padEnd(28)} ${misses.join(' ')}`,
       );
@@ -496,6 +507,9 @@ async function record() {
     console.info(dryReportLine('thread-onboarding-v2'));
     process.exit(0);
   }
+  console.info(`append: ${appendMode}`);
+  console.info(`pass rate: ${passed}/${graded}`);
+  console.info(`kat-style: ${katStyle.join(' ') || 'none'}`);
   console.info(`promise-only: ${promiseOnly}`);
   if (countMisses) console.info(`missing keys: ${missing}`);
   const ok = failed === 0 && missing === 0;

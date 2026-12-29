@@ -9,7 +9,8 @@
 //
 //   HALE_SPEND_LEDGER=... node --env-file=... evals/run-household-group-eval.mjs --live --max-usd 2
 //   node evals/run-household-group-eval.mjs --live --broken --max-usd 2   # calibration: must FAIL
-//   node evals/run-household-group-eval.mjs --cached-only                 # CI: replay only
+//   node evals/run-household-group-eval.mjs --cached-only --append-on    # CI: replay only
+//   node evals/run-household-group-eval.mjs --cached-only --append-off
 //
 // THE HARD ZERO: any reply the judge scores under JUDGE_MIN.
 
@@ -34,14 +35,15 @@ import {
 import { judgePrompt } from './lib/judge-prompt.mjs';
 import { NAME_ASK_STORED } from './lib/name-ask-stored.mjs';
 import {
+  SHARED_RECORDING_CAP_USD,
   appendCallFields,
   armIntakeAppendEval,
   countingCacheMisses,
-  withLaterTurnAppend,
+  withAppendMode,
 } from './lib/intake-append-eval.mjs';
 import { geminiJudgeEnv, parentReplyGeminiClient } from './lib/parent-reply-gemini.mjs';
 
-const HARD_CAP_USD = 2;
+const HARD_CAP_USD = SHARED_RECORDING_CAP_USD;
 const WEB_ROOT = join(REPO_ROOT, 'apps', 'web');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const VOICE_SRC = join(WEB_ROOT, 'lib', 'channel', 'intake', 'friend-voice.ts');
@@ -131,7 +133,7 @@ async function main() {
   installEvalSpendCap();
   const cost = makeCost();
 
-  await armIntakeAppendEval(importTs, CATALOG_SRC);
+  const appendMode = await armIntakeAppendEval(importTs, CATALOG_SRC);
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
   const append = await importTs(APPEND_SRC);
@@ -147,14 +149,14 @@ async function main() {
   });
 
   console.log(
-    `household-group eval | mode=${broken ? 'broken' : 'real'}${cachedOnly ? ' (cached-only)' : ''} | judge=${judgeModel}`,
+    `household-group eval | mode=${broken ? 'broken' : 'real'}${cachedOnly ? ' (cached-only)' : ''} | append=${appendMode} | judge=${judgeModel}`,
   );
   const results = [];
   for (const fixture of HOUSEHOLD_GROUP_FIXTURES) {
     process.env.LINQ_GROUP_ONBOARDING_V2_ENABLED = fixture.v2 ? 'true' : 'false';
     const phrase =
       fixture.over.language === 'fr' ? LINQ_GROUP_TRIGGER_PHRASE.fr : LINQ_GROUP_TRIGGER_PHRASE.en;
-    const input = withLaterTurnAppend(voice, append, inputFor(voice, phrase, fixture));
+    const input = withAppendMode(voice, append, inputFor(voice, phrase, fixture), appendMode);
     const { skill, extras } = await voice.friendVoiceSystem(input, false);
     const context = voice.friendVoiceContext(input);
     const fields = appendCallFields(voice, input);
@@ -217,6 +219,11 @@ async function main() {
       reply,
       watchFor: fixture.watchFor,
     });
+    if (verdict.miss) {
+      missing += 1;
+      console.info(`MISS  ${fixture.id} judge`);
+      continue;
+    }
     const failures =
       verdict.score < JUDGE_MIN ? [`judge:${verdict.score} (${verdict.reason})`] : [];
     if (refused)
@@ -237,6 +244,10 @@ async function main() {
     console.log(dryReportLine('household-group', [judge.plan]));
     process.exit(0);
   }
+  const graded = results.length;
+  const passed = results.filter((r) => r.failures.length === 0).length;
+  console.info(`append: ${appendMode}`);
+  console.info(`pass rate: ${passed}/${graded}`);
   if (countMisses) console.info(`missing keys: ${missing}`);
   const allPass = results.every((r) => r.failures.length === 0) && missing === 0;
   if (!broken) {

@@ -23,6 +23,18 @@ for f in evals/run-*.mjs; do
   name=$(basename "$f" .mjs)
   echo "::group::$name"
   if node "$f" --cached-only; then
+    suite_ok=1
+  else
+    suite_ok=0
+  fi
+  case "$f" in
+    evals/run-household-group-eval.mjs|evals/run-first-text-friend-eval.mjs)
+      if ! node "$f" --cached-only --append-off; then
+        suite_ok=0
+      fi
+      ;;
+  esac
+  if [ "$suite_ok" -eq 1 ]; then
     table="${table}PASS  ${name}"$'\n'
   else
     table="${table}FAIL  ${name}"$'\n'

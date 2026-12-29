@@ -750,19 +750,19 @@ jobs:
       - name: Calendar kid notice writer eval (cached-only)
         run: pnpm --filter @hale/worker eval:calendar-kid-notice
 
-      # Hard cache gate. A miss fails the job.
+      # Hard cache gate. A miss fails the job. Replays append on and off.
       - name: Name take-back eval (cached-only)
         run: pnpm --filter @hale/worker eval:name-takeback
 
-      # Hard cache gate. A miss fails the job.
+      # Hard cache gate. A miss fails the job. Replays append on and off.
       - name: Onboarding reply fields eval (cached-only)
         run: pnpm --filter @hale/worker eval:friend-marks
 
-      # Hard cache gate. A miss fails the job.
+      # Hard cache gate. A miss fails the job. Replays append on and off.
       - name: Thread onboarding v2 eval (cached-only)
         run: pnpm --filter @hale/worker eval:thread-onboarding-v2
 
-      # Hard cache gate. A miss fails the job.
+      # Hard cache gate. A miss fails the job. Replays append on and off.
       - name: Household group eval (cached-only)
         run: pnpm --filter @hale/worker eval:household-group
 

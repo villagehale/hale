@@ -972,7 +972,15 @@ export function dryRequestPlanEntry(tag, request, plan = DRY_SUBJECT_PLAN) {
  * reach a model needs an explicit `--live`. `--cached-only` and `--dry` never call one.
  */
 export function assertRunFlags(known, argv = process.argv.slice(2)) {
-  const allowed = new Set([...known, '--live', '--dry', '--cached-only', '--count-misses']);
+  const allowed = new Set([
+    ...known,
+    '--live',
+    '--dry',
+    '--cached-only',
+    '--count-misses',
+    '--append-on',
+    '--append-off',
+  ]);
   const unknown = argv.filter((a) => a.startsWith('--') && !allowed.has(a.split('=')[0]));
   if (unknown.length > 0) {
     console.error(`unknown flag(s): ${unknown.join(' ')} - nothing run`);
@@ -1551,7 +1559,10 @@ export function makeJudge(
         ...(options?.failover === false ? { failover: false } : {}),
       });
       routedGrader = capEnabled()
-        ? capSdkClient(built, { rates: priceRates, tag: `${tagPrefix}:grader` })
+        ? capSdkClient(built, {
+            rates: model === 'gemini-4-neon' ? () => priceRates('gemini-4-neon') : priceRates,
+            tag: `${tagPrefix}:grader`,
+          })
         : built;
     }
     return routedGrader;
@@ -1642,7 +1653,12 @@ export function makeJudge(
       if (hit) return cached.parsed;
       return { dry: true, score: Number.NaN, reason: '(dry: not scored)' };
     }
-    if (cachedOnly) failCachedMiss(sampleTag, key);
+    if (cachedOnly) {
+      if (process.argv.includes('--count-misses') || process.env.EVAL_COUNT_MISSES === '1') {
+        return { miss: true, score: Number.NaN, reason: 'cache miss' };
+      }
+      failCachedMiss(sampleTag, key);
+    }
 
     // A score-first suite keeps a draw whose reason was cut off. That path reads the
     // tool call itself: forceToolJson refuses a max_tokens stop before the score can
