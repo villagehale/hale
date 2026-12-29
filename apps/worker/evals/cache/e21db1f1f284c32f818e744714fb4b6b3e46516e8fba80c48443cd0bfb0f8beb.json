@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Hale correctly handles a Google Calendar connect request that missed the deterministic branch: it confirms a one-tap link is a text away, quotes the exact phrase \"connect my Google Calendar\" so the next text triggers it, writes no URL, and stays concise with no greeting or sign-off.",
+    "score": 5
+  }
+}

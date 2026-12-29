@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_ejwsa9GuI62CytMPk5nA2A0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_9739806679063074449",
+        "name": "promise_activity_followup",
+        "input": {
+          "childId": "child-toddler",
+          "subject": "toddler gymnastics this winter"
+        },
+        "_gemini_signature": "EsoHCscHAVjVB3uXz1cdJTv7b7VwFu95+OTC6ggs2f0I5iOXULCdhiqFEo1v7jLy5ldbBPID1+KTQq8O7DhlYfca+Dxzp41aHOvxHX7KbVMmiHYDy5iPyxtmVZmcajSNPKn7FsXMtgsCxeNWpxID9HceC0vQWaLw0+BYaUBgx9321CGj8RHnCq6ZmmkzwEiEVo3YnqS0g2ezNIZU63Jnx8QM04TScIdQ6Bt5WaX/Ftyh70A93DQdczQYQR7qeBnTuqFAW6E7MMYDfZfvuLw3ncu78WvsiwSN2XpAta5ursOiqXYCJIDXab53SNh548pBX9d8/lXaT5fa7/heg1q/Q+wcvMK+bmVFn9BsY+b+DJbOzmRNTENsVNA22f5Hh8sgbQpm/EQPKdPKD/s+VGbw2JixQdPy9/6gBFr5ac5wRvxFg1EgFOcGelsuyXCCLeMyM+VYAT5LwKdQ9KL7y7sHNHePNx6TywXjvwwsbSFA+ybGZv84NLNO2GjJEFgptJ+Vb+vf7Ma2kVwUF6abSh+3wvQY0olzlOxh4LQuV7ERkrISPrlr/FBd5XEEyNcsHJX0clMyNrC2WNZlfbV9XE5Ztz0ZWGb9+dCdoAinwRo72aD5gREREnwaLzcMH7ytwc5d2wfHrlGeLEoEIBZ53ZiZaRwtP25KCoWeOwEepZ6X+SLwOaKEPSrWHC0gc6ZEZNv9xQf/VpAMk1xKup8IQzGrAesFuR3hbEmxReAVUHUSojQPiNpdDq0zVrbrm8YB3kxLWzYfyen+iiMTcV3HhbXVBRimAGsFDT+D/oWoVtgA9ATjVbHSUGlRzCrVqDqa2TSNkjNEPK/2QNeeT9hLsBzktOGi/L9BQdExSUbJiznByAbWh5CfCWgCyDSQedJTr+uTBYZQ9xqwdA+qA8BHOfAtcooFE2UIKXObowc4hI6sqWfF8lgxfAdJLQMrr8iliF50NNv4Lw0tVBLcJ44UZlkYpsRhKdeWA9yfUg2oSHE/4bPu27D1Z1DYVoppqEUwtqpLlY7PTgCDGVUBWbHsf9qV6WqKuL9hlgJNn3UyERXTTS9ffZ7rqEw9/Wmhao8h7enfYy1qA6FzLq2klidQM86XogVK6RRXPitJl7nMxTzAGKhZCGlMWYUsw2lRmC06xnt6gOP/OCxiSwqmLeKroy4w+c/NdLdGg+HDqjJAXlzsOxDed2tDFd+sdDwXTIuGAqJbyzP1e2rm/aYIuGmMeRq+PUtcuP48x0u5394/MLf0SLh9XLk2mCeiwhODK+zaZEwVOISM5520M28xqj509w=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2158,
+      "output_tokens": 235,
+      "candidate_tokens": 37,
+      "cache_read_input_tokens": 16394,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

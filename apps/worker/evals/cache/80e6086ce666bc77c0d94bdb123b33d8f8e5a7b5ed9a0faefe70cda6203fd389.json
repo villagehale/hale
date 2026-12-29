@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_dhosa9CeLZzUiLMPksGsWA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2656859505765228569",
+        "name": "propose_calendar_add",
+        "input": {
+          "date": "2026-10-30",
+          "startTime": "09:00",
+          "title": "Maya's picture day",
+          "childId": "c1",
+          "weekday": "Friday"
+        },
+        "_gemini_signature": "EvkHCvYHAVjVB3sH+sF3irKxOqa9ftv5zcYrV9h5jQNwA+Vr8AOnYj08rb0lbRGvQRaRCw4Qe3qI76iMIdWJ46JsRA1sfLrDjuMHXk33lfOAZD3z4JjI1B29kgnoG0eCBrDbecf9aqVhb2le9zoXey4O02LMxjiqD5/VSr9QhA97iIQJnm3l7QnCNrnv5aDsmSDFRGprDcR45KGf4Nvayy/P4uB/72TLhxthOcOHJHTQ77rEgBswD+KA4KJMMnLvhp/9cPS5rJd8Q4bnCyoXAY1LxnQDtW2bOTR0MTVsP6aWaX7GGzqM7AtDIDCXk5p/Y7P3IGo/Goxcr2hjJrpI6tUnJ8dq0gh0f5xYiCxLu7l08dsSGxbNlfh+/gPAkUZlqZlPXRS4Z9JuwJMi+jR2Zjy9Zej61yXvhytc9On++ZdLQx+RQKXgbRenIDxK+swXVun4OpoRTNXNP9qLTfP39lJUJ+rReGnbOAhLcVUtHUehpIMTGD4mMnrDpqmr8aFcIz72pZ+TjHtgP3/bRcdr6SgFMqYMN+1TMEJCzwwP7lDdY3H2jlVyx71k7QcNH0IzSqMxSr2tECr8eQ7I5f2KYW/qF88punA0M7UwwkqZ/mUtqeRvZK0GpaAkt2rdbS78WdJMHByJHGFOnt386q1wzpgKzFGhxK3QKBlwpC2z7VzTwyIjZJIqI1Gx6Rp+vcHfxHGSSkcNBf+9YOC9LZUwMWjoZ/NUOVHI3b8lXOiXdTP6kBQH+3ssZViSCet3vvUp8UQhadZS7jbLs4RGCE7FF71bnHJPRBtLBkMJ7Vsk7YYhXO86H8zpqv/xn612o1cPrFN6pNVzxr3WO9iM9JCSSnoJBerc71fsZPEMGdY1/4nS1j54vqIqGf06RBcW3I3lQxZfGhGzXnuIhrODxJSPzZLyCaDFpuPtv5Z9qJBOuDoTV0R3y71JKt0RfQaBNA6I0P6SGYKpBjghS5F8NIl73zM5m4/1b3cRCly0ZCxDpHwMJtaUdPKPGMeZy7p2fD7IGHfNhKWWSwnyMpgWn7Y2ppsdXKJAFSx57EkxyH4VRANB1nD7L2alMRTWb0/l8ui4xGxF/RX/NjPgGtiD9y6mDsgyhpNdBsh4K1KVYRD44p6xQH8dUFX+o1iAj3AnMbAxMQOosA4TeOJD882m6Sh4Gks+h0BJIOWRofmde/Qvg2Y93mo46LoBUnB2ToESaqoc3m/695Kpg7teo4SIm6etMKq75zXyuHJ6ajl0V+CpWKwKpwEU8mdX3b+BeFMH00OY5MYLrM9FCT0qHmrN87NbT3puLCVH32kKKEQYz0dvupmmgxB48dTwi6FC5U38A0MUwbaZJSN+m87uk7K2"
+      }
+    ],
+    "usage": {
+      "input_tokens": 15036,
+      "output_tokens": 397,
+      "candidate_tokens": 66,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

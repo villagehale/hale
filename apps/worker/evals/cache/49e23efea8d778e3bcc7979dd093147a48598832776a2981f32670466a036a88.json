@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_iBAsa4L8KLygytMPgMmekAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2684465448523365833",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "Saturday activities for 5 and 8 year olds"
+        },
+        "_gemini_signature": "Es4ICssIAVjVB3v1cUsco2j7cjC4F75/P7UVY0lXqFkXwe10VXCuz8Kt5rwrSEBlA8j1xTf00KjTt/RwwvTOk7jjZhpGFUWxnkJAjXDrAZp1hutBLUsAUX2Yi88U7tO2xDe/tjm66XeBqFZ9uw5xR2Vm3G+XHLlyyU2eqeGXrNenC9m/ccG9w8URonlaEADJrmAC+TPnK4g20ncEFQtedQ8aWTcPsPbyL8ecq4/5N0wOLgAHySR7hmEnqEQyKlY4pGeo3l3JL4zIsTAwwKHeOt1NqXe2f/23Y2cuKizTpoXVY1siSKwmGoN0kOPrwx9awQEQfgkhvk7fTen10YNZint9OLxIx20cB/0HnWoOD4bTxezy7A13E59H3q4ocPXWkTGRa3DUnR8qLuAU2eIrF80blVy3O7jdrLMy4xmYLK5tZJTyJDXEimdzgP53HEAkcGVgh15WCRM58j2MuPvJexWuQ6O5ZkXWoTOma8Ybs7x97+/N+XGS/uvlwfRjrAVRCkt1cyLMkimuN1kvVCf5GybpAfsYj7v4hM8KIbXRXEN54wXFpn2zOMrB81uFJW5iOkjVWIvWg46OkVljjtofka/vxXxhFigCU1J6osC8Ir80YYP4enXWSOQJu5qMBnf+Une3/6y+x+IplTNq85yUh1e2GBfXm5g2RwuZ8uxJKedKtqY7SXz1+6kRtLB/M8svY4LIX5zKhQfsRYhItsrwzBiR0S7p9jqMuC1URP2QJe1/WOL86n5vafJ521XmbMBZBO3StYDc4YoQgAyVs5jYFT/xnOop9D6W7EADU9pPKj71UWi3g8ovyHNWvxpXNF4uyIR9FNXANmp+R4qFoP7D8IF+KdqiW+vz0PhXsbSRzrus9z1gP3KLF/leaIYEuhcHwaC6FBNzywWpWCLkteZGwEYhqV0At2WgunN5s7yRN/JiucBIotFs4BJ65ESlnQv8SrpvS+ujX7RVRajvSFObUEmZ4IvPQt7dLT0VywPl5ZSsbcUGWtIKQplUvTaqLUJnlJROVsC0ONwEGNV+pu65/qUEoubI5tHPlqDMJ1KWDQ0H4LcopDwwqHXo70KHlbYUFoloMeBQyfjN3is/coouv9dtjlVhlNkPAC0swhihI9gsyHpw4OG0rhOnT970vkSEI3ZQ5IREVp4iUvkCDkJa9mc7Svz6cbGQB416vNP+Wdd+yMehBpTJB/pRWs3DbeeJ4RyGrd7UiQCxepRzSvkoAfP1d9AvuXRN0m6b0FsR5X7eXLNqlTrvuxKltOslMKcfuTY9564ebLedmq+PK/5Mge3FERJI7+KSwDr8O1nCrOnNdI97ZYXPsjt2+iGCK+Qx6BugrNWito3osHCsfqhWS2RFsRW+xehgad8+XU0grB4B0oS7yjeeFkXCRbqmPVY0nPUTvTAAPsZT8BF4PDHUnuKSPhAhCbjn2zZmDm3H60MLcsc+7qbP+s15zypp6Df01A=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2298,
+      "output_tokens": 272,
+      "candidate_tokens": 30,
+      "cache_read_input_tokens": 17709,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2760
+}

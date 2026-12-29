@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply has good tone, language, and single-bubble structure, and it conveys that nothing was found and that Hale will check again. However, it breaks point 5 and the rubric by inventing details not in the facts: it assumes the family is in Toronto based only on the America/Toronto time zone, claims that nothing is 'open yet' when the search simply returned no picks, and invents a specific day ('tomorrow') to check again.",
+    "score": 3
+  }
+}

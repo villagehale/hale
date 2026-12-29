@@ -1,0 +1,42 @@
+{
+  "response": {
+    "id": "msg_gem_cQksa6SxEembwbUPzbG2iA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_15297427903095932914",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-05"
+        },
+        "_gemini_signature": "EokGCoYGAVjVB3snZg/7NnVHWmcwYcpxgnRE3mdm9RY0aXD+Mv7f2T5a7+QODFgqdPod7KGYqKay4PnH/VFZjSbbYbN4Op42RFYdk2cF7jafP9MEorsOFPKVJ0fodQKqfMft6c+ssHzhnsxX3aN/sWMRfsO6IJrnVc2QeRLCF/9Ba78KCr+jTy46EpLH3DR7IWD+fyk/TSey2ickx3+v8YDoZgMB6UkYvoSI8bacdIwHaOyYWgnHx4KcLmGpjJl6b7cZpkMx6UTGlYVVLP8UkRrgAnSWnutl3IPFXbXRRWRMELtaUDHvCNqBkzzpLoqxqmttwOqMySX4rrDY5n8oLPAySMsGp9S27ihh0PU+txiEq31Cz9NJOVIB+IXhCYX9GVP9yJB2R0amdT296BczQ7h4FSull/h0h6tfcijc9c1mv0F7xvxar/jqsC6u7JfrrBPY7kHxxB+McVnL/n53S6u341+DcOATyJsfYD4biA4B0L4581X+Rg0OWarjoz5AhLfl0LAp3Yb7RJ4sIpVvFT1R2A6s+mdeFwJNGLKATNCWWZ5Fzmwo68wx50sk88lri7IJ9Mv3aypZ6DuAt8+Rqh4V6bavSj7xtZXN6dCbtJfq47sHLTF2gIrvior7DNPE5mhMq/siyD+CHnXetTojgKHpzLUwH8dyaxI/Miw/lfAUJwYf5e8x4ta9ssD0bHCtpq4SLxu+lXF8ky0coEZzu0+siUYcWKARcg1G4O11V6G4ZLKjjzdZr0nTJ1xyO8K8J8w8SvVZtWRaM4jlB1ZIjP9t5qU9BcW5bM22TP1lm2Fr4gbKwRlBl/oQvbROmF6XOy9A+z2Or6zWL1BNSBNqCjoieUebf32XA0J8xGnvO3EEsWsXKi6w4bvrUiJS/HNE65XysZWn9XV4gLi2QIECPq3/SYMxTerDa70uUiUgxtlVPzJKdEwlMiDUBpXN7yo3BaEEbVZTpgt8b+AdAz2UmpFewMvP4qtkzaiUD3R1iC+OP4V7foqeJByVUrP2/RU6STK6DvrWIQkhNM2/"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_15297427903095933813",
+        "name": "search_village",
+        "input": {
+          "date": "2026-12-05",
+          "window": "this weekend"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18875,
+      "output_tokens": 248,
+      "candidate_tokens": 62,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2098
+}

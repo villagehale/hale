@@ -22,9 +22,8 @@ function manualClock(): { clock: FindLeadClock; armed: () => number; fire(): voi
 }
 
 describe('runFindLead', () => {
-  it('sends the known reply before a slow find resolves, and never invents a line', async () => {
+  it('waits for a slow find and sends one reply, with no later stitch', async () => {
     const sent: string[][] = [];
-    let released = false;
     let release: (value: { line: string }) => void = () => {};
     const find = new Promise<{ line: string }>((resolve) => {
       release = resolve;
@@ -35,7 +34,11 @@ describe('runFindLead', () => {
       known: async () => ['How old are your kids?'],
       hasLine: (value) => value.line.length > 0,
       isEmpty: () => false,
-      composeResults: async (value) => [value.line, 'https://example.com/swim'],
+      composeResults: async (value) => [
+        value.line,
+        'https://example.com/swim',
+        'How old are your kids?',
+      ],
       composeEmpty: async () => ['Nothing posted for this week.'],
       deliver: async (bubbles) => {
         sent.push([...bubbles]);
@@ -46,17 +49,14 @@ describe('runFindLead', () => {
     });
     await vi.waitUntil(() => clock.armed() > 0);
     clock.fire();
-    await vi.waitUntil(() => sent.length > 0);
-    expect(sent[0]).toEqual(['How old are your kids?']);
-    expect(released).toBe(false);
-    expect(sent.join('\n')).not.toMatch(/I'll look|look for next/);
-    released = true;
+    expect(sent).toEqual([]);
     release({ line: 'Saturday swim, ages 3-5' });
     const outcome = await lead;
-    expect(outcome.knownSent).toBe(true);
+    expect(outcome.knownSent).toBe(false);
     expect(outcome.resultsSent).toBe(true);
-    expect(sent[1]?.join('\n')).toContain('https://example.com/swim');
-    expect(sent[1]?.join('\n')).not.toContain('How old are your kids?');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.join('\n')).toContain('https://example.com/swim');
+    expect(sent[0]?.join('\n')).toContain('How old are your kids?');
   });
 
   it('does not send a placeholder when the known reply is empty', async () => {
@@ -84,8 +84,8 @@ describe('runFindLead', () => {
     });
     await vi.waitUntil(() => clock.armed() > 0);
     clock.fire();
-    await vi.waitUntil(() => knew);
     expect(sent).toEqual([]);
+    expect(knew).toBe(false);
     release({ line: 'Saturday swim' });
     const outcome = await lead;
     expect(outcome.knownSent).toBe(false);

@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_Vt8ra9LvCLih5NoP3tmz6Ag",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_11406047558864048259",
+        "name": "lookup_conditions",
+        "input": {
+          "what": "weather on Saturday",
+          "dates": [
+            "2026-12-05"
+          ]
+        },
+        "_gemini_signature": "EuEHCt4HAVjVB3voj4c8F8cKklS8b3yRL9YrWyoM3Ui2736atosXQoeMSPF4c4Wq/7saIiTHng/6VHcLV8y5XLTRTPnYRMA36uQ4wgPjlMH3Poe/BaEC+SqlaxXdu/N9DXC7mJYsZ+pganTmEBNpNn+6uyzl1XiKEB8Kg/G7WW75xzgYu8fAfuErQuAXBuY7wBZYlXsTGUQsrIThWI49cE9l+LK7/A4uxu6bZdSGC9xNtBP2SQidouHSRA8SlJU4M4yEUWnAyBH4JKbpH41BdC3uenOI4LjsatLx+r2+Nn8f0kQmf63jWFv56DeEmZr4vmXo2qVO6rlS9HKtR8EeZcDBnxCUl4RO7r8myYcpQK0QLT1kcAJb8yUDMBHMvorwErRVv6m+IKi/ObleyXzP+lF8h0EY7sheCwazGEHWeMemxc/wwm7xoeBWWELQDnGezZwBakf7HKodRGWQLr46KM2WleRuvzMZODbXSUEmkUlcytQVn+QIEy9OqVaWfOLZNjvObBxOb3qsbl6UHh4Q0WljuEafpFvCgF2+XnUvFEpgz2NClFC4Le8r5U5WjaeFA4GL54g+i2juDV7AmHQIjXfHZO+p0J95mVgOnyzjbd+8r8iHFPCeGXtnE4+2H8EpizNUnwpO55116LrFTqBxb+Pc/nhIHqh7evXLZ3PPqv8aRezQZX/dkgaMyboFp02IBNIoRapcGbo062gOQ7ktMVpymHj86x4g6vtyUE6VGBlWMvurzQuBIa+l0scuplbI1PNMTBDrs2A02O7ZzFLekLqrJRWZ3Lo+P8o8484F+ns2wwv5V47G3OZbXz45vcAhpKDOaG4Ca16aKAKDcxT8UaQjTSnrjt6TjsyKRob2fVtLkK2EU32oabRsNTQSwqJEX0/kDX9jEN3LnIYNkq264NzuaGnFlbt6ZK08Ztk3VJpKMzKJAZw9+jdXaz6KeOf1OJXYOPYBI+V1TMbHfI7RtL7g8kGJbtE0s1xNGD41oRdETqeopsuV+eBfO1cyDvPVVumMIAQBAo7kA4ZR7bdM4xdTYOBl2WZLVpIEYmAQbr3QY6H5I9jWaAePncArBhL2G84/FAVCZvAxwrv715dLTZ7jXL9ONrRY1DFnpWpDVyP1LLcDlzCuJHXBdsvo027nITRl3rEqmeejF/fdbGLlzvd5NbWfPzH6fXen3nzMVWK7h5c0w6u9ARgGiPlIoTyMkuwPuFgVdl+O0nw29dCUx4xmilKrahFvZeWlOCkr8ylbXRE68i+tCZ+FRPT7EwHnqhixCVyUfaqzNsBvPMo+R+mfHISY9EsjNL2LyzMEjVaVDxaK"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18267,
+      "output_tokens": 265,
+      "candidate_tokens": 36,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2115
+}

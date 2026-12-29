@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_fMora52eN_iNytMPid7rmQ8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Family skate is today at 1pm at Lakeside Arena, open to all ages (helmets for under-sixes). [link-f51d1e]",
+        "citations": null,
+        "_gemini_signature": "ErgKCrUKAVjVB3sdbK9m8sv5BVCjcB6k4dTLxQZwS6VJ7riviRVP/MJ+dQtt2xARgtGzteGMcY1QZhu31UaGujPYUBrA7qz8Yw/WuPe8/O8UIBww6m4x8dvFcu92Adx57MgTQX5iSdHBQmb2snAoJ9DZ1nUKBzTbe48dnB2Q87CZ6RftvZaq9DB6C3M83D/LBnMTjw6eLEFjs9Z/s2hbkz07rJriwE0qu9MjYMFC3NCLDiRGwrdI7K3DJSEtD0k2/7hZvNm3E1F3Jt1h1iS9vs35etOlcTlKavOLnjuHFY06Nx8RyFNz+ytBzis3xUP1u3yqKt5RDfKDDtQIPOZL7HJRp89zOYOYGCXdoJEG9Nh1NXiUc/9ckc5pWBjnzkq3nq8xDNNdsCs71Tf818JA4dWP4FH67leAOVAs41G65nSbOF2PORMD4SMnZ55Ll3CRETeLKhuis+Q0InAMw4UWt53K619VO9uu8tus8SYP8tBs5LwrJ3GkMIl8+nSx1SvBU6KH9cdYONYS/rv0WFILzpz+OnX3rrYUyRhf2V5b31VXpIDOro/ERf3ggeCrjhwFprFIAqVs7lONzTOLTaojJ8IiyNYtOqV8Y5yjpVvHyIWUVFVttOEpGFkfYEtoCezBbI6DgXWy1Q9Zp6JTiZa9R97FG11IaEvmOGDYv/TyDhR/Lo0rEuJERQbFHCHG6t90iRbUMjMbCr7TE0gxp1rn0JITUol7n+FiEKXwMtCe6DyZNeiYCs7Y4DPtwewavT5NJD4i6GLTzX2T5JysN/9FFC8LaIweIAL58Bmt7enU9v+jc04+EtUYofs4rBHOyXHM5pYsSZgP7KW+6/aLej0IKndns66Q8ClpuzrMnwwqvkFuhGRtEEyY4VD2AXJImoe48/ircnoQHaUEwaWVomD2q2eYMi0TRU0lUNvjiMRvwLjZCTLzKxgesguMiAEr1RxPUm9rdCwHCWpPXA8XyeQJR6y0QBz9asWT+MUfaIhweHlvdyK1GD3rArEegmEUecA6LJmw4/Z5EDBplbuZc5x2obxjCR1EsZrXaRYgLnnFwVzd1WZm6XB+i5Z3KHaSmlBEPwN+rZoHNFEf9t+WfhxENgBNFxtx+RuDzbmaO5VUSjy+f2IPHNHV7f29A3ewqEYURx+wBWGrtiZWokP4U8CpqyvX+WbR8t/3r1/M15SOltSiU5/bpNt012dJqoaSRD5LGqqlB7zWSnsfYw6MaIabx1mw/ePhHkcgaaXI6OtuofkC8YbVlU6nhMC3ykBeRKu/pMAYuTuLUpiBoaLEH7O1ZOni3gzlzwW9oGs5cMI/VpfabvfRcD8ERNDeJzvydewVJxlXajgQn8GFCT3M0PlS6M4rXiFpCK8x2wvJR1Lg544c4IYLJhqIoEcjw5Dy4sIyJ7YAY7n063IwIWwtwSRSR/msdcwWnMt2916OtyLdt1knXTPqInpMD+O32U+LInb4dn5GW1/copHxl+LliFV/jWQxCi5+o4AXi2Co8mY7RH/3abyD3oDCFzD1pBFdBJ0NgrRVD+wUFbjM0I4Mo1DLeLbXdifXXCPdYdOpHcDINEeSqkoAajtVOPCmoy7TzFaxFsga1ucWfaeZXq0IipkaOEscipoeA5/dMk+8JROaunnFQiSoXi4aaOkUdr9enWdPn8QwIcLQE7M65ecoKVMj3Ho4DCt/SkK8G4SHbY9CiXdAZqWyn7qoUMMGAVA/voe6G5+Hu0RY3bmzM+C0YhGrd3w0YWZ/frzhj950j0IueBjqU/yOwgsjb0e7sQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2622,
+      "output_tokens": 431,
+      "candidate_tokens": 36,
+      "cache_read_input_tokens": 16687,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2614
+}

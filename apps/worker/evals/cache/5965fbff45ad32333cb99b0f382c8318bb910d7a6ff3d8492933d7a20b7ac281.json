@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Bz0sa9-vDI7FxdIP5fPv6AQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Still on the cottage packing list: bug spray, life jackets, and sunscreen.",
+        "citations": null,
+        "_gemini_signature": "EtgFCtUFAVjVB3s3NkB/h5flyxyR3e4j2JmNoAN5l+WqBySLnGugkyP7kfrsDZbs/1SoBRtN6aSEKqwYQXeqtncXK1p6YTZhvqhAk5gH4i3Tc3dTzd2fMIRpBs1CzXFiBtgH+GmCID3F1ka4UNiMiljUD2PkF0dq6FsYIFze9spOyfywEpEpFLyIsExQl+iyzm1m2MGKrcZyV7sVx5gZ4rWiBfEZ0Iu3cTK90eghPISjqbtaFC+raN/qLHGgTkgIfv1neY9MXpGMPTAZ9+X0bCzCcyAP90JWrpEcFNIEsz9yJ1RsS/pb2VOC98z7HfujhhBBtG9Q1z4Y4tVzyMGo3JxWsBREduQa3uXc3j8O2AyAPTr7yrGhX0q/UTFZu8hW/2wxaMJ5BaXM/9gIGN0HbIYyd2WapVOvHA+aAEWnBKtVvy9Dut0io7iQCX/f4E9vnK1YRv8GkD48XmwlU9BNhU0682zNXocrJ6UbV9LH/Luf3XZNk42qIIcPNJgUmk7EaHu4tjtQv+Ls08UQidcZUrBvtlV9UywTGtOaIWXHO9mH4ytCTxLkKnpqJfqpTZju1AN0zD6BQwblxC5aURUqJsSqOzSn5amAuxdCQ6h2F3OyRgz1JKh++aQh7yjZlXbtpKPMQa2M4EjdYpMOZIYiXClQn1qGqxqUBv2AXrXM1tjHkvJ4LQH9PfOU2LV3UM1nnYH3gLyKmxIEyt6C+RqVLZWXP0Pkb1Clkk1wQ5Y9c3415VyxO0af6xb8t66TAX2HCrAyRaq3Zd7j0umpDD11Kj98JbYRkCkxNJ7dKQmMAs1Fq46cDBexgM7YgmeN0guBG+CECbHx18Ih04Y1ZSfPH6L2hNCldZy0Cc5EiGkkZOEb9Fa+qhrNo2emMdEoMQ+mcYf3FMsHa/L7KQlcBq7y6cadal9Rv0QiAkdW5/r4GdefQbIWaV1PVjh03FRiSCJvbyKS3f9t0bGQ7MQ="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2641,
+      "output_tokens": 147,
+      "candidate_tokens": 17,
+      "cache_read_input_tokens": 13882,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

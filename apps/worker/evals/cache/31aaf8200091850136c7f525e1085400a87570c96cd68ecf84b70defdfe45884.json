@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_T8ora8xjw6Kj9Q-9xYzwBA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Family skate is at Lakeside Arena today, Sun, Aug 9 at 1pm - all ages, helmets required for under-sixes. [link-f51d1e]",
+        "citations": null,
+        "_gemini_signature": "EvAHCu0HAVjVB3sH5FOl9DdP/UYt/JKsrNHVo8kNB9dXIkVVCT35LOeUO6U3y6J7xyWr868RBKmMvirD3qsLnl5dcOQI8G53NqJpTRcJcCu2w1Y2rukHLzb227cpFQNFqk/AVOr+ORxMEk1r9bWMPNhKPa16F48uh557CZuvEwXE2fMeo6HSfzBxmhHUBkVYYR4MH3yv8NsASvO6Vte+2WCbgnC+RdCrYc9vmd4LaePmw2zzLKJdpk7/es7Qr0Fp86qms0LtnL5uflqQI2f7ANXh++fatMc+cCS3ZTgEbAjzXsVlGjqDIvBkvEPl+Q6zuOwxShCAA8o9y3ELY2e/FMoov53IIuWo2MbhT+jPCsJU23rLONVMitKoOXPlWkXn5QX81QWbbqFDA/wF0SELIUydpP9FO9nCg88F6JrWstn7nkRCuF1cjycwFoVeBB6LUP+3TSP1VKBvw6GwGf8kgw0FnjPl8xRtn6Vfz/+F9ORcN6Ato7mwTue0F3qCP7uBUudl5RClpiGxmYxSynaG7FjrILS1TU1z8qkMZYbJMQIQnZ7N5ATmCTKTm1emd5RT0h2mmxh6Mg0Yk/m3n0NThXAIkRqozsxzIa3accNBj06a33puzkNgW7Q7+JXekeLzgJ3WPDdCTPV2PeSK5RIIGWo7QsSXlsK61xmLceIIDSj0XX+Vp6IHJRNJsjaGER3xOvPgzE+LTn4qGt4m1cmWxtbMfDR+yxjevMXJInig2bRXareYI/pcTmIw53CHAwQYuWVbZUzbFSr2LGNsTf9V/jb900hAdWOJ7TGFAcAvq/EFyxEN1HmIN7TGtWDlgxWf16ynSgmbEZIxie+tb0HQORhDox8hoBWvGE/+pCfhikD59n4+qbO/K7GpUD9KKsaB1v+n3OGafUwu84ZvlibnUMyNIXZMGnXMWU6gN80pUyoJZt5QK1oHPwKP5T93MTbue8zvTojmwPxR/FnkaHXP1UR4mx076iU5GRSnGDQf+opGOlyGKUI1m/6DOydILypvlW7iPwn9uurtjch8lWJ81dHdtg38Au4g4cydc+5M3YA+kb5bJx2KhM/48ztcOzlQv4sfUOFpNogxBmqP6c+tg+hESF9RcaqzIVGwTqFPQ/QsObxbWTdpg7BPjYxBLhWpGSlBn3b21KlaOHslO2JkJHddLGASkseCkj+ldMW7EJO1yf3gEy+bMmbd4mKR7sb4Y3AndP8GlhEKMKe4wpPtCdB0QUSKotRNf+r03S/PBaNxrm376umA3gEMOjyvZDBhweimDbSlFZdMYzvKU43bU0De3ud+vFL35i6/ZT1xJsSGHfpXdvvb1GDASfci7woxj519"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2717,
+      "output_tokens": 301,
+      "candidate_tokens": 40,
+      "cache_read_input_tokens": 16687,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2243
+}

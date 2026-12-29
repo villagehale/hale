@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_-jgsa-q7HI_NytMPzqSkgQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I couldn't check whether the Community pool provides towels, so it's safest to bring one.",
+        "citations": null,
+        "_gemini_signature": "EoEGCv4FAVjVB3vqZkdH5N3Bu5CckUAi0366IFAgDPFvCNOmzcsF4fvK5JIeul78pzAQ/gHBGsS5SRE+mYH6JJ9eb7DemLTCEziYp3dG2H3e/nbI3UejE51p3EckUVwBjeV4R15tlZKVk92uszoX8iKojyKJ9T80r7ypMAZXYDWYvrsrCTJ8DagwyIdweXoyRmNbLq+/fRP+pwQAEAo469nBVU2OT6zoMNf6tTe0YWtH1rm6gcJ1CsK9XhePNxMX1pgvfEdwqPGPIIRUZ3li79ONB65O49ZdoWqlLcGYYf89J09rYEbW5z9OWYPhL4wL4SPkkXS9FWEkb6R8LPnbKbtChSARUp1o+dydOUOYcMCGHh0ou6vBTyoU7qSwAjIyRqRc0016S/tq7bQikYyXx/WOjxkNj8HfgUNmyhmn0DaEAuZF9rLOYvFDlJxt0KvjARBA0ngHvwyL7D0IdQ5v+xyyygHfjH73PwsumKaZHPv+Iu09+D6PaTZ9sahdyq8MCz3vZ2sQImAoULwNI1JxYV5nMZcazLLnrbFxp9OeQX1MJgs37Mkdzk/cKAAb5MYQXBMmEu386pObZj5BFseiLtYDO1LiBN0Oizn6FStD0gx7ExjtLW1wd9cJzBhyelJz4pxhvms23qnWNRqAWeWiDdlIEczXaoaneJHOpMxa3XV2UluEFoDuxDNtnji7JNWVZrABsPg7RNeBIjx9QrP9kz0///gRzn1MQD+sNA8RQnIT5OM1CXVbDf0ewskt7qdB55IiREEyvi/mOi00PMCkj1AYS04pN+PgrAZJoERzmOT3YoXqUB6rrqjjXNkbt6q91xphG9VkL7yy6UaZ6NBOD17t1U8oFgQWKDb3fFDr8xtQJI6GUwtBTlUL0x9muR1mOl/jpt1djE11BHqimwdslO+AlPLbjTTbD40NGXwAVPr9zO9dFHGG+uzHZmlVN+WZUwWfYaSk4LPNqcm2HqYBYuH3+EV3GD6Y0SXhilP9r8iD7GSQwxLNN/RLY8/7Cci7REGSEg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2614,
+      "output_tokens": 168,
+      "candidate_tokens": 22,
+      "cache_read_input_tokens": 13478,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

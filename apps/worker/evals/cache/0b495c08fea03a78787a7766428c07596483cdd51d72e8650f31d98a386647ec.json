@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_Gcora9_-K6njytMPrI_DsAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You've got Soccer practice at Cedarvale Park on Saturday at 10:00am. Afterwards, High Park in the west end has the Jamie Bell Adventure Playground, free animal display, and splash pads—the park is open daily year-round, with water play seasonal.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2238,
+      "output_tokens": 469,
+      "candidate_tokens": 59,
+      "cache_read_input_tokens": 16966,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 3083
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Directly and concisely answers the request using only grounded facts: notes the park already on the schedule (Cedarvale Park, Saturday 10:00am) and offers the verified outdoor find (Riverdale Farm) with its exact title, date, and URL, while rightly skipping the indoor library option and the age-mismatched web find (walking to 3 years vs. children aged 5, 8, and teen). Clean shape with no greeting, sign-off, markdown, or invention.",
+    "score": 5
+  }
+}

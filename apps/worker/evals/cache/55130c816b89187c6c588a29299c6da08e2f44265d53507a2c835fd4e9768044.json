@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_uwosa5TaFM7MytMP6quq2A0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3424650016434041660",
+        "name": "search_village",
+        "input": {
+          "query": "toddler swim classes",
+          "window": "weekday evenings"
+        },
+        "_gemini_signature": "Et0GCtoGAVjVB3vI9fj42zlaod/D/5R2bx5dw6DHbgxno7IqFUMrPJkkrlzYUYZmv3NZ3F+U+bPM4UP2CeFpXaqi0o6S//Bx2qox/PN20W35N1MR6dppRwV6ICSUh3oX6v8q0v4aJG/v/THNfJPsErOr6oP9IEvCuksKoHUQFilLsd5NI59x2owbGdpAn5gdeKeiH3avoNWVhjPImF1U9BFWqvpBfCpS5zzT28oZRp2IVkEepmCJXCKAS1GvfI3Rv6o14zw649ttD56TfIRzCS7ROqK6YzXhW1ENVl7E2Da+uG7O95W9pDV97VfOPFxO7HgB6ZyjtJw99BOh02bXeKUpRMWxvh9xfLBK9sfTA0rrHwlHXAH5NoF7wDtwRpA/UJevTS11c3G2PKdLUnBc5+vByLlit887h99nfgqZyiKvrMIYxm8FpHT/mPBCcKImKYTqexbeLqd8Uhr6EGbuZBLRInhVkn7gB51k9cF0pyDwd5JhapGAn+z4vMvlgw8d15/f0dMPG0NUva2kn5vRuHRHaPiAm8qKfkMza/SJbJQcR+svMcAwYGDB9ktf2K+Acp1/cTKCDbRqU8A0ua6PSVYMZpIgiM58xYZgaOlxegDINbrbbfAa5F98EQrf4WlQU93lYw+HoMN9MvDdk7KAj++vJ1g52XlvvGh3STfafCnykuYtnNkpZ879aXDsOtpyevr37YgaYPr4y21FM/bi+vD0zBMmK+Hg3JNjMk4PYtv/2qDv4orwsqddwkWy33yvJwOXF2Ku/x/V/fZ2d9aNjEVvYTpGKXuqfEqzi6XogG1mLAm69m3gzEzCZdmxqiL82P1KAXTzduTeoxgr2EGc0AHxCXtYFladxtxETqHzfk3R1TN1glJHWYaNMe7/ZJJgVF45k5rgR4ehi+bcJcLUhAXdWjFXqkdOVM94H+bldnV8I5f5CsKi0+xr5MxzdVmC+1Aku5rekM6O8+HbS5bvaMiHsWteRJOFKKD8pOr6nVr8XHFihpebeurvGVAbXhwNP2cI2f2d6ngPGaj8t9J135oKGFSLbrYO7IS49vk88aWzjOfBk5C4H7eJcCCskJTpzX3M3bDwgkryQstYZ2EUY0pAXzWwYb03VrXmOhqjSQi4OK7ubDDSgRQ0gUnGmCOO"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2323,
+      "output_tokens": 218,
+      "candidate_tokens": 30,
+      "cache_read_input_tokens": 16560,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1524
+}

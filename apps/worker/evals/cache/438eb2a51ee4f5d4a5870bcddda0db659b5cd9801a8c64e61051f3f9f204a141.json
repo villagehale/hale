@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_7hIsa-TRNq2ho_UPjKa8mAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "The link below is yours to forward - I won't text your friend directly, since their first message has to be their own. Once they text in, they're set up; there's nothing to sign up for at the other end.",
+        "citations": null,
+        "_gemini_signature": "EqgCCqUCAVjVB3tkUISk+5gauTSruTwqmBDiKWkEv5ZOJFVeQyJPfYVrXGALJ1r5SCPvMZ0Jv9HMorSCK2i7S00IHUXUqpfC7ZZ1fDvKVgsmwY2bQW3BkfVoRMSC5R557IlSAzQRjKbrREBzyDyXuxlizq5UyQOtclnh7es9XziIGT9Qm1DP2X9SDqoWc6dOWGg8x1wLtFJNNPZMVBmFpwElfRLrRc0HNvofit6zaLzsxAm87c5vBJY0L4Z4z+FUAhrtfe2ECWEcUUaFLSviVpTsadZ05XEq9z+0r0m7w8M1K3aMakExdf0cj+MhZjkpjsGiQ4jSzZV3shMxwhiJf8Gv8sOCcP86TeyoZMaoJJQlgNhw6/ReIblx8+HU/rQ35Ug0jMN8t1VSH1Q="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2056,
+      "output_tokens": 75,
+      "candidate_tokens": 52,
+      "cache_read_input_tokens": 17054,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1538
+}

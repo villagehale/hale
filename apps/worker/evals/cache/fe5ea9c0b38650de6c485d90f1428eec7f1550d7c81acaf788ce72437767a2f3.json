@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_E88ra5C8HoSyytMPzpmlwAo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "C'est noté, je vais maintenant te demander avant d'envoyer ou de répondre à un courriel.",
+        "citations": null,
+        "_gemini_signature": "ErkCCrYCAVjVB3uRjQ05ltiZFkdOtkAddDv14gbHfcWEOk6OZgwsDsTj4d1klvcvlwpiI6xphyiY8edePAXoJFMMsCw/kRBGkATLovfPSEU1qqdbkteOT03OOFG3Pud5CalOEr8iN3Qwsn/k+sKI/xYt93aIWxGqEzHdHUN0Vo5jAQXcGPXrW+Am7YX/lngbIJXxYyOlLFUJZjIXA6PVQOYHbs8dzuKBVN2zt6zjD8isBG/TdhwEU12KiEEC73ZBKUxQaZ17pk+GcSOKip0gozzF6PhRR4lQqQXTZEI3B4qDnMIRGPiTKilEoq8RYtJxR6fDdidpBgx1jhJSOoA0LuEMnobJxFIbHWOuAw8Ki7nPBxvceokAc1kvzndrw+uDsw2dXhC1rPvKtvCJlrV2YR4sifVpnG4eEDRejQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2758,
+      "output_tokens": 56,
+      "candidate_tokens": 25,
+      "cache_read_input_tokens": 16436,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1790
+}

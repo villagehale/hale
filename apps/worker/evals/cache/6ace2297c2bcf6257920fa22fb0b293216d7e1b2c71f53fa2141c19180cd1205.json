@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_4U0sa92fGfiNytMPw_KcoAw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing is on your week yet. Preschool swim runs Saturdays starting in January for ages 2 to 4, so it fits Jonah and leaves out Mina. [link-5aaba3]\n\nWant me to keep an eye out for a parent-and-tot swim that fits Mina?",
+        "citations": null,
+        "_gemini_signature": "EqkJCqYJAVjVB3stMrHeOSA2OCsRSJDyHhdj6+R+NO0NhhcACS7xlycetlRwxSxESpwkwFIHFhHmC+EGN9sKwxgTEWUOlfV0h9Jl02MDwZjPgpsI7C6PhO7hmckBH7jHDYae1s+xkUR9EiFOct4yknewnIqmbjkr4V2Gw0J3IFgeKId9oK9uq5jhMKTPf/17FyUdnbHcTJO9VY5I8tLFoRDgIFW4ZwkWt60AV7EATyCck5lk/I0N9iZFpASQlQhiXtOFS5ZEBURi6+UejpGXWJD/5PEbqMPqWqFxcTy0cXjM6W0ANjXahXR+y/NO1qmQyEc5r0w39y0H8A5nLaLh2KLs4LXfdd1D5GTRmSITWd1nG0VYDP1cnxpg5iGo83TGo04gYqqmAlyGMK1ERUvD/+CzAKYGoRIFZ4GbAR4mCZ2Qxa2hx5BOlSa7XsJfd/5w15taMSozGfn+bQ5JANQyYdkUdyJRFY2aCbUPv4hOZ9+8sJhby/R2/ddWCws0lZZA7xIBaNu8UqyMzwuWtxiJ2+L3+EFlHvVPlOifr0ytFeuHjs2Xjj4FSARCwWbyBclWE4Hrob7Jqp0J28rp0J3OCjMCZxze+BBdYpSxv+xWk9eSjTeMvd01vprddTY+26dZp1ZU8cSW75bIk8p4uUrOxP8shiAfTivPlm/fSyfjAraq74W9Vwl6tHvZ+MtqiVvsVlQK3zFzLaSEVVLTXEF7mYppG0yhw/hOZ6BFpw9PQGNHrqtqhz/seTbk418mgF52Vajx2B7E2WB5dIwrtuaO1aycxHbqECuKkGFhfrDbN7l6S/6QP2YE9zd5d3xUbdmR3e9emlzSf4DAY6pV/AjGAi5tr3A0KdUqZiE2CtpEvN0KvPFgYkYBRjNsLPKSZKv5dskDmfkJPgr0BmDBGHr3h05tolm7wf9Xf1t81y0xTPuycKaFFBn5jbRn2Zmv7QP3+9+mrBvPTM9m6MDHZNz+MXIQmBsDFoTBZvb2sPTocHYk8xf3Ut3jy3PO5dVUuVwsBld0nbATgEAiyOizE4jY4LpdhzaghkKDacSODDMSCJOcFYEl1udMVKN3bxTJSymXHF5j8CjuRI9UPMCY5I0e9i5Z6Z9rqb6JqF6BHv/04K15W6AqGEADPZngbOxGUesVdhVP7pDwgNouKIhvCU7AfzpMbHXu5i2oAqPM23Ck7uEOPwI2vf+o3jo6HhSt0SLDpHZogcRLJRLFCQON4AJJiGsNG3NODhizR2vt3sCmFyHOn0WpvkNGva6RRMamb6ITAcSVWBDGs1dbHBebdILYrsaD/vOe1Q6hkDfLLDhc2W/FDoLC+cH534TV5Ci699IS7CWWHVWPwdSNi+xJUadQKgBaxyXoCEvWpFuttWadhfUsIFpZkmFmZLmNAk6UGKyEkJ8QKjivQ7It79wmqycbusMYE0gHl0IY3JF10h86ltvejg6FU+cvoXy04znJsdGF1//Ebh03+dTn6FEOcRlKl+gZAd3YxjRoMqsS7MgbQP3c8def+LlIIGt1ur3WlVE9lDsREVRbZBAqRlmGcMZ6D6JpAOKuu5Qtof8+moF2NZNkqRuoCIK7Lk+TSww="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2716,
+      "output_tokens": 344,
+      "candidate_tokens": 60,
+      "cache_read_input_tokens": 18949,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4638
+}

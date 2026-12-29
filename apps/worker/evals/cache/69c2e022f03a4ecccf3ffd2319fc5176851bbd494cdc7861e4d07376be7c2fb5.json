@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_eRosa_jNFoLjytMPucqGmAc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I've drafted Maya's picture day for Fri, Oct 30 at 9am. It's waiting in your private texts with me to approve.",
+        "citations": null,
+        "_gemini_signature": "EsIICr8IAVjVB3tlM+tgk88MsabqhSJf26Wty89KD8NHAFBid6KSO4VDoWbXNyjrsgtU0C8tqckOMbvIEWh62wxYykx0y0Y322dnK9kCXEqM6HkSVNdy1IpqqmzGYCzqg3Ywa6g+L4nV4SHfPv6a9nuf5DLWegSSEC2R0+DcnjyKOEzczG0T6cWqhBU7lLIRgkHQzWI4/gRpTjoq1q7Mdyh1xH4eM3Sl0VnNVOIyZSA1aombhRWyTeB9fqAcO/05vbOsBbN0C/4ivWxXi86GyHfZHedi4vlUBzYIyp9t9q0y0Hucy6p2l6oXrwAnRkiwSkm7WFgWQoL7vaSwCQfUY+QCJKh9IWknu4EHn1eOpJW/dTR5opnsnay6QCEiEL9PuvrlPatjopxgJ8evYI6Fg7G5snzBSZuSAptNTFggBlfIZMqMoFkFmQTVyVGAHR+fHjsfpdi+n4BVaj/YrIDvXe2ltw25Z7YiPo4IHcbzL851+y5mpYKtuAFIA1yF9xbZuUdVx47/ytKP5tArAeAXLl6NbZi9q+5vTQM/dfnOZS3ykOJDE3yZHIGNPC3IcYz3qIXiadA63gTZbdnNYG/j0XrhR2r8v8lPu+A2Zx3BzCV8EFQ8BawP1CwWhRjQZIoakEfL6UpJJpBguJCE/NN/9l8NYzabJGtXUlwe7QO0ikQkDmx5ocY7N98QZABh1nGYqesCQ5UqgUp06NsPI6sTeP/zHxGB3cnymkimIEhbzVe4r65Z2jQJS6Cf4LWz1BDWgy5TDhvaaT0quTWgxaYPkaQUVNHGryxIxA5EKCgsqNhr/qhRnPvkkH4EJephW4lD6v8x01eImPZ/Y27cYghB57gjcuqPYxzAsVAtuNox74mlfGwiw3rwx2NaCUXFtQATZJwu9UgdpBiKcDsI5Jg0uUF9BeddHteNdMAUHa10Oq6NLjl9PWuS99tMiq0+5bQGjsizw4vS2pZ5ELdfUcj0lyJ3+HXGUSH58A5dKA5U7WCydzvv6Mb2s3jiNkebICwy7gyFLH/efwmVckz4HuaQRwR+IWlPy2M30EmFvqrQ5kv10rRRsK3Ey5WUkcdIkqa0GjnH+r9Tgd5nl+3YphozgYYHrmhTBq+NstmgBK9s7gPoYxdgPDUKyBZMHognHhAtxtvEKSRfkDq0QGBbkb15D/Gb220WHGu60xdEscs9+oMZXGlsRJchhm1WgzjGUoLOwcwfMd26V81bGeZ0elZDuyb9151IscyLuc1BLXLn+e6eAy4id99d7OOBySE2bHEFziDrE57RExP4ADiQob/e0RGIpkpx8KJqhI2IThjz/b23/k2/w8yVBt4OR0bFAX6VVD2J3WZGo83UO6j6zJ/Nh0guSeZzJ+Ov5ovOIauu0HGMlNYdkhMU9UHSXbzOXDWjotDuc2q5k6cD+6U4mtMRuaskljqxDbcDscRdc1d0TZrc/nKd8A=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2741,
+      "output_tokens": 277,
+      "candidate_tokens": 35,
+      "cache_read_input_tokens": 12752,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

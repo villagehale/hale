@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_6UQsa_KGDbXt5NoPx72w8A8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Tiny Gym at Cartwheels is $124 for the term, Sundays at 9:30.",
+        "citations": null,
+        "_gemini_signature": "EvYGCvMGAVjVB3vouD/Eg5CIoEepPG6pygQiAoSU2NqzTbYHsHoYHSS6SJM7TrbcfAEeTIedMKpmsVB5Wc3ndRCCzMp5avU7OJS+x/C1b0J+aDJuU5DSiCH3OCzlzoWTmwWwL3l5A9NXbLQBWnyiy/ubaTAu2RtLyTotObAHUMgqV+JLHopuqcnl/Y9F+CHBPSsAfFjSORADXUn0/b+SsmOo4kwCLEsFfXZrZxAdr8EyiAddi6yg4Sb873If/cESi+L06vo00TeUGK4kTqv8XiUYWtBbBCfCMYEBS6E+Ya26uyG6+lhIZa7YaCdEOJMBguRQjiu1JDMvEH8V284yoeZ754R8W4XuzXzW7z8xPWzKnK86H+tGfiV/hq+4GW4cmnhK/kJSsK818ypoOEeRARuW/EujPqN5DVQLuokO7EnmB+2b2pxvGEWzN9/cUHq/u9pYk5JvkuZq5CUbyk5VNepwZaQgqW+OMv8IgyesU1gE9NxyswfCDBkBRIsSsMfxekn9zYZAocqhfjsNlJcjElrl/wxnIg9vEoap4h0mIWBfZhItBvUXJMyHj9+oDtUd6WzpsTO7YrxRCzrP+ZUBXBMwA0SjMmoF32EIP4Q7ovid5aM4vK3XxTS2SZ/45uiwhENjwHPMFc+5KUkmYIKWTmQ2CwOIEaJ4kJ1AsnpR+ZzzlTj8F+TjSvW4LcLbHS18MV5CW54tStyZsnOqI/gkBzYbKxq7FnflHRbFaN2hANVfyWatGbVD+eL9zpL+/1gZJ2fyHvwxNESThiHsWnnxRqlH+5T3LBCC2Vb33ro6gXcikUmNIzPpiohlF1wdMI9/Wl39gL1aE9CPzEc7MTsylb5cQy9kcGGCNxU9SgDSwzrtN69q2j0VSAqW8auy8sn2CkwGkSpIz0lQ4uI2cRNwG5yMKjvtAogp9zN+U0f6PUb/wq9FJeqhnqevF32VhThThIxAMtrZD4b1pkUcA5lRGx2m2y4cBZD6HUsR7l9P0R7Hvwsz2LzlPnJk8+aIJKTzr1rSLDNoEtmloPp3C7cTVx+PIFqA5MGoR/SojWW0H/hOpTvbd9h9D+GFS/YMBxreLqpW6kRKsOdfmMu2P73sSfz8BJRvUTfNFCaa9S3dQsuHmvn55i5OSLOgqYZXrMi6DkPSuvOiK+VEOu/igwrcAag5+8zsLFHe+Q=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2112,
+      "output_tokens": 205,
+      "candidate_tokens": 23,
+      "cache_read_input_tokens": 17448,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1523
+}

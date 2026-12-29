@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_gem_Fb8ra5HuAsytwbUP__Ws6A0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_14320608770491320315",
+        "name": "get_framework_guidance",
+        "input": {
+          "ageMonths": 20,
+          "stage": "toddler"
+        },
+        "_gemini_signature": "EuAFCt0FAVjVB3uOLdimsSp4qvk2VbNF7O0B/WwDqRO+NxmA53TZI1HP6us2qP4nx0xKZ/DaEsLcIWH6qe7lY86ufomPELLYBQ1SHnrD9TbeTrqaBsARBH5smOQxKmQtum3NqTWWgtRsgXb/bgTgVMulvo2TNxSjeMXZtJQuo49IwWrpAZXyNS/FI/xwt7op1EuK1BFyX17t3jMjkidFNxMOZva1pIOU1hGKIm5HmJ1637KXkT+9o9s79WuGOQxcBXpam8NnIap0Fp2JduO/wjJq7ewN4FHrJmWX4PkJeMIvQq/5tCk8K8scsz3dvK7o/StHt1NtNRyibdsv71QiQm2CgXwCjxP9Vc4uZ745/nYWqKwtbSatnIsk1ugIhQyzQdaYfMPraSDoQsSG0GOOzEAgcDljscEENlghCoTeDYest/xAk0tMoHNGv4eYiO0sMrqKj3iiZ4y+RXPOrm0tWnubwf5CXujvQBj6ItCPB0I+zsejUGBwxkIvd1oEIluz150t2XL8EfZKt5K5ghPQi8tLTftCTKzEQsVw3inHe/zxboOoPRuNw4P7i1ThPwPKXCDGmrS380OOCv8GwxJq8xXrILBa8YRPJzvpBRHKs4LD2rK+4a2qg2v60OLW7bLiNAHJgR1Jiv7VIRdus+/xdyw52EPlw+/NDft2v9cHOesU6eeEF6AgrAt/zg0e94yQb7KSG29oCC23qdnyaRL4ORUivuQpu9ckrTW5qvEnnaK7eK5YKmBDKyrYBe23yuzS8ZWONYT/wqCYyrfbauejL6rlzEDKGFy1bg6rYYGJGGf9PzUAn7ycWfsnVdg6JcNrS76b2aoFtawmrhOXp1rQOVplBphzJTUFtl3wuPFfnYk7EGn3219GDlmkyEDDIPrDnXbkrxwYc8kSz8DqDJLURSy8Tlb6mj/0RLu18larJMc5EM3dwGK0ch9WKLgHOSmjItX87zvob5yTBYpzL6KdMZ+Pdg=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_14320608770491320542",
+        "name": "offer_full_plan",
+        "input": {
+          "topic": "sleep",
+          "childId": "child-toddler",
+          "offer": "Want me to send the full plan?"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18169,
+      "output_tokens": 237,
+      "candidate_tokens": 73,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

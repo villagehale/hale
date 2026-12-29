@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_b78ra6nPJfep5NoPm-v6uAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "With the rain today, Indoor open play gym at Riverbend Community Centre is a good bet. It runs Saturdays 9 a.m. to noon for ages 1 to 5, $6 per child, per Riverbend Community Centre's program page. [link-187000]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2355,
+      "output_tokens": 482,
+      "candidate_tokens": 64,
+      "cache_read_input_tokens": 15928,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

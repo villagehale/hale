@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Hale rightly sent the written reply with no tapback since it needed to tell the parent it cannot call the pool, and skipping a tapback avoids implying it can handle the request.",
+    "score": 5
+  }
+}

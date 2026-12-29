@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_HEIsa7urIc2jo_UP_s--2Qw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Cancel Thursday swim at 5:15pm?",
+        "citations": null,
+        "_gemini_signature": "EtACCs0CAVjVB3scqMF+ARwrK7MwJgV/Q+xjPkguth0dcRywjCBVtTGTSj7stUf+CG2AI1panSySsK42vcS8e9Ih22jPwn4ffMim/MHMF/fuyQFunxNbdD2Cimm/IluhFIdKvHNVg/Wb2JuljvqsI8AZqvp3KtLF6VOiJLmSaEBeFATt8+gqCPCAanAHEqeCqNckfj4Oe7KO0sMibAqNTFAjcAZ86MBw6YOCOt0ehvsPHO6tzEO2fKXPo2yCsFHaiGiFZUV761e5s8U86fPlJkqxeAfzr7qYC4crXgiJdCEUoD9yFcR9v3MGDMwqfrDLgzxjEUxSng2t5Wz4X036FQMDcAJdHv6UQQQzfxQD8WLICpWAuDRHVkPiX1EMN1dClfgyGlgRCGdA2j0NrzOH/FnOBvul0NDtFjJQlGg+B2YJZm6FOEwG3RUSXrJO3IaIX1O0"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2169,
+      "output_tokens": 45,
+      "candidate_tokens": 12,
+      "cache_read_input_tokens": 17195,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 994
+}

@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_QL8ra4PqHMyCytMPo6WTiQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_15088930698954792759",
+        "name": "find_activities",
+        "input": {
+          "childId": "child-toddler",
+          "subject": "toddler activities",
+          "window": "today",
+          "days": "weekday"
+        },
+        "_gemini_signature": "Es4FCssFAVjVB3vRWSWz8uMdEflKDS0rVVhi21uEx2AT/J/TPvhGuNXHIhwzvfzHTXIhlIcodhHmm5eHWyoUaodmiB9m7/NqgswZqtPbN2rnH4NJDJdfHijJ8AUouCzZhk5CeMbcwys63OGVyONt2W1ThA2iVyO63JUl66WtUcEmPpjRyOIZrDRPfMcGL3rmU2CgMGy6zCN38RkjHChkJ8+ctycWl97x7T60xOQKXpa1wwa21KABpNkNO42i7yCB8W4UlJ4tZMjBV5Ac82YWYkzzeeNDaJg0Cad/w/g3IYk0YRsRiqrHiZp/dfUDc8l4TbDk+OIhhiS1eWcG+wvjpK5lw6kMevqKAFm4ZgkxPvtHkpVtJFOGdZQrTNPX5IUS8fdlwTX7kyzpW4aa4g8J3M6HfVDxKavurElBw5bIjhwHPRHatfAPMugXUjVLU2YL/kyyuFDBKoWF8QxXHQXTslDMYeH35nO3mpIbjHokcawIw4SjC8bZJSzrAvnqyOtRLggmM+PkCocr3C7OO1h8pZNzaFKiTxFEM2eVsPcW9gknyWVoRc8+VnDRqPgFfWpm1NrQ1ZTUXsNa1LvzO6X5URaz0M68J5nFe4C1Jg6SotWK/lWJCOaRNLR57eDqTElfx+4/AZknk+XLSceLjh4jMLYyBifB347zJjTha69vt0qzJCFbmh+QlVM9Z0Oqxk2MDImQ4jOEhS8n9DpmGgKBojS1OUeSYCBmjlfvfKIHDwl03Qy0ZNRmMLn6itnZq77e/lI8cUeYafcvaTkHcTo+2AuiztB81waYIunfNvPgMnXagr2dXwwFO+vr8tTUtui89DaTMknECkINmjGjKB2e4IOJDlmGJRh/KpfMv3nZmWmY42lshA6MXC7QzPM1KGpU0yxQGX57FtQCfKx4OdihTTQZs/TGnkC4sevIsBYvbay+AZtc4qvdx7D2HP21ZUZ1rA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2741,
+      "output_tokens": 200,
+      "candidate_tokens": 45,
+      "cache_read_input_tokens": 15176,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

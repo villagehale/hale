@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_PSIsa-DENIz8wbUP-r_t2Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Both Harbour Art Studio and Lakeshore Art Studio have Kids classes for ages 6 to 12, so either fits Ada. Both sites list several classes and sessions on one page without prices or specific times up front, so here are both pages to compare:\n\nHarbour Art Studio Kids classes, per Harbour Art Studio. [link-7ca715]\n\nLakeshore Art Studio Kids classes, per Lakeshore Art Studio. [link-d61337]",
+        "citations": null,
+        "_gemini_signature": "EqAJCp0JAVjVB3vf2CxHeksOMYT2bgbTmVhAjsSwYh1LIa31mLmfEISbK5QARZSgGu3spSglhn0281jsIFuhtxa9aTCbNZuH0AUJS3QXrb6xWJ8zgbB3mUpEg9NVCWitGrVpzRjws3niL+7KKTCCkmq+WRkSm/Cu5LZicF+0es1mXCzHZJ8iftA1mv6VrXdceLv4SDwfo9cRfI3hkFD/KfJZjvwBVKh4tZkrv7S3XictGfb3IhgUnKvZCsgm+STBYgEjau6S2hhxVDOeYz39p+PLR3kSkPfIxILCANTji22sU5wrUa07n/OAPi691tU4PmRqXKXyGL0eyN84341b+uwIFcLpZ1GDgMKHmXA91Fz02sYKht7b2HmRk+aNaYstzbQD8vXFS0ImgskMTpKhg2uELYdqdIg9c1mOjTJ8hcngRH1w6SuFZkwCQELWTiEu55/DS5dKsSiOCiGxH0rW5SXgnGYxtZKWabMVn5wFzpJZTc9h8czUcrop2DABdxywwcIXdPlLWGgZgLmuAMNcmN6qkL9zeBgYeldgxfkpKBnN2tzeyeVff2yJ+UxrrE01aSDfSg2hLtlL5J+feIm7j/QV0Atoa+rDzW0Gyxf//9kzXve6WammWp4qfXuN7joAijKwa0vBjOhhz1rID7WYsT0cRNTWnrXK4G/dU1O9PW+QiFmG3qVWSKxHmLQurwnSLkXdYohu0AX/sRIpr/994uz/hbW4J0Fm6eO9oN9actXS90JnTDYaZrDBPBk3OYPTAdKvPxZ5iQn/pGuWzrIwXI3gdWR2mILvjF84nCwZgEqbbCOspbdvYs5Dan+VlSNoVLhrTVIB1ptUS7K2m6VDozUswfG11x3sgJEH2Fd8TK1AzXCzJb3GgPFEMuYLPOgTv52qHwHRDfg6dONBD7mK7Uug6QYWEgHQeQAcTvBaeKnxacyoofXieUr3zGAPcXqSp71gwX0t9wza+OAaVuuQF3/0vYN9TWJL3rhsR+eRxEpZ2vvWrSVSUpeQlKwgFe+6J6fe/Zt/kPH8s8WZScblc1QmaFmUvkQr/jZUoIPjB59s8GU9Hingtgi9CH9eWSGe0OnmxSCtqn9VcMDt6jU8sigzAm31ANi1U8BbxF1IpOpK2EjQK+bIDesFjo4f+H4SOcPVSHLWnmPdz+2ZIIMm4+HKiCnFbuCUodfOGRf+FXSYAn5Xd6gm5TVk/MuM92wFt6YEInek5B82Vfl4C+Z4KSdy+VhGTJGP8xhjWzaQ3oAyU5X1cUnnsKy4Xu0NsCbUaaiH6ZUQBUV1fYmzO3GHhAjbNeb3u+UMglirPzRV87KmBX6nK2v5rzv1J157WHjfL3iRPZnxzHpcTKx6ebYaX9mEGQWH6ScsmgumdqE8oOKTm2oQCclt0ounMIhUk5VPC1Gm8hFCz4dNoH2fKDVeNhl2rq6VhOU28iAKEUCrez8jKTxpLtzz1yaWBmevatPUiVupbkz0MXx4plGsKF3NkPnCLohGbuyK4YhqfWn65Sgi2lrb+et8oU/9VuNJFQr2geh6rWBUXWV46JcZovE/59G14cgdOb3427M3gfW7QJD9s8I="
+      }
+    ],
+    "usage": {
+      "input_tokens": 3058,
+      "output_tokens": 397,
+      "candidate_tokens": 99,
+      "cache_read_input_tokens": 16689,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2930
+}

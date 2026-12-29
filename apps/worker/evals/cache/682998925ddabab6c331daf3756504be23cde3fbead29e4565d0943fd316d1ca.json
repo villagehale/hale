@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Rqsra-ntM_fCxdIPmdHB2Qk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Very common at 20 months — big language and independence leaps often show up as a 2am wake-up.\n\nTonight, keep it dim and boring: go in for a quick pat and shush without picking them up or turning on lights, then head back out.",
+        "citations": null,
+        "_gemini_signature": "EqoHCqcHAVjVB3u7bNrORGs07vKEn6vGQxcJP3FRBI2ryaEKnVHx4qXC0GcoF9UYLiEHeLViF1fFJXMbTNeJ1/bXC2xYPy7AF0hIrcWNnbXElL0Gg2D+HSji+xsgKn2KA+jWOFJBXU/LcfMiASmOM/ahwGe/O1Dd1rxy9PDLEE5ies8qlqmPsngZ+lrQWSdx+tpgJLAGQR4LzfUyi2qA9MJ1xkqhJWEO5frjKhjMdMhyz4MJU5ECYorPGK8EtwnMhe+L+4FBix4Z0LfN1xdMVjM/gEqsSY/eQr2LK6hb//s5apdwJPHe9pPGTkxWB8cOkqJo5X3287La150L0qQ+uPg1khWJUwQNNmNUYrQhagKLAKJfnV2meHGRqdNNXtGOMX4XrdaKTpIlw46DSqp97gVoVf7TwJqfUFjFp9BBrbiLWekTQF9TKg1dvAG8mECRDWFKm5+TA2+BQnNlb30z1IKEmpp3SRRTN2t0rfkbq6RUH4rBFHOrYBwgsesi5vch3737SBydVgE5dF3tLT4Af7ZGIzk0oJud16csxZL5i8koMO3JrkmExRnodBKSF+k7MYiwNaFO07ptsvSdNf4DuRsEYpkE8B99mHU7FOqjH9w6U5z3jT2XzK4l3OTczOzYsHcAP9tnSCafobEu/gOJt7Kz/YKWTjd602ZMi9gGEwQLsbYL2/NnjYK/Vx4B3oi33TQde2pmr7JPkEGjQ6x+c0xLQn0TTPfWen3CgiOZCUKpZGe7gc+yCCZutqFbwVIBA2lTJwQGa9gZzBLCDEjJWdCU+4UObvoTQeoHOtgRu/YmFMY3puzucpttOniPwfOqZE+dWw9XVWPGWxfYWjXgHPvLK2mZbkw6Yuce60IJj8JYgLt04NPB1ovUtSMMAYc74ecwYTberv5wX1yR+3vUo5T9hhdikBuMP4Vpge63lC5m0giKmWSOurG7gKHORFNy8DDmWcgvJo/mxeKjsJygNhM35GVsjHkorN45BHHkK1qxbiCJb/HhsEQUV6T/S7IRd8TUkGqoWB6zOho5wiYqxFdj1WiTBpO4xe+n28ElDyV32qk59Tr4HnVQfINcMVWibP5NrSdvc6xJ3CLsKPU+NiHljVm4EWcHqoEUXaIjej96mrsaEHEViwKrQtw6B1tC67Xk+x1bnWcYzBpSsxr6Ydj4n3EvFUuGKRIn8cpBRMSdx/EaZ00MKvNcvk7ZKNm0fL7l+zEsjmpB59oQBN8t56lASWUpPwgP926fgD4="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2835,
+      "output_tokens": 252,
+      "candidate_tokens": 58,
+      "cache_read_input_tokens": 15746,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

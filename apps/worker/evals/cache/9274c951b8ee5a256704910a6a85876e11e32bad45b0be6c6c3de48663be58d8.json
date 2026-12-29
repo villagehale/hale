@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_E0Qsa7XSEPiNytMPid7rmQ8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "At 19 months, bedtime stalling is super common as they test limits and push for more connection. Tonight, keep the wind-down to three short, predictable steps in the exact same order, then give a calm, boring \"time for sleep\" if Remy pops back up.",
+        "citations": null,
+        "_gemini_signature": "ErcFCrQFAVjVB3uQGy3tVvJVXzk1nkNFOUBX0/jkQhS0mnCzQCvPvjSZ+lKcJUVczt0Sql02T0MdxHsRerpDJupojH0LYUXzqT2IANVjQpW9fvWaO6TIrXKvE37De8jHnMdkfpRzREdGJxlbrkROflxPSeZyUTMRmeyYafgCoGtru2wXZ8SStfPsLNodEw7QNNjdNKo/jh7T5C9fMqnC7xdFJjBUX5SsHpH6JNbS44nKdfJZdm67Er2vSrcjAmr05eHEq76VQarmIcovvTsqppS8RLrcmPSrhLiSpGP4zJMVxAMxyl8U8aCTHShspiRKg4XSqIzj057GTrsGKT/dd2SA4IpggdaHmf271o/7FMWo9CWnDuo0jWRYJBzReZCbjovuBm4Ep95JbCkyE6NZgRfMjBnPhQFejFomA2MNQ9xlLzQFhsHrwt/HE4kdFOZVrKzs0XEfnQECqJk59kGjc00dO9OZA8sEPwn4ALJpu7e4H+kJy1Pj1mIS3VYycQDoAqpM2SZhiFBKOk1aEMTb2T2GwFX7OY26FQewJ/t48Erj6iCQPZI2LMOF8xdy3wkfi+vY3Lj+NKvMm+UxiuCjBzHpQlUuziZVHa7JsJ0wTHHa5bmlzVx+MXBrODxsCmMGQcOHNIA1XN3enQF97wpPIcB015YJ3/P1Wq3Enw9FOlK6V9x+wEJ/RupQ+5H4TK/t2MrwM2Q5ZbqTXdPJVNLY6/jLPajXs1Aha7D2uB88Rcp32IwgYVsxC4tH9Om09vAGC27Z0rGFPf+YvqmGvsIYY+AYc00s4aTzyY3jUxDugxbrcS+96Y5d4W28UprfcJUwIInLUJMMbqojyG97YwPH9/9OkY8O73eGXOURVYkuKWbKmHpPUh4LDBkRfP2/GY8/arAnVPXSuRvACTMonefBYjP4a+1f7NZipLY="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2559,
+      "output_tokens": 182,
+      "candidate_tokens": 57,
+      "cache_read_input_tokens": 16862,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1795
+}

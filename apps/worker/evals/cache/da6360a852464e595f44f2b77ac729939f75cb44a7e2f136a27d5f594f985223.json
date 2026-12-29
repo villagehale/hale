@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_iBQsa9W0A4Xg0_gP0dPVwQo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_404313033877584409",
+        "name": "watch_for_opening",
+        "input": {
+          "url": "https://cityofmarkham.perfectmind.com/Clients/BookMe4LandingPages/CoursesLandingPage?widgetId=bfd08479-60d6-43d9-b586-5b4c8305a003&redirectedFromEmbededMode=False&courseId=85770d4d-bce9-4e53-b969-cf7e88775180",
+          "instant": false,
+          "label": "Tuesday preschool swim"
+        },
+        "_gemini_signature": "EqIHCp8HAVjVB3si7WrD2iaNpRrb1JCIM8eT4IwTQLjTUpOWuUI6YumD9biZYS3ZwP3e/3f1vuZ/MWKOgWGEbf147c0VGAyvkCUxZcBtUDH58/Mt5omFblOPxb8kW1k81z7UcDNJJ/Wh6UR8a/ivA9K7lt8VP5c3NAFu+AMOVG7+S91bJBCNmmwQ6L75JhyWNgRUDufLx/2Bqgbi8dGchJV6iimoddbBXeJIVoa0TevOVI1H4kVxGF/xRGPGh6TPpBHoGZwfTS1tKk0ywj5vLndHnD5eSEcoGoMSPeZivfept+qXn/nTn7SZk/gVmu49eK8FfZ/8nl+uJa0ZyR13dGFCn5+dihjHyUod0FTyQwDUmO+RMnna6F1wey0UdlZZWi5jON+axCetKJgpTzizdh7tEJ2hkKWgM8hrEGqge0OeMIGPhQ36X9dmgoXMA9B9dfMStnLIJTe/bkkjurC5DEmiUYb08Kl7QSn5rV/+6U3jaZPZmfbhHhIDy2IxdoWANtI1hd0DHWObiZXzf0ByFAVqcUXngN2YN6raX6gYFFiMb9KE8585OKJxxtK9KQkI/epIqCq5aCumzpbEKcS68dqe3J99/D4U3vrJ86LpubFb1GZGZttjGm+mBW1Gbqcd3PBQx5vFFZtHM060mE4Smc+gM6g+8zLIRiYhDH+iWFf902Cm90QLhU6odFY2xC07TaHzDgrgypqC9uPfvjj0zJbI8P8imNjAHWIwA7U1Zp3IeP14Am8XJKf0vv7fIdAhYVyLGrof726A//IQus1rhvqD8OJtCEP9X9RaNknMyuoq4M2zl6gogETTC949hIW/UN8IBxbW1oF29td5246eknLYj9TvH6CfYMuuEd7ud1wfUn76DNrMSCg3EeouYq/sWKKX88rMxy74sunCDJO97NudLcem8r11Jmm1Te0KAm3nTyT5En3ci1IhMMEJ/7ExiESSUtRDStDMBopYnXpO6sXpcS8bR1A+n0uXKISn/b3WZnlsJ7F8AphGYZafKjhW4Q56fNSTEyAYnhh0qc7AKnwZceXicGyCGd1JgMs8Qd1CjKPs8g+Jl85pcFKFOyctNOIj7dLT8Cg5p34YN1KwFWUKume2tXkHSKuAKkAHTLflSR65orp8+G0YmnpvkxPZKxljFDPSdaBpmlmvxsg58KVhIBzVA839x28NjtMuYDsMvv0KcTtLfwTDnvWWN+qutRR2nyFiI3ZsjIrJMn7TNVG0KWDN"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2107,
+      "output_tokens": 448,
+      "candidate_tokens": 139,
+      "cache_read_input_tokens": 16666,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2682
+}

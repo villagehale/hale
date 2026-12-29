@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_0BYsa-u6DcbuiLMPveKUgQ8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "See you then.",
+        "citations": null,
+        "_gemini_signature": "EvgBCvUBAVjVB3so5ozqFjojm99R1l3QYWq8kj9nKCOHnAE8UNkbtza8ah39PaQROF8WFv/agJ3AMi7CnC3XneOMNW3Bzdmzv9nhxZg/yt5dvoxYvexswuc8ixgej4IBoaA7jDeM4xHRPNxS35heup/y97/mK//kH3RCDaOwVJyEgAuCNA4Y/lL19hkAIkCPFhyWRfEaGkRBm3kKaD4MrX18FIx4cqTwHz2O0PfnLj/W91CGItfFnlhboR9WJG5XeKq/EZnmMVQnCAEZFOVDpYJ/WDnMgSb0tg/9r0j1rCYwmZqOJrKbSwKtu/7bj2BKHr8wxNOxbCYnE3M="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2418,
+      "output_tokens": 16,
+      "candidate_tokens": 5,
+      "cache_read_input_tokens": 13418,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

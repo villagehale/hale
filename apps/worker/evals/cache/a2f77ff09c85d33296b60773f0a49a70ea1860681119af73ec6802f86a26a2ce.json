@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_rr4ra8rSBcyCytMPo6WTiQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Ordering diapers on Amazon is past me.",
+        "citations": null,
+        "_gemini_signature": "EoMHCoAHAVjVB3tDJ7UhVh3scC0gnXzmiP1w0o+5F0W5Zo/47SchK8IMEd38ckXO12gfhQy118tD15Bi0gFe09LrwHXAG/gb5jplEcgZaysDNW7SAIfRODaV0Kt5/ZcKf2viG3cPbUg/va5Dh+QSoPQE+dTTX5NghaN6v9Lf1WzR3BlgpgcD+VJ+aEGQ8Jb/qmF86toZaU0drv3mW73Wfs/ylMeGiW0HQtoU7Df4osWA90BomcrUVG6j0iwTMArEzenB3k73vy4W7M2gaMBrdRGrHiC9zWe6wsfyKxZTBIffh1zKX2lTi099D4WlJlgVZ/hYphZr7j4GWI3m7ERYAwiKoKKTB8Zfc9wxN/FBj7NVTeSMtOmTJoBklF6fC5wVMyzu1po/C1PQ7f1jwaJWDS+TV7f/N2ULJSppBHsov2dBniu3m3hhjVG8IcXO00xmU8h0i1ZRNU5dJvQPDbEIve+3x/+yECFjJpC1MPmDFIYsVhR1478LSj8ZODeGTWvWW9+XmfGmVxuYrd/Ph9KjV61RhOhKJjSKYzGq8amIyyqoMsyvQE0sYRBWOqFL03ct061JMJaxinKK6zdFNa0xzXG0N6gCS6qvXMsBznZUj6OrL0RSEX1z8LMBpq+NCaonQ2U6AiUX7N5Xqitt3gc91rtFFnQ84f1+CzGBrIswpCExcnfEf/1miLlsqHyT7sBI91dshLs5x/FDJBrt4+/NdOIM2uvfIZAp8uRlsIt6/fZuc49UnjvhmQfAQ/UwxFi/K1brAZnChAm4TVLKYmjSIzINOCvbGv/qcCnF9UHyeXGnloPHGCe0Dfu36FzoYGL6CgR5qnGCfB1INFyI+KgWdt9ccJ0N0k7N0g4AxVxpUF+k8VUUruiGZ05gD9AsH+0i6ihphqc6fRBFIWkCiaAG7Qmh5dwu7vJ38TkWmhmWzJKfFvxvUvtLLU5AnAXvW69Ommqfzut1Y4DZ3kXkjLd7FZ79R0mNfNP2rJJQZ2yrxGw/lLyy6xmiGudSv5Lo6IhQU00fs3qoXZ4u2nsuBL8tBxZinOL11y1IHaba+jk8gJjLUTxFaAYdTS8CXHtkO6yAps+//c55PidNHioj1doAxxirZmGdU7qTV+jdhgN32GoQ1klmq6XojoNANALY+P5BEUSXjS/2PPCs+FQogHtD9An1oIi7g+7XgKxrSdplkma2Wz1mrRU="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18145,
+      "output_tokens": 181,
+      "candidate_tokens": 9,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Qkcsa8KvDb-1ytMP06PlkAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Watching a class page for an opening isn't something I can do yet. Here's the link back so you can check it yourself: https://cityofexample.perfectmind.com/Clients/BookMe4LandingPages/CoursesLandingPage?widgetId=00000000-1111-2222-3333-444444444444&courseId=55555555-6666-7777-8888-999999999999",
+        "citations": null,
+        "_gemini_signature": "EusECugEAVjVB3uj6mqwI9dBHR6hfVuJJRal4f0nPeS7yppMpmWQkkPq0IOOdwEfhAtj2b5Jy+GSgv5BJAETgQSz5QmuUf/WMdFJHDr6Ch591x6+ZhcSjx2mi76i8LtNUDjk57ikzgyWlOukaKl7ov/zRer9zEqb8YVIwVAQt8BybjbE6I8QoNk5pXiHRwEbH/A14ouJa5tKSQuVxYOsW1lNWfASXDIMCKNv6DsOUiBs5sdl/VGy0U6wBfglFAQQc2EhwE3WSnOBcE+v7nNLt9tKcIigjSmYnBU2872Njw1akZhfmhPDHBfTLcYxqcyfaASDCgYyKWxIw/yHtDMgo3TL8EtH/eq8H4pC9SxHvSsjVOtFdfRnOi5npiCZmaxawia/TV7wZ5WSm1fSQ8v9xvOrzzlFz1u8BHEHlhCfgsuB3omNhmAfXNNY1oTUOl+4E9JFS8f26eCrw+rlE9yPXnyiimdlYAGVwe5KVu54//Vgu39AEqkDzvgPkovoMUXfeRhA/unIqAEZkrv0F5OBMDu7cI8Ngnv6H/mmCUyc74bA3Z5+k2ZGfC681IGzzBZ8NMLCgQ/697gj+/qWm1NDQ8Hije2nxDdO5kgLuZbCUci3duMkrb4tdA+hStEbM2ltbnZAm5hbf4AxXHZl67WiiqE40SlRY0jaZ1ttbz9i8svqKO/yqCbC8CWUUx1KoBU74RvtrlODlE0gxYDq5nS7HykQZeAfnLKXt1ZTz6j3yfuQiY+zRyQSZbuUDyIkeqfOUQXIKe3SYoZn2Hp/Mux7kD69pE5yCAFLW82ODvQ8BErtCAv6VGI5ft/z1r1kBw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2371,
+      "output_tokens": 238,
+      "candidate_tokens": 132,
+      "cache_read_input_tokens": 14358,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

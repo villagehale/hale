@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_KEIsa7CCNt2lo_UP4ZKKiQk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Cancel Thursday swim at 5:15pm? For Saturday indoors, there's Central Library story time at Bloor/Gladstone branch, Sat, Aug 8. [link-c9bfa2]",
+        "citations": null,
+        "_gemini_signature": "EokICoYIAVjVB3vRrs7w/Iw74gVZS2rfS6QAsXyjuJ4s5aclL94We+NgM0I25ztlBkNS1m6sEG1/Q9L9DDhmw9JJAxzQaemMpdQmty1glQoezxksxzMKe4BLrFwRSA9tp/q9oPS54dA+eSTP82Mh/pXCQtEUvQTiFnwSMr5wg6IeC26sDxPh7/sRoqtVUreQ6K8/jhQ7ioS4FYbOL1jTt72+++McO82C0huV3cXRLASPyAoSp1Kj0QtNmNNwh4i19XHtyd02qfrvPj8zWM1M6LJxzalbyFFaFH2/TaqHxQ9JlLy87fJ+RY34xvgrXpb0+fgqBVYUIQoSlcsnzTvAj7FJXRe3nQ1zWEz8WnPQdHsresqYIr9UI2Wtx41NI7tnlL8yAkHBbI+gnUNgUffpEKsSHLR3B5POgnUAMraLgIyqYXE8HXhYSBf94+qvm0NkCr9lo5VKd33/ZqApG82wnoJZOPDT1Xdpg1MiyWsnd+ObzncPoSrHTQimLOSvNBmkb+21/Se3MGm9TU8hQwyqe1mFNgSS77UF1GhpCaYncIbtjZT44l2Iqdpu0G2YqJty3rT17zCG2mLTshNWM37cGGRR6Q6envTqjNlckYXEAz3GWTk4eHUIzoCSfigCl3jmJhT3NHHnVsbRKLr1aOEKv+iRyo8os+0x6+8FEKmS981QaJQWMR8oU+vCWdHvzqbjIlaGJVdnGLQJh/3xLSG/z6n6EYEWNoUuRlV24IwENnUIPicTsT8BUoXHheLK/0OkCLAb5ImD2Sul9db0KvcmuZC6kyETtpSRQRxAyAexmDq7yHmufY7Rv545b/9F4iyzCdfAc4wq5hsag1E9UdJa+JXgAnd9BGKSba38JQ3nRGDXddthGQpK/4SOZ/97bc/PscMowSihEX5J/kPKiqNtKsZwiw/xnCl0409kdPcJl+TBw/lQmN/dyhjS84DOIjpIf+qDK57ioeENS6bw44mHB65UVgtpJ1X1cV3Utfz6TPiMN9V42KdvS6vbN/bF2m4gan+P1+DpzdJhl65dbu92f/4ai1xZooseaMfO1mcOCVpkjeVTo92Sp+0ug4W5XQFwYPjPiY892vSzcw6MofskThAEq8DyE1OtUEEX4YoxwA1DULW/ez1db/LNN910NXR77iSGhdK4XTjJ/D0R5AKAW5fDWbAbe4CsgQ7IsRGrP+cKPHmKvOdojI8r+E/e6aDOWkpoOCm0lwRtzN/q9S7IX0axhkZkeQHhzWiV7SQYfFBo6uL2Z77ac6b0xd55CEb0bnS8OYR74iG4EEnR43fmhnTwL+lVUpYB/2EUiANHYpds8Z9WsRkCGWpJBiLn6Q9MoSeipPjuTy3kBhTGkZIpHDY5EIafPgGwOc07Zg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2284,
+      "output_tokens": 284,
+      "candidate_tokens": 45,
+      "cache_read_input_tokens": 17412,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2448
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_NE4sa4i7Mr_Z0_gP9O_iuQo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim is Saturday Dec 5 at 9:30am, and it fits both Mina and Jonah. [link-c08a9e]",
+        "citations": null,
+        "_gemini_signature": "EukHCuYHAVjVB3tdNWRBdHaHn0a9pGlgisJJSljf0FqQeMbB35s5QsJCMNbYNlXymDlDL0Sxq49oiXEeWsZCMpAt+h8xq172Zq/cJ2esIUmNEHaDxGZU0bxNplU7ie2YtOJEW+DZJVgjTbqJ8MSk91PN/z5HaJY7GG3aNlLSrDLH4uRlxRq0ZOe1BHsohuJB3uj+cj9B1Ib/WH/naRzV5gSXRCGLTdT6LEHB9I4t9jitcidqqpAKxgYEpR6VYl+xR5Jl20dabSewupE/+n3RpaH0vAjvlyvCAuG5zEuRITaYc4DMWJJPb9YrhIkLh6LVoBgk0ErnvKdCSju1RJ36fXTcA+Rk5Jyz0k+KWZ15k8txlnrhwgTWagQ+6d9xkuhLqqlQ+EalHhIFK4b0Rm3kJ7l6U0tGKd32QSMt7I3+Jzf2V/JbADKndWmy4sQ8Xo3UqprAI2JgsYgPMa3C838v/+XOZnNBW5cebKSSfcZ8+GMeWFfGIL46kcSlfcKjhSVOUjOrqbvU/1T5vF+B/nheeqga167VDrM/6leTzE2orbE8r1I8AKfeXalR3hLwvoqSCUuw9aUGGeEogFPU22SZ2UB3QNnOBO16kqvFzmJQ1lORi6wLtkIH4EE9jTXsDYyvXf0L98hAj7/IRd31KZrQM4/4r9AohlQMSqjRcrzviu46+fd4ZrNxScTi3gtom4SamffvlFQxQNda7D8MVOwm70SeKfrk8k9p/NHLuIIQb/FbnJEuAEXPwmjx42H3kppufYXSUsy5B4qXmC6EnRMiGkhZuGysGxS2UTwO/8MBEWLiDBUuSW0NwxXxNV48Rq3FLxebax2JDCbF/ZBcu74U335tFJGTBveGLhEu20+toHN92nr1tN9N5ojluWzaNROtFfvr5frsUtY0LSmPOBBoHJzCkaiNyKJX3D871HsDB0A79y6/xnW5pUQ5lkOZCHjTMQgKONOcVWd3ePrBFV3o1lSmorTzSh/ObTds99s7QJkp3zSqng9dLrGBvfs2wcN6/1N77AwgfceAjSN4pitLIbnT9ZtgZb9o2dub2IziCKwLpIPmDB6SeujR4HyFEbk63oE53bEEeBRITVgE16eTHQMXvuc1FcPdgIW2S4wUj5QWKdaRIthPEDqLy9Ef8nbdcfEYYNd6XMvdqc1F1E6sqvUDjf3uc1rBDLIKORwfJ0YiKwcKfcqb+1HQpSJFp+qsPjP5A0gS+Hzqj+X2UY7K9sJvcW7GKxZITfYO1ZH6LJHwWdXBSn2ISOmlY6FuPd7FjzerSgTojxC7rVOVO5hobSQR1xTWo7/Mw/WdlB84lfzUzoseoFbA2jUq9a0="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2751,
+      "output_tokens": 296,
+      "candidate_tokens": 36,
+      "cache_read_input_tokens": 18949,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4410
+}

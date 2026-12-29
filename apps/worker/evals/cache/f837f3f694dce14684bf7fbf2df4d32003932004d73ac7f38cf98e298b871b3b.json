@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_BKora_XJD7Glo_UPiZKswQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim is Saturday Dec 5 at 9:30am, and it fits both Mina and Jonah. [link-c08a9e]",
+        "citations": null,
+        "_gemini_signature": "EsUGCsIGAVjVB3uNweamb4XXQMg1Wh8Z4yblFpWXhTmhD9ge9J4u46FeS7A9yIZhlq5aBSJ+waJ+hWh9QAe11yZaWs0HuUADvx0/oYEvvrT2CZsoQz0GcueMoM8lmnb0UjehWeSoN/0qPc3NbM7SitnrJbIQB8Ob6o09Edzp9sMfMZ945j73Zt7WwSW/0bxgqXvRtOwN2+2LMR4irK1/pdEB+CZspNevoce5vTpS+ZQRPP4XKhqhyZexFK8n0C5eW3etM1uoo/1+bnfG1DLP0dKoWl7QH+jBv8gorbDTSi/ZCPS1WfMJOlx7NY2WshqPTYZFjZUBECPVtQCz52VL4QhEIa+8Aitq8+Q88nJ7+ZeH9l+BTE/yZRzoxjdGlamlKXssDYuJuj9tP+9A1ltKrZCrqdmYU6H6FbxpnBvJt/jN7lLfInznBp9BoZ6QAYk5puZkxTHK5bZZJiTHFhKFL5k43eeLoH0LNDIzl7A/RSJgbf9CpCwPicWSYOoIQCJIzwUa7trOdDJRZkS/nsleB1lDBcqtEuYdv17iBg1XN0RmWKWRNBrSl5lfAmr/8F0RiOhuqRR6CQBdAlE5bxVD4jmBZp9vnBYEQuz+KgS0fTQJREIP2ucB9YsOXoo/pySALnyLfuJqryQBv8CflxtuZk+aY7H5LD1LJ7szGND7Jwfi+uYIqJP90b5a/gYqVAfvOFGM0H+WNDleBj7bv9qY235M9q2yzr7OJPMMel7VnZzJMH79h1GvRdlrmLn8DhTeBMDAClme8e+Kwfcqu/0jc3mPM/ro9twmSAxgHXNaEglkrSepozwqmxzSj8jnkk4QPjPJoGwdwgMLejN7soJn9+x5A0egVjkf44nmqJmBOW6HycM5v+fWurwXcFNRqbIKO2NNn/nPtSh1xtg2XYwPOJiZtoZh+CURkr2787QidZYDyik5iQtTO7mwWUQwQeuaJPTQ5QffPnuTt0QYbpqwsBSLO8ekRijmZ9Y5xh/zsh8Hf3DKAb/XZS3QDHvCz0n5I7v96QzQKgsDT3GpdHcO1xezOQqmv9R/dSa5WGEhAyoxTb/8oyQfrx8kqv6KEOCxwTfetbMSunI+29q2dVFmLPAz3sWb39BH"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2056,
+      "output_tokens": 254,
+      "candidate_tokens": 36,
+      "cache_read_input_tokens": 18753,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2482
+}

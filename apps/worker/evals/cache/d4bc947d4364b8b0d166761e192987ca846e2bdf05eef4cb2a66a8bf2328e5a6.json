@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_rd4ra6CNN6qo5NoPqpiEuQw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I couldn't check the current weather for Georgetown right now.\n\nYou've got EarlyON festival dinner 5 to 7pm in Acton today, so you're free before then for a park if you're dressed for December.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2133,
+      "output_tokens": 419,
+      "candidate_tokens": 51,
+      "cache_read_input_tokens": 16509,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3438
+}

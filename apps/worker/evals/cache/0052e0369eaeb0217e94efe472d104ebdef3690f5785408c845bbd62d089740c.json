@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_HKsra9meEqmg5NoPsdSw0AE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I went through the winter listings for toddler gymnastics in Toronto and there's nothing open yet.",
+        "citations": null,
+        "_gemini_signature": "EpEICo4IAVjVB3vmqx/O+0UeA1kpfjK08MifazjocWUkH12q32+YhFpl7q/kS8chnOqPP+qkUT2XSzKWs52zW21vdF+KFlDimNXG/ubifroYTdb6ZG+X4ggvzvFejM0wOYFg0QbmPl9wGlG31QEX7TmD86TDRT1WycB1cz8Q0heFLVn0Bf2h1hUlpfCWvHWV10KOpeJ/2u4uNrMeutiRM8Ich8+TtHMoajyCovrw1b/VcZt/I7G6+ITdTfVXAx972pvS87YOHbsdc8LtQVlUSE9X/hUuaKHXS8Mz1B5GUt04ug8PLSvk3dujaZ68+UGpBUw1VMe7Oh1YsLuIUjvR/B4EtX/lXF/imj0aywqVnVLF1EHODX/H25skJFLI7A/mUs7PozzyMnU9iCzI4lvndcSotEcnFfElrj3TwMCSEwT3VFtMtsaEdQ/v132r6T/nDLzFYaeSELYo/eIJeZQXj1+uIy8p9A8L0EYw0oULqdMSv+3DvYyZwFZK0WxcRXPfPCJzjTC5v8K5NZuu0xct0lx3nzdrbe7pjV53atxSoUo0clMqTxOs/UNF6+v40ZlWY+GVliRS9ObKADrbCoUidOxZDXO9ftDCuWdGLDjW7bcCuCM9fGd8p+zrWN6e0B2ymLrLGCx4JDo3axSjMr3klGDAXb24zZ019y9+VowZojr2pNMOursUMV0viJy/fJWDJ2wB0RIgXBbdi9xGUJfzP8ft+1tlQ+1yJsI+AcPKHxU5ubHOiSi+DXeSBos2GeBjUSKNhct6405uVLN1P12ZDc1r8L6KCibV/t/dOa2w/PdcacdJpM2hjOAAzgm523+UJhVyNT6TsGiTtj0Yh6fPVmmVO7FeTg2t3FPhtQC+sneP88osNXPDeS/9JI/38K/m+pcVXg4ZpvEtoz2P37o9s10vdsPujnXzKJ81ai+je7eJ8EouwSv0O9zR1GS1tP+MzLDuNw/i70aMiBoIR7l5XF1OGHpB3on+/yghA7GM6Lju9XZlDQ9AI+AlkPJ7J5L9UAl4W6ognSbtGRC1SdzPimIzl2d7ErCqNcIhLFOUHdn2q4uRsNWdXswkfWYYiIDij8kt26Lt7JeUvz77u2seJLCFaQkTs+xoISPlcvnaE92pWqzOoqWS3AFb8l5xbz6Q2m3+kjPmpg6wgxo5RfTC5/7BvZpApaXR0eFp2Z9/rYjq35GREdxQSZl0ZmaAzhXqjQg1pbJ1EHpfcwBO5rloql0EwOSOoIHRqCpTKLAuPFDREgBJTyDCDiKVDFmypSmyhklLUYu5H87F2lU9FCw4uRgBmeZWzgQ8QiW3IhYldOi2Gnkmrk6o5JJKjRZqLihglOCJm5woNclY+9nQnNU6qW6K02OhaVIKTWdxhdKOI5ddxi05"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2193,
+      "output_tokens": 237,
+      "candidate_tokens": 20,
+      "cache_read_input_tokens": 16171,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Khcsa57FHKm-xdIP6pCJ-Ao",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You've got swim lesson Saturday at 10am, and I checked around Toronto for Saturday afternoon but nothing's turned up yet.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2352,
+      "output_tokens": 387,
+      "candidate_tokens": 30,
+      "cache_read_input_tokens": 13924,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_uxYsa7uuLcm9ytMPsuLp8Ac",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_10483693177213078276",
+        "name": "react_to_parent_message",
+        "input": {
+          "reaction": "like",
+          "alone": true
+        },
+        "_gemini_signature": "Er0ICroIAVjVB3t1E73oMKblfldUX0+3TUSVAqA1RqVUVg0JPeDaNIIT6HqnlesPPlwZC+2c08Dq5+AK7r8Lq9UaVFEhn/gl9br72XkWxRUZnuekr1bYym/8MAg02W5d+BijSIk72v2PgMH70XmRIIZogen/8+no1JoL5VX7aM+piOO5NEcT2DhkmwV4SJ88jshdppjebGMntitCy0FjIfnP6Nq7xguHRcLgn1mJ8hPqPwvkUvgWWQ6DEvwI0L/SC5F0n8RqWi8qsFmTlfk2q8sSwW1sQCslg1H0P1KBB2rSY++ZiQLzZEwZAM0Pcpm4PW7LlfmjeNp8fg7/82LpS/A6dO1A2bXnshncIbKZblUJsKYNSRPNBtpXAIm7QBnX/c7cKfrYl7omeCP+Seo0Djw4//eoc5TfknG95K+JDh4fT7EQk7G4t2DewWiv60NzgR/0145+jbGoYPaNEBYcIDyPp3O2n+qLUiH98dT86biHw7zLbBL8oYiIBK1eO68ULbtVtsvPCbrNVOZgnYgHBB8brqHz3kycbZwwAxS3aGzhDtInlDr+m/Li0sIwTw2Yr28gliNiaRYwDi1SEnLcn0amkbZnw5x9wgPZKyXw2ZqTZCwvsGmX5nswoeh42vvGYN/WmRbWv/MAWY6148qUZeBDJFaQ9O4FbVuBzoitqeMTVW7aFPojtzt5mEjXZKjU4USag/0Az0DGNMvpfZJ8Bi3CH/uR2S4LNPpsjc8h6YP1lw1OiQvjIxrdgxDIrQs2GN2gqFPTRkB/6zwRtkIcR5Ned6eMYVSlCPMcDzWx0pjzf/DKPCmPO9wJUphKIK+DZ+qYHxnALF7vsyH8KkrluBP+zVmDKAFjpjde0Wz5C81/VBc73uU1wea6raMntEa4PQkh0fsSwK86r1Z4zLKg0q+vYxLB4VJjUqMjtKVh19sryGSFTFM2oRAhR8F+OdIDMcKaG2pQaR1LQqKcLI8ZPDhxLCbPlmN/JC2FF+S1vbH74bB221DaA4BWuOzi47P3MXNHLQLbx4XiLx9vOrL4vE+a8g+Y+EdVBpyNILZOreMOI+N7TtY9pMvlMoAfupTWdnSw0e6xQEomK1mx/DE0D2jUwwdGDPpPXrkxJipB1FehQTRu6sUHg/vDmZ64d9UyIqSGORspKM0YisD8YEGxnmp6Hf35wkO19npgV69vFHZXgtS02aQ73FOmACcKfb/0A9kkB4FZFrGWdBZ0knMF/Njip2LTXiT6vVg0zsw0V7fOS6fVH5roBLkuVZ52tHWWnBBZGYEx//ZO2Ge7jDGM/kS12+vhdVQK0NiUmOJWPTzJ42a6d4NBVR+6MjB7txkktI5QpXr5qRk0NexAceG0TDkFMeRCSxAUd+yAZfvivAU6UeXH/rr0xF4v0gE+8F2BOantHCxspCJ2kgaaC2iudB/OeBt4OyOizv54qNCzb+E="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15687,
+      "output_tokens": 264,
+      "candidate_tokens": 27,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

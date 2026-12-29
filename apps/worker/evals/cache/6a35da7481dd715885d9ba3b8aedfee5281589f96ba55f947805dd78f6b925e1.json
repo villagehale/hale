@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_9xAsa-qVO82FytMP-MTAoAc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Family skate is on today at 1pm at Lakeside Arena, all ages with helmets required for under-sixes. [link-f51d1e]",
+        "citations": null,
+        "_gemini_signature": "EocJCoQJAVjVB3tZehv99ShsKux9QXUdOsnhq1F9E4GsZ+6kysytXqjijtI8WNm8lAeQaW72SfyHiDtYWXDgupNEHrzcHSAF+jPFhbLyFSxH0t/Vyla8AZ/x84KpZvpdU2p4sn1guqGmB9lwndjI1In5ldI9K3PvGhe+61JmyzqNg7bA85VySBEXKpKwqdP73+/lUbn77YFOsCqeGXMCbx7i+k1+d/A2drhsP3FDcNg2LN7kwvxu/wLTwrwWk9d6UDzOHIb8P3XCQ20e6TreIbCkJECeqgSQnxym+0moz3Auqu6WCFC5wOYhZqH2/ldqQiARCSde9DI7Xdqkh8LeFA382+N+hGUIJ9d/hffYKyusUgp6iv+9dEDMMSXcOj7LucffcpBA/w1Fdnmx0hPTGanAO41mDwE4P09PsfdKYBJY1Usk+Jh+j2hPdo57cFWijtpih4t3ah00v2pFkxPupGLFnljBe1Lck+vi6d2EA092367xIKSsI7FY8bOiNkgsNbrzTLpaX9XLL5+2SYj9ayfXGW7g0mHglaojzth2aXb4a8aczbo8eN+CKUZIqW5jS46rIZ0N7YqK+ioEDUKyzKooM/tdJeO9G9qS14qiP4QVSqDuIEptVaGW0LH/tTAFD7MQL40/ruK/Mc/NM8cN9eJtl/kjyu49roak3cyOVv5xc0flqLWu6DLG2zYcayMc+ty4C7OM0RQl7KQktkoIWKfOGpaZPXL1CnfiHKYqgzKbxZxgnFI0r9KAEv7ASVXpJfgd/zbuKU/MSZvIDx8wqRJ8YwBXP0Eo6ATrzGf6cbAuO9kRpPBBlLO7gQhjez33e0+j8+hWm1NwFXCOjJFymzZdqb+A+t91zh+MnT3fDZdabdl3BtqxQLzGgzLJ6/qbTL6Wl6WrqRYDdjtFN8hxR/qmlLoEqMjiyO8NFH2g8lWrOmByoHU46Jr9XcpID3Bqf6izkKJWDsgYOkzNo0m2jz2zihCCWBCbFYc0H04/qkyJkX/pVITLePuBCAKQA3oLztu/Ac/E6IXGhSnn2kjlkxpG2gXvzJc312wYkMw92gOIhmBOdfk0ngCSt4UYJAKKa/XWgcMxxJHNs2vDE6vx3ophm+meY2JuaApUu+x7xh6pD+KceLuVyBraGRw0w16YeR15Ij8CVPXqjNuU7JDtJALm6Gt7kcEofCyOtDj1vpOGlzss3/dYcRTFjGhcHaOfAHy1Lb38FivB3r9Q/SbEUoIcbZq5lhRJ3w3rbXiFgtUK4MjyYK2AfihaNPbnYdYd2dqwXjFGKGgwYFl9VExbxNWwfZM7SVSc7EoQF9xpIrd2vC8EOHGSDMaWYM8sFzCj1C37rPtimNX+f+iGbQLVsnIaAXg00C/815uF4d3SeKdY6tokpraT5LIZTrot1b2ej/ovJvz9s4DnolPQaQtXWubxWF41Iy3WB8Yx/oGFrLzyvo4ulvNy5twjMJO6xW/30MnGaIzVSG5wNiNn/rxypvqPy3s6KLmooAJ8W33BXfFJaEZO9VJD75QjqsM9GMJ10nY6afhVdJ7NKg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2849,
+      "output_tokens": 330,
+      "candidate_tokens": 35,
+      "cache_read_input_tokens": 16708,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2294
+}

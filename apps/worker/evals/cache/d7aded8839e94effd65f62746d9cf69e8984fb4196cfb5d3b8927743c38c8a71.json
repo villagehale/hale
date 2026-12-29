@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_fUYsa7GuA9vj0_gP-cXPgAU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7192364096476547155",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "toddler gymnastics this winter",
+          "childId": "child-toddler"
+        },
+        "_gemini_signature": "ErMICrAIAVjVB3tIRR9Xqp8lhvP1UWGoc//dzbI1brmRLfIRWLerk2+vJbmqjhNgKFG/gWcIzop5Xd3bLFz8JHeoHG4Rt6nqj2InPxpZG77S2jhhfQwd5jGwos9VLp3anCYHgIrLef7E4QHG75+Ys4CH15yRq6pz2p7yZzmeNN93qEKbCmXMNfjhlS2tXk2ova1fQpUKn74E3BLwWuXm3gucj8ufYimg4jBjaGblPHwxTS2oX652GlwTmCcGA4+kYLNicKK33GrwSuIaDntGaOOpArwtWU2OlrTNYMa529+9bPY8yOsx+yb92oXZcUsxYm8OQjiPJ0dmaTbbvNOKNdmSvyxl7zSrwxFs8BXF3z9DD7uSf+ZWQxxdo6imwXV6l5fLH4mK8ADZ6guoXDhLphPEAqOjdxAaAprSLjH5Y/+LEXcqC5IxJOWWTLMhkjJyECIqvpbb93OulRpijCHfecoJnpUVE2FpQTvGjwFLeu0nSpUgLM+Qfc9e2iEqsUZRnPCuiartwEcOm0KASfoGBGq0Tno1JjcQMv4n/FESadG5SoY9v75kbewnWTXXr1ysJydDi5jh9WNCqBdXbvvk+6W5mLQo6kH0xVq3dHYd5q5Wut+mQYqWDH1wDAbkMOAG5eeTk0Yfxy1XLe75W3NWEpPdyg2jhiJHe0QaZfbsWf6DYnuK1msRG2NRyTtPGTjdd9xuMLCfhVV4x4FPLvM8BvNiVNWq7JhotVKsazSuioOT9I65lh+hwZ0bioVy/3D07rVY6BYuFEvIgaUXHytjwrqZHO8tbXIh6HQbvfRuPphSsvsqpbFMB1/z6CdiVML7wTHR2b+aBFAA2p+lJsKrXIa45ezvSDsedhM4J3SWP4LEK27v3hjh9zvvno7XbD959ZajZRBSt6QEcJ67yVSMVA3UjnV30hKUL0EQe3jei4RpBX1TKwpDkzhVj+8Mt61xm1DhhLnRa5QSgMJg4fT4Ij7Xyci0rNVd/S6jVGlZVZh35WblXCbM7wY/4qotspEbKCSc98cOLx07izcWkXKOUdAsivDZWwcRC+5B5ezgNIUyiv2HMwLcwPgCa3uvS0y7C86eSW8HJR2lp7+kIYISzznW+xPe93H6BxlaCW0mFJ5gk2F8ve37Z4e7Ud1Ig5d1L8EQsl9bNUViEtqZmpWZWlZZB5wK9c6fYWZAi1X4lhWeOy6Jus+jehdkG1OqH6sVpDL14YNQdXm6USgTAiPdUcitcTUIoK3OROIBFJkmFCzMVB41PRwzHdNTV60WvvIW6deVmJVMmR39WZTKQml8AZZGuVmn5NfmlRiZkBgFFEhLWXMhGOolNU0ZoencN6hlAphile0y/5gyT9SoHyqLJJ9fQNMEzMEaMhpAGdH3/nl9L593FVBAxiv8qSAdCLr8UTDdmfltQZT/ZlA4WSx5inRqsfbz7w=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2189,
+      "output_tokens": 263,
+      "candidate_tokens": 37,
+      "cache_read_input_tokens": 16530,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

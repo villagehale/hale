@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_fQ8sa8rbKK_gytMPpLnq0Qs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing's up yet for toddler gymnastics in Toronto this winter. I'll look again tomorrow and text you what's opened.",
+        "citations": null,
+        "_gemini_signature": "ErQDCrEDAVjVB3v6lTpNKMwWrM50Yc4OnGT4cNAgkH2tOd5gJNArs/aFzgoOYgCRwMO56LbmqQ/r8wp1E3aUoAu0V1dzELh5VoUelp/rIYyni5dQwzl3HfC/NJGMP3aDNxbNPJ4pjt+Ooj3O+16gBopvEMlSHbE0iAEfBcOBW/BRK7fj2NQv6sO8Bm8F04MlJAr/RDMN3KOV3oycP4I6xbnMWZeo8tRgDQxQ7jc+WH9UrcmYh3pKtVCNlIj3u5+mP91PHlDfBahiw/cwmg3NPRGpehULx1e/GrgQjH/tHG3sZyykycz8XMFNPs2mfiP0a+0upLwWdwZfmU9Ks5iolcjWohwfZv0MpipeoGxIiQSa6y0Cc1z14yhble/gZPKlvqa1C0groZxxkNO9jgIRzlhdeAfY0zDzJSAAOgvo0A9jT8VHFJUv01VgcHLShThR7bLpFA2Zhll2WyEfE4X7OKpXz9pMyoOq+1rjuV4PMYBDEsfPRAePQYrS7xo7T0RO5folhpocYPEoTznrqzHMQDu6sHzqK0zaDnSvqnKGvkvrWG8HtMTz43p0U+OHrljEkFC2eJPtEg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2073,
+      "output_tokens": 88,
+      "candidate_tokens": 28,
+      "cache_read_input_tokens": 16532,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

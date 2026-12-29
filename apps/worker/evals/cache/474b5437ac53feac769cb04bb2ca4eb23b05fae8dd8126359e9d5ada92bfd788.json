@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_eD8sa5DwK6-r5NoPjfnzoAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON drop-in, Georgetown is Saturdays 9:30am to 12pm, indoor drop-in for ages 0 to 6. [link-967bc1]\n\nToddler story time, Georgetown Library is Saturdays at 10:30am, indoors for 18 months to 3. [link-9d337e]",
+        "citations": null,
+        "_gemini_signature": "EtMHCtAHAVjVB3v0t41OWVE6n7n3A1SbzFjdK5R9haZ7Yn8zpkclIF/Kbocs4gLvRHYLe2zCdqaGmg4UbEAiunnS24sUly9+zjrgF6mIy/kPRob27jurbLkLMv3GdIcZjZajfAqawyrxnCNu9Dq6XJcG7SzULqVK/n4ZZuqbcCPp+V0FSaG2N4oygovmXbGDeF8gsvqgXOy9Bz27eStl8ajB3KKpG+IHFcwiJ4Do/bYBmIV0UEFwWOHVDWbh1elVF0RabwdF2IHDpNZWfAnHIVRsKR1uAiykgIVlkh5348EFW/wtLteVFXrDLbeNJkVaJMbV+pnEj6pOmJYWpzjjMzaXNFXrvL9bD9wbFfi5Tbbr5bj2M/WF4OuiRTASwb9pM02KZqeDCtLk+tWr+3lH49CD5630stCde4Ral2Acy77a7lFezEPASopLJ0inSBJCMqMLAYzFYmYuZofp3p/4oxMMKub9lrh9uAlNodMiTF3nec+HGMCCDKHGfrkj55QYsrYAkz2hhbvHDd5B2VVtMfgXR1OBBw07RXRN9X3+/tn5DgM0lf9LP1CrlTqbjpqwzcGjI1/daE1QJJyI/3fWf9EqjmScCIxI7LD0aDfmrsSNRa/IkarLL+nyYTGsioa1LQK102akMtl5edNWANK1Vy8lzWpYgN1PMYEIw196dYPITO1jbyQkV9wFu9loFjI/23hcer+OoCjOI/0hBJU1yHZ+gbJ/R98pDKoELH7uJ/UUrDAPBHIl5nFC04wcAEEzjQGWFzsv0fcYWyqduOheTzwYSPp85ShE4AiTAiYXZ+riDOel9KTKttZdkrpMpQjpkYSqVAmE9LC6dxxkynrHvwoCZs9ZB+qQo6QqIiPYFni8q3c1QlgPa6OZGl07201TH77VzRApWjpAnTNbhzDu9ncEfywuNnZ3MPfSFB9eFu1qFZd1SsUaWluvlFQVJU7oaDPql6CfyoFek9aFX2b1upq81rupjjOJnuF22pwzNCVEMUAbEFrLXaLMti3XhaeahW6Qj9YKJGhhJRmBcodiBSgTsvXt5Pv17jrwHStDbZ4/qEV9hRq+nQymUEF/sr3mymgfW2P6LvmQxKHqCvogWnrPjQc/AVxZ8yY5d5bipChpgu9xC+QcDscpTrJra/kjGsCEd/qiy5Pfq6QeUegDZLtT5QCMCpNLt5vdc+L1pVxrhOZzWvv8TTiyNKYeKHMp1B6r3rb9f4WV1ymr7SIKILIUHDdtA5yKvJI2rT8FvV59ljHoAJC4w8KhCImINWvJG6/85ZtB9nkDuPR7KiI4qxdnb6m06Q=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2138,
+      "output_tokens": 337,
+      "candidate_tokens": 82,
+      "cache_read_input_tokens": 17316,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2549
+}

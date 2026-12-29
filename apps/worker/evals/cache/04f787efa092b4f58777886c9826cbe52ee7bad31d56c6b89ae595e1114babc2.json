@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_DRcsa4KdOK2ho_UPjKa8mAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I can't cancel just the reminder for it - I can cancel Saturday's swim lesson at 10 if you want that off the calendar.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2456,
+      "output_tokens": 512,
+      "candidate_tokens": 32,
+      "cache_read_input_tokens": 13418,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

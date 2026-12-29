@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_PEIsa6iuH736ytMPn83ogA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Je ne peux pas appeler la piscine.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 15908,
+      "output_tokens": 606,
+      "candidate_tokens": 9,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

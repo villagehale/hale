@@ -1,0 +1,22 @@
+{
+  "value": {
+    "parentQuestion": true,
+    "joinPointer": null,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "questionAnswer": "Google shares it all, but I only keep kid stuff. Disconnect anytime.",
+    "reply": "Google shares it all, but I only keep kid stuff. Disconnect anytime.\n\nWant me to watch your Gmail and calendar for the kids' stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "claimsSaved": false,
+    "connectGoogle": null,
+    "asks": true
+  },
+  "latencyMs": 2915,
+  "usage": {
+    "input_tokens": 6846,
+    "output_tokens": 511,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

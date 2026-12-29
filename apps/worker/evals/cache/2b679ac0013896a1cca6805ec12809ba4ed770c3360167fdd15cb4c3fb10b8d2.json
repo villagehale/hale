@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_uiEsa8ONF-OGytMP9IbOmQ4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Yes, Fridays at 4:30 - I saw an email from Harbour Art Studio on July 28 about it, though it's not on this week's calendar. Want me to add it for this Friday?",
+        "citations": null,
+        "_gemini_signature": "EqELCp4LAVjVB3tWxyzMsLDBjio0pj721jO1dLqT9QAimafsrIo6c+kyZV1Dk7F4Fsxv+aJNeGVbWeLX4X+hVQ4sOB7qQQqKW/QQBaLongjfSAPyGyLEKxVGtg5G6/8C4FaJqcXCIJgCLTA4/XQaZHQfvejCYSyFdza4YHPT7Ztde586YYudlW1m1kWysvuyM329Q/33mFksYtmFkr21OArU/HGispki7dHBbxH+L4Gy/ndOL9igfcmMNkHQpEJd4+/CCpUruYA0CbnEm2dp4AWz1/RyheAYfYw7R4QCDo77yVMY5nXiz1bjjMOJQ0VeFffIe7bFKibN/tI8CXYFK3Mm8SIzSt5bVkwygD1eX9YJ5ysJjW+1QnV5cFV7hy5pkIVg3VRf98TCEAyPdCQeDIWaaoCWcCUMDXCFq2u5SqWnmDonxmxohwMZAElLFin7bUT18I4IF4Jyxs5hmtn6oP0Do9wmFAj4v2dxEW2WxOxHjPdNPyLUSFM9GLO7nfYBgHxfpkO98CdhK1wc0dyMyUhP/nhlphWDNDYAYHkTcvP3DlwPCn+hDgtxLfGAGIn1/47Gl6haajTjnTKjBg11p3WZvRi2xgHgVRJdFPlBZZ9s4d0CyWvrsZ1vFg2Pq2YHp8Myq4jXs5KacJlMOrtsDueUt3V3vjp2KN4KVweU1pefBCJ69YS/MdlrsMxyH4dORj8JawuUVVOoyW8c2gSrhPe6/WLEtjFlLW5kv2SRpiAEQ4XhNer6Mzn2vVFru0AMEMnCqUw+kM8tDIQl/3F1krYDeLT0NUYP5HILg4Sx3hZuOHgxg5pDalCQymuZ8CEqZDCqwJbn+gYyyOlE5zHlmS568LN25VXMa4cM5zS5jC6DKjbvBRIRR45ivCIF2RvSTH0zVnq8tfMzR67lDIdkUD5eR6b8t0OWh6YwpnMHk6hi31eSDb87VWrAMNTGwGS5v9cl/Hv5AUJuflCtCy0PB3+qIkGzwwkmp+Os8uBCySPtOswh3sNWIf21+2Dh10hq9MO4shjkDK6vt/OdegVZwzZcN3R+b/JFEO52QudbrY/YeBA9kffCj37/5NGZ3ShzCmqEmLKjVEhe/cx9XzJNx2ddMinUnrp8PsoGJo/ht9CzxphkHXFClhBUIPToWsdvkv7z4/kSDAIl34QveROLG6eGyfqxr3zim8cL3EK/tps3ICdxJi3DTdUHY4tLwlA2jSS6tzt8Q52bwnIjKVz4HUZiz6Js/qiaxSuRHT+u0jSy6Y4+yCrnZ5JoZ93TbFvbJinc0sBqm7IK5MlbvUk9InRR7vvL3pi6/NVaCBuu8haHhynxZhLq+CHhgJId4JyyX/zErtHd07D79lMlUCO1hvT554jyvH144rTCAyV1de6tEvLOJNg6huxgLXyROkY81JLarQSm+caFLgcr+OGUKdX5/lmYWfeJiMpr1ERuo52P1SE3FA8rAHlCiF3Da2k8JVm9MoksbHlUwbeu9YCReVfDBIs+r7c9uRGsxlw/j00hg40W67ynpWzYvlB/vyMbjVNuvX1UYHpLpA3+PE3z9IPvmmnFBiL2cvMPRvyGSc9UApNLuEROpejHirGCJO7wle5YnBpciQ4f4dStpLAcxUSpbEWQUoLBWxNUcqJM+IzXFlnRWzSJS8vyiuruVuuzHtauBIekdRwQIwoOAESt0DwhIC1gUnsDqi+RaCKROypk6UEMG3LawECNOQ6atq6rVLUrhyn80l5dVk3kU54WRcsNeKY/7849F2fLirxLnKCtGbhn6zjIusanBqu9BEHtUkomk+ZOAf7fVmCugxsYfjHiJY7klmYdOKMqSiauOCABH1vHE6qhHCCd/EyDbf3qYk+0VtkXDvJcj8vEiCW4atGz5vkwPReQy7O1ftGSGCHU7L4kIZ78PFGvVvi7WBlEfYUg3g=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2112,
+      "output_tokens": 392,
+      "candidate_tokens": 48,
+      "cache_read_input_tokens": 17277,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2765
+}

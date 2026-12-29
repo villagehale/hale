@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_viAsa9H8PKCLytMP9_-m8Ag",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"text\": \"Little Kickers (Saturday 9:30 class) for Ada opens Tue Dec 1 at 7:00 AM. Want me to sign Ada up? I'll fill it in when it opens and stop at payment for you to tap. If you also queue on your own phone or computer, we hold two places in line.\"\n}",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 3356,
+      "output_tokens": 832,
+      "candidate_tokens": 92,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

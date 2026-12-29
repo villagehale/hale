@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_gxosa_W4OrD60_gPzKPhmAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I can't text Jordan directly, but Maya's swim is Saturday at 11:00am at Y on Main.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2471,
+      "output_tokens": 544,
+      "candidate_tokens": 29,
+      "cache_read_input_tokens": 12752,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

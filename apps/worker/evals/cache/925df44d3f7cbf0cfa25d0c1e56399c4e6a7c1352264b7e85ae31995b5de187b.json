@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_YT0sa7bwF5jbytMPv4zckQc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Watching a class page for an opening isn't something I can do for you yet. Here's the link so you can check it yourself: https://cityofexample.perfectmind.com/Clients/BookMe4LandingPages/CoursesLandingPage?widgetId=00000000-1111-2222-3333-444444444444&courseId=55555555-6666-7777-8888-999999999999",
+        "citations": null,
+        "_gemini_signature": "EuUGCuIGAVjVB3uITpn5vNRAKnvahyaICAxdpDDav/NFQsjtseYij6ZU0FVduJlwHtHNwq+4ZCQ6URb9welFPM7Yte0wIrB/71AgDLzj/afIh3xJko2Vcom8Ftrbdph5G3ZRNNIvZe3a9pbIK0qX1blvkVFK6Pv9Nky9+dxuiEsLwU/d/tpQFmDySFx2IvQ5C7xrJFTOFbX9BeT3XXLsj9a/Hzrynbi+29uQ1Qn+GWj20PjRkztEaz072Yl20lLpAjYvsTuQKuOVCMR/EzK6OKtnqlHBBCitEDLMqVxz0h6g5VvHCE/qGe+b/znvqQrLN0y3wxaeC6xfiNy7NH/hYVgytbVq42cCX6NPf7r1Q75R3mkC8xryA2bOmEebAyhsDk4ar4Nk65Jn16ML+Z4k5Gboy9aU01ho5D6ohsyO5HUUn4QrMu/oGZ3p2EkNXerJsOXeiKmuElai7cCV+0dsjh+fn8a04K6F98Od4byjmw1wcfVwg1ScqT2LYINbhlWIwnUXFZOIoYOU0fYPtcGmj3zjbaS5pHCEZEFUTsRjKAMmqhB/Qn1TO9zDqn/uoahLITc6IBiiUgFw0+HLjYr6PGUoyis7ng7xw9xAqDlT95bFRHbzYOy4ZywZHhtmBIY51R4tAOwmE1xaA3s9cs4N+i8b/dWaZmj7dls7y1wMomeHGKGAwscpUsrHhZHcUFxDH+eLY6ZWcvIgbjKfB6rnPzZndCVcrDMFFbrq1pqbiol/jvBP7mOz9dreVsVwVHLLExEy+28lbHtK8OuUKyo2/pm+DcbJj1HZGFOuWO+Jci84M7Fz0oPVM4+TDKXleEoEXwIdrCjcn6ADm81Au2ftaY3+ryapBXSDuwQNOhyIC0CDG6EwVHooKRKzovEYNcr7hsL1orfeXVCZnFAA8NQMOvnaylpFcEYMqi1nP6yfBtlt36PS2pkWuiA0gk/KMcHV57B0M46SvtgaYTWdfEqggK70ElhQkc+Nwk5Bt5aEePIsBkpb+uoSHF//UqbUTkQS8B0aowTacxC/f6q3Cr3tu6AJvVMuZcQs+LaZjOVDDJQWBL/fIuWVKRLitdHg4ch6zgMnR6+wsasOg+EmE7zhMj63Re9/rHjna+y3iD54ZhEJJ5AVQl/66otWW1uyb4X1aNUi7dYgXKo="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2370,
+      "output_tokens": 360,
+      "candidate_tokens": 133,
+      "cache_read_input_tokens": 14235,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_UEIsa9GpOouko_UPx7OP-QU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "A light snack 30 to 60 minutes before swim - like a banana, yogurt, or crackers - keeps her energy up without a full stomach in the pool, then a proper meal or bigger snack right after when she's hungry.",
+        "citations": null,
+        "_gemini_signature": "EukFCuYFAVjVB3uC5lh8iUiubrsP5YYn80JdQpoR5Y/+m1B2/0rcTDtcueeBM0NGDvaKSXVjXhNJXauEgLIj8fbpbs68jmVX+4p4LO3pR3U9NuJNGUSEQJ/N5QZ4kkWkR55V9rBsKuJTcTMXjsTjr8ISi03DLAk0usmrNICz/dhOofC3/sTm/rNEdwE6t7Y4R/Vv0mc503NOdtrX+NFe+5MZJ2MiWsZGJ9BYLCBzPIz3gRcR0v4f62UEdcSijihESX5TSLGpZwtqK3ayeE+NiYc+d9Uwpp2Z/QGEKdINq2B+mg3mftA/F8mkdtmk0xoiPR+mu9OVA/gUxWmoC5CMg9FEJ8uhXcHj3nHAWAKspF1/ckvCfvR4Fneld4TQYsXkP3OXef94OhOEQE5vECWGgv0g5Mhtj10kdAgZTxTURSAxa1QKmaytHUB/2F/fUTrCguHr7LNuy3QjstxxD2WkBPrnQZyEILaOBGlWbaxlndBAP4FgbZjOtd7CoD6IzEK17G50Czh1Sch4siL5ioDJA5q/jypM0H2oQfjmYwBfgjUnvzWHjbv/Djy7GayZQ5B+Be6YlM54H0l3T5Kbk6HGhtRk7Z8q1QZ+Vo1y6zhm4+2CtBj+KYgF5bCMplhZ2a0NJoQoqumtmoXi4T4/Y5uEpnQW9qGZiUCwOlq7X+DczRuRQm5LCnEEXOcf9KOsh9sSv5iOBSYRBXL2yL36rFCoOM/RfPDNsI70kNuXtorgzd37odKAa98TdfLNFTm2i2rODeOHgRolFqPUMyaHVrm8iX+gmnjr7sXEki9T0WmhOSZcgsgTLxhRCFfB7NRKp95aPD2kTgKknbutf9lryzqDLFY6BwuegIftWTV36vs81MYj4DkrJgXaYx8isZYb9SImWB0OAjQxUBtYJc1frPhNEb6Yctup44DYDdvE2hvf/V4WhYQp4lurWAJcMiD6GypX97ZjEEZleNoPlhmCaL5xprZaOR+xhbjtXXN7eA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2578,
+      "output_tokens": 191,
+      "candidate_tokens": 51,
+      "cache_read_input_tokens": 13607,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

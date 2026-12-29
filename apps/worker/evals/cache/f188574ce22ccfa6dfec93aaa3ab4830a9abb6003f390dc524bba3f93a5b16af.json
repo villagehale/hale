@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_r6ora-2JBZaEytMP3fSvoA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Story time and songs en Riverdale Library es este sábado 14 de nov a las 10:30, gratis para edades de 2 a 5 años. [link-46ae38]\n\nFamily open gym en Pape Recreation Centre es el mismo sábado de 1:00 a 3:00, juego bajo techo a $4 por niño de 1 a 6 años. [link-23b281]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2070,
+      "output_tokens": 655,
+      "candidate_tokens": 97,
+      "cache_read_input_tokens": 16383,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

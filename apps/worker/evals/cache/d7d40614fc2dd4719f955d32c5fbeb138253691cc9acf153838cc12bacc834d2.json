@@ -1,0 +1,20 @@
+{
+  "value": {
+    "connectorsOffered": [],
+    "claimsSaved": false,
+    "asks": true,
+    "reply": "That one isn't on the calendar from here.\n\nWant a reminder for Swim or Story time instead?",
+    "scheduleDone": false,
+    "language": "en",
+    "parentQuestion": false,
+    "scheduleAdds": [],
+    "joinPointer": null
+  },
+  "latencyMs": 3380,
+  "usage": {
+    "input_tokens": 9456,
+    "output_tokens": 761,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

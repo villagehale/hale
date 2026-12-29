@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Nh8sa86RG_qko_UP197teA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I don't see anything from the daycare or a tour on the calendar.",
+        "citations": null,
+        "_gemini_signature": "EuYECuMEAVjVB3tdABuzAHnZIuj22bb+Fqj8F9Fo4HgBtzxB/95/696Eu9rPBA5mJSfX2oSkMkhlMxM8lOnCm9CK5iUEfR7zDHHxjvdA6lXbATHND5YOKAgEW5LL1UigoFKmT/VB8gDxCQjiZe5g6xmyKVWbh/Mrw1Ujrd0jvmuaabfqbiNpGycCVBH8mTU1u/hLdmC+j20uu578nGpAiT58zMYZS2EvP1E+q+JxGIXJ1LbR6o74PWOGjjcUNmfyi5Go1cbeWxz8h91MWGZxwQ7fRoakqSwfGmxI+/CpcfHXLKrdVCXyb8wIfb343Ah37WjKzPSzQX/bpsrAID7tyu67JFQ8NleWG/5hShFE3QcHQtTvTXsvPoU4hv4+FrIpFGsEK8fMNS2mdhwlTmg/cIMFWjRme5IEkMovt/QFxn5z9VX8KYuTu6Bw4fj9ZdGSPSOjSwvrUbXJ166amUBF2dPyzyfZABEmverV4XVpYpsje+3e3gNfbpJEZ+XSa4Q18SlwEp91Xezkx7bLjylozDK+vN3qpH3hF5aypij+BPovyUb5fLmO91tenHrOvD3qhSWz3wo6AOzt0Cfazz6t6ZDO/mXgKq8Yp9TWae44sy45bJyY7gs03jaabTXdmoON2U6sL0IM/XFml8CDRTJmnvDFnypB2bstfIojGGSJuM5vm4sp9LvPFCZkmrnVANyDy/bixwyPIRfSXhbUNqsTRv8DkztLTCtC1rs5qv3lhFKHpsWk+2n9SwO1bNNr/wAvaR+vUDjnFki0ytjp6ewJ27lN4HC6iunCXX4/qFZsfHquNaIxQc3rlhw="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2582,
+      "output_tokens": 132,
+      "candidate_tokens": 17,
+      "cache_read_input_tokens": 12736,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

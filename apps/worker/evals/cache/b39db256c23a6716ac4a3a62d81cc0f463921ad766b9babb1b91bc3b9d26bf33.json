@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_WMIra82xB7eio_UP5PO4wA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON festival dinner is 5 to 7pm in Acton.",
+        "citations": null,
+        "_gemini_signature": "EvMGCvAGAVjVB3t5/t6VWFREmLOxpcDxKg0TCH7LdnbPrTtpqTy8JNgFEVih3YqqDUkwqqPGNT12LEMlwoihWwvtV/UPJnlewBsuZyuvGRYLix9mb9xpqizwGeTKN/hIFpCwBK6uo2bTwtfvQHqsX1AhSpGfajMsT933GESVj06pInFcJoLP8V0sJ9jAZjkvtFokCC5UDGF+znZb0EnKFHCuIT/LGhIzQmTAIwqMGU8nWPu59CvO1OUJZ8thm/PxAGeM07BC3ib2USsye9w5zZoFKEHd/oM8DCd8SWHlOeBGquUn2PdC5J6UIojmGTibfAqmj+BP6eER/mkXYHAiebrRwwFJ34IgWCdtfobFm3Gp58aLHMlFR6q7Zjk2mN4EjyU31SkTvNY+rPOml+jekS0mSTgOOAkdwwjZ6+qAcUBwhGF83DrxcDu0Y6b5k1P/36U9e9LOCcsL5l7x4uXy8qoJIOZ917OcQz8QGu0EgPvLvwacXOm/ZARKBVu4MwAEOsgq0G55VRqqmt7Hg1fLHpSIDx11VDjPGhJOAKDJzMje/SxGsN/qwThSfC+VbYvkTfk7Yw8uiFK1pQU/6TTn18CDwCI0dLJKZEdB2/9Dq/l471olgcpXChRSd4czg16zUFpxcA5Wb9WyaQztwg9swj4uyB/aIcaPetoRVfnGpUJAIzKPAQ357gpWAytGojZoZDL2eAlY8sJsvs5lnF7/lFTnyBfbSUJGZIHzspDrYTwdsMeFKkr8EL4DfDc1n1i3LaiMouV/Jin+anVnJ3Bcu1HUN/EAktawmCFEP5j3nIl7ltvV03rNFa7Jdk8o0NM1sfxaFlzDon0GuQhDL/NB6LggqNF5U2E/4oauIyXyu3GRLCWAL2bWjL3Stb2+/QwnnotFVM+1YJEErsAdicR9M99qkk/v2siGhoU5X+96G1eGJWfdpFkNXZ1PdfMIPt9Ut6NG+OdOc9iR2VliQZiV1JdVD60E4ABAlta2gXrSD4db/XXewE/EMhw4L/DDPMX5fvk3aH0PYPggh2FLOllp6DerE8cCd35Xy0xNq/7F+N3LiGNSIi27miIdtlc4lJiXjEiTfO20slZZpdIQ2Ikv/C7DMJuBA116/+fKL83lHlql3sbfW3J1VueLhwyme8eo9imCD9BWfY3ztREuN4U0WgETHlgWGQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2497,
+      "output_tokens": 220,
+      "candidate_tokens": 14,
+      "cache_read_input_tokens": 16014,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1973
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_ud8ra-zfIrygytMPgMmekAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON drop-in, Georgetown is on Saturdays 9:30am to 12pm for ages 0 to 6. [link-967bc1]\n\nToddler story time, Georgetown Library is Saturdays at 10:30am for 18 months to 3, a good fit for Sebby. [link-9d337e]",
+        "citations": null,
+        "_gemini_signature": "Ev8GCvwGAVjVB3sCj3WhVdngb4gzqTtcDa+ixjoo8UofcidNi96HVaMwthpiGO9zlhL/SmYTTOMhXNpfVbqKnaXwOfWSZSuEoUXYCHhlY4IDCgfVAZBdaaqVYLNHQzQLrVoAbWzoTkCPF6YGLrOZPdiXm2tYMmK7cMqj7OgAHOmYWF4H5g/anVPzk06YyX7wcexiCHWgeMwRTry5jXgSTrT3tX6nZWNnvOocPtXpNzVK/XiKhm2PK4EHdM++VjrnpTpnpRvWFa/YeyeXPSPsgLAAAf9tUlZ08PjE1jgCEjB9mN9d0bvWJiK8W3iJEqOX6G4N+Fcnw+pC09zKOAwoHJshYvkh4yuSGv/avAa/kh+0t/GrtBzCmfxKChtbSrR9Pc8aztXE5OLwn0bw4tWH3OFT9F7uksl3ZbWSeYV6/PcoxuUN98HN6ObVQyGMNe0/T8YutUm7ct9iwGGS+a8cNhb/DHftqK9TLQLBvsTQ8je+Xdowo+PkyY7+oHDckWZxMs+zEuLpuxqyA2IEjwUKopsNXsmxMx8YHphvoePDo8pt/3+m3vAn/GpVvn4aAbqJhevSDNX2l6lmhgFPXFZfuOvqZVqWH1TWscKSmbaXf4C+L9Pybu2xufx2umb8teDOPwc4PRDDekoB0xanzw+JKXbTuvpZ2VuLrQ5W/tfDKCQnQ6jOFYUlVpN5m8D6JzNTrSzf0IQIYwjMYYOmXiq9rFYqhwPuINNhXZSxLv89KDIcY39CnEsyA8/NhZMf7EbmjB/5dKQaRpbKgVS+a/lGF3FhMeuLU/55awleyApHy6AiIqflqK2sk2HEdtJ07zqwqtJifgDiDdFOH1C6LovW5IKTwGXZi+osv4WbveJ/nh7qWyoA12HyyV66qMU+VSQSCBg1AT+mFB1r0KpvVSNbLbT0EaZ1DAe45it+pUVQG8TyXVv4wn2LsrCdb7CfOizERj8QZTBzfhJnrDuYTgAMS1Ei5OXmrwClH260LOeA8pMQv9jdnu7DH9fHKDNgYA+Y+Cf16891WZRb+JnK94ixwZhiou6xaq2BOeT6tQ16dwNtMFBWviw6yoUDvKOQibtbLoF5olkr5vEJltxyw2Q2vtnaERqLpfb06YTB/FnMEPysD3IYSDs0HOP7RD87/TU/m24fPk8hDuq02Gi9kCnLWDbwBu5ixrb9t5P6WQKooSOFjw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2754,
+      "output_tokens": 330,
+      "candidate_tokens": 83,
+      "cache_read_input_tokens": 16514,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1824
+}

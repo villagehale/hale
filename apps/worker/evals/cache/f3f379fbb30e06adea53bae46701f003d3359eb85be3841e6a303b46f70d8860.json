@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_gem_3j8sa63VKrak5NoP6Pfr8AE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_4217168108760644429",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-02",
+          "window": "this week"
+        },
+        "_gemini_signature": "ErwHCrkHAVjVB3sG6MiXOdfiprwvldf7RXAcGyk8kDlfft1Uqx5TThN6dlZ3bgj82qPCxbdF+jGXGuiwMtyJo8C2HQbkxSZMvnNhYr0vAwNIKcLpT2xEIPkfgIjRIVux6u8+ZDG9GcF3mI/Uk2MlPA99/rls3Flw1Ku3fXcCig2VU/3JR7BL+f9ml/72yljCznxhO8UpvP/K3pDV5gPJ4LxSvx9pc2T9YS5OPoKmgRElP19eBlWh1aWihAf3+yjUY9WH4AugcuC8ETXR+Kc4Ub5kabUNHS9LIUDJqMOAEETYwFzj+bz9u/CNCucpNmjTbT4eJGDmaeQsJLxqhQEiAl7KFcWKaeUYpq17/i+5/XuCSCicn8CiB5Ze7JCmXaKhf43+j71VfGboiP9rwnuAJoJHU/HTxoPmmIgRlusu8Y/x+UhmnyIJl1+Q9hl7vxxao3B8sh58DeeNOC5kCCe3/3Bnucl6dVSrKWXQlhrt8ap+aLC6IxjvJAplr78M+pVrwdqrdtdsN4NTzMNkFpuUC6REKpNiLsFcY5iL4Yo4MFOgsiAsDnf+DITCmHORHPri85Yr17CTt+HM12v6cLsDH/E9Sh6eC5knxH9XUnXkG0OEvA1GSoKUFiMQBOcnqfsvSKSUlGsfa2l0huZSTATs8WYor6oHOGlUMHgXaJENsLB1bTrni5oz4vYtxsAPEIaBXmdatvgvFu2aS1waPktI/bkX7ttWV2S94nep8fuwHbgxd7LBiHcVOnrgHexpz9dlODaJCVNVHFVSZdFlVIDiDu55R9TGj9YJYVB0Ge04r8ykDAyswR84sUhvoNiQTwDNmQuwQJLYAdLHIXdus4iaO6l1Hh6QVyX2h0RvwruXS4NMoGC2QLtdoUe5Ve8T+qBp8uppRFmm2HIW1t0WAPXQMbrQ8pPIiXCJJcsnZcUSix+a5GENqprWBhWzF6e/Dqt1ALhxOhrZkStZi+5TbCeTWRdGZNTv4zTV2/Hn/0M61zQL/BAMEW3j3cpYMy8J3F5eeCEHLBQk9xjL8KTz6j1NTdMBgdes66q/oH/OuKlbMqJ8eMEq09b9KXu/2A+TETLmndNxAZdRdDnAcQM0D5EIOyo+wR3fQBv36I2rnRLlv0566o5dJpSGs6x9nQRM63g4M8GiUXHlO/ll1ucTD7sfoGMJcfxXHVqjXmiarzIkPUtLjjE0mHZQyQTLcTdgRlWPAkNFn6bX94Yz3KgqYsc6iF+MMANbUHi/8/88OBmdQ97Mju16xeS7rhWEAeJp8Rw="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_4217168108760645262",
+        "name": "search_village",
+        "input": {
+          "window": "this week",
+          "area": "Toronto",
+          "date": "2026-12-02"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2353,
+      "output_tokens": 333,
+      "candidate_tokens": 75,
+      "cache_read_input_tokens": 18861,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2592
+}

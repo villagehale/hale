@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_Rjksa-TIJKSr5NoPmOC5wAw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_12387472249165170314",
+        "name": "find_activities",
+        "input": {
+          "timeframe": "afternoon",
+          "query": "fun activities for 4 year old Saturday afternoon",
+          "ages": [
+            4
+          ],
+          "day": "Saturday"
+        },
+        "_gemini_signature": "EosGCogGAVjVB3vZphAzj265CIALLwZbWxGsiuNzak0DBzWspJsPBeGXMbhIN9IwMR1wKt261pVnvPHz7IWXlZTGDvfjukKhSptmfrCS72a7589mJDjYfwrMa7jj6bcHtphz19pTmL/xO1EQLAwmb1CE/ALMmXfFpXGonG9E8ssfXe/XcJRDOSJxCjuaRBLOL959zOiuNomsdSc7aO5mWoAHeQ0LRf0Ctsln6zCoaenu461YqnlHp5odIMtjFXU2Pc0kAlwklyZaYbemOotrB1y3fcicKTzdx+ifoP49stL5fc7pYGB5lE0c0Cribd1b+4KOST723NIYoZAzOhVER9rF/T9ELEuRjoH4rPKJLd9oFB/rUYvM0qS5NZ0QJfNVN+MB40DN/n5C8J3CAhmjv2Kmt/srLG9abczUSuYDFdGvnADC1fDm6u9bp182dD9D94wiAbrfLOaaDrwlEY1pQXvnkwnlVthXvIlYvyB+sQZr4Z2sbv6wpd7KTBvDj50b+VNo5bYuZQVr7AG2kiaM0dpZxaR4eoBdBfGHANyadaAFdR9HUFc1cTvjdlCPr8kMRoNm02+7Q3LXC+76VXLsuLWKrsOxDyBNLOqN/r5db8lScNfLtjiQRJyPDtGCOYUiO9Cgp1mWPRIuPXfyueDAcypZ2oEKvl89EIj9aLS55OLVCLDlOvH7ekndIWHSUFzljbHweTA/Gev993zP4tA04x/pTknPOTrxEKuvCsD2sJYBmbeFSap4q6Ec/EnwZ9+FkovLUX52Ua9gYfvYzKIycRzQZIlHXkHW3sqqQtxsrs4mJWbkYVjJbTklOCEWTvVuq2zXhVlwwSqtXYB6Kx5DoJnnqZlMnmFDgmedekXw2TVWPyAibnEt1evGEkzT1I3qlI0QLSwyAdAbWDSZjKmNeUB3jp6Y0IASaiCDRiON0xVYURQk6Gt6C/yUQKNU1xQc/DztTlVMYMpnWNxcezkZROzsOev9PJof5Hv1sINHQmDDwA3EsuImKj3CQ+3206unRxjxt/uLFhYoMKqLTuI="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2625,
+      "output_tokens": 249,
+      "candidate_tokens": 43,
+      "cache_read_input_tokens": 13478,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

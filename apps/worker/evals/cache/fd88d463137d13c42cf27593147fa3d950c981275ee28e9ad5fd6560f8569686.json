@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_MEIsa5HSEKGCytMP7OzhqAg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2987309449212844365",
+        "name": "lookup_conditions",
+        "input": {
+          "dates": [
+            "2026-11-14"
+          ],
+          "what": "Community pool towels"
+        },
+        "_gemini_signature": "EuMECuAEAVjVB3vTMqIWcXE1DhTM5hhmcUr91d+UuerXUvHuo554lGgv/NaW7FX/LfNV6AiWb37BJWKFfkeMxXPjmlnYfbKcdwfqMvnOF0LoiV7BoAwSQ7SnCvudoIfygpw6tVcuU0dmdKsvn/oqc01jpvoUL97miqEneBIJDxlfItiApKaXA4JAg9vspcGT+K109IQMxJJ4fNji5zaNJNLK1QYkBQDq9N93b4S8V5hkdrfFwblcF850qR9d1ebvAr50SXa+DDKAzjNwYz2zm2gk9wHYYVW6ikZDOfy/fvLr5UqfIaLSxwkhvTOCKbr8kUSUPZhVHsba2+22/6Y5/IlUvxlHfIAg7FqWONpFQldPTrXV1i6WJ7WmTkLV3Cxjd2Q1Ku2UnfgAuK1hlWU4v7GI3gBPZPLJEm4zt564k1fpbUPn8fVyRm8spKlLZ3OdVIWUROZtPoWw0X28MDv9Qy0heWSq7znryzYgKinn9XOQcECXeuEqMcinfva74WjcgY7lZC7XQ8hdYveQPN2APMzl7jQOOsfmFj/42I7vHxVC4wjwLs9HAAdzRvxPoCW3U7ckY+7/86ZXe2n9xRvYirNBrXwlGwJ/f84I1gORb2kCHhR1dBrK43cytnVS9UbMdlcgHa9aNAuA0+uiM9RjeslrkeOfEHDvuQG05DvChTcGLaRmJF4vsgGF4eebIzKUp6wIdsSehlg3osR7j3FPng0U0oOiHoxvDc3goM7eu6xg1062LMAMzox1ab7K/dKg//1b6leFpqN3nbvXwgSGHwdeubePG/MA1b6UpuTO9ne1mcV2GKM="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15890,
+      "output_tokens": 186,
+      "candidate_tokens": 36,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_eTosa-GSCcKEuMYPtoL4gA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Je déplace la natation à dimanche 15 novembre à 10h ?",
+        "citations": null,
+        "_gemini_signature": "Eq0ECqoEAVjVB3s7p2n/N+4q2mxEYfRjDxae9/qMIVkzfNoPnBjnlv9atkGKR/4uLTCAG1+Rgvi5vGxJcVusTFLL8VrM8tYE3LPpKNa/Wum7rLRftpDQBPHr6JA0jHWKdffcA+OpVqywqopGEZwUc+iRefTEY7j37DdKQfEuMn/nJcZxdhg17tWwaUCLYOpEe/um8yfnEwAAGk4c31hxKgNokCBJpgmXY43z/QN3al3glHwOl4HX2zLz7+Nth2K3BEsMZknT6vOx/xzlmF0Xh9V5G7gKXu5h1MlDDxMNOKu/SBkO8iHGQNp855iGtlBWM0rHpEYva05mr5Ka4N0Iz3HoJPeupOiKrstHwfTLqp6QW5Foe8F888txoP2iozFCkAHLSxQIg+DkT+tl59AzorS5yIsXrpKTvkfVI8JX07sj1k+ZlnSCCoJOPtOjlm30Hccv1YgiWj5mLc3TUHALu0MCpGwARIfXT0cMyJoA/DyvaqD4HIUIjgZSL1T7rBg5qgID++WnleQYOveAdPOPVW0ql1/vg9Gop9RCpVDf7uz/jra9sFX3TTwF3gBuyj9IHxPHF/m0WHs8Hz4n5Nd1tl1u+EFGB7U7b9t14ePFnRItfuO/C1siSOe8ni9e1qFopNJwuJ32BYzHgTVcQFeg0QnskXFLmzFaTo16WnFJpFtdui5Re94zqCztRwls2ykC0KH3m/1W6TtDsGaHAReDd4Wup1hHszlqQoeKT8bInNA="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2258,
+      "output_tokens": 116,
+      "candidate_tokens": 19,
+      "cache_read_input_tokens": 16629,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

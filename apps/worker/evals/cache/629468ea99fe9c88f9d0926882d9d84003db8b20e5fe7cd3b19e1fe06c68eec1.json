@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_cjksa9P7Od3c0_gPgv_moAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toddler story time is at 10:30 a.m. today, free for 18 months to 3 years, per Willow Branch Library's events page. [link-ce743d]\n\nLittle Movers drop-in is also on Mondays 9:30 to 11:30 a.m., free for 1 to 4 years, per Riverbend Community Centre's program page. [link-c6988f]",
+        "citations": null,
+        "_gemini_signature": "Eo4KCosKAVjVB3uRHxwlqr5LjP1dMb+1X+poMugfiNtzkn82sIfSFWQzN++6hOsHT3Sm2SJBQaG7h++5HkB7Bc9+KeDkpeDQYxZuY/jDP5yAFzJfFuoUEog5AcLmOHLlmnQQwjfpZSBvK5hKLo5D6A2oXQniIIJksyE5WEJoeHBK1ZJ+Ix+0aSeAYNX33Y68dCejcIR19grwaQYOnMrCBmzQgtGdpxydPBEpRB8rY1CUOrMu1EZVCEIbAMYVyaJxWr0AvqYEYRwooef5BvJVz23T3yIk9Qb82Pn0bDH+ZG5dXeHr+UooBj2ILevFSMRqIEByo8bufNcn/7UNHawnFQSdHkhHmIw10d0BMhROJBHH1ORby5bijvig4OeNkkY9tDSrxE+GQiNjkVLLror3Tf/Ai9uu91EL7bLnPpxWGrgRTOR/KvGeHAAhyT3JY09py6LMkPfBstIIN+blyI6j8jlutWvzJqOn4kLjcCKVvCSN5B7hbDjOqnS5xqUwtRKpzMLuZNLdr0Kd0xgClJliVX+kS47KFfvBprIjajF4QSYaDZp7O0ouAgnD/iKVShBQwRWt5L4uVSMhad+buOTx1eGYZN0JEC7/1TEzYs6fblH6kl2zx0xWICyJC/vsmgteEobT5k8MJQRTASFmwo5xAzVw+qePHJUWhV7ov5f13jGLEcbsGwfQeacHR/ffvO2eQYC9c0/R5N/LEMcnci9Qvs+aeoeKmbBP8rPDFgeXKTolx85GF0QsT7rGhoAjvvgRiG0TqI6sCqQfeg8BqhcBJ5pTCVc/+DSUNtZDGae5szoeExBDRw1tSxtkvrbkeIMDYL9ueSfmrH3CMj0EgLWm+fkw2vd7JSoq+Y92fMaqhRPSCYNWbqhIZLXKQONYkfXaeOVyu3khzck+PYGs4rwMC4ul4EqSBk+XzNpr0beHTk8AuurHpyHH25oq3Rm3mx8hk3bUtqYkISeR1p4pYgrL371LC8fkwvI921E5vMwF+4olcetzFIQcub1FaupEZoOrmv9wfV3cC5w+YWK1wjoIEdvNQxfluxgVWTcIrDw6DFHVSQjbLGKhFOsnKNBNAusxu50tCRPX3xoYZ89foC8BvXJBbYWT2d/4GutOgXd2tZitfNL/jPoYnlf7d8URzEvbuEAuNDMjd7Lp4yoqyzIlE4wU3zaGxDnbLLlDr5bKc8msuQE2X4zg7QI6dnxzBmbAk6RzEIZG0CeOivWmK3zmOasXYkcgc/G315olj5KKz3hA3Fpn/JJ1LMcTN/5cUlf+Jy/4fG0zJNhdgFYWG0oiA3uXk1xNBrhwPZBfJSMWCAQiB1bbJiP+h5Ho4Nd2TWx0wskcLWzr1PzbHro0Dtahrib2NETuewShozujTFhQLnk3RXDRV2GidDtoNdLR3t/f+GuHJmp+NlVs2CHhs1qBcGbbrPlWJbXOY8VyjVi0Dd+kyarhhieqBp4JAQejP4UFCKYlwron6FVSM/AWFWCLUC6sO6tNugStJHPfhjHK4VbBuLUw6uJStQ/sjTmY98i4GzD8rQJJfQcSQAwV1qalvI0+P5+ejpMVx12CIn/yWhRqXp7BLkEYGx6QTVys89qcsTWByywgMnRsTpgQdG9x+LsoG4eiuuIODkhqchpG3YBA1X7rdYZ8lsSbu5TiGEw6ex2rVcCiRte6weeSKfIcg51mrozIrygmmjPZD8jHxYMVas7Kc4U7GEPdwF2WlX++7w=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2346,
+      "output_tokens": 449,
+      "candidate_tokens": 104,
+      "cache_read_input_tokens": 15987,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_YDcsa-qcFIejo_UPs9yb6AU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I can't open that email here - all I have is that an appointment email came in for one of the kids.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 15207,
+      "output_tokens": 449,
+      "candidate_tokens": 26,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

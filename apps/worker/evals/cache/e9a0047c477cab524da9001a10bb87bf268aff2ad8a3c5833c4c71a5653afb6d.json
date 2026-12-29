@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_GTcsa4-5OJyko_UPi7KxyQ4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Jordan, can you handle Maya's swim pickup on Saturday at 11:00am at Y on Main?",
+        "citations": null,
+        "_gemini_signature": "EswGCskGAVjVB3uewEOwE3OCHvD18aXY3GkCYKVgWYbWy2XHZhxMEApsXlCZ469Px2xMQHJRXqfTBVxLLFLK1mXb4eMvMqQ5VQOaZ98kTzMHwUAlHLlICjkKISrUpWt+HDh4lbY9nCPBvT5nWf+M/6atFF/4sMSsjLnaX7NBQzY5YMkGUV0qzX1LiUTu2bvPYUMrtEx3+RY5rqk/PE/7HZW1OtKhzpNopi/KhS2wPA8/18iAgiLieCjvmO+ejimHO1efsdYJK1+WOOxI91v2XHUe4QsjcbyIGCKsSevhuTGi14RHapvtSzIyfbKWZ4QVuGfXCLUUG4kY3oS8wQZGgM2sjRJBlvCYmwYPQg58rQCPtidCQcHBlJQqJBiT/va12hmc9jIRSZXZMDDNnQSFej8KTZlclSw719//uIqCPEmVM8RCT5KfWqaaVrr0jr/U0hz/A0VYWULxAgdN5mny1fhfa/Spec/tO75pnf3r/e3NqHbnd+AtFyYjkCJee72lAjqwqvUNJm/nIf2FBsQOBwpYeqyqgUvSaCGzSKqTDE2psqzBbtwHUNRIcEMZMTsnngSd+rZXTaUAPiKyQ2RiOMQ4297YOEPRwbddRq6K0aonjzPl4I8jkKLHT7H/S8z96AOqPt1WUVGUvSM6LqA8cTEuAu8nGdvsvcuB2THv/TfDSTYXMtMMZnCZKyWMRRf43NoIEYHqHyTmiQjsrBl4sQvZo1gQBD/fJHtM65kq5CHtyx+ekIKRwaYYURrkG66dy6xZTSoxEXRck/5r9vy455qZa2/pEwIRazfvX4xNvmWiwJlugPJBjuwo2JuoIKHqgyetkVx6QltbqOuDn7IpvmYgyC81Dfk3vxJUqyFYttpeKbW4L6/myHN1MtoiwoQVOIGxq0TpMYYEHe1DFyVzPUzQ5Voo86FPAygSVijejeC5zIpLga1zmcUMODgA/6fgqLr1BIQtfhEnAmR9sw8nRT0/N3EKEstSJyGFJrhEkSB1+veRXHzC2ORlmzLa+t9t5d8zlRseyFSWnvJOje9Sqm5zPonjT7/qesi/MRoLO9EucVewvTZnETb5mycx9JLhsZTX1+N6/RyQ0eKyrCBGIL8lpoPfAhp3HeqrTw3ujA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2648,
+      "output_tokens": 215,
+      "candidate_tokens": 26,
+      "cache_read_input_tokens": 12920,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

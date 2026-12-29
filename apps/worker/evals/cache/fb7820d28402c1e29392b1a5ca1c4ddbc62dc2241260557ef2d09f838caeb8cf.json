@@ -1,0 +1,32 @@
+{
+  "response": {
+    "id": "msg_gem_KBcsa6CvJJyko_UP8snUgAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_4370909360529451882",
+        "name": "find_activities",
+        "input": {
+          "query": "fun activities for 4 year old Saturday afternoon"
+        },
+        "_gemini_signature": "EogHCoUHAVjVB3tY83rkQ3GMKXyszpKMwMlzb34vnOzwLjHAcQaJ3ui1kUSnRUULW5Yf6QSQ0QYNFScOCcqwndHEbKmbux1sG/bOkNmWTC6lmCeUs7+e1k4/tmLsXpuFVl2yIJWLLhWE85BPso3lzDluke8QJk0HP6E35h2E8zBoIoZhUu+PVACRCQnyE72uynvoTHqdxsCW0pZX6QiCZQ1CWV8r74oTlgqUIkHqQxJ+GUPgWl3suhirVp3/FJKa+nY+RdGf33AL9dms3SABRON7oVOpXvHDCibWKLLELC9y0XgD/Yzl8b0f90f0K3XndgTris8rVOw8RBARtPZScITRqaL5/7DOnT74NzXghUkr8h7CNpyYccL4GDcFiuuakhins9wIsJf/hTRXj//yHXEcaXy5IpqGabwLf3muRK5hX1EiQiV+tkvUJKWtwfPlt1HYJsi+HvzuIghVpejM83eWJYZLdL8dsD2sNiEWXPZ9ZPUJyYdnjiIl83rhR2L/mZj2hMEj4EuzdPH+9TxEBFaa0MfRJDlr+jEpqZLmFaotqofYx3frbHgFVZ+evHVyj+DuYNYh7PpMThzp0DQE1SSYFzFq6HXgQfXa+std/GPjE57QB6SVfYImR+Nz4OIf1MTXu+eW3zZSLCyLjqrXKeTRB6nE5oeYUzWltu4CQN59olWVOEzRoZRnWQR9DKUs5Yfbgvc8K0WTTNw/4uKqNf99BP3XQOi580kHzSLlrffitGiEkiahiIn3S6TWlaVixvoBihnYOyrwL2Rj26rKbWChzt9X3bWPHI/FjNOX/4lp/ithpvAm0d5oOD7/WDbpGwmagRWZIlOB6EGxnv2hcwPgvIkkaVQ405ip+mXSazU5ubE/cuOK3El/pLrSJE4R/h+8PwWqaewBRBE9RXL01xRxC3i4HHroMQ4kuirl1QfN0tV2lKNhhZFy0w9QJFaqOEjsqD8UELPV/elOlwpDH4Sm/HpMXE789QoGHFVhqIIUwBAQu2WQBE1R6QFfy/att6SHvhneM4z7F/z8M6PYpBrafxpQ0zehuchLhqyxc+mSO1JvdguVMtmd6js98LXJRdSH12aVOiqlDd6RVNkRjQGzgypxPmyFbrOVwk5jK13jA5z1nx/Rs33emdXPlIauin9SRSXQWqIdmrHkoJltAyrWSDz7HSmEs00U7xlYw2dxbEaYTqC3/39HIQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2555,
+      "output_tokens": 278,
+      "candidate_tokens": 27,
+      "cache_read_input_tokens": 13418,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

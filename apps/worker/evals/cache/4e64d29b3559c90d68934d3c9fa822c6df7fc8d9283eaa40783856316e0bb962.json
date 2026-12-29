@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_WEIsa9ifHOLAxdIPo_-qiQw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I don't see a separate reminder on the calendar, just the swim lesson itself Saturday at 10am. Want me to cancel the lesson?",
+        "citations": null,
+        "_gemini_signature": "EukICuYIAVjVB3sqviI2+UGxdr9pm1KvoYqS/v4KinW3mD0EU0XA1lK9cXziojtPPpfMWaiHqCHi1xpF4Sn76Hmk+8xItn84XhK5MzIW+HKGFeXVxsmuMNgmjAKWrmq8p64IJGpHxPzVjbHB/vGtspYmBsBqm1vxgv6CbeRFSiFKzauVjtK/9JGj9P0zD84rO/mopgozw3ZlGwOZAL85//AjJodODg5odyKwnA5wq2vJzqbW82L7YGbhJmx4wQtdnL2aUEpMQT8LB891nDzjEuBcnkHrJSeFolwqKBFS8gYySeThWoPKoFl9TgyxbvPE4BHkhrCpMoUl/v6fzJvZDDTKUeJMA0ABRoYwi8+tSVHukLfY21lNtxoLbeTBPbka1YOFa17xtuMw/NiCfuDvjJ/aMem/Jr6BG44mZAmVHsErlttEDYWZ/ureDSVZrfsGZGFfOu5jKEsgIU0cSXQ6DjtbnMYqx/z5ZmlZDb5KhHzhiL56hjfyPpCt4GQCUrFZIsnevy0PLc56IDfa+8dLc/Vc5vD/i+D+9aMhmOA65vHeLPfeYjMfIlQ9WBY5QNaEEosAS0kZpXAxDRl0e4AhfSr8jp56o1TjXNILJpezHHSvWqUbOgSJiin9iZHuvaTCiFSZhQr7PuAzeEkxjxagxAWvM6VSBmGU+Z6fJKll3fH3RD1n16aC0MDQYiQeuqhJmeJZDWaJyNtCUZf8f30ERJIBQgTv2XndeR4ByvcZYm4VbHxubHZ3AvvEmx7khoj6fn/LsUsE9oN8J7mnOHA2Op/5dCKZuiBSSs8uE7wOisTy5Ngq8qINYny2e0DGHqbmi3351dCnpumZnzKjrxktJEepCF3A9SUU1HkZv8Huf0zYbwy1xjHSpXi+BB2MJ+iFb8VmvoEhjar9zyYy5Kz6qFnE0uXUDEveHXMBEQPVD222aTpSyEEf/nfeVy26zjkwIZ9znQS54Y/1olwuBzmoSpQPyyPcvWrJ0sUtKM2zit7gJJ3BQnjKPUku5eq3HzCSyc03YM4w6S2ntBo0YlKtJJRxUdE/W8h16L9C8P6dU7XkC+uZa4sg+zilOGZiaCfaHHllhQK8sqHmU9av69TtGwkJnoFg/QoqvGN28a2AJ647HKliTwIdsbYf/FRS8fAWaJEwsYvEruIuE3qHegd1eY/8byUwdaCi3r26/yQTEQuwX+j2zF7lKKoIJHF6ZbVSGQR+4y1aGcM2VLdjdMEtbAT2jjn99m8845Y54R0+EL85hKfufKrg7aYCC73TchxxNavdkwprfchq0fog2PnBK9zxTxNuCSp6BfchYY83qw79qoX2SufChP1rkWlJNlkzeBXGSX/HdUngKuT4IiGy+mEhVMXXAqOteHQ29KlmgkVWhO2A3WbKRxKIkQmEX/0Peb0Fa5lR6MxfITr3tAtP9J4QYPrZ1CaXGmJTJ9H9BKvZJ00rNDc24U2fDlORD0MfgdJyorv0U4QoiOlvmYkYGyomhxy93/iexUH/wg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2449,
+      "output_tokens": 329,
+      "candidate_tokens": 32,
+      "cache_read_input_tokens": 13607,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

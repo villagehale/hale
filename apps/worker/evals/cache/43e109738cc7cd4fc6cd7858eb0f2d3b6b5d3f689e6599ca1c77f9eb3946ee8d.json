@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_GhIsa5blLavdytMPvdKvqQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "It's pretty common for night wakings to pop back up around 8 when their minds are busy with school, friendships, or bigger worries. Tonight, keep the 2am check-in brief and boring—walk Ada back to bed with a calm \"it's still sleep time\" and save any talking for the morning.",
+        "citations": null,
+        "_gemini_signature": "EoYFCoMFAVjVB3sDWk72uyKuyWipSF+Y/xvTJ1qA3PDQ+KwN1I8Ezi1n+bB1Wtgm8UtqUDPdsyCMOMAupKskd2gIPEcx53AkJ8L/DiDJrhxc2JFytkCuxFg6yMuRm3sU6McGPxvpJcoan8rLwgj0HacjU29rrcY0dtU51VxY+s9oQdGc2AKDeTNtDgBUisqA1E5Q1+vrq/iGxmEYnimVF0cq5QPI7ROBWC8YXwQyWDKA1ZtnQbKwDJrmvly51JSvhloto95U/S68pP8S0xPdiRjYIji3FFPK+3spff91Oxsr5u3uoe7dqN5OVzx5VVFcvmjYwwCkmoZdte4hXatgZNMSwH24OLzPU+dPFCIlWh5nWNynv6hUz2wrp3ke6CNdn1u30ajqiniEHGFBaWqbm4jKqY+G/WC1XwHR3ZigLKzo5CdLSOm0TwALk6f9AYSWIDJyxF5PryT21SoUm/gDfY0gaI5ugOfzLetIV/XDg/QjPiiXoZVfQXTdD82wGVvS/PEV2M6A9vLaW+3vXDRHp+fNUWoqfLuh2dtKB0pql/p0BZ/aWYhyEr5p3qhlnB0uJFqOaepGNn3WWunARWzJ7cNxs3jfHiq6wQLTkwlVEiJ1gvdSL0a1Zs9Y4aWfowjkOJPjy4VIEgtI4XJ3qWAk+s/IlEBJYlCvA9AdAF8sq2NKKRoaVOAdugDO8js9vRf/675uObTWavR0rkINejCzTb1R9RWWkSVCOUS8i00z+lDdCA2VIqkacjfeOlztqmQX0g8cwPD/1VV5aVTIQKveth97jOrl/+wW8PmzoDZqSVdePDJk84Zn6bw8ohWKcMAO4BjTrYgVdhQH8dlediJPb4YsIPXf1rCO/w=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 3154,
+      "output_tokens": 188,
+      "candidate_tokens": 69,
+      "cache_read_input_tokens": 16126,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1692
+}

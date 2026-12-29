@@ -20,6 +20,7 @@ import {
 import { optionalArea } from '~/lib/coach/optional-area';
 import { EXAMPLE_CHILD_ID } from '~/lib/coach/tools';
 import { geocodeArea, geocodeVenue } from '~/lib/village/geocode';
+import { acceptFindExcludes } from './catalog-keyword';
 import type { ActivityPromise } from './commitment';
 import { deidentifyActivityQuery, deidentifyActivitySubject, refusalSentence } from './deidentify';
 import type { ActivityFinder, ActivityPick } from './lane';
@@ -160,6 +161,11 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       childId: z.string().min(1).optional(),
       /** A town, city, or area the parent named. Omit to search around home. */
       area: optionalArea,
+      /** weekend or weekday when they named those days. */
+      days: z.enum(['weekend', 'weekday']).optional(),
+      /** A class or style they declined, as the model named it. */
+      exclude: z.array(z.string()).max(3).optional(),
+      preferCheap: z.boolean().optional(),
     }),
     // Invented placeholder only — examples are compiled into a cached tool grammar that
     // sits outside the protections message content gets (rule #1; see EXAMPLE_CHILD_ID).
@@ -300,6 +306,11 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
             : {}),
           ...(signal ? { signal } : {}),
           ...(typeof allowance === 'number' ? { budgetMs: allowance } : {}),
+          ...(acceptFindExcludes(input.exclude).length > 0
+            ? { exclude: acceptFindExcludes(input.exclude) }
+            : {}),
+          ...(input.preferCheap === true ? { preferCheap: true } : {}),
+          ...(input.days ? { days: input.days } : {}),
         });
       } finally {
         args.onSearch?.(false);

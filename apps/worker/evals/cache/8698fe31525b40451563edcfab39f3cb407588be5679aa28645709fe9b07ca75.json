@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_y0Ysa-qOJ6Pe0_gP0aabkAU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Swim lesson is Saturday from 10:00 to 10:45am at Community pool.",
+        "citations": null,
+        "_gemini_signature": "Eu0GCuoGAVjVB3ual5Ql19W8eMHo0YaMYEJa6mH62pM7mnat5H9yAg7eAIFwIaFC650fb0RJPMHXDIjElU6HIAn6IDhBJ/0kqhczu0uMAIQo9xMl2D1v4YwlB290fUSId269P3dCSbQTw+4TPJXjIGE7OwB5rauyAYyVn+0REOe5P5FwKvZl3DCkvW9P356IsAhDobFpvysrKgoxhVsWoAVMYCIPrdFtHY8Yh5sA/Nt2E7z0VpTbU/Qx81ximVt0w5988BMhDNVJj8HhCF4vt315385LiIY12znDSO2IhrdofBr4zpYdtY0EZQy7sjmqN40VkXLqRle/d7Kc0DOB6fI7XXMneLgfIntNSyr/MxOIgOyYMwX6VFCbgCamPcSXEviUX/dM2/6mgokeQY9wxLmFvIShQv3umpL0QmPOpwCezuyKm7ec6Cze6kMrq2xiP/xmtq3qtt7DSUW72OIZkuMwwRal1BGKawTN5BQfIrCMIsdOqMROh+sY8DpoPzAg6CLggI63O+HsHPpLvc2jew6DNEp8VpXl3vHixyjzqaOVyUc2WsePRr+tf2sah5eqIUlRgVtdd8xz7AjN0FF7zA/MHnl8w2GfigHMz9S6w8qEfnh2bwap4pQOOd8oox09AdU48ct6EdcGKdutNHkSaE0RLmyxIYZxbIGulwlFMsm5DX8iMhJa7WrNtNVeuS1SXa+qlAq9sMMLqqoEAnhc+Rpa1jlnQfJIzMt32NMuliUUmLgIFBrQjYYmBttN5Cmpm+k3S910rvzBlWykHvihMEp73fg+R2bK3jsNFKmSX6WIZM19/mG3Bok9ONjS+P1r5yisniKJPNHEAAER8/fyIWrBE0rzyG7KYUMpJ1NnVU+fX9zZDurQ68+RwExMVjpX0tU2eg44LZSbBIJbsRAXwloOxKjshEVvvOCdIt+c0NOqojAD4Jvjr1gYCAE+nTspCCuY4sUY3YAiJAfaz63gXuk+LZVAOGgP8a6LUS5/QiyUqG15zw7LsoE/L9JdyxDF4gFAkVfcsc7epEp4lJ5SWM4PYHJTptShhbrazMtKLuxBWc3wBxZiufB/+8N6kN6w5ue7793hjtkLyMuhR6QG5AhjG7lFUwtf4OS6wXsX8sZ6/tXLdzarZ8kw1Nn0AoTugdCQFaJOMOwTB9QoXdlu4g=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2446,
+      "output_tokens": 289,
+      "candidate_tokens": 24,
+      "cache_read_input_tokens": 12943,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

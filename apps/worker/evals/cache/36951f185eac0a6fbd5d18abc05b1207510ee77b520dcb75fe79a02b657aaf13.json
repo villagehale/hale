@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_KkIsa8KoGbygytMPi8Wd8Ac",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "That is huge! Nothing beats watching them take off on two wheels for the first time.",
+        "citations": null,
+        "_gemini_signature": "EqgCCqUCAVjVB3tf6BxIJ8MxPBXW2U+6a2RqeuLtq762RwftnDq+MORDF5AkpHrSX5gRSFOs7SG4W3bRjyo+GPS7PD0Yh7J9PhylfjZl/r0JuRG+qQuHGIjJBdC8189PduWxH4XHLOHDUXBPEJVwmseL3UrzLSeHHYuqgDj38RCWB2RJG/YKpLbF3ZO8stV2kMjo/A12bJ0WSJt/jkW7JUfaPY1iR+SbH9S+IoYpd2uhTrECp/Tz6s37c3MgxgIyrl3AB0AQqV12Ztt/ffqAlrJsx5vIVJvIJLwrwJaYG0N2kcLL9uIs031b+XlI6uDogj3C2gSlIC1FyaMBkb1trCB1ni/FgC+Oz5L7pNQhmz2aJd57fIofoC8Nss6kDqOAajUwfvqvxoyTM8Q="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2586,
+      "output_tokens": 42,
+      "candidate_tokens": 19,
+      "cache_read_input_tokens": 13607,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

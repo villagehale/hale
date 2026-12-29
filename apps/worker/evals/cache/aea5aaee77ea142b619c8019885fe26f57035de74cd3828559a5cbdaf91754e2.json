@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_OM0ra4_fFvfCxdIPmdHB2Qk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Theo is just shy of the usual 6-month window, so breast milk or formula is still all he needs right now. In the meantime, watch for signs he's ready: holding his head steady, sitting with support, and reaching for your food.",
+        "citations": null,
+        "_gemini_signature": "EvUHCvIHAVjVB3slH6yn3jWzl4MlhjkZafEDsbW/nRzNBUz9839PJNxfG2TlDTfYDpezRRzRYqTWJhXAzf8hwC05tdEcIjJ9Z7JEzV8cWzBaG4iYQmCvGy9wx3MLLWPQUjctOCQ+181RL1By4fi0/1PGWUzQ7MORLlWltImzb0FtZyhPh7JOdPzbXyQY7zjlaaydYdhN1bFnHqqiNJW40SOFz6L21712w8hHUHdB3tg6M9f47Zmu8mmAkjVCxpvAUF3NEaRV71JsFEWOh92DOihutEN/3l6Xa6Ss5QwllcIc1fQY214OxZEu7ulhYlY/M1cKLnOc30hY/A40VZjAqXtjCq6xboNLo4jpywmMgaasQyfMmXQNbXyb1IncxjOPwqXEPZw8CuxBC5smPrkmrDnScS5XqW9JD8Jh0cPuL9AJ4j0GSSEHjJHTq6gkeEwj8owo1Quhn19v9GUJjkdFQdQHXSBHB3C+INptx+a50RnJCgf9sQ+eaicPR2BYcTFBJ6JZbyOp6xA0uDi2OLf7ATFMg5gKmx9z5BRWI/4GwBwGHaoF97PS4G0c10YBz/pJaZkBNkthSxmPdCARePR+o3pjP3h4+bK1zUXvAlIeik2bX4fvijIivggXtDNCop/+sYSuKBfoAjjadHpOkGjWpSpfEGOyXeYlmg1lJTJjzjtueRmtil8rDSCRSN75eu2oIM7PYgQb4dJw7eMzmD2VW6+7DpJaKTbrH5GmUfioTBtUnc//pM4FDcNgJfRRs+RClo0lNZ+jaXANdOtHFXkBcY1cF3CkC4rLdTfb8fl5Sltpt7cI54f9kPWVJ1h3dliRQfog856wV3LLThu7pwI/29CrvQ8kAo1DNaiLiOuunqqqIqz5kon7VBdWK1Cum817a9ET0tIL/3B9w+mVCPOsw1KCNq7m0BtWaZAqRerYR6v7+FzTjb6sQMvJhGfPUby9mpYKVs7pm45OT+QGgqMQ7cJBT3ZJEPuQAqzz8uVCBZ43J3U4sKgwmwNhdTveKaKJHlyy/dtfxZWWPDxI+SvpprFwMoHLdSf8XglWh7ukCa3yrfziyhd739NrXze5lYXuAnkZbkcUH/yARyE7M0q6cHAbAhXAfyKuHrgWodoKkpLZrhw/t6yUWOhlXVXvfYpqYUeadSMifR1I/W5mky4M3wu17WfSrF50iwxnJetQUnkE4ad6v9lDe4zK8U/1k8cAvhUNoP57i+Cf86/5EcRJQmFYWctVzIlW/jJGnEPLUZ7dzScP+eLt2pr24osIMbp2TCp/ILO7W+59PB/OrBijiVBt+C0OSfw3dlra3O6kQDjUI8sTgeGyXX1qmamy7uSK+XOGV6mGxM4="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2061,
+      "output_tokens": 266,
+      "candidate_tokens": 54,
+      "cache_read_input_tokens": 17335,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 4376
+}

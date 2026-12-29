@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_7h8sa83ELq2CytMPk5nA2A0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Watching a full class page for a spot isn't something I can do yet, so you'll want to keep an eye on that page yourself.",
+        "citations": null,
+        "_gemini_signature": "Et4GCtsGAVjVB3uk3i+EaEiQQOBMaJeJ8txYW5BdqvAxGCjiAOw9Guery8p4e98ia2Q2OSLR+1xxv1+tfD5LpQUDRr9DLeFyLNfQeRVSB3xoZCTUpZZUtXtwc1fTFXACLZ/q3BhOipC1+Pwh8v75WD7KYOCc0xuo/S2L7C6+dBg5liC+Kzt+WvEyIA43y1gOBVyH3LPQ/PJX+p2jIQQWKspd7wxkvn9tko73v9zfeUfUEOCzr9tBsTYp9aRM2vLQSwi1hZZ/P7ufjM18Eb9J2Uzjsi+5DokppGTT2PIibjAwlbKkFKpWtiEm2xHKGo30BImrUvyuQc+5RKhLzowNE+XSdgiKdl6Jtl1c9kRsKIcFexRPfuLgpqYpjHGtb7VgvyPK1RYaSIw1L/HYeTebvh0AFx//OJVcWaXdupXKNR4csOZhg2RR/W9pMN/r+huPx4SzG5yBAygn3RGxyaWChE8rs8gpq5U5kT2VPeIyLEVVbbC3SxrPUqUDs7ukCC+6hMR/61cbDaV/hiRL+bmM6z4GMuKOe9D/1F5nVONVtOUeuXqTiy5zIZQLCj5Gyq1IRUn0sOj//RyeusjaQ/sWR/HXmJALqKbDpjz8Bn4T7FT5MprNKtqcl7+BtsLtAmXr2sduDN+RVnYx0Qgyasp44loa9BvyXfLvrh3Nsci18mmOogLjU0ldxQxl62yutop1jpQ8pff4rYb4qltC5tGAeVDU/jMVZAiY3+6BHolhTcqzSdnk8iG8kTFMnmcgAlKd28Fmq194GXoAE86m9bB0ZT5aFGrDRtq+NNqG5Cvz9UItz1vO0APUU7vt4vbLbFt5vTCYFhbxQ0mBh3iBZCd/bHPsjXSEBCEvQ6iKFM9hw64NjKsIiSDKUTKohCsdMNkse2041u+5oFA05dlGhLniBpGk6yyrKNkpRrxPT4OwA1/02xft6P0IoIrVk9HhXpUJfikbFlTeS4UVzYZVjcjoDQHnavfc5pk9RS1/qY20bYcJkO6aZcqLJ7JfK5fhicdNWcMsJ2q0uFZbCZNfSu/P2ZO2vpVhpnxTCJ3sqSthBXW2io6DwI8+lr56o/zttA8eGIdh395tHiVgYvcfbduI3vRPU4Ksf6tuhj6BkSOb9blkVem6xTlg6+VQJ+xZeS5snQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2363,
+      "output_tokens": 216,
+      "candidate_tokens": 32,
+      "cache_read_input_tokens": 14093,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_Qs8ra7rcOaXhytMP5u7OsQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Entendido, de ahora en adelante siempre te preguntaré antes de enviar o responder correos.",
+        "citations": null,
+        "_gemini_signature": "EucCCuQCAVjVB3uLOcsNrzDcOlt9FClCS25VwsVvJ2e5t3RzBPUps0/E1oCE5NS1Y2w7np+KqHqHSTM73TzzDWnIKtF+JgYAUmS5z2tQfcNaNH7PCLSADSKHMi6csgisaPanpZox0x9rp4KjYc3OIifJAOUrIR0qUReQKtMfrPEBH30pvYrUP/UqWT0OkbWNmCoasZGuuI6/s1lBL1nZgOCAhP8asbTyry/Yzm1clkKC44AIobRMCcKpfv77bouPZVPrQ2AhM3FxUJl1yo6Q/sBT9shxrPi8nyMyBmwuYfoBDPT0CPoSGBuNbXrR6auOPAbd5GGI/cBzwniHmDbo8TMOpraYdP0/lH7J3oKl2i6bZoKWUwo1qzMZCCit7c8XifNRS+veVvc3FfjL80yaXPlIG2NmtttMsxsDhEoO8BmdjdUIU0UVqXF6HNAI/cBRIqXUNMhv+A6C5OHwBIEeVejwSQ4Zqwy/wjw="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2782,
+      "output_tokens": 55,
+      "candidate_tokens": 19,
+      "cache_read_input_tokens": 16436,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1134
+}

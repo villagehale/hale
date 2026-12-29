@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem__jwsa9qqCL6suMYPv--H-As",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nice, took diapers and wipes off Groceries.",
+        "citations": null,
+        "_gemini_signature": "EvQECvEEAVjVB3sG4N0NB5GeDMlQ3cinY5C/hSLa4u6VGdMkKNBKsYKBZ3vvSe0PoyTetjvRk4x8YiCaV6RUly9jyFUFY/9HxgQjn/YxVLfbrTNeIat+Z+pO9adNyEwESKBeOvegTfhdwwOLxWhpn64/szHvxO7HQKAiQhKvHVuEr9iZCWK5XXljGdrjujwdhCM0yxka3rs/aGcbT63xUqrNKYMveSisxwz5P60Bsd5Eh301s9BgZDFC7gwxvzmhIiyNsLyAcsQJAZtH+gBCY6y31uMmS3yHDZOm8TMShOhLr8g+XrWofNZDyTwuPFyQupXHhwQyon4XQkD5c3CQZja0WEK4dyaHgLhzzFaerI8LfxNWb9l6WMKkHyF9JElujNkZ3h7k+HYlzhn4y7TuhlSVdhjjGTJNWnAdXkUgaHxLl4bn2Z7Yzs0lCvvUBKIqVMukeMDb7KHXyqk2mVzvm7kM2EcalCI53DrMC1bWCEnoukJ/sI22t5SJqQV31shjaLg5ZHJt7Ra1KD3glmWOVOQNGbv1kkPLgWqTarLEVfFcROHEByVfWVQuRaoYqEacdXNzU8stpgu/6X4vOPpOb2WREBQRmHD45jbRd1XouJKLy7qSqW43FlV+jTbKTDl9d4wxrfJE/8JsAJwqaPvGAyQmAcC1BgRJAUDcR19RGreQtMlZRVlPKWraDne446NrCE33B11yHx8TQMTc1MNsVGde0T0WMTMwnWP4iQFsrSer+IqRDSOOl9cBDASUjQCAOB2FaAim1OG69Ks2KUXTexayG58PCKT+Io+kj+sf5BqY7eea8zwkKsT2OB2SmynC46gIjlK91A=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2324,
+      "output_tokens": 125,
+      "candidate_tokens": 11,
+      "cache_read_input_tokens": 14415,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

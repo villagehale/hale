@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_lSEsa_bpNfOlo_UP5Lzw8Q0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_16846163134730689150",
+        "name": "find_activities",
+        "input": {
+          "window": "Sunday afternoon",
+          "childId": "kid-lin",
+          "subject": "kids activities Sunday afternoon"
+        },
+        "_gemini_signature": "EowHCokHAVjVB3t6DG7Ig9P2OIKslQt92h+8CwD76U9Cdyu2MubMhAhbJydBv5k08ny4wdJjbVdcQMkgUuBVssI7HcDuiCmvfM7IY8y3xypA8gynY75nVXvy8yoOKOPthb7ZL1oYhz7MpGdK8ckx1UlcFPArnBFS3YUpBDYXD8XAOapKELi+7N1il20u+Wy7M3u3zwSjuCE4jM441WdML/40DTaW6+3RMLGvY5rCtvy4SHp9ab1xMYLIhwe/tiKJzFbYEq0wlexIDpW/ydtK0nJKYDUpgZIx6nOfgqDadi73RJM+7l0uM6pfaBlefAHs3XKLSIQqMxe74hdAgyQXfSnD9EkhIY18D3bHZJztYvw7XEMvlNG2ByIDkLMlh7R2ZTffnKdvRqtJLeLSjAKcYidP/ku9t61fL77ixO7e5hlSS11ytvO7GWn8mksEbuxNIrb+a/Cu87sIjjc0aLM8rulLLx8Zlf+Fpd2w4YT11sIH8DsZitweOgSzqmtEFBZaZRz9+udOv402CQGeVlfrkA1/IhZ83GyWJq0eK3fHZ+Jc61JJJ6jzujsemP9YOuejjTYX8W63YygqXy8xXtuV6JX8cIHLos2vdFkd06luVRfbDt9js14N/8FRKpDySSD+FSiPKadpsaEsjPv32HQ4GXbDZgQD6NussOP45/WJgv6x54xGMR1NCvqg1PIznOrJC3qkS0l+t1a7X01n9eNTu9ClpjZV3QWQ1p1zZSxQ5jt0wcKq8Iy4Z7AovH/PgH2FuCzPkla3QSvEIHlyYTugV1Bt2+KQNS2ZM025BHRh4el4UqiBPKG/RgirWxBFtM1/cCJa40701ueJfE0oXbhwixgqeETMniFYgLJ5+H5QDroIMTo++LqsK0fRdAy6hyyQUkQIU4/vjAjAEUQgIze8OaZNVxEfsRNjxp5sUehAg9kfh37zy8GtEAP/+QQR7tyCLkFs/pEXf+opkO+dhiiBy1X0jzXxZ7Uv9mCFBnqLKbX5y+UF9m6YiTJN2zKh6TIzyDx+9k8rgt6iFV7/vUvukuHb8CoHvmYlvsWMaZ+rzCQWOp101mSSqxnaJ1E4IXyiWoQrQB/VZaRxNniD+iK4Fu4Tkl2mEnCokL6g571lu7V+X3x4+N+QgLr3CnaY45vCcUK7IIBXmjlWuSDgVuvI9oY5IxyvWa4vLxLCNUTbMT90Apt5OteVIGU/yZVcAfk="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2108,
+      "output_tokens": 254,
+      "candidate_tokens": 38,
+      "cache_read_input_tokens": 17134,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2433
+}

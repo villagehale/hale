@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_X9Era4_GDpDjytMP4OGB-QU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_8005177508903003320",
+        "name": "find_activities",
+        "input": {
+          "subject": "8 year old fall programs",
+          "childId": "kid-ada",
+          "window": "fall"
+        },
+        "_gemini_signature": "EsAGCr0GAVjVB3tQC2ILZXnkS39+LLlIA1jdf/MgL0KK+HDj/nq2fEM0DiN48hjp0pTfQOIWOVdZmu8eu8gG5WfEreI6j/zIPH6yviVnS2AifKhgXqc8J0CdTL38DJHaagnMqEFBZ1A0zQlA86zwSdOBpG0uDQYg6jAHdpkVrBr7PZWMwaQyxeZK2/5D9Xn7GlmwtBqnQM+ZphodCuqr7+1/T1xL9RCTBQm6CL7yTXZ7hxWbYuX88rWTKfbJRI5f7jPHAb0AsVfCz10ciKXd93KnMAbKw46jyzAcVdEDUVbEOgs37AFvLui6cD/FQsoS9dWinlHu+5FTUipgGI4eAKBWNT4p0Nspx1qNPk7WuUGkoXJuH/a3MVjaX2nnB+WzzeE5jL/yMBYHAmLJYvkEkd3gq6thsqT8oNuZzUPRIMBecvxy0mU1CExmeBD6ABcpc9aBE+zHcw/wENI7PF+ON5/rQ9avJL7XTeNz0N+nZEvvkkAkzUj6VjiI1+OvsU+tL//1P0wDHXLfAKs88jvhkPOi6QyRTYHH7X97RF74+14ndvQH+/xN/bRIiLPrDQZSRWVH9DBHVAdEij1rwQnPRXOSiuoxSmMOamU5xJBmvujOIu8aVgMatHVlmO0NYMohYXFcHY8akA7tpCvIc7M5O7EKCHPFoVUDr2wanJ4v53YG5O4G8wpNV1ThbacOxkLEqU7WgOIGuOIXZvd3fZl72dHIHyZedad1WM61wARO0xFG1l5g9jFuSNKvtnxcAZsa1pSFkjuzsXz05/mzx9anuMIg7JT6yHAa0S5aUX5Kt2vQlTbiPR/9PFrqLosVlV3BP+YLuKYGJlJ59FMNaiSXgVGjmMIdAbuuPTj4XuJiGNwlL+Nv1Kayuac1/dTBlqdoU9k/PqBzHDYXOOVs0oa7ShLCrOfEKUofgHNE8smgGl0zkZnInvqtaylCUCBj0Po/xhk22eawj43WGkB0I6l6x15vpiLnHodz9OD6U1zZbvGmW5bDRie3J4euAnP2JjO6c5X0yDvEu2YpNgTqgkvW5Dwhm7cXiyZloEJVCjhgqEYx5HvR1csoAR4fvT2aG6+n6XeijDm8vx9eyxfodmtodPBuZA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2118,
+      "output_tokens": 199,
+      "candidate_tokens": 38,
+      "cache_read_input_tokens": 17002,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1696
+}

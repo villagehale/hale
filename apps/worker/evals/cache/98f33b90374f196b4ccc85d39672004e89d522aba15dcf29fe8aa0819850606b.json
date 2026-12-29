@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_PxAsa4q_Osn9wbUP4K_s2Qs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Yes, 2am wakings are really common at 20 months, especially with big language leaps and new independence.\n\nTonight, keep the check-in as boring as possible: go in briefly, use the same calm phrase in the dark, and skip picking them up or turning on lights.",
+        "citations": null,
+        "_gemini_signature": "Eq8JCqwJAVjVB3sJeYu+eCHER0ckNq7PhJz4GZIgdSnDjS4xQUzNltH+RIjlyA8xD1VWgbWD5a3qXWae0qzLu3a7TB7Bx5dDJuxIdlNdEoXBiJ8noBDVREHox/OMxVc2U7Z+EadgY2+GHiA3hVnButkzN3zU2mLBxb0LlBSqsahhe0RONrPq+N8XNfgPqfWK4c+xZPKkZisBN6YxSzjX/aKdURirucwrhfb3naVkY5qlUCi6aOUBF2RDl+nyyI5lYttftzPe21+4kRfwjAOwk4zLamOvC/nq+H2+JTMz7NPZ1s6XyRxjIjx6s1MBmyXwL7Dfy5oejkL6uQUNsZMwUyBWtboAH7R0H8K6reZ4G56LYm9CbpRG+SBgs8MpNcg9uShn6MwuykIAhxfP8O3FTEu3S7EVqvqjVgsH6OM8WK8lIK5HIQgTUmBSJiAzoGIinfD/pjzEMvgAQ+aZ6+t4MfsTBw+M1t/dfgTANqtwpkx17JDQzpLJ7WptFWyBaGymx5COJkJmD6GSvns7Cw7jgegz3U+XKjOIgaRkFwM1pAEJnrFdDkKL8CwZdRQPDmPKGFCAmkurwlpfQiO9LfoHmUQJX/BADy7I8XvDCGG0a4HD3ZBVfJKaGzJJTK4YhUdZCqX17Bp9K7Mk35Yil7keYEuL7VlEBiMff7RcruTJ2Ymbkffu6k5LBv5jUoFOyJNBlxDnOGC+Gl0VgzVGM0PpH+q0N7cH199mLpWoIAt8suhm+d7QJVt72gHqGfCP8QN2ZaAXOKwRF7iRzvmd+8lWeg5EfUvhzDcGptdGKgGPXTiRAADKP/zYQV+RjwuQ/v1Md+FPJn/WRRBoPCanEDq3TtjZfYlQ1M8oi60NEKaLjV9SzbTKJcNBKef6rT/SdrKdFSW1HSeEeTx1J3nERDwxKMYLd4oxREcjyyn8byhhsDPEvHqu55o3JWlCO9UbySL1+BEskuFLIfhlS2qrl7UP1xo+jFN5s1KHXQ0A9pJJX5FfheXsmJO9BRC410gJk3tPnPN5pPMo8ac3sNfMOjchbqgT8TUjCbOmYCCJubjnBmWZX2RFKNbKUZhSXXGphyRPiQwY2fE7SR44r/kYHCGx4bS/2V0UP3iDGZu38laoMRVMPUHIGpmYuA81lDI5iHfA3+rPelvhn0nNGueQtM4LdTytOwHLdu4R5VuFogt3UuxW0KKlEAl8YiXjbAip8ZTsadsxE1EDSjgssK7jH4Bv6k0qjaIZe40SojCQIU1qWPNfPDYQooMneCtQFxKecjwlUs1ymScutv2A9NS1Jp18k61wnn7r3NOK+JIA0G4tEx4WMCZXcZsXgUH6fJErL1tGKNoiS9Oi2CxaC7aWoeq+VP2v98tLPbNxlnXk7VnR5/2Z5pnrkGnPMORKxxmeKjvoCZLYc9NQS7m/192QivT/PWw1TqUxas9mh5AhzrlXEF+0DBSZLAWwzBkgQ3AHyFonB7dAzWBDj1mvbsawrq53MeKa2Yt09TrjzVXgatb+vG/LXeVivP3RL/Wpa5Vh+87ypBOpGU9pZZkR+E/kokVgsVqcnaEtspIAnROXrAuiCPVgT8HnlKG7d2oKwDo74+eqlm4="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2169,
+      "output_tokens": 325,
+      "candidate_tokens": 62,
+      "cache_read_input_tokens": 16556,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_cOAra5r8LJGho_UPrpWUuAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON drop-in, Georgetown runs Saturdays 9:30am to 12pm, indoors and good for Sebby's age. [link-967bc1]\n\nToddler story time, Georgetown Library is Saturdays at 10:30am for 18 months to 3. [link-9d337e]",
+        "citations": null,
+        "_gemini_signature": "ErgICrUIAVjVB3uMBgkRSdDz4nHjAPggd4zJ7801c4Em85y132Yel/HPdBo2JASelkNRZOuTFJoiJzGWbaEZfl1ksq5Qqcs4YI4R2rGomlYQ060cZKSWh7oyGefALpAKjjTPuqJ0yfvFT4KHTx1axavIbzhBSKemwPAIOnG5LArQvDc6Hxpv3ajK35bZrZol8Bqjw5AVRL0SH030ayQNrS4h1ffHK+n76kir/nYRYJEu0znsw1nXQ7pb4IefGIdb2puxeeq6W4iXUhTYPHw0LsyWAhTywHlqiO6U17VMktQ0o3TLospQ2rctDnvIMXUAlWTsD5+FiAuBN0x/+PxWG00/GtZWbPVwb5Cm8tW6mUWQ9Bo0nMiBeC5q9qGfMbaSu6A87Vm5ZgpKuQOSHbf3ZG3d+4N09PEOIs/KzayGYuaYWM4pazrP5mUpxB3qYf1WKSenVUOZZue2rrGHeAIibGQQOnmX7IIpQArw8ZRQIWVwgSUGQB1yFWL/5R+M05ZovsXjL3Pwbl6I/hJcFzX+yuOk0SHAU7bcz++/tny6NxccH9kOZ18tSwn0owdGwQf0yJDiO++ddd147FB5HxpI7Vl/DvUq50I+oPAeZ/JsHodsHnR1xu18I2zxRKv1VkuGFzPl3w0GMK9k+KorBL4T0KkKYsz+lxhKDrh0n7Ul7CEpU2vbCwKXezca+XBjnj1qWYp1ZT8Bicq89XlnZJH6J955VykwtDBN2yHs1WkVL2bWSaPMOMWW8OlVIcgQ0MbSuOJB/nPEN9baVNdQcYO3V6lvDvt5/WsSV4B1QmLSViTAzkwsRd2T2vEiiAB9LPNVW4qo+WTomyj1hdEyPEUYOHZ9gT5lBNfWL8PJXk4Oxdh5DRauXJ//sUU4j++8h2/aXKWE3kpMT9HJaWRQivBxCJV2VNgjsfmfcS58t3jaApVB4i5qvOkuFuHdAekpZ7LYRBaO5vjBmqsLSUIfMPPZx+DFlFDtomP8noO/3XYI6Mlm5oK3pN/xeEaumdRMs3dbkHMxUZZH3wnGColq5/KF/7Qlprub+Ekr1HsJ81YyJg5Mc8uKxQ7osRh3HRr0h6neu+QZI8fQe+AtipYZdYNBWXqYxJxMwdS0pCbo1P6HkgDBUw3lyQmwHnqgr09jO6MjWXj0OBnpFFkscaJb9/6WwXpac0mfGbg3o8FrMygHL4nboCyo32ARI1WFcNIOq+N30WDuHD+2S8Kh7SJpKsHkN2RJQS3UiIP1yzFCNB/LbvcVYgmDSpIxWHR1OX3EO6KUQnkAtjCBCOntg8I5Ls97EEKpfLR5IjqGb6H4PmEP9IrVHMkG0CY0rJqQKEZOktZw8/ik9Un5G/IJLjcFIXf3xM/CvaW7R+9lUNshU0YmLZCMmenBvHB50DCXPUnL0YzbGuT2R11p/wMe2zz1ANMv9QN9+hj9stb5O4OA"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2757,
+      "output_tokens": 366,
+      "candidate_tokens": 78,
+      "cache_read_input_tokens": 16514,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3961
+}

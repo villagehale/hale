@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_ps0ra8ayDanCxdIPwsDw2Qs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3843837061600100425",
+        "name": "find_activities",
+        "input": {
+          "subject": "park"
+        },
+        "_gemini_signature": "EvIECu8EAVjVB3tifxu0718dVBDKdMXRW1QXcBh9VUhYNt3nz+bWEQw9xcjo6wGOrVAzkhzzaYZyRzn3t8DxWEzYIbfV1c8Us+/RsSFgAFJNjkumUthznMznfF2rUaFLXCdU5Bs07L5NPgY2WsDMDAP7q6Q4QKUgwWM8vwqBXi4usQBftqmWJoYrVYNOn9z0i7zB/miwgjHwWrUxZnjgUEuq4UK9g1x5UiY62TApkcsS9Ym+ldmF2d5xyZWZDdHhjlKUm7IXUYHw+qQITcLwGROg37RXGI/KpWx4woEL4v4lMA+IpIrL2He3gUYvJlWrQ1W9qy4xGYiD4BuiwaVePTDD15WCeHB3wXxkY2TzOnkQ9dFCVi2qxJBxiMtTq3y4S9KrZI/Xu6IThPo+LphCEe6OC6L/Hl2omQbXWjLI+cl3qD1m5iZ/Es1kmyzwe59c6yYL1MOoSFCbfDqIqNwaMNGfYJXNaXnb6oZCP4D/7xEul4NFbRZrzDjnN4zfzOvceQ3gDGQIRxJu7hdbCsBIlC+ZppVaNBDp0aFmeLpi3QQT/k2YxWBN8eKixMUDe8SNQmGTFbpagB1E59BVYRdvrSolqy7/b9TEMjF62LQ4TxJWCHuVvVG8n3NaRYurSRT+aCj5IIKDBbSVlOkVo02a7/E5Rg6Z7Tng7EvxxMJ7ATzD/dPZ+fHtX+ZO9abtwAs5ICcmz9zgiObgyFiDuvAdeM9Xky72uoEITcVvyeWeF3/ccwSObRaQaG2QCGTSfSco+9rVgAD33WoMf04PAdP/3fQH1h3F0hWUSIPFkngn2hVVUVUwHo2o0gZ7xpimd1pzjICgbnc="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2084,
+      "output_tokens": 154,
+      "candidate_tokens": 19,
+      "cache_read_input_tokens": 17164,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1566
+}

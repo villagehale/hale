@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_izksa-uQLvSq5NoP36jPmAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_14231731408056314358",
+        "name": "find_activities",
+        "input": {
+          "childId": "child-toddler",
+          "window": "Saturday",
+          "days": "weekend",
+          "subject": "indoor toddler activities"
+        },
+        "_gemini_signature": "ErUECrIEAVjVB3vgRPd1dTZM7JZ1uyPWQzibK2447dgEtzHDXuu4Jg6sEIS2OO7bbyQOKE/aNHj2BE/xBCuptG6kUxghRJQ5Tltxra151YmyWYS/kHXmyzNUU3n4InjPdq6j2I7Gp947gO3zGZt7pvkjVWjfo9Zk/odT8jUV9pfYzlz6WJkd9Z+QXxspzal37S2A54+vdrf7kmjeUApWbdllnH2jJOUQJbaTDhWrK9fWtanKgsrhgAoV1mPbXnVBkt5pfYO4k1W/NxvNAmP8/GFVCMFI4qB2rgmR4zEvth5v10nl7n4CTTy0E00keicRrzmXgpw+J3Uw+3Gqa16YTqEanUJbKFEWKygl/t9TXgheN1ePRHmEfbR51U/g0e/uBZ34EIdtkXsAQx+mfbEVzFcgvfk1BcgbDWYHZIOf5a5dzQUyJ5XM3wwClI68zf9pHew3rAM/gpStSe5JrO1zMq/sW/xJD2Y74xCyk1Med7xmu573IwCReGa0edHkddczr0dF2Ysrxn3Na39joYKR6sGs72hsKeSbbC4ptH5ZZc2Chx8TWZXnZOgMZdIaOEAXiVHDRZ2IFri2sPkanadd0QThRKyDbmqQkUZWsIEmUUxQ6OZPF/fJehgBPCVccABHwQjTAl2GXMpW9IBsBfdizBdYEBEwXylYAw51gIRhcRvZjt7BbeTs5Lh5TFsjlY9ix4UghK1OsRLEVpsK6/KJ1JoOq7VN2D1r49l67ea+mNaG5SbQSJ6HaQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2917,
+      "output_tokens": 161,
+      "candidate_tokens": 44,
+      "cache_read_input_tokens": 15257,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

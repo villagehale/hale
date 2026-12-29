@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_FN8ra4jfC5uh5NoPtp6uyQc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "City Lights Saturday evening is in Honolulu on Saturday Dec 5 at 6pm, all ages. [link-f2bc1f]\n\nSanta photos at the mall runs Saturday and Sunday, 10am to 4pm, all ages. [link-0fbf9e]",
+        "citations": null,
+        "_gemini_signature": "EqIJCp8JAVjVB3vd/uMKoTMjvuhJFM7JvXcG9CM9URDBoy0RrWbatgk1CfyZ8TYW3u/X1mO7HnRDSR/JTIHS1pKwWd1Owl2tSsmDN8RLW6RLyUycsrh2XYnNbjmu8lDQ9uvy89Bni6VHpIz0sVuFLrO+BgtW2yztVUjC2NuwYRQkoqEw0nw8F02W3VFXaNANVsRLiDxGcagN/mKGnnBKq23Uzzz0DxVRN0PhKsT15HqFFn7RzhPiKJmR4GN9RZGIuOZTxjgBaLplLZdfwMBC1uG6liGW3oDYC/GeXN4nHRV92yrLWzBjgvcF7cZ4UV7exHrWbzPjvteqIJA8scMHg1A49WazXK6SOLAL2qqchfHRTnaTAVHRAQ1KaDjKel8ePPZgOT5GbwMG29mFvFBuy/6qj9/IlD/+NEO6tBUnhgPJmO7fgljg69QmK2ZJOKFfG//DibG461NbytQsPSHbiQMct2dpcYFP9z3eVYDP6VGH+BfLvmKBEg8ItHGbLGW1jxZPlewMZ/d8KpGsB+mlGglcUNX7wnutl4rjTQiMR7QyfMTj8sVoGBGBho3HmynLSG493phmTqPvqSIIBrodQsS6ld90V4NwE2QYxYkFGeEGW/d07+EqikjSZsKypgqg7kLQ2swroE7zlxKdy/tWvRPtpHZzaPwWMGXUKJxD5BEGDho7zZwu1H+AYemERAmg4RdsnlFLnvUp2/Uq1hlQ4vTyFU9ayAShpTHTaBEIsdjAvrd4vPa8cJxjJCsYX7g8aWUxe1QIlrJS9p5T2xPq6nRp1eXj0FH1rvDxHz57LMn2MmcF3IPTeRCHJ7oq+UTMFO+OytYgxnaCMDVWWyubhFzCzszNFu1iw98hjgpDQdt/W/LzVMWvBPcCj0g2LJ508SH7FTi+vAES9LHXrStVB52D2AnrS45nfL1Chxccz0GtLwn5P5R3ULmgqqYvZME8KYYM8BwevcOriVmJ2hzRcjHQ5JCpq/YXK78MwilgRWI3rEJnGKcze825+h4/WHRv0ch1gmJ7P5XshRMX55xgF9dmFQQbgkV43n8FOyDtJeE8+d8dBaq747t7mVIszYoCSv9kk0yK5YpOZfNeNf5fng09OSksNV/gNzTqQKJZcFyNxz+iWVb7AzNCLcXgLpJRVL5r4I00mlmc+HXeAI39Xm8bg//yIEs2W3dIAxDCArq6xlnQiF1H0Lz4weqSwzOnxDf85XVJDiU1zQm6EDVvODcad3FtdcoxMWFfnbF5uja3BuJXc8K+gTa2RSoi37MUsTsIvpL+wGZngQXP+6iP9WG7Nll9BKAKxPblttGWc2PpiXjwwTr4qVvZ5GArOZolImg9/aT1m+GJOjhmRwxgqBGri3aX2tEBuZ1nKF3gDhCOqAZ7QiO5I2lMdQYKghI3sPhKS3virJV6lmi/G4599J/RvKy/+hK+9NJnBqPTaM98wwfCa84qydfewQos3rZT1mlZu5E3qZO0JJS/lAO92gawPbNeb2NpdjkarRI5HA7gwiru6g+3Q06/2w3Ub3gHJDBk69iP2+aSZwSU8qRf3bQFEVRx4ONTEMcazsYai3DPBNknWw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2747,
+      "output_tokens": 366,
+      "candidate_tokens": 61,
+      "cache_read_input_tokens": 16514,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2916
+}

@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_gem_kEYsa-7xMr6KiLMPkI3SoA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_5584162291169467360",
+        "name": "get_framework_guidance",
+        "input": {
+          "stage": "toddler",
+          "ageMonths": 20
+        },
+        "_gemini_signature": "EpQGCpEGAVjVB3sS9npMXbQF/UYUi9KU6p2x1BVRTsugUgqolfjhhjSyJANYgilXkxBDfJ13nWd5q25dw2Vu1o9/L8TQkUWjGZXirKIfKmlBxnu4yRAvmpVtsDzH5ILs8ewi5/dINGYAkE3BKha43Uxfnhj8m4rXcKg5fVKkhUt5IoAzy4CaAg595VPB1rioAxbqkjEcVDcnl8z8ULe6+lUGGFWwmSlvEngnJlV7SzQFWclE2E+j4in/rm70yV28SbHk3XB/ZzHoPTFwkolVdwqkFcCfYHvCr11iB+rM3vy6+pWnmHjzeByzYGQvadMWbBy+udwHxHhfMh78rnDIpx0nJMxmx5TUrG87xK2b3zLgpp0vbtH3YkRQjVpNEypZr1zy6LT8M8dqz6an57zuMheK5DMbUhZdKm82kuchf1/qK2T4pP6HNT3ImdF5q6UPc6GVNeJ1ApGN56BXcoe3m1MQcVMTpcNLlRTmR36rn1JeytFnzyl2KIc0YYAw9k3VvoGA1Wf1RmES03qi7id/mNK57wp+9uKw576xQdBUTRq6CJEq/x4MFpVZBAn1ut0+evooiOLWJ2N7PgTnIaKqgQ59Q7QjSY6zbPtd9NxIg+jMY6mVQYzSGS1Gjqgwb9mqrSn0DNytb/MiXTGmHtkajvzFU684F7xIfDaxVEsg5htU+1k9gGc1TU0ZZ8zJN1LbPgd4ViMX21gK4WF7o3J2KBljNt9O7iyXz6yh2NdZaN0iHy1iNFyxd2efm/hniSDS/n7zOYa9vUrwpq2sEhQt+80P2/4KfQWloLmP7fQBD2N29zGaI+lXI+GbZ7g4Hk3pC+6jQkVOTZVoV463FRCjYgaANLCugcJVv+xG5pjeYCeJQB/uun7GczH+HZC3CPHNtIWTo3xf6UU4wA7Am4WcSFX008GKykEhvg9GS4hcRgWwN47XUYeK304N+dkQQ8PrSY/f0Yl8REOmyyD/1bZT3kOGm3PYCjLuK7UIlJRgk4PHGPn6ijtbYr2pw2Dvq3Bru2qQg/M7rlD5aw0LnOmitB7ufr4x9PA="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_5584162291169466577",
+        "name": "offer_full_plan",
+        "input": {
+          "childId": "child-toddler",
+          "offer": "Want me to send the full plan?",
+          "topic": "sleep"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18395,
+      "output_tokens": 262,
+      "candidate_tokens": 73,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_rEQsa8P-L-ik5NoP56vegQg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Halton Hills fall registration opens Sep 1, 7:00 a.m. for residents (Sep 8 for everyone else) - I'm on it, and I'll text you before it opens.",
+        "citations": null,
+        "_gemini_signature": "EtkJCtYJAVjVB3uAR1bVevUGh9oNBOTIkc/WwGuHXPdq72jVmLbzhRdmY7daweAG7ku5lylRTHYqt2lJyMz6WkWZAITvSodMrEg42/GgtCSmWZ03PEMgQkX227YuK9pD5opnn1qULYI4dsAp6/L6UhWN/ZtxoHZmHvrYtSr7A//pnzGGmS63oZTzkhS6RFvj833MecB8Ql5Ac2JvNoiHZYrXibPx571lmPcGLYCllkyCoza4hjnUa1QSFa3yzDFz4QHmLCmaNvdsuFfCe2RJplLcNwPHrNDWOE/Va4BGzqtkL+Df82K/UpR5GQhxbpTuvxAee0NuzZysipgzNntA5kQXs9Q3lFTNFS/fP+ovrJzXxAVTv55XHdWS1SX7hOgLP57pF3oJIHhw/D/Dol4xvB8vJwHkzLlYjDNi5EdGE66UE47iLRIuxdWVDAD6omKZafmrXhwBXBG+aFz4o4CYEELVbvxYbzcq/AwLe3t1lGJbWiJ25ZwECWl1awFflKM2AI4JiHYzsId4lj2y+hT2ik+crqR0o90PGYB4BblXBeUexlXMdoOyexKo75Yi+g8lzmLBPos5ayoMfnVmadiKUTz5gKIzg53oWAEK3wOTbGDU2mWvHLclHVlHiw2V0ElcztzkiWJ92K2BeuDsGA4b+p6QRZ/FU3/J0O2atybebb2K7RytMRs6ugWu+4dlmgTgbyQBQwSV+Thy8osj/o77wD9zTUHrj7yQvlFKlNNfY0zRK9ux7i3ikVSpwktIQk3JD9lwG0y0JINIxVBmmrJIuc7c8ARnl9Bt36JmGwwpnA7WrKWi93x3QbdRVxA/moqs4m1/jNIi38wodTIP8qkNuEoLtXCLZygKlQIvjrJ51JuSpkUAbcX6J1V2LPm3779n6+jcTNU5hVo9lMNjqUXGEtpNof4Cz124ghtxIN8gc8PgkEHS2DG/zbHCxySPRMBlDEMLEN/pl42ZnPXOGyhHGIcFn67k+CAWO0fOeOzXoVJeqyUXjUJFsQwcTjSTEWUs995RNjqrzyDAMoWs8e2DR/l4QIUrmQyhv1mChj10n8OKs1enKY2qjw/dujGcSxbeeXKVHn4Z4Mfvb58rckJQxgSz0hM96R2GE7PkXqHKV8SGQabaLVBWoo4iN9DeLgr8o36om4NgPfuYpLa3WM3GI3GSsjPFFPYFotMCBxMB8VUmjHnxIaGhlWGEJ7WnD+ayxo/ZcuDR1+zDAw4D5vF4KovueoewprOk9c2KNbLZ8KuhPYjDlKSjWcg3D5yoSA7Tbud0xsXTTmLGN61a9v/ipHC6VYIuplKmo/0HxsYtSkCEICCyi8XgBf/bP85rlQqV2mECbcWEB6sVSXuamTHtv1egKIhX7WaH2l6JLu3c4oCEo7GCdnOBIVEghldTt4r36vJdGAHvP42n90ea5FGAM/FmaTb6831jFSt89kwbdsA8OBC6Lm6EGy/ELIzTwqFEGFLmy5+vKJewZbbMilZW1S5dzq3RHpGJoNdM5xIe/eUe7nsx/w4gxpIDxF8KqRerSRc/e7G9J8oegmvd/hUof//Jmoe7x/l/Je8UtI6DYcCCV7jIcYMhZ3TK6fBp7EDrKAAcuKcwPmPJ2zx+bAyTZyqmBc2C5y46up7q+FLGtdzzwUPfTHfeHkamCrc="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18928,
+      "output_tokens": 358,
+      "candidate_tokens": 47,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2008
+}

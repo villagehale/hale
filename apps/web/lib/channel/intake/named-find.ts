@@ -2,6 +2,9 @@ import {
   type FindTimeOfDay,
   acceptCatalogKeywords,
   catalogForKeywords,
+  whenFitsWindow,
+  windowDaysConstraint,
+  windowIsWeekendDropIn,
 } from '~/lib/channel/activity/catalog-keyword';
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
@@ -24,12 +27,14 @@ import { WEEK_FIND_SUBJECT } from './first-touch-find';
  * the lane classifies that live lookup. The child's name and age stay off the
  * query: age is applied to the rows after they come back. A finder that is
  * absent is logged and named `not_configured` (rule #11). A search that does
- * not return inside the budget is `pending`: the reply says it is looking,
- * and the caller writes an activity_followup so the look is owed.
+ * not return inside the budget is `pending`: the reply gives a concrete next
+ * step in the same turn, and the caller writes an activity_followup so the look is owed.
  *
  * A keyword catalog is walked live, page by page. Dance is dozens of pages;
  * the old 8s window returned before later pages, so a too-far reply only saw
- * the first name-ordered slice.
+ * the first name-ordered slice. A city outside Toronto is searched live the
+ * same way the activity lane already searches it. The search is not refused
+ * for the town.
  */
 export const NAMED_FIND_BUDGET_MS = 40_000;
 
@@ -41,7 +46,7 @@ export interface NamedFindResult {
   subject: string | null;
   search: { ran: boolean; empty: boolean; unavailable?: boolean } | null;
   pending: boolean;
-  /** The city, when it is outside the Toronto catalog and no search was run. */
+  /** Always null. A city outside Toronto is searched live, not refused. */
   catalogOutside: string | null;
 }
 
@@ -305,7 +310,7 @@ export async function runNamedFind(input: {
   near?: string | null;
   keyword: string | null;
   keywords?: readonly string[] | null;
-  window: 'weekend' | null;
+  window: string | null;
   ageMonths: readonly number[];
   now: Date;
   timeZone: string | null;
@@ -326,18 +331,6 @@ export async function runNamedFind(input: {
   priorReply?: string | readonly string[] | null;
 }): Promise<NamedFindResult> {
   const town = input.town?.trim() ?? '';
-  if (town !== '' && !isTorontoTown(town)) {
-    console.info({ outcome: 'outside' }, 'cold-start find: city is outside the catalog');
-    return {
-      status: 'outside',
-      lines: [],
-      urls: [],
-      subject: null,
-      search: null,
-      pending: false,
-      catalogOutside: town,
-    };
-  }
   const keywords = acceptCatalogKeywords([
     ...(input.keyword ? [input.keyword] : []),
     ...(input.keywords ?? []),
@@ -355,7 +348,7 @@ export async function runNamedFind(input: {
       catalogOutside: null,
     };
   }
-  const unnamed = keywords.length === 0 && input.window !== 'weekend';
+  const unnamed = keywords.length === 0 && !windowIsWeekendDropIn(input.window);
   const subjectSeed =
     choice.keywords[0] ??
     (choice.program === 'weekend'
@@ -370,6 +363,7 @@ export async function runNamedFind(input: {
     stage: null,
     householdNames: input.householdNames,
     today,
+    window: input.window,
   });
   if (!query.ok) {
     console.info({ outcome: 'refused', reason: query.refusal }, 'cold-start find: query refused');
@@ -417,11 +411,19 @@ export async function runNamedFind(input: {
               ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
               ...(input.preferCheap === true ? { preferCheap: true } : {}),
               ...(input.shortCommitment === true ? { shortCommitment: true } : {}),
+              ...(windowDaysConstraint(input.window)
+                ? { days: windowDaysConstraint(input.window) }
+                : {}),
+              ...(input.window ? { window: input.window } : {}),
               ...(input.timeOfDay ? { time: input.timeOfDay } : {}),
               ...(input.avoidMidday === true ? { avoidMidday: true } : {}),
             },
           }
         : {}),
+      ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
+      ...(input.preferCheap === true ? { preferCheap: true } : {}),
+      ...(input.shortCommitment === true ? { shortCommitment: true } : {}),
+      ...(windowDaysConstraint(input.window) ? { days: windowDaysConstraint(input.window) } : {}),
     })
     .then(
       (found) => ({ kind: 'done' as const, found }),
@@ -477,7 +479,10 @@ export async function runNamedFind(input: {
       catalogOutside: null,
     };
   }
-  const named = preferKeywordNamePicks(found.picks, keywords);
+  const named = preferKeywordNamePicks(
+    found.picks.filter((pick) => whenFitsWindow(pick.when, input.window)),
+    keywords,
+  );
   const unused = omitOfferedPicks(named, offered).filter(
     (pick) =>
       input.tooFar !== true ||

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_BEcsa9T2Du-h5NoP_L-xmAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "好，鸡蛋和酱油我记上去了。清单上原本还有伟加的牛奶。",
+        "citations": null,
+        "_gemini_signature": "EqsFCqgFAVjVB3vDly0j0xgwhm4nCeWL/HgpqJ1+Zi2elk1UUytIKDwPrWKrUo8MEAdMbwi7sp4ec1dLTkAIwR0q/NRcpw7BSCpJeBkRDALKJ77T1L1WDBPcP881k//DOTF3/8ukm67w8Zv1+9kma+dlNcUO3dkpIBvpW1rx+u0pGlT4d4yqsoOcNZCO85jlGdONo5N3I5IkFNu/mBSIr8jvLtI4lqOgwE9PJZ3kFc2a/XkuX/IQIthwPem27rp+6Fa8sYB6Gy4P+34kEqX2EDT++iayya5KDgcIo36ZG10jHdhf53AGZ21Qx9Rn+whYCihrPWpIczBmTo2ploTc2Cw3sWfRZyU9kyDWZxBMmfLejt2MS+eqbaDwDaEor6/7qLOQS7XiSNi7Vn5MJ10+zrJ5re0Q7IWCk4T2ql+yfYrKe45TO7CJCmv0ddgH+kMuoDYfloeO90wGAjleSYveAW9wNnOSAK7HBAI8cMs32LNdBaH70ec+g7025xdPcgBvu40vz1qqlgkUC/insLaDWlfJZ+fZmEP6IErRpCE5snNSx+U8h4cdfmOE8FPRgEdBe6Sq8RFu7Zrsd8ccLp4VHic5YJLdvZU3lBjvNNNygsR4LVPbz1Iu1SGC+e5Oi1+I3H8NQXIzm72mPf4J1K6ATcNZHq1bTCTKkK/z230oE5lcI7ytc7zTQh2+gZXRn4+Nbrvf1YL+sZ3J/hLojyOhXGAqyOjQQZivKRN3ZAYVjKlhyeDXuKyhhnilZlnE6fWjtRCzzF/Ehe36CGFRA3nqZVCjvZ257dpUKeaBWV88tpGO1Fiq5Ry0vLmkGOhiOQ3rXxMjapu2/blmFAhnKQvgP2mHTPEVsCC+7lDI+NiDan3UlSRjsls44gsyGrhCykFHsLKCqUYkQISyQa2NYHo="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2196,
+      "output_tokens": 151,
+      "candidate_tokens": 21,
+      "cache_read_input_tokens": 14546,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

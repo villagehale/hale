@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Accurately surfaces Saturday's scheduled soccer practice (time and location) alongside the verified offerable activity with its exact title, venue, date, and URL from knows.offerable, while cleanly ignoring the unverified count and avoiding any padding, greeting, or sign-off.",
+    "score": 5
+  }
+}

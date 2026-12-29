@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_WMEra8L_D7aMytMPq66K4AM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_4532795198470625824",
+        "name": "search_village",
+        "input": {
+          "subject": "swim classes",
+          "window": "weekday evenings",
+          "query": "toddler swim classes weekday evenings"
+        },
+        "_gemini_signature": "EvwGCvkGAVjVB3sBSxBPRMJLV+I3uokpJYBQY+uNBmpbLZPWWe1kUHDWRv2a09EnO1hh8xu+6fXNcSyEOln4VVN2qVxiLZbGcAgJ2B9ISroL9sOomk54VlP15Ujy/rWNeDswRi5DdMXr2Th6IPtil7yGzpGoZXGFt1+O6K0GwkzhFBePFEGSKRkocTWnwogsZqkiwwa8kubtPsOYZl0WE+D6YHAiyl14oIwAxZAFgEPiE+OqdRi1Nul+IQjDNeAsT3iEa4BXuSH2oDhpVCifYGhMIZgPPtAzHhzQJ9GllD+OJH4exWO1HGDCv8AGnuwOkwqNJbO7f4taN2plNqoDC2tYe484/SmILe61Fhb2rNSahBA5hgMcHAT5NscM5q8l3o3z5viOsZhwSYsHIs/4r9oQQAuh3TkoLs+tu+iKMUNFPgHapi3VhOpzDEU4F0NyTprPnfgjNhEYxOAbxNT34ToiJKI5Lia8U5Q6UNEO0vebQ+RGjNAMNvwmYrGqoD4bZsvKbNiT+dN60ZjSQFDOQ77aYbSXaCGimaYCNjToldgo2s/bccmKF6v8cCs8+1cpvFy93Gu8b2hrAYcLp+gsTBJyEcPNQYlnNHwu+apvG1RBzw/IG9uX0CJ7rI7ZBV+nNXcIHH0qh34zquvYdM0d01GD7bSb4ZebMqUqbt5q6WDBhr3nFQ4pdW+yA4AV2BwD/QbNhE5zusWsOy9LMM+CpvB1EZUnyjztfSZZqCclPl9+2GEoDCDpnz+x+2BGTsHDMlus9H00EspS6mJsXPncberzdM8rH4i9szcMAmWU74HvSGs7jeRAUGo4ul1yQ6Kt4KIKvej0z9KGp6oB+e3zhtB9zDZxTsd8Kga1oUfZFalbHsc+Ov08Er+765Hy2vzdyC1zmTUgmmj57EDmsxmXEAaCcVrIvrz7Y/ADKo65K6FtxJFZs6bTbFFnfEPP6Hk8TZz3xu+nToukbKMT90DVPn6XdTNIKFA/JTCNVFh/+Spc7JsRahxOaMcIsvPT7+UjNH1NDRMPecGqBrzacRICSK9vnhrcyN3X+jDP316vw7ARB/zJWAjRYzSTLOwiFJU0HKnWYmmURsUaTLIOAMYVfyM0B1qLNYTDfrLxuLxV9ddLnyDamd4q1isuqyXumXIj9NDUeWUVmAK+21HXEfTzX3wjqa25Bo5FP8qOzP6srA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18905,
+      "output_tokens": 232,
+      "candidate_tokens": 39,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2019
+}

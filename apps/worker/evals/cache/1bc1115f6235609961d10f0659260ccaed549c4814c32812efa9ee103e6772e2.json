@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_880ra_bSHYrhytMP_bnTsAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_4068645255246576075",
+        "name": "watch_for_opening",
+        "input": {
+          "label": "Tuesday preschool swim",
+          "url": "https://cityofmarkham.perfectmind.com/Clients/BookMe4LandingPages/CoursesLandingPage?widgetId=bfd08479-60d6-43d9-b586-5b4c8305a003&redirectedFromEmbededMode=False&courseId=85770d4d-bce9-4e53-b969-cf7e88775180"
+        },
+        "_gemini_signature": "EqIJCp8JAVjVB3vS+X0tDAdOIEGYtwqn0tF6C3/jmppuryP8qNIt2cWGZ/Wyld5fZsARqP71wz2PWISa5NraNfwMP7tIfleDJy18n8A6fwCjzJGjQJIzgBahZUujca+vaSPjiXR9Z+5qQHw/MBDSPmWQi4kUxdF3Y019bPlXn3+W6EvReOsHGR3yNDrxVAUu+3IjEwsS1HXPn5SWqc3vco6jHufmF/dtPl9PaTAWVZ3slxjBnxLqCDWf4Yl4p1vMo4zzRcQkxuhVuyvtqPL5cY72euMWYHZPPsvqHlJPlpX0bWkPJs5RfmuJZaxjz6AhOMeyEuEkV0bBWR3BYK8ocKXLn+9i9T31kUrTh07D8KjjFRNCGN2WiacSWPHhGOefPhiYRfkIfoQpvlLc+j114ZkgR0/XD6U4863Kc13dYHqV6rH4epLDXrkbQpZTR1AUNUhyfquhIp8HYBhNHhijbGjjbJwg3L6zHLEx4EWM2MCDD1x8QIS6enEya3F9LWrNlle04AoRYuAVat+Zli2QuHw85UvqyAwKlF8Y22bAzLPmUlgLioHVWc9i83ScSfp8J+mwvBvVOmDgf5dExYVq9LmTnfmSDQLhHyD4GQYUZQ+462r2mdS3E3u+0VT4uhd92GBxfC6wvEO2gIpM+f0xYuR9PU4Oqi5NmvVeTubLW/EWyYgxzEbprtKPPVcDFzweeU/0AwYe5j/HjTXgi+ClHxYKH0Qkg0SkIpzBCglQT3Q0ujo/5vrEgql+MpN4pgq4oT2rFGupJObUS8n3PNHtp3G3uQLRyJ3Za/CEQehtMi1Kz4iXB92dazqrQ+raWue1zc5W6Vr+PB2ZSpiVbLXK23L/32e3swA+XdIN2IDg9GEOkf7cd3yj+hFZt3pA2UXjA0xkOElxWEF4HR1nnzNgp4AWoqKTgxnwtG0XsDsVJR0oUiReSPt9GKDZlW9SevIOBKEdx4IiKn02zEMcmbCdLSHuGkMLjJJO2aJk9YbHi6+xgVUFITa4ARrrOYatmfzse6ymgHYJ7EtHuLPZ2Ky1e8TYMndRps4AAs/4WNAKAmlFmZFrACBQ6i7lVTu+hO9pYGdDj70Wf2adKwalh9HQqtenDpiDcK5Sx7ChoCyvSUszM7VDp/a0j1Ne8D7nefSJX96zefBNVUy9uTD2JYUvL5x425+4YSSpIpVwqo9HUPh6OY+VOIs17kuI+vyKlaKU1j3iUcBvIwi+TrPwdIKKsawBYWPoN908nEncvxwfIEaytJuXLj7NMtGB2Qo2lP//11HUbamZF1anW11tiJlfNWlr5qg7kMOEgKOktsq8H6B+h2kxS86QbK2ypbT9XFr0YAv9keOecO8+oHlgVnzGJki7djXYd205gF8DggVX5yMiKw8LcC6o2BLSvD7RsXaqBgmlqK0o9S0+5QhlVTgOR5YTRYIfy1wg1YJYfBTwfIJK81yegeGMdRBrgMWWiPMfWOhY4VoFLuTmL5xRvRoEeFx3WauqJcEOt+cChtFk88SNSKVnSrQNE1+3crkMAS6PWr84QeLQ4Sk8jmpkUUVt1Cq0iCnB7a6OVXVfkY+FnzzpZEDI8A=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2107,
+      "output_tokens": 519,
+      "candidate_tokens": 135,
+      "cache_read_input_tokens": 16645,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2810
+}

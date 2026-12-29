@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_E0Qsa6_lKdCs5NoP8J6NkAk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Je déplace la natation à dimanche 15 novembre à 10h ?",
+        "citations": null,
+        "_gemini_signature": "EokDCoYDAVjVB3veT0fzLuBsT33K6eBmsrEwEdqyp/HthSjonoXKVuzEQFu5dVUtf5oRwR6xnmrRml0TpGVgm6VhxfoapGKNNI71OAMxmO1PtonGOMjxC0sZ5ghvIB1LFxBSXsGsUWhEj+k6kWzIj1y++gbsAHKwwoSnZVyqxklf7xkDVIXv6TmWIk77N3vnC+YhiaWqwQnxnYgud/OhXBdCdHylqsbspT4QQQ9/1WturiHVbYdQIM2F8HGji+9l0uHmcnl7QRT7LfD9f8tUJTe4+wzbuJchHewcGhZG+pfAAYZ6iA/PZzBp/MmRimalKDwKU0JOnvDEs+fs329tlwypNrLTiNSJH0xicD5KOVCLcgEV8Zl/8EMeXZe0YgbfZpONZjajgNaPDMtdegRat+uo7GYSBGQIr/TNlOV2EFwDuRIvKgyS3LbM+hsIYb2xzTDYB+kD+zka2opQq/Tw9cbcFI0GmfsRJKSe+kg2Bsey53U1cBDBCZV/SlTC7icAMmqLvr5TTV0HKprY"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2356,
+      "output_tokens": 78,
+      "candidate_tokens": 19,
+      "cache_read_input_tokens": 16579,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

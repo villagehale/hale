@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_-swra-OINqK5xdIPs_qP6Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_6436837317978466326",
+        "name": "propose_calendar_add",
+        "input": {
+          "date": "2026-09-13",
+          "place": "Cartwheels",
+          "weekday": "Sunday",
+          "time": "09:30",
+          "title": "Tiny Gym"
+        },
+        "_gemini_signature": "EtIJCs8JAVjVB3s3qNXfAL4Z9+FEIUI4xTtFrv/dzM9kZ4ReZLDv6p8kk4dHljKx6ooFyiQVRaTF7f7A2YcaHvBxewHpkhMCDwHapAHxUOIhsreeGtvcXM6Jhr1zkSFfp87iXgTFyFGjhNRSPi73HDnhEKxOjPUvhulYZAaQrdBidVhOtgi2YiCO+/cz+6wbOal5SOJq/M/MMuqBQlcqvTtOsX1PAfy5hBHP/Gc9zXSiE+ySuK6KK0mQ4tRn8bODRibTd9TkKmgqK4Ze07uxVbBi0+ZLvG+1F4zb7Y1KzrBr+10CyBNhM6GA/mJyP49VqSeSdatLu6M5JOFe6+Tq6d7im/wCdWQ5T7rNRY3fiTRyDA8uB3cv3O2PVX2N471vgIVGRJGRoJ0HZszq5gWMh4ykh+I9aJMzplVMKc43Z2D0H/g8gT9XrIfPz1Tc2mPw3zI8dSFWdzCuPQTaHVnN/samyd0WWdwEaJxvmcOXb8qrV8egt06uroJZgSDRfHTfSZ0ONcaJD8Z4uQzvEbI3sD3kFUs0+zlr8ecJsK836eAay5wMtVQiTdFr6xW39m14Uay+x74oUDmG06r5EkTYAxoYHW+zmNOMyfb3uMZ1ojfqfo2JpeutSz8zKqfd1lxfIiLXszKWNMjsOOXs9d1Dwh5UntKHazhbo9MPTyggJOB7d/xYNpUwLrifQrQ3bRbfD9t/U4UtI8TAuq6AGCUWbMkD7kw1O1pErua0KQ/kry4wVCnEsqIbUq+WS7Vd2M79PFAwtzQdrhSCD+wNzAwaUmrwRpQ5EpAc2Dr0Ke038E/7s//JqCjZIN8OUHbtKVwQ5INR8Q4AS8e78wDmXZYkz60fJ5HhL1468GAo4bK1CdTpQG5JOFNiCS7bbAuBXWNVMTP9M7cykLl2B3+c6DxHV5lrVSawXAgcDBYBzOGoTUrjrd3MfY9LsLT5a/FUK8wmUMuEFGnPT+cUecQY5EAWA6d3bxqB9iskdceek9BTctWHdAOc21H8emtWH0LyPbIKNlgFRdd72DiRxSvnZDn6/BmxNaAuTJZTu0MDPlkVmls4z9Dmhae1UasziIaSFIPmFi4OcZlqkNxc2B0d2TOO17URv+zFoqbwha1SNQo6vs6io1RsGJO5xY9q31vUz9lTxi7M2F0GFaiANd/0GqBpIQ03OvSHIxWgMO0oY29oTYnc0goYs5vFntAihDAhwjrkO3qZ4HayG+Pwl9GYXOCkR4ohehdqNtrHFOxj48PPSlmnO6FofW3x6/tr4cLSWRilTGBEzskFYV02AOmMVq3OkHb+4bT3cWEa9kd3wj+bhqhFkBYyI/lSUs7QHitmIcObe14EOtwB7DntCD4JpsN8I7F+wngmLudoeY1q7qLSXOtK1ABT6oY/E2uIEI9bxmb4o5GZrrB137vJAZugurYJ//YwyARqMppYpEMqCDnw6dt32BLpZWgDsNXL5YdnDzpM0ghPdw7GcDzAxsLNB8hekYy04S4GWu3K3x66xrRRQUVmj86EJbHtT0g913NFOrjPJeEsCT6KWUnNVBRM9M2F6aWcybyvAu9NjJmV5ugStS2r5LV/FjAmH1Y3jBX5FQY5seOZMFSCrilBZDQ1JWR1PYxLY4K6ass+IEcYSrDJF3CU7WaITg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2233,
+      "output_tokens": 359,
+      "candidate_tokens": 60,
+      "cache_read_input_tokens": 16966,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2969
+}

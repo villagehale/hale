@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_w00sa9jvMO_7ytMPq6uW-Ac",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing is on for this week, but Preschool swim in Toronto runs Saturdays starting in January for ages 2 to 4, which fits Jonah and leaves Mina out. [link-5aaba3]\n\nWant me to keep an eye out for a parent-and-tot swim that fits Mina?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2051,
+      "output_tokens": 742,
+      "candidate_tokens": 62,
+      "cache_read_input_tokens": 19639,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3549
+}

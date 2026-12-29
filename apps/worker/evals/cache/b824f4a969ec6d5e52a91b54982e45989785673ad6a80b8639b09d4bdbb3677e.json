@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Handles the missed connecting ask cleanly by confirming a one-tap link is available and giving the exact phrase to text so the deterministic link branch triggers, with no greeting, sign-off, or invented URL.",
+    "score": 5
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "response": {
+    "id": "msg_gem_gCAsa_SmGMbHxdIP0cacgAw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_12011869533828771637",
+        "name": "offer_signup",
+        "input": {
+          "opensAt": "2026-12-01T07:00:00-05:00",
+          "approvedPriceCents": null,
+          "child": "Ada",
+          "activity": "Gymnastics Tots",
+          "source": "chat",
+          "evidence": "can you get Ada into Gymnastics Tots, the Saturday 10:15 class? registration opens Dec 1 at 7am https://gym.example-rec.test/register/gymnastics-tots-sat-1015",
+          "sessions": [
+            {
+              "endsAt": "10:15",
+              "full": false,
+              "id": "sat-1015",
+              "priceCents": null,
+              "startsAt": "10:15",
+              "label": "Saturday 10:15"
+            }
+          ],
+          "registrationUrl": "https://gym.example-rec.test/register/gymnastics-tots-sat-1015"
+        },
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 16834,
+      "output_tokens": 850,
+      "candidate_tokens": 220,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

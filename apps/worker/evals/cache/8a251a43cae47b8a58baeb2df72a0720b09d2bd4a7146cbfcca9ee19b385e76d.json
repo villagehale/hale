@@ -1,0 +1,39 @@
+{
+  "response": {
+    "id": "msg_gem_bjksa6bYOJGio_UP-5algA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_4980247319064186451",
+        "name": "lookup_week",
+        "input": {},
+        "_gemini_signature": "EtYGCtMGAVjVB3ud4jVHMoK6YS+qaJVIGRquQMKQAtUHe7ppM5afhQzzy3hbm+R0wyTSUW99tRefEBgHjBhg2Sd38Bi0KAlPtWiKckEIdd/iK50agnobGnu1Ic5a6kgB/W1dO/FP8BSP2ndx12p3mwK8tSweGM1jIjxgIj1jyT0fi267tOkn7GUD5TYFhsaD/+UYczEoTlpKrYF08sZ4IFsQFc6GnXrIWID7ukRlP1Xtzr9iAqjDM48HZvhV/UqNcrZeCbm9FSnZhl/T9pKuYq9bbHz5ISM/RyMdjYjPjF2m8h4JJ5zilo9XMJtvOakldao3nVsziXwXofxGuY1ubgenFcTjd3twjgTEzrmCJSdHPrxVsRdOVQh5okIO2BXCrLoFItOYzU3vkhindKkA/Cp2lE+wRvgEZCkUJKuHYDwYvcmjQLL0Kcugwo3nveSXHZ5XmVbbG2pQLAuttabMaDEeAQdHJY7ofF0JrQvdWh1LKIQbF4+JsgjIY7Ih/OVIteM3ngAswkUOR1ffxESZb81NZK2sqb0Y/qWtblwpdJXWEFHYIOjlWYxTX078ENv9bdkmJcHo0FR1/w8n9oiZh6Dj4aiavHGvX1YM+x3KCM2WnlcO8LBoG6Yb8XO4LOL1Dd6uZWD47EW2OHOEMMVdbwhXFdHtLs+uPuyMUtIJClvFTezpJ6X8s7GM03te1Ol5DjbMmscuXxX+4ZwZ3iN6lqH3aNV8lU2NzUvnRh7w/P8YgEeRi0V22MdyEmeikuc30y6qNPaxVh3i7yz7boHz6DJemyMFMlxejhCFZDvd+GKtF7ZcxWyaLLaxG1R2zqOI3wE99bRS1cB8TmPB1rrESnYBAnEGF1GZUctYjOt9vGbGWoLNxYON/ZKnNzbP+kQOMiSeHRIt2DiJIzF1rMNmrqXIJmscxikOLdOkzG4rIUf1lUvmfUX3ET4/HJvckRpGDb3VOzP+JF1+Vpp0uchRMytLN/kpwcOMOFyScBUnybWKi7WA+ghvlfpIcxKxcsCWY7T0aLH3Glx6LNexAd612F8E0YgyEirmKBd6OXQUdpnUqmcYOv8V1C9z5NSmCegzfn3jGGgsWBNWcayATaYZLvja2qt632ELmo+YXfm2118deyt6810Wc+Q="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_4980247319064185510",
+        "name": "search_village",
+        "input": {
+          "window": "today",
+          "date": "2026-10-19"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 17591,
+      "output_tokens": 263,
+      "candidate_tokens": 46,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

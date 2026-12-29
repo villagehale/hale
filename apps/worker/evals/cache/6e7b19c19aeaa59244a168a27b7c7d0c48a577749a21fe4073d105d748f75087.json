@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_z6ora_KmFZzUiLMPksGsWA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Danforth Library 周日下午2点有 Toddler music circle，室内的免费活动，适合1到3岁宝宝。[link-60f088]",
+        "citations": null,
+        "_gemini_signature": "ErAICq0IAVjVB3t5UMNQnQk0KkZRJEwUpHKJTsDWSxQwjuSlxKYi4Oac3klFInwFA5QaOwd2Tg75TVuzOEalZX8hsZypTfoIFLhW/BES9V1fuj1jmetOurYYVNpdfvdBKRKL1hf6ZzL5FLT88S9juN+/2n/4QYkRkkjTtwBJDAE+CXlePZ8vQ06yAH398lrBTKmCqlT6rLp2u7MwSVlOOr/MVTI/GdOjStiMQQz1OJ3RdSVVzx7WyKSS9Ug3nDthiI0jcZdlKGj8EUdaskxZYiS8WAsAvz0sJA8qyhz0GJor46faH/3EBbV6ONU3dClow8bKRWvGrDmLYVttVBb/h9e/0PnjgYq0vVG2ytUerjYIo4q4uw3RDwZ2MRgB6xKxoUXOl5sIpp9FLA4hB2d7HgxeOF2vczJkEyzov4WYpbVJwuiPcHphe02ixqlUDM4wa8vwNH3sUCenUl46ApUbK3ZZjua5uCKVSxul400bPQ0Jq8MgJ9EmTh6MWTTDSUrjGE43YQAy+f8el/RTN/Fm+mNkDRw0RIf8a53KAPI9M7b8M0N4hcLXPtcA5U/RjJBrIwNSFOpQ2Nb4IdU39o+21OLOqCKP6dfrkWi2vDw0zjLJk+m3CZCQJt8X1XFOTT+jPP6v+Hrc4IQqpjXmJvu8TLFBxF+kFubXSdy+WQseCxRFaAJJ+vBouxMHMdblhT0OPwn5eqBhLyr3fBlaVmfbnwxJ0+ZwgTlHBgywseTUsGFFhymOCBuc+54/6nJU4T1GNcDyHM1/QUqQtQVf60jt9IczF77LGMu2+OolNGN59MQjW0ZdJ0dDuZjU9tJRkQQ6GsN+i4nGJIUJarqhFdvuqmcKz+JF8sbuBJRkvwR5spXC8uvVpgXVxxJfea5uDKJ+DR+cQyR2nqfOEC0yi/sGolvyGljax1QXkizgW1xUgc26/wTuMu8egzEgZuRqozm9H2Vnb2JVjLoT9O0us9pinWLXvBtsWncerNT+SyhWNuhs1DZH/uMgJgGelijcw1UnnCqWdM6Ymh7wnTSg/93lQee5w7cxpTP6/fqwl7VaS3a52pE2SY/KfO7UudLCnBEdEGObTkmXD+i3yUVKduOVqSfQVDd//5zyBaik8PUH1zjxXKPm8lPDuJayycmjpC87LywPjrh9rYa07eIwIPwNJ6Abf8ies76QI0BoPHfBkr5yQCffH+hFPdW3wEBoMjtQvpvgRvygrlJfGnzp4twhXbt3UO7f3050QPxN7nZ9krmcFv77CZyueDs9f+DWuD6MTP4vhMI4kXHYHxx0bNLCxBiMhW0Px9YF2wHTzAeeys5ZCnV83m+F+Oqsn6Z6NR0865J6KPoWrizuV9W/Qdqe6D+wkZm/luJmeBICXxD64Fg6NcyKoQDAtWnB2hR4MbFjcI7VJs2AcJn3Mn7DWKKtvOsKXQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2647,
+      "output_tokens": 315,
+      "candidate_tokens": 34,
+      "cache_read_input_tokens": 15746,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

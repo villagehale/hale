@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_-xosa_f0D6ql5NoPl_mq6Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3243508920564190168",
+        "name": "search_village",
+        "input": {
+          "window": "this week",
+          "query": "parent-and-tot swim",
+          "date": "2026-12-02"
+        },
+        "_gemini_signature": "Eu0GCuoGAVjVB3uaV1DW98fGT5wpxmAgWBsiSAzykgeCX03X2Irlpa8skJDgg9rj6lA6C3ohPmvnc/2zBLAfeNbHJKP63Y1gsXE28VqMgf5++73aDpLmZ8mDTrbPGRv9T3NWLc3f4v4QugwLkSF4Ba0PBQEylRM2+44NqD7ZE7MLinKovZ89gaRNzSQtm3E6egpS0Yx7uZUPagPOvYBZBdhySpnWFg3IVyxMexcoCxNs+Dy1dJKBi4VMUf49S+YUWKMXBP19YhBdeZPawGhrzBwwOMMSMpfm7kpsA5DOocD3itSFLfyMFJUZn9Gswd8flvHQb946iL+vV2XNvecgjc8FP/YRH83dZIrLCaV1weSvoGYVNoNdEPISHdEA/YBUUejIhnk8/Slsad8XOKXYXXB2/h9JUge6zI+AZ85JZ9dbuCyB9af5MBtCTe0NSu6s+JjxDEh2OQfADU+f2t/emHoR5IBBlcJlYC87+e9gwU0vq4sFGLit5bF8SZFbhsEcz7+OIGxj5NFQ/zccgl3aEz5RqRws820N9mXPnUjsN0Mzx8i4VhIbadY45bPP1OH++2E4cDSiphe4oXqaXeBnyJy297IIljZvw4flnkVFqqc/ZlEcTWVQ/A9uluOemRizx97gZdEyalJ3bReJyhWE05trtR4u2XevTYBzkc7WGfJlwTQgfR1vAUBAyhSe5RgsU1inbLvmmK3a560p1hNJOmk318bLnmi6cq1+DA+aRorZqCbXczHURdC7gSu4bkXdW6/MPOLi+ZdBcdKFi3oUUyhhxWTh+AOQQ6BwTe/KS4hJrmU+SCr8jWGnFPLa0rkTN/OEjZPiPgmb/wqhHZLxngTzfjHErF7D+M4ZuHj446FUUrGtKv2PlV67RifjLVle6oG25fy7BaOUjEJApxcevqVI7s5oFAhLc5JfdeJYHhhy+OEFLO8JguS1YHZm6hPeloCCL6/toMyb4k3S0dppoz1HcQL+VT3MYQIv9JpAYc1aXUtzdvPd+v1XPXkBWAolosxGmfrNSunjhsMDUMtEEc0pHgjCG5BHVqOwzZh2kqHPU21byAQuHPX+gyeC+BOq6Ca19CWBARyOmR4xCsnIBxFmgYaHitayXrxyty+NLJ7yLo+XxIPNF31CVTgtj+UFmlgjPW0OU9UIH1zDjtFUug=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2356,
+      "output_tokens": 263,
+      "candidate_tokens": 46,
+      "cache_read_input_tokens": 18754,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4900
+}

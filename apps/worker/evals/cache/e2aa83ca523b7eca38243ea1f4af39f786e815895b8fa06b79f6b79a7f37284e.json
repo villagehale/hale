@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_8c0ra4WNI4n70_gPpvvC6Qw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Ordering groceries is past me.",
+        "citations": null,
+        "_gemini_signature": "Es4ECssEAVjVB3tcaIc3ihamKd5Z2tq8on1Zl5rbxEeBUGC4pDwH4b6trPzoV58RDDGDbFRsBgTPqvQF/l4bTSimSVj1CMdXHPD4mc4M4QlCYy0J6Ri0oqP0CaQqtIuStn98bo373zHdrS0IwdNFyJg0OR7EVEjH23A6OD6I5L7lxIIsq4IyyobIOz6euAjribPBVysdQArNm3m6O0d/bdGsTCYudTRvlctijcfEHPjyhI2cGYmhe/hZ0nGTJsPHQg+uoTzWKPN7PUlGNcLZiasG4jG1bnYkDZSeXhEg7Os0jpOxTcQWcO65WMPgsGyo593900yU0OBImGMwjTQUWGJ2ca038SMhjuiz914NEUm92zOk1sr8W2Vf7QXsFltg+mtCRK0uxWoskfNAWTomfETMCZFt+aF0zdw4CQEWzQcwa5sZCwSV4OTy4uJF2I4UQa/qstAqOliTpq1RsWn0VFmRyYDjv4TDLXiu0RAfc0WqDFlMq6HdQ+b206VDz7NhTNRl1uqyZmN463DTvl37JIVo+WpF6E382gDb7wTi27Mpoh8WwAMTPR2IXmjt1v7efMqpg49Hz+RRVleIT+8uOW85otBKOiISim4ZVknG82XTl+y8oJB0dWt1NWDtUigcLL2V6n9X+fPUjZmyqVjnwAEGh17i94ezHum4rYxDOSwYOh5AicBi3Ieb+cBY2oG1Kch4+sCIyup5XZkVyaBVrSRMyz+fhyQ6yqHyWsJK8RpSDP+0YknkPzQM8bWA4N3/5ttqCcTvjJHQ2teCi2+yEYE="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18634,
+      "output_tokens": 106,
+      "candidate_tokens": 7,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1863
+}

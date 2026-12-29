@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_NCAsa_evKtCio_UPsJzM2Qs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "At two, testing bedtime boundaries is super common. Try walking them calmly back to bed with the same short phrase every time, like \"time for sleep,\" without engaging in a conversation or negotiation.",
+        "citations": null,
+        "_gemini_signature": "ErADCq0DAVjVB3uY8Aa7QuLagE2GYFh2cw4Xjok8tY6vsC910n6sY41zwJvmHGiRHI5dyHfKKUJ70RBPLJaBov7Px1P93VtChWNaFCKegZ08mLqn5YA9MdidkRBS5JmZXFCfAA1a2XcFGXzU3pamh3t1nEQpeE5nvl5Z7coxiY/xB4ry9FitxnboMDOnbIWQEu32Bl3zpxfzoN9Wj5gF8nKEiiFMXMgI+LeB6igMEaKX/kzGmts7Lx7fH/ypLmin5qzoWNESvfPHmu+QbYDv9HiMHxrXWy5FoGQLbMxg0PD5y8+/UWUGy4OfUgzaa4k21tCleniOGc/Ote+PsKbz9wgoAwj2qu75kgyUme2RTFYWQHiKuRi9xIbnKVzKF26cLTrF1gDQK01Nlp4GOd7Qy6M7SWgpvHql+/Bh3cNOXtLvTzuyqhvLLodb5oYUCwExAAKNhTyp25n1Dk5XMWrPH7URzJBVT1GQKG8VUvZT8IXfzAGgXIBAZzYq6rkttrkhnTU9zmM05u6yK7EA8XF0BhUaQLcU4xUqBgs/zOIG57PUF5v4+3DfmzzWps8osaME2aL0"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2858,
+      "output_tokens": 106,
+      "candidate_tokens": 40,
+      "cache_read_input_tokens": 13179,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

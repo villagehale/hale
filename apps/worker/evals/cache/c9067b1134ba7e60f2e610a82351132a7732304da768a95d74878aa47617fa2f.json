@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_bBgsa7LcJY-bwbUPmZyvoAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_16905591925230049265",
+        "name": "add_to_group_list",
+        "input": {
+          "items": [
+            "milk"
+          ],
+          "listName": "Groceries"
+        },
+        "_gemini_signature": "EsMCCsACAVjVB3vQpcXNddOwdls+5wC2+ByunuoD8VILYGUusO/SYB5HTmh9Q7j212pFJ0foJ5faY5jTwtBJLzQYnZrHaugd7rvmQHEJe+cgeL0RA2Cky6SNDW4zJEdYQnryzL21UKBA1bILBUXWXrfDASRvZ8CIGd/FNvvEODhRlXqEw1/sOd4sjdbXgnckxRi6kfnyMyjIYXMVjDbYm+yAkqouF40Sj4cv6Jb4pEWhZmi7tgjkMRwqwNDREvfTuNSUj7hQ3Lj2wvN6yZgodk47tGxXPNoKaCIK8NcoX0sOtJVGsqVqArmbTgb0dlX7NNqpczIelxaMeTzfEAj4y99kwuI5yezFJ5wX0LW7oqh18ntefTLcoENPlgDifeCcgQDVyrNRtY4rsDcjIneQhas/POiu1JqnV6IlwRYZVMF539c1U7Q="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2611,
+      "output_tokens": 72,
+      "candidate_tokens": 31,
+      "cache_read_input_tokens": 13714,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

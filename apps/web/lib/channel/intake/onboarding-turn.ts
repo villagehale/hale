@@ -2,6 +2,7 @@ import {
   type FindTimeOfDay,
   acceptCatalogKeywords,
   acceptCatalogWindow,
+  acceptFindExcludes,
   acceptFindTimeOfDay,
 } from '~/lib/channel/activity/catalog-keyword';
 import {
@@ -135,8 +136,8 @@ export interface OnboardingCapture {
   findAsk?: string;
   /** Lit only. Up to three catalog words or synonyms for that search. */
   findKeywords?: string[];
-  /** Lit only. They want this weekend. Absent otherwise. */
-  findWindow?: 'weekend';
+  /** Lit only. Weekend, a weekday, a month, or a season they named. */
+  findWindow?: string;
   /** Lit only. The ref of a full class this reply said Hale would watch. */
   watchRef?: string;
   /** Lit only. The neighbourhood or part of the city to rank a find from. */
@@ -751,7 +752,7 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
   const findWindow = acceptCatalogWindow(row.findWindow);
   const watchRef = acceptWatchRef(row.watchRef);
   const findArea = acceptFindArea(row.findArea);
-  const findExclude = acceptCatalogKeywords(row.findExclude);
+  const findExclude = acceptFindExcludes(row.findExclude);
   const findTimeOfDay = acceptFindTimeOfDay(row.findTimeOfDay);
   return {
     activities,
@@ -945,7 +946,7 @@ function mergeThreadV2(
   const priorActivities = prior.activities ?? [];
   const activities = [...priorActivities, ...newActivities(priorActivities, next.activities ?? [])];
   const findKeywords = findKeywordsThisTurnOrKept(next, prior);
-  const findExclude = acceptCatalogKeywords([
+  const findExclude = acceptFindExcludes([
     ...(next.findExclude ?? []),
     ...(prior.findExclude ?? []),
   ]);
@@ -1036,8 +1037,29 @@ export function mergeChildFacts(
     if (index < 0 && !child.name && child.ageMonths != null) {
       index = next.findIndex((row, i) => !used.has(i) && row.ageMonths == null);
     }
+    // An unnamed age that is already stored is the same kid said again. The
+    // cold-start read and the model both return "kids 6 and 10" unnamed, and
+    // appending them made 4 child rows for 2 kids, so the kids' names stayed
+    // open and were asked again.
+    if (index < 0 && !child.name && child.ageMonths != null) {
+      index = next.findIndex((row, i) => !used.has(i) && row.ageMonths === child.ageMonths);
+    }
     if (index < 0 && child.name && child.ageMonths == null) {
       index = next.findIndex((row, i) => !used.has(i) && !row.name);
+    }
+    // A name that comes with the kid's age belongs to the unnamed kid of that
+    // age already stored. Without this, "Maya and Noah" after "kids 5 and 8"
+    // was appended as two more kids, and the kids' names stayed open.
+    if (index < 0 && child.name && child.ageMonths != null) {
+      index = next.findIndex(
+        (row, i) => !used.has(i) && !row.name && row.ageMonths === child.ageMonths,
+      );
+    }
+    if (index < 0 && child.name && child.ageMonths != null) {
+      const unnamed = next.filter((row, i) => !used.has(i) && !row.name);
+      if (unnamed.length > 0 && unnamed.every((row) => row.ageMonths == null)) {
+        index = next.findIndex((row, i) => !used.has(i) && !row.name);
+      }
     }
     const row = index >= 0 ? next[index] : undefined;
     if (row) {

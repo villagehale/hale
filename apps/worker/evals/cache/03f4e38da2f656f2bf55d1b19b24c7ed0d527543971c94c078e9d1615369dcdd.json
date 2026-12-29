@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_FDksa77nB7ak5NoPkY3sgAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_16708582122239345470",
+        "name": "propose_calendar_move",
+        "input": {
+          "time": "11:00",
+          "eventId": "evt-soccer-sat",
+          "date": "2026-08-08",
+          "weekday": "Saturday"
+        },
+        "_gemini_signature": "EsgDCsUDAVjVB3uV2rS/tkFnn7Vy1MwgMcnMn7tKrEOamwEoL7duey2k4AG1aoZMDUCt5nJKKBCzVjww1Qsaw/dx3vZ+cHkkzlDMHek7okDrl/QVts+EGVHnPMNPXYX7579P4hwlZCcj4L5n4a2T2FqdsUooOjvUECLt1sgQhx0L1/u88l+HRSQKoI4pc94+PySOHGRQf4uXKInN950xRvqEoAXsrCvmlt9NA6UjEGxjFqxKHYQhrqid4WtxyrliaZan+lqgTvfKDoE/4BuWhNNnYZy+0SZzwn55dpq4ezbTXzba9VaIFNuJfh0PElG5IKzh25O6C7trNTpKhPZrva7RYWz/O8WAFXy8VTvXOBFL+ZSXL7QkUNaXIdN83cK49BnNmXdVIE8wUaZdiJQ8/xdEgw7znkkgAJ0XM8rxgobJbfQgGXYeZjf43JNiaGSF2O+0BUee5WrQvCyA/DeOwISVW+YQlrTxSCRBnDjsW+WWYrxMGo0WZqB/6q5ZkPuko5OMkKf/btanZIpcckqZuyxfP6lN3bjTPICGPyperOSKVRLV22JpO714MuqXXF1ATRpxTHPwayWcK8yg4b4U8r9yoJp7Z9Ofec3P"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2995,
+      "output_tokens": 162,
+      "candidate_tokens": 58,
+      "cache_read_input_tokens": 16202,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2141
+}

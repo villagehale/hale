@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_XuEra7T8Arfg0_gP-I6-uQ4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Skipping story time for nap and swim, there's Preschool soccer at the community centre on Saturday Dec 5 at 9:00am, which fits Jonah but leaves out Mina. [link-eed125]\n\nWant me to keep an eye out for something that fits Mina too?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2481,
+      "output_tokens": 643,
+      "candidate_tokens": 61,
+      "cache_read_input_tokens": 18565,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3717
+}

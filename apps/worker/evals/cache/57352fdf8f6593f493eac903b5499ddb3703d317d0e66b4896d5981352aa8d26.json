@@ -1,0 +1,41 @@
+{
+  "response": {
+    "id": "msg_gem_RDksa4WMLu2lo_UPzPTBgQ8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_14890875755692114316",
+        "name": "lookup_week",
+        "input": {
+          "weekOffset": 0
+        },
+        "_gemini_signature": "EsMGCsAGAVjVB3uelQNJok4qhxJJt4341SXY/vx6jxbeNq6W2KQv52QTJE4jUoNxFgdysS2mmDqkOPvwfsSo1U6d+bjDwjV+jtXTIwJ2Xoqc+IosW6rTbUe0E7taWr7GlR+xZvRRxCNjBMOv1mrZJMSlxd1WBES7iKhpNJhlHg/OUxOGlqWlWmzoyjcaN3X433hNfEpAlE69+WTNxoKvYq0pIMYFsTt6SfNE54y+EKxMbLXUTz6etjpBp2yV8D/XC/LNurDyoL/IO6Y2xgMslzuTziCsTC4QoQtPNiYwZ09u090egqadI3vatlKN3FkpSBaUJSyK58iLUyE1v8sUrd670fokuPvNq7WF3J2cIobKyQkMjLo4SXVsCO9Wk34G+GgG9Ou4dKtK2TIrwHgJuqfLptW9Ft+BvqWZiG7xMFic4LsTYIZk8Nmz0BRZ91hDduyf7gpTsEgJks6Yj8Gb7bonic7yYF/Jj/IUERUCUzy6w567fVZe2iYPo6NKq2LBG18Detx0nVPAfYG3R/h+hesmKZbcS2CW9u3W/EQBHNGhlzxKzeHjozCNYsMLp92ncKGaY0JAxCfdgpZFSb3Acbd7WpkiB8NGV4Pf9ZV0wum/44kfaaxycZ8KI1Hlfh/s1Zqxojb4kKxWLlOjUqkljhrASuqu+7A6GEDsGNYLeUPelMcqDwxDxOErLtuddWZfmA88mCemJmHbVvVcwi6ZarCTyCBMyq3XUMf8cWLJjo3tqv0aXeari0njoTiUuGdKUfejuqVWYX4wg4miX8Kluu2JMdkigm7QmK6Pu2BZzpDnCPkxEPK+wyNy5g92w74UHYktDx1za31fOp04cx7DhYLmOpMQ8aLguZt5HtTR6p1HyHLruke3DgCh1HBLfbkGulw9q8DvTnKLhHlzU7hgjQwwN6vMHIj4LgZdGyDi6WVc0cPjnDptmei0pegWX77jTXpmv0oWy7LNfRFZ7Oa+sJaTf6q8iGy5EDO7z9YhDaz7S+UVVmu3YoYVfqhODqIuWfNsenzWM8sHhxUG3ucFujNJ/Hh+a/HsNRHfJBqgXJEVeWfKZE3OrbeytFZwIndKGEBU8N4NWkO/+2m/ZKIh4F4D65uj/g=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_14890875755692115357",
+        "name": "search_village",
+        "input": {
+          "timeframe": "afternoon",
+          "day": "Saturday"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 15720,
+      "output_tokens": 259,
+      "candidate_tokens": 42,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

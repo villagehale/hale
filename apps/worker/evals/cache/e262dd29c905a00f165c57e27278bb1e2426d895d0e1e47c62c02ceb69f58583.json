@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_LBosa6u4Moejo_UPs9yb6AU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_13111646240651770481",
+        "name": "add_to_group_list",
+        "input": {
+          "listName": "Épicerie",
+          "items": [
+            "couches",
+            "lait d'avoine"
+          ]
+        },
+        "_gemini_signature": "EuACCt0CAVjVB3th24GfY3e12EoxCQauAoBylzUeTqpODQmLz1VXz/n1ypKc2svo3L6CvC454wwEIWZ2d7N+swJCWG8ny7ZR0qdgH0UFeRvrz2DHKsw5cbtFZQCOPwo8DhHHHa3e4qAeOiSXJ2yDSK4dyyHVZRS6G4JCYVZx5fKYmO1wQ7q9aBRfIFvVLUl8rWrzTW9ltb84++eE6ww2eE6rE4/nJ2CvKNI+xMIZv8N4uoC612VWwx1+VLdpMsmeTHySx9uoH1crxcIooVZTU4yftCK2nwa9MSWitEzULQfVQwKea0l7gUr+lXq6hB60G0DOvX6SRLd/soSx/+Slv8elGMM0X8vC8zV4M2dBHOnKY6q8jslzOi0M4nWmN1JNGl3SqffEzlGog10qOFy9+7b8M04BlF8oJNU9Wgj+iCE5goCfJAdnL0jsKAOpm9NQiwLytvcSrtJ6BMkhKgjvImblbw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2552,
+      "output_tokens": 95,
+      "candidate_tokens": 41,
+      "cache_read_input_tokens": 13714,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "value": {
+    "stillAsksAge": false,
+    "language": "en",
+    "arguedName": false,
+    "connectorsOffered": [
+      "gmail"
+    ],
+    "parentQuestion": false,
+    "reasked": false,
+    "joinPointer": null,
+    "claimsSaved": false,
+    "placeReacted": true,
+    "city": "Apopka",
+    "reply": "Apopka, nice!\n\nDo you want to connect your Gmail so I can keep an eye on any family emails?",
+    "asks": true,
+    "expecting": false,
+    "placeAsk": "none",
+    "postalCode": "32712"
+  },
+  "latencyMs": 3932,
+  "usage": {
+    "input_tokens": 6550,
+    "output_tokens": 792,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

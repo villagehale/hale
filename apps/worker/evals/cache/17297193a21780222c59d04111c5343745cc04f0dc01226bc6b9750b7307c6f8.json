@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_SDksa7a1G5aEytMP3fSvoA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You have swim lesson Saturday at 10am at Community pool. I checked local listings for Saturday afternoon and nothing came up for a four-year-old.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2323,
+      "output_tokens": 374,
+      "candidate_tokens": 34,
+      "cache_read_input_tokens": 14054,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

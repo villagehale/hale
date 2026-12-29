@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_6r4ra7qpF_aEuMYPm8Tl4Q0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing on the calendar this week. Want me to check next week?",
+        "citations": null,
+        "_gemini_signature": "EsEGCr4GAVjVB3tzSa2VZSRiuro40sYe8sLkqHUJ44l0ZFMnz0AN/oLNgE88P/4JZQvoRgNKSrpQiryBWTzzjauoKFnGGihnNcUZlS5ZVOd4oxv9Wpq9IhM7VI23NhId1ikuSN6zzswrzLvTaJZ/PkIHHGbDSYppfoeCIMEX3JXuvaVnxVDDxToSCHTMevmnE0LaXA9S98A/SzDC91B3wV7r7nWKoGZS3PCBW7/VEiZOzPPlR8P4ATDFNcCs3zNVCO3wVZ2CJ6t6Th21bziIfgOAVKVA+mn6KjS7FwHvyy0X3jjodtcS57cybRXZ412cJj2V6mjGqMsVFVY34GK7Y2fEpNInwoIiXvbbi9o2F8eldsNGgRUjn5hzyMTTwSFZH7LIk4XDAWjwNBimtpx8Z9YtgDBM2fHO2Hg8FShOc57DUsk29REelrJss/dEcRStQGZBgY9zGxOamn9naYWd4lA/ir8PeXOQRWTl78W7lzYMYXbnEgG3rc2stiGldud4No/tVPml99ICYmKgw5X9CDcM3/+/yUp0wMYqiLiL/zHcvti0AzZZKyNBGyjJIDpvrsOUmhQ/u2txkfbvdVWjWQ9LekdbcEPA5tjO8XQ6+J/Cqlan0Sh9pLlMqRucw4eNm1zEpZIXiwQsm9TIWqr8Ziw/C5etuGvCJOKMS1uaK5mz3uEhj0u00zTcXbqPaXw0AqDsurlZBVDqZmxo0xilYLzWAOippeMJLv3Ny9DyMFSPURoSbzenuXAd9PBsckuibSgupOMt8RPxfpnmzp+bwfNbr9LdDm+kfcDOwam6crroIQkBEz9Rv9A6RNSyY8NaYwZHztrdTM+StZHBP7+P/02vqnyHUu0szCyIXpfBSf1wKFCKBd9wzpZPba7r+DGHOyhz4mEonMjrp7s3Dio5CVm152fePhn2jER1qSxvme02/kadwD63OE1lloMUtPVrHjxn69m86N/T1HgfOlcWcEzcBMtYnXYrIGpUsY+y0F1aonR8eG+Xs6KxRYEOrxgFSTnMaX4GoAJMMBfoyln3mKfOF1lkWZbF1mYrvhExKo6H1iqqMYxgUbu6gkveoWl9TzT5WY0YCgIFLdhT7jtuPzw+QnQ="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2094,
+      "output_tokens": 180,
+      "candidate_tokens": 15,
+      "cache_read_input_tokens": 16211,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}
