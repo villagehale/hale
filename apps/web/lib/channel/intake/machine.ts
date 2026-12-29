@@ -5248,9 +5248,8 @@ async function friendColdTurn(
     findKeywords = [];
     findAsk = null;
   }
-  const findGiven = clearFindInterest
-    ? { ...given, findAsk: undefined, findKeywords: undefined }
-    : given;
+  const findGiven: FirstTouchGiven | null | undefined =
+    clearFindInterest && given ? { ...given, findAsk: undefined, findKeywords: undefined } : given;
   // Age and a city are enough. A named activity narrows the live search; it is
   // not required before the first class. A stored find is searched again only
   // when this turn named an activity, a window, a neighbourhood, or a constraint,

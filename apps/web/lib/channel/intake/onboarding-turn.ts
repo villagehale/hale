@@ -146,8 +146,8 @@ export interface OnboardingCapture {
   /** VIL-721, lit only. This text is not an answer to the walk: see walk-hand-off.ts. */
   handOff?: WalkHandOff | null;
   /** Lit only. The catalog word when they asked for a class. Absent when they did not. */
-  findAsk?: string | null;
-  /** Lit only. Up to three catalog words or synonyms for that search. Empty clears a stored interest. */
+  findAsk?: string;
+  /** Lit only. Up to three catalog words or synonyms for that search. */
   findKeywords?: string[];
   /** Lit only. Weekend, a weekday, a month, or a season they named. */
   findWindow?: string;
@@ -402,10 +402,10 @@ export function activitiesAnswered(
 /**
  * This turn's catalog words replace the ones already stored. A later piano ask
  * does not keep drum or music from an earlier search. When this turn named
- * none, the stored words stay. An empty list or a null ask is not a clear.
+ * none, the stored words stay.
  */
 export function findKeywordsThisTurnOrKept(
-  next: { findAsk?: string | null; findKeywords?: readonly string[] | null },
+  next: { findAsk?: string; findKeywords?: readonly string[] },
   prior?: { findAsk?: string; findKeywords?: readonly string[] } | null,
 ): string[] {
   const named = acceptCatalogKeywords([
@@ -770,9 +770,6 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
     ...(Array.isArray(row.findKeywords) ? row.findKeywords : []),
   ]);
   const findAsk = findKeywords[0];
-  const interestCleared =
-    findKeywords.length === 0 &&
-    (row.findAsk === null || Array.isArray(row.findKeywords));
   const findWindow = acceptCatalogWindow(row.findWindow);
   const watchRef = acceptWatchRef(row.watchRef);
   const findArea = acceptFindArea(row.findArea);
@@ -786,7 +783,7 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
     connectGoogle: acceptBool(row.connectGoogle),
     googleLater: row.googleLater === true,
     handOff: acceptWalkHandOff(row.handOff),
-    ...(findAsk ? { findAsk, findKeywords } : interestCleared ? { findKeywords: [] } : {}),
+    ...(findAsk ? { findAsk, findKeywords } : {}),
     ...(findWindow ? { findWindow } : {}),
     ...(watchRef ? { watchRef } : {}),
     ...(findArea ? { findArea } : {}),
@@ -987,11 +984,7 @@ function mergeThreadV2(
     connectGoogle: next.connectGoogle ?? prior.connectGoogle ?? null,
     handOff: next.handOff ?? null,
     googleLater: next.googleLater === true || prior.googleLater === true,
-    ...(findKeywords[0]
-      ? { findAsk: findKeywords[0], findKeywords }
-      : prior.findKeywords
-        ? { findAsk: prior.findAsk, findKeywords: prior.findKeywords }
-        : {}),
+    ...(findKeywords[0] ? { findAsk: findKeywords[0], findKeywords } : {}),
     ...(next.findWindow || prior.findWindow
       ? { findWindow: next.findWindow ?? prior.findWindow }
       : {}),

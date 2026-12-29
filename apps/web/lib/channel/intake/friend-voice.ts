@@ -6379,9 +6379,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       ...(value.connectGoogle !== undefined ? { connectGoogle: value.connectGoogle } : {}),
       ...(value.googleLater !== undefined ? { googleLater: value.googleLater } : {}),
       ...(value.handOff !== undefined ? { handOff: value.handOff } : {}),
-      ...(value.findAsk === null || typeof value.findAsk === 'string'
-        ? { findAsk: value.findAsk }
-        : {}),
+      ...(typeof value.findAsk === 'string' ? { findAsk: value.findAsk } : {}),
       ...(Array.isArray(value.findKeywords) ? { findKeywords: value.findKeywords } : {}),
       ...(typeof value.findWindow === 'string' ? { findWindow: value.findWindow } : {}),
       ...(typeof value.watchRef === 'string' ? { watchRef: value.watchRef } : {}),

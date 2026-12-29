@@ -260,7 +260,8 @@ describe('the capture', () => {
       findTimeOfDay: 'morning',
       findMaxPrice: 20,
     });
-    expect(silent.findKeywords).toEqual([]);
+    expect(silent.findAsk).toBeUndefined();
+    expect(silent.findKeywords).toBeUndefined();
     expect(findKeywordsThisTurnOrKept(silent, first)).toEqual(['art', 'young artist']);
     const merged = mergeCaptures(first, silent);
     expect(merged.findAsk).toBe('art');

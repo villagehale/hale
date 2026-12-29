@@ -724,7 +724,7 @@ it('a pending named retry keeps the stored art interest', async () => {
   }, seenKeywords);
   const pendingFinder = {
     async find(query: Parameters<typeof finder.find>[0], options?: Parameters<typeof finder.find>[1]) {
-      if (options?.keyword === 'art' || options?.toronto?.keyword === 'art') {
+      if (options?.toronto?.keyword === 'art') {
         return { found: false as const, reason: 'ground_failed' as const };
       }
       return finder.find(query, options);
