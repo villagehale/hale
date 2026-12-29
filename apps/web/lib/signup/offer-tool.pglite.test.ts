@@ -273,20 +273,57 @@ describe('offer_signup coach verb', () => {
     const seeded = await seedFamily(db.database);
     await seedChild(db.database, seeded.familyId, 'Ada', 36, undefined, NOW);
     await ask(seeded, GYM_URL, 'Gymnastics Tots', 'Sat 10:15', NOW, supersedeReader(null));
-    const second = await ask(
-      seeded,
-      KICKERS_URL,
-      'Little Kickers',
-      'Sat 9:30',
-      new Date(NOW.getTime() + 60_000),
-      supersedeReader('Gymnastics Tots'),
-    );
+    const recorded: { offerId: string; text: string; replacedDifferentProgram?: true }[] = [];
+    const second = (await invokeTool(
+      offerSignupTool({
+        database: db.database,
+        familyId: seeded.familyId,
+        parentUserId: seeded.parentUserId,
+        now: new Date(NOW.getTime() + 60_000),
+        parentWords: `Little Kickers Sat 9:30 ${KICKERS_URL}`,
+        optOutUnread: false,
+        audience: 'direct',
+        linksThisTurn: () => [],
+        writer: echoOfferWriter(),
+        supersedeReader: supersedeReader('Gymnastics Tots'),
+        onRecorded: (offer) => recorded.push(offer),
+      }),
+      {
+        child: 'Ada',
+        activity: 'Little Kickers',
+        source: 'chat',
+        registrationUrl: KICKERS_URL,
+        evidence: 'Little Kickers Sat 9:30',
+        sessions: [
+          {
+            id: 'sat-session',
+            label: 'Sat 9:30',
+            startsAt: '2027-01-09T15:15:00.000Z',
+            endsAt: '2027-01-09T16:00:00.000Z',
+            full: false,
+            priceCents: 12000,
+          },
+        ],
+        approvedPriceCents: null,
+      },
+      { familyId: seeded.familyId, actor: seeded.parentUserId },
+      { writeAudit: async () => {} },
+    )) as {
+      recorded: boolean;
+      reason?: string;
+      replaced?: unknown[];
+      offerId?: string;
+      text?: string;
+    };
     expect(second).toMatchObject({
       recorded: true,
       replaced: [
         { activity: 'Gymnastics Tots', host: 'gym.example-rec.test', sessions: ['Sat 10:15'] },
       ],
     });
+    expect(recorded).toEqual([
+      { offerId: second.offerId, text: second.text, replacedDifferentProgram: true },
+    ]);
     expect(await asks(seeded.familyId)).toEqual(
       expect.arrayContaining([
         { label: 'Gymnastics Tots', status: 'handed_back' },

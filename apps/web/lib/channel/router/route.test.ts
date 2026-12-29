@@ -3081,6 +3081,30 @@ describe('back-to-back texts read as one turn', () => {
       job({ opt_out_unread: false }),
     );
     expect(folded.turns[0]?.optOutUnread).toBe(true);
+    expect(folded.turns[0]?.body).toContain('$900');
+    expect(
+      (folded.turns[0] as { optOutUnreadBodies?: readonly string[] } | undefined)
+        ?.optOutUnreadBodies,
+    ).toEqual(['$900']);
+
+    const unreadJob: BurstMember[] = [
+      { ...(members[0] as BurstMember), optOutUnread: false },
+      { ...(members[1] as BurstMember), optOutUnread: false },
+    ];
+    const jobUnread = capturingCoach();
+    await routeChannelMessage(
+      harness({
+        burst: fakeBurst(anchorPlan({ members: unreadJob, replyTo: unreadJob[1] })),
+        coach: jobUnread.coach,
+        context: { reply: IMESSAGE },
+      }).deps,
+      job({ opt_out_unread: true }),
+    );
+    expect(jobUnread.turns[0]?.optOutUnread).toBe(true);
+    expect(
+      (jobUnread.turns[0] as { optOutUnreadBodies?: readonly string[] } | undefined)
+        ?.optOutUnreadBodies,
+    ).toEqual(['$600 budget for a fall program']);
 
     // Positive control: every text read, nothing marked.
     const read = capturingCoach();
@@ -11197,7 +11221,14 @@ describe('several bubbles through the production ledger and database', () => {
 
     async function offerTurn(
       onBubble: (index: number, ids: { swim: string; gym: string }) => Promise<void>,
-      options: { reply?: string; voiceMemo?: true } = {},
+      options: {
+        reply?: string;
+        voiceMemo?: true;
+        offers?: false;
+        replacedDifferentProgram?: true;
+        refuseWatch?: true;
+        beforeSend?: (ids: { swim: string; gym: string; kickers: string }) => Promise<void>;
+      } = {},
     ) {
       vi.stubEnv('COACH_BUBBLES_ENABLED', 'true');
       const parent = await seedFamily(db.database);
@@ -11229,14 +11260,32 @@ describe('several bubbles through the production ledger and database', () => {
         gym: await offer('gym-tots', 'https://gym.example-rec.test/register'),
         kickers: await offer('kickers-sat', 'https://kickers.example-sport.test/register'),
       };
-      const coach: ChannelCoachRuntime = {
+      let coachCalls = 0;
+      const coach: ChannelCoachRuntime & { calls: number } = {
+        calls: 0,
         async respond() {
+          coachCalls += 1;
+          coach.calls = coachCalls;
+          const offerText = options.refuseWatch
+            ? `${OFFER} I'm watching that class and I'll text you when a spot opens.`
+            : OFFER;
           return {
             reply: options.reply ?? `Kickers opens Dec 8 at 7.\n${OFFER}`,
             planOffer: null,
             activityPromise: null,
             spotWatch: null,
-            signupOffers: [{ offerId: ids.kickers, text: OFFER }],
+            signupOffers:
+              options.offers === false
+                ? []
+                : [
+                    {
+                      offerId: ids.kickers,
+                      text: offerText,
+                      ...(options.replacedDifferentProgram
+                        ? { replacedDifferentProgram: true as const }
+                        : {}),
+                    },
+                  ],
             ...(options.voiceMemo ? { voiceMemo: true } : {}),
           };
         },
@@ -11266,6 +11315,7 @@ describe('several bubbles through the production ledger and database', () => {
           body: 'and kickers?',
         })
         .returning({ id: schema.channelMessages.id });
+      if (options.beforeSend) await options.beforeSend(ids);
       const result = await routeChannelMessage(
         h.deps,
         job({
@@ -11281,7 +11331,16 @@ describe('several bubbles through the production ledger and database', () => {
           .where(eq(schema.authorizedSignupOffers.id, offerId));
         return row?.seq ?? null;
       };
-      return { result, said: h.transport.bodies(), voiced, ids, seq };
+      return {
+        result,
+        said: h.transport.bodies(),
+        voiced,
+        ids,
+        seq,
+        coach,
+        logs: h.logs,
+        harness: h,
+      };
     }
 
     /** Another send about another ask, starting now: it draws the next number. */
@@ -11291,14 +11350,21 @@ describe('several bubbles through the production ledger and database', () => {
       );
 
     it('ranks it by the start of the bubble that carries its text', async () => {
-      const turn = await offerTurn(async (index, ids) => {
-        // Swim's send starts while the first bubble is on the wire, Gym's while the
-        // bubble carrying the offer is.
-        await otherSendStarts(index === 0 ? ids.swim : ids.gym);
-      });
+      const turn = await offerTurn(
+        async (index, ids) => {
+          // The stamp draws before the transport call. Gym starts while that bubble
+          // is on the wire, so its number is later than the offer's.
+          if (index === 0) await otherSendStarts(ids.gym);
+        },
+        {
+          beforeSend: async (ids) => {
+            await otherSendStarts(ids.swim);
+          },
+        },
+      );
 
       expect(turn.result.status).toBe('agent_replied');
-      expect(turn.said).toEqual(['Kickers opens Dec 8 at 7.', OFFER]);
+      expect(turn.said).toEqual([OFFER]);
       const swim = (await turn.seq(turn.ids.swim)) as number;
       const kickers = (await turn.seq(turn.ids.kickers)) as number;
       const gym = (await turn.seq(turn.ids.gym)) as number;
@@ -11316,7 +11382,7 @@ describe('several bubbles through the production ledger and database', () => {
     it('sends a set of bubbles that carries it as texts, never as a voice memo the model chose', async () => {
       const turn = await offerTurn(async () => {}, { voiceMemo: true });
       expect(turn.voiced).toEqual([]);
-      expect(turn.said).toEqual(['Kickers opens Dec 8 at 7.', OFFER]);
+      expect(turn.said).toEqual([OFFER]);
       expect(await turn.seq(turn.ids.kickers)).not.toBeNull();
     });
 
@@ -11356,7 +11422,10 @@ describe('several bubbles through the production ledger and database', () => {
       stickerDecide.mockReset().mockResolvedValue({ sticker: null, sendReply: true });
       vi.stubGlobal('fetch', async () => Response.json({}, { status: 201 }));
       try {
-        const turn = await offerTurn(async () => {}, { reply: 'Kickers opens Dec 8 at 7.' });
+        const turn = await offerTurn(async () => {}, {
+          reply: 'Kickers opens Dec 8 at 7.',
+          offers: false,
+        });
         expect(stickerDecide).toHaveBeenCalledTimes(1);
         expect(turn.said).toEqual(['Kickers opens Dec 8 at 7.']);
       } finally {
@@ -11365,12 +11434,148 @@ describe('several bubbles through the production ledger and database', () => {
       }
     });
 
+    it('drops the discarded rewrite side effects and logs each drop', async () => {
+      const planned: unknown[] = [];
+      const promised: unknown[] = [];
+      const armed: unknown[] = [];
+      const notes: unknown[] = [];
+      const parent = await seedFamily(db.database);
+      const childId = await seedChild(db.database, parent.familyId, 'Ada', 40);
+      const recorded = await recordSignupOffer(db.database, {
+        ...parent,
+        childId,
+        activityKey: 'kickers-sat',
+        registrationUrl: 'https://kickers.example-sport.test/register',
+        sessions: [
+          {
+            id: 'sat-0900',
+            label: 'Sat 9:00',
+            startsAt: '2027-01-09T14:00:00.000Z',
+            endsAt: '2027-01-09T14:45:00.000Z',
+            full: false,
+            priceCents: 9800,
+          },
+        ],
+        approvedPriceCents: null,
+        now: new Date(),
+      });
+      if (!recorded.ok) throw new Error(recorded.reason);
+      const coach: ChannelCoachRuntime = {
+        async respond() {
+          return {
+            reply: 'Kickers opens Dec 8 at 7. I will come back with more.',
+            planOffer: {
+              topic: 'sleep',
+              childId: null,
+              sentence: 'Want a plan for Saturday?',
+            },
+            activityPromise: { subject: 'saturday activities', childId: null },
+            spotWatch: {
+              url: 'https://kickers.example-sport.test/register',
+              host: 'kickers.example-sport.test',
+              portalLabel: 'Kickers',
+              label: 'Saturday',
+              instant: false,
+              lastState: 'full',
+              sessionStartsAt: null,
+              sessionAnchor: null,
+            },
+            capabilityNotes: { declined: [], corrected: [] },
+            experienceCard: {
+              url: 'https://kickers.example-sport.test/card',
+              title: 'Kickers',
+            },
+            promiseOnlyWithFinds: true,
+            emailRead: true,
+            photoDate: { offer: null },
+            signupOffers: [{ offerId: recorded.id, text: OFFER }],
+          };
+        },
+      };
+      const h = harness({
+        coach,
+        context: { body: 'and kickers?', reply: IMESSAGE },
+        recordPlanOffer: async (_db, input) => {
+          planned.push(input);
+          return { status: 'recorded' };
+        },
+        recordActivityPromise: async (_db, input) => {
+          promised.push(input);
+          return { status: 'recorded' as const, commitmentId: PROMISE_COMMITMENT_ID };
+        },
+        armWatchedSpot: async (_db, input) => {
+          armed.push(input);
+          return { status: 'armed' as const, spotId: 'spot-1' };
+        },
+        recordCapabilityNotes: async (_db, input) => {
+          notes.push(input);
+          return { status: 'recorded' as const, declined: 0, corrected: 0 };
+        },
+      });
+      h.deps.database = db.database;
+      h.deps.turns = auditTurnLedger(db.database);
+      const [inbound] = await db.database
+        .insert(schema.channelMessages)
+        .values({
+          ...parent,
+          channel: 'imessage',
+          providerChatId: IMESSAGE.chatId,
+          direction: 'in',
+          category: 'reply',
+          status: 'delivered',
+          body: 'and kickers?',
+        })
+        .returning({ id: schema.channelMessages.id });
+      await routeChannelMessage(
+        h.deps,
+        job({
+          family_id: parent.familyId,
+          parent_user_id: parent.parentUserId,
+          channel_message_id: inbound?.id as string,
+        }),
+      );
+      expect(h.transport.bodies()).toEqual([OFFER]);
+      expect(planned).toEqual([]);
+      expect(promised).toEqual([]);
+      expect(armed).toEqual([]);
+      expect(notes).toEqual([]);
+      expect(
+        h.logs.some(
+          (entry) =>
+            Array.isArray(entry) &&
+            typeof entry[0] === 'object' &&
+            entry[0] !== null &&
+            (entry[0] as { field?: string }).field === 'planOffer',
+        ),
+      ).toBe(true);
+    });
+
+    it('keeps the coach words before a replaced offer when the reply already carries that text', async () => {
+      const turn = await offerTurn(async () => {}, {
+        reply: `Gymnastics is off.\n${OFFER}`,
+        replacedDifferentProgram: true,
+      });
+      expect(turn.said.join('\n')).toContain('Gymnastics is off.');
+      expect(turn.said.join('\n')).toContain(OFFER);
+      expect(turn.said.join('\n').split(OFFER)).toHaveLength(2);
+      expect(await turn.seq(turn.ids.kickers)).not.toBeNull();
+    });
+
+    it('asks the coach once when reconcile refuses the recorded offer text', async () => {
+      const turn = await offerTurn(async () => {}, {
+        reply: `${OFFER} I'm watching that class and I'll text you when a spot opens.`,
+        refuseWatch: true,
+      });
+      expect(turn.coach.calls).toBe(1);
+      expect(turn.said.join('\n')).not.toContain("I'm watching that class");
+    });
+
     it('leaves it unstamped when the set stops before the bubble that carries its text', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       const turn = await offerTurn(async (index) => {
-        if (index === 1) throw new Error('carrier refused');
+        if (index === 0) throw new Error('carrier refused');
       });
-      expect(turn.said).toEqual(['Kickers opens Dec 8 at 7.']);
+      expect(turn.said).toEqual([]);
       expect(await turn.seq(turn.ids.kickers)).toBeNull();
       vi.restoreAllMocks();
     });

@@ -5,6 +5,7 @@ import { noteRegistrationRunFailed, noteTaskCompleted } from '~/lib/analytics/pr
 import { entitlementsForFamily } from '~/lib/billing/max-entitlements';
 import { parentSeasonClock } from '~/lib/channel/family-tz';
 import { isParentHeld } from '~/lib/channel/intake/opt-out-hold';
+import type { OptOutReader } from '~/lib/channel/intake/opt-out-reader';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { familyOutboundTarget } from '~/lib/channel/linq/family-outbound';
 import { isUuid } from '~/lib/channel/mid-activity/claim';
@@ -108,6 +109,11 @@ import { mintFreshLoginLink } from './login-link/store';
 import { answerPendingLoginSave } from './login-save';
 import type { SignupLoginSaveReader } from './login-save-reader';
 import {
+  optOutReadingClearsStop,
+  rereadUnreadOptOut,
+  unreadOptOutRereadTexts,
+} from './opt-out-reread';
+import {
   type SignupHelpSeasonFacts,
   type SignupOutcomeFacts,
   type SignupOutcomeWriter,
@@ -177,6 +183,17 @@ export interface SignupRunInput {
   now: Date;
   /** The door's opt-out read could not read this text (`ChannelTurn.optOutUnread`). */
   optOutUnread?: boolean;
+  /**
+   * The unread texts this turn carries. A burst lists each unread member. Absent
+   * on a lone turn means this turn's `body` is the one unread text. A burst never
+   * falls back to the joined body.
+   */
+  optOutUnreadBodies?: readonly string[];
+  /**
+   * How many texts this turn reads as one. Absent or 1 is a lone turn. Two or
+   * more means `body` is the joined burst text.
+   */
+  burstSize?: number;
   /**
    * The parent's open questions on the router's list (`HandlerContext.openQuestions`). One
    * asked after Hale's last text about their sign-up asks takes a bare yes or no instead
@@ -270,6 +287,11 @@ export interface SignupRunDeps {
   loginSaveReader?: SignupLoginSaveReader;
   /** Writes the login-save line. Undefined uses the signup-provider-notice skill. */
   loginSaveWriter?: PlanPrepWriter;
+  /**
+   * Re-reads a text the door could not finish. Undefined uses the shared opt-out
+   * reader. Tests inject a reader; production does not stub the model's judgment.
+   */
+  optOutReader?: OptOutReader;
 }
 
 export interface SignupRunResult {
@@ -486,20 +508,65 @@ async function runAuthorizedSignupTurn(
   // A stop is the opt-out's, read at the door before any turn reaches here. A text of theirs
   // the opt-out read could not read may be one, so until it is read it moves none of their
   // asks: this text, as the turn carries it (the door's hold row may not have been written),
-  // or an earlier one still held (opt-out-hold.ts).
-  if (
-    asks.length > 0 &&
-    (input.optOutUnread === true || (await isParentHeld(database, input.parentUserId)))
-  ) {
+  // or an earlier one still held (opt-out-hold.ts). A held parent stays blocked. When only
+  // this text is unread, re-read it once; continue only if that reading clearly is not a stop.
+  if (asks.length > 0 && (await isParentHeld(database, input.parentUserId))) {
     console.warn(
       {
         outcome: 'signup_opt_out_unread',
         asks: asks.length,
         thisText: input.optOutUnread === true,
+        held: true,
       },
       'signup asks: a text of theirs may be an unread stop - no ask moves',
     );
     return { ...UNCLAIMED, outcome: 'opt_out_unread' };
+  }
+  if (asks.length > 0 && input.optOutUnread === true) {
+    const texts = unreadOptOutRereadTexts(input.body, input.optOutUnreadBodies, {
+      joinedBurst: (input.burstSize ?? 1) > 1,
+    });
+    let cleared = texts !== null;
+    let fail: string | null = texts === null ? 'uncovered' : null;
+    let intent: string | null = null;
+    if (texts) {
+      for (const text of texts) {
+        let reread: Awaited<ReturnType<typeof rereadUnreadOptOut>>;
+        try {
+          reread = await rereadUnreadOptOut(text, deps.optOutReader);
+        } catch {
+          cleared = false;
+          fail = 'threw';
+          break;
+        }
+        console.info(
+          {
+            optOutRereadMs: reread.ms,
+            intent: reread.reading?.intent ?? null,
+            ...(reread.fail ? { fail: reread.fail } : {}),
+          },
+          'signup: opt-out re-read',
+        );
+        intent = reread.reading?.intent ?? null;
+        if (!optOutReadingClearsStop(reread.reading)) {
+          cleared = false;
+          fail = reread.fail;
+          break;
+        }
+      }
+    }
+    if (!cleared) {
+      console.warn(
+        {
+          outcome: 'signup_opt_out_unread',
+          asks: asks.length,
+          thisText: true,
+          ...(fail ? { fail } : { intent }),
+        },
+        'signup asks: a text of theirs may be an unread stop - no ask moves',
+      );
+      return { ...UNCLAIMED, outcome: 'opt_out_unread' };
+    }
   }
   if (paymentHandoffEnabled(input.familyId)) {
     const { answerPaymentHandoffFromEnv } = await import('./payment-handoff/from-env');

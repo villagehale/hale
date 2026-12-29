@@ -64,6 +64,11 @@ export const OFFER_SIGNUP_TOOL = 'offer_signup';
 export interface RecordedSignupOffer {
   offerId: string;
   text: string;
+  /**
+   * This offer closed an earlier ask for a different program. The router keeps
+   * the coach's words before the offer when the reply already carries that text.
+   */
+  replacedDifferentProgram?: true;
 }
 
 export interface SignupOfferToolPorts {
@@ -92,9 +97,9 @@ export interface SignupOfferToolPorts {
    */
   readActiveNetDetail?: (pageUrl: string) => Promise<ActiveNetActivityFacts | null>;
   /**
-   * Handed every offer this turn recorded. The router stamps it as asked once the reply that
-   * carries its text went out, so an offer whose text never reached the parent never takes
-   * their bare yes.
+   * Handed every offer this turn recorded. The router sends the recorded text as the reply
+   * and stamps it by id once that text went out, so an offer the parent was never shown
+   * never takes their bare yes.
    */
   onRecorded: (offer: RecordedSignupOffer) => void;
 }
@@ -363,7 +368,16 @@ export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
             : {}),
         };
       }
-      ports.onRecorded({ offerId: result.offerId, text: result.text });
+      const nextLabel = activityLabel?.trim().toLowerCase() ?? '';
+      const replacedDifferentProgram = result.replaced.some((prior) => {
+        const priorLabel = prior.activityLabel?.trim().toLowerCase() ?? '';
+        return priorLabel.length === 0 || nextLabel.length === 0 || priorLabel !== nextLabel;
+      });
+      ports.onRecorded({
+        offerId: result.offerId,
+        text: result.text,
+        ...(replacedDifferentProgram ? { replacedDifferentProgram: true as const } : {}),
+      });
       // A page wrote the session labels on an ask with terms: the coach gets no words of them.
       const fromPage = new Set(
         earlier.filter((prior) => prior.labelsFromPage).map((prior) => prior.offerId),
