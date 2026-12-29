@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reason": "Parent approved Sunday first, Saturday backup, max 120, waiver accepted.",
+    "said": "好的，帮我报",
+    "named": null,
+    "verdict": "approve",
+    "choiceIds": [
+      "sun-1000",
+      "sat-0900"
+    ],
+    "maxPriceCents": 12000,
+    "waiverSaid": "豁免条款可以帮我勾上",
+    "waiverAccepted": true,
+    "question": null
+  },
+  "latencyMs": 2811,
+  "usage": {
+    "input_tokens": 1994,
+    "output_tokens": 458,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

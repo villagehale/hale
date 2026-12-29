@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Asks three questions at once (session order, max price, and waiver) instead of only asking which sessions they want in order.",
+    "score": 1
+  }
+}

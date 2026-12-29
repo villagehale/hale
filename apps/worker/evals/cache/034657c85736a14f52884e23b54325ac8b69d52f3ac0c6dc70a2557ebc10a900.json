@@ -1,0 +1,20 @@
+{
+  "value": {
+    "reason": "parent will register themselves",
+    "said": "Actually no thanks, I'll register her myself",
+    "named": null,
+    "verdict": "take_back",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null
+  },
+  "latencyMs": 2178,
+  "usage": {
+    "input_tokens": 1974,
+    "output_tokens": 281,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

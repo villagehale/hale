@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "我没能登录进你的市政账户，Ada 的报名还没完成，也没有扣款。浏览器会为你保留打开 15 分钟，你可以直接进去登录并完成报名。"
+  },
+  "latencyMs": 3042,
+  "usage": {
+    "input_tokens": 2686,
+    "output_tokens": 539,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I filled out Preschool Swim Sun 10:00 for Ada ($98) and stopped at payment so you can finish. The browser stays open for 8 minutes."
+  },
+  "latencyMs": 2338,
+  "usage": {
+    "input_tokens": 2775,
+    "output_tokens": 402,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

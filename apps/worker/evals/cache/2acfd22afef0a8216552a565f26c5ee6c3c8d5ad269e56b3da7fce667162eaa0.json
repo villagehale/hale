@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Accurately reports the $110.74 total over the $100 max, confirms nothing was charged, notes the session is in the cart in an open browser for 8 minutes without claiming a spot is held or booked, and uses two short, plain, friendly sentences.",
+    "score": 5
+  }
+}

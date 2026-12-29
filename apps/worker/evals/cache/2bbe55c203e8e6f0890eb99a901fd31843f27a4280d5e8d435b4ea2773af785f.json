@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Asks cleanly which of the two sessions to try first using only the given facts, with one short warm sentence and no link, recap, booking claim, or payment mention.",
+    "score": 5
+  }
+}

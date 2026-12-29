@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I filled out the registration for Ada's Preschool Swim Sun 10:00 ($98) and stopped before submitting. Check the open browser, tick any waiver, and submit and pay within 15 minutes before it closes."
+  },
+  "latencyMs": 2599,
+  "usage": {
+    "input_tokens": 2776,
+    "output_tokens": 472,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

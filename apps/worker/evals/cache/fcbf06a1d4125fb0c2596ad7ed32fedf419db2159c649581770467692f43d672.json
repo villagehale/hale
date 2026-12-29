@@ -1,0 +1,22 @@
+{
+  "value": {
+    "reason": "Parent approved Saturday session up to $98",
+    "said": "Saturday only, up to $98.",
+    "named": null,
+    "verdict": "approve",
+    "choiceIds": [
+      "sat-0900"
+    ],
+    "maxPriceCents": 9800,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null
+  },
+  "latencyMs": 3051,
+  "usage": {
+    "input_tokens": 1994,
+    "output_tokens": 449,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

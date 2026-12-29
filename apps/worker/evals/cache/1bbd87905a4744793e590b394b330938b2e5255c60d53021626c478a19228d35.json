@@ -1,0 +1,20 @@
+{
+  "value": {
+    "reason": "Requested session does not match available options",
+    "said": null,
+    "named": null,
+    "verdict": "unclear",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": "I only see Saturday 9:00 AM and Sunday 10:00 AM sessions—which of those would you like?"
+  },
+  "latencyMs": 2595,
+  "usage": {
+    "input_tokens": 1971,
+    "output_tokens": 389,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

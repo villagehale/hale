@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Preschool Swim Sun 10:00 est dans le panier, mais le site n'indiquait pas la devise du total, donc je n'ai pas payé. Le navigateur reste ouvert 8 minutes pour que tu puisses terminer."
+  },
+  "latencyMs": 5254,
+  "usage": {
+    "input_tokens": 2775,
+    "output_tokens": 601,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Both Preschool Swim sessions for Ada were already full, so she didn't get a spot and nothing was charged."
+  },
+  "latencyMs": 1811,
+  "usage": {
+    "input_tokens": 2761,
+    "output_tokens": 223,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

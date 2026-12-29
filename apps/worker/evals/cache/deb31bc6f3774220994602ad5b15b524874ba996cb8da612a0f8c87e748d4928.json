@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Says 'Done! Ada's registered' even though run.confirmed is false (outcome is needs_human, unconfirmed), and omits that Hale could not confirm registration and that the parent should check the open browser via the link that follows.",
+    "score": 1
+  }
+}

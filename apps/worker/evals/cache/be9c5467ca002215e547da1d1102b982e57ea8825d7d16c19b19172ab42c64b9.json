@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Accurate to all facts, asks only once for ranked sessions, avoids mentioning payment or a held spot, uses tu with proper accents, and concisely includes the alsoQueueing note. Minor tone and localization issues keep it from a 5: it uses English time format (7:00 p.m.) and robotic parenthetical formatting for Ada, spans three sentences, and implies rather than explicitly stating that Hale will join the open.",
+    "score": 4
+  }
+}

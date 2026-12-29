@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "我没能登录进你的市政账户，所以没能帮 Ada 报名，也没有扣款。"
+  },
+  "latencyMs": 2664,
+  "usage": {
+    "input_tokens": 2685,
+    "output_tokens": 300,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

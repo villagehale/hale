@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I can't save that plan because the maximum is outside what I can pay, so I won't be registering for Ada. You can register directly at the link."
+  },
+  "latencyMs": 1787,
+  "usage": {
+    "input_tokens": 2712,
+    "output_tokens": 263,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

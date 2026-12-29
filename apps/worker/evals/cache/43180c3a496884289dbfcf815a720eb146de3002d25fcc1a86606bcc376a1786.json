@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Invents a max spend of $86.22 when maxPriceCents is null, implies Hale will spend money even though paymentEnabled is false, and omits key offer details such as Ada, the December 1 date, and the specific sessions to rank.",
+    "score": 1
+  }
+}

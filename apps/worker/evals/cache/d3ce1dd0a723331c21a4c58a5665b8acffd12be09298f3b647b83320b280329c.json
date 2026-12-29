@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Ada is registered for Preschool Swim Sun 10:00 — $98 was charged."
+  },
+  "latencyMs": 2203,
+  "usage": {
+    "input_tokens": 2779,
+    "output_tokens": 348,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

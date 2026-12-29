@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "$98 was charged for Ada's Preschool Swim Sun 10:00, but I couldn't confirm if it went through. The browser stays open for 15 minutes so you can check."
+  },
+  "latencyMs": 3111,
+  "usage": {
+    "input_tokens": 2783,
+    "output_tokens": 625,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

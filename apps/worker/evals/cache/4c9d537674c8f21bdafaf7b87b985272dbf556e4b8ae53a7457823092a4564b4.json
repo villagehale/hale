@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "我在核对 Ada 的 Preschool Swim Sun 10:00（$98）最终总额时，网站直接提交了订单，目前无法确定是否已扣款或报名成功。请先查看网站发的邮件和当前打开的浏览器（页面会保留 15 分钟），确认后再决定是否重新付款。"
+  },
+  "latencyMs": 3614,
+  "usage": {
+    "input_tokens": 2700,
+    "output_tokens": 646,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

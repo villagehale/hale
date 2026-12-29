@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Exposes the internal reason code and system talk ('payment_off is set') and omits telling the parent to pay at the link that follows within about 8 minutes.",
+    "score": 1
+  }
+}
