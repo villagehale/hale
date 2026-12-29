@@ -4408,9 +4408,23 @@ async function reconcileSessionChildrenWithFamily(
     // A rename outside the session leaves the old session name unmatched. Pair
     // that leftover with the stored row of the same age so the stale name does
     // not come back, and so another child's age is not copied onto this row.
-    const index = unused.findIndex((child) => sessionChildMatchesRowAge(child, row, now));
-    paired[i] = take(index);
+    let best = -1;
+    let bestDelta = Number.POSITIVE_INFINITY;
+    unused.forEach((child, index) => {
+      const delta = sessionChildAgeDelta(child, row, now);
+      if (delta == null || delta >= bestDelta) return;
+      best = index;
+      bestDelta = delta;
+    });
+    paired[i] = take(best);
   });
+  const unmatched = rows.flatMap((_, i) => (paired[i] ? [] : [i]));
+  // One stored row and one session child left are the same child, even when
+  // the ages no longer line up.
+  const onlyUnmatched = unmatched[0];
+  if (unmatched.length === 1 && unused.length === 1 && onlyUnmatched != null) {
+    paired[onlyUnmatched] = take(0);
+  }
   const reconciled = rows.map((row, i) => {
     const prior = paired[i];
     const dbName = statedKidName(row.name);
@@ -4424,17 +4438,41 @@ async function reconcileSessionChildrenWithFamily(
       ...(prior?.theirs === true ? { theirs: true } : {}),
     };
   });
-  return [...reconciled, ...unused.filter(sessionOnlyChildToKeep)];
+  return [
+    ...reconciled,
+    ...unused.filter(
+      (child) =>
+        sessionOnlyChildToKeep(child) &&
+        !(
+          unnamedKid(child.name) &&
+          child.ageMonths != null &&
+          rows.some((row, i) => {
+            if (!paired[i]) return false;
+            if (paired[i]?.ageMonths != null && paired[i]?.ageMonths === child.ageMonths) {
+              return true;
+            }
+            const delta = sessionChildAgeDelta(child, row, now);
+            return delta != null && delta <= 2;
+          })
+        ),
+    ),
+  ];
 }
 
-function sessionChildMatchesRowAge(
+function sessionChildAgeDelta(
   child: ExtractedChild,
   row: { dateOfBirth: string },
   now: Date,
-): boolean {
-  if (child.dateOfBirth && child.dateOfBirth === row.dateOfBirth) return true;
-  if (child.ageMonths == null) return false;
-  return deriveDateOfBirth(child.ageMonths, child.agePrecision ?? 'years', now) === row.dateOfBirth;
+): number | null {
+  if (child.dateOfBirth && child.dateOfBirth === row.dateOfBirth) return 0;
+  if (child.ageMonths == null) return null;
+  const storedAge = ageInMonths(row.dateOfBirth, now);
+  // A spoken year is stored at the middle of that year, so compare against that
+  // midpoint. A later day moves the stored age by a month or so, not by a year.
+  const midpoint = child.agePrecision === 'months' ? 0 : 6;
+  const slack = child.agePrecision === 'months' ? 2 : 12;
+  const delta = Math.abs(storedAge - (child.ageMonths + midpoint));
+  return delta <= slack ? delta : null;
 }
 
 /** Sync cannot store these, so a missing children row is not a reason to drop them. */

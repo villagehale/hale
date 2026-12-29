@@ -31,6 +31,7 @@ import { FakeTransport, type InboundMessage } from './transport';
 const KEY = Buffer.alloc(32, 7).toString('base64');
 const PHONE = '+14165550993';
 const NOW = new Date('2026-12-29T02:21:19.000Z');
+const EARLIER = new Date('2026-12-27T02:21:19.000Z');
 const EMPTY: IntakeCollected = { children: [], postalCode: null };
 const SIBLING = 'I also have a 6-year-old daughter Ada.';
 const CORRECTION = "Quick correction: my daughter's name is Ada, not Maya.";
@@ -1393,4 +1394,138 @@ it('names a stored your-child row when the parent gives the name', async () => {
   expect(await storedNames()).toEqual(['your child']);
   await say(NAMED);
   expect(await storedNames()).toEqual(['Maya']);
+});
+
+it('does not keep an unnamed session age beside a named stored row derived on an earlier day', async () => {
+  const seen: { words: string; children: { name: string | null; ageMonths: number | null }[] }[] =
+    [];
+  const deps = reviewDeps({
+    seen,
+    compose(input) {
+      const words = input.parentWords.trim();
+      if (words === 'Toronto, my kid is 7') {
+        return withModelFields(input, {
+          reply: 'A 7-year-old, in Toronto.\n\nWant me to keep going?',
+          asks: true,
+          capture: {
+            ...EMPTY_ONBOARDING_CAPTURE,
+            city: 'Toronto',
+            children: [{ name: null, ageMonths: 84, agePrecision: 'years' as const }],
+            language: 'en' as const,
+          },
+        });
+      }
+      if (words === 'Alex') {
+        return withModelFields(input, {
+          reply: 'Thanks, Alex.\n\nWant me to keep going?',
+          asks: true,
+          capture: {
+            ...EMPTY_ONBOARDING_CAPTURE,
+            parentName: 'Alex',
+            language: 'en' as const,
+          },
+        });
+      }
+      if (words === NEXT) {
+        return withModelFields(input, {
+          reply: 'Yes. We can keep talking over text.\n\nWant me to keep going?',
+          asks: true,
+          capture: { ...EMPTY_ONBOARDING_CAPTURE, language: 'en' as const },
+        });
+      }
+      return withModelFields(input, {
+        reply: 'Hey. What city are you in, and how old are the kids?',
+        asks: true,
+        capture: { ...EMPTY_ONBOARDING_CAPTURE, language: 'en' as const },
+      });
+    },
+  });
+  let sequence = 0;
+  const say = (body: string) => {
+    sequence += 1;
+    return handleInboundSms(
+      db.database,
+      (deps.transport as FakeTransport).inbound(PHONE, body, {
+        providerId: `earlier-unnamed-${sequence}`,
+        receivedAt: new Date(NOW.getTime() + sequence * 60_000),
+      }),
+      { ...deps, now: new Date(NOW) },
+    );
+  };
+  await say('Hey Hale');
+  await say('Toronto, my kid is 7');
+  await say('Alex');
+  await db.database
+    .update(schema.children)
+    .set({ name: 'Maya', dateOfBirth: deriveDateOfBirth(84, 'years', EARLIER) });
+  await say(NEXT);
+  const nextTurn = seen.find((turn) => turn.words === NEXT);
+  expect(nextTurn?.children.map((child) => child.name)).toEqual(['Maya']);
+});
+
+it('keeps a named session child for an unnamed stored row derived on an earlier day', async () => {
+  const seen: { words: string; children: { name: string | null; ageMonths: number | null }[] }[] =
+    [];
+  const deps = reviewDeps({
+    seen,
+    compose(input) {
+      const words = input.parentWords.trim();
+      if (words === 'Toronto, Maya is 7') {
+        return withModelFields(input, {
+          reply: 'Maya is 7, in Toronto.\n\nWant me to keep going?',
+          asks: true,
+          capture: {
+            ...EMPTY_ONBOARDING_CAPTURE,
+            city: 'Toronto',
+            children: [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' as const }],
+            language: 'en' as const,
+          },
+        });
+      }
+      if (words === 'Alex') {
+        return withModelFields(input, {
+          reply: 'Thanks, Alex.\n\nWant me to keep going?',
+          asks: true,
+          capture: {
+            ...EMPTY_ONBOARDING_CAPTURE,
+            parentName: 'Alex',
+            language: 'en' as const,
+          },
+        });
+      }
+      if (words === NEXT) {
+        return withModelFields(input, {
+          reply: 'Yes. We can keep talking over text.\n\nWant me to keep going?',
+          asks: true,
+          capture: { ...EMPTY_ONBOARDING_CAPTURE, language: 'en' as const },
+        });
+      }
+      return withModelFields(input, {
+        reply: 'Hey. What city are you in, and how old are the kids?',
+        asks: true,
+        capture: { ...EMPTY_ONBOARDING_CAPTURE, language: 'en' as const },
+      });
+    },
+  });
+  let sequence = 0;
+  const say = (body: string) => {
+    sequence += 1;
+    return handleInboundSms(
+      db.database,
+      (deps.transport as FakeTransport).inbound(PHONE, body, {
+        providerId: `earlier-named-${sequence}`,
+        receivedAt: new Date(NOW.getTime() + sequence * 60_000),
+      }),
+      { ...deps, now: new Date(NOW) },
+    );
+  };
+  await say('Hey Hale');
+  await say('Toronto, Maya is 7');
+  await say('Alex');
+  await db.database
+    .update(schema.children)
+    .set({ name: 'your child', dateOfBirth: deriveDateOfBirth(84, 'years', EARLIER) });
+  await say(NEXT);
+  const nextTurn = seen.find((turn) => turn.words === NEXT);
+  expect(nextTurn?.children.map((child) => child.name)).toEqual(['Maya']);
 });

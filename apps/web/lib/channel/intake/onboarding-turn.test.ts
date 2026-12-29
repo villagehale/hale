@@ -358,6 +358,58 @@ describe('onboarding capture', () => {
     expect(merged?.theirs).toBe(true);
   });
 
+  it('keeps the correction when the later capture still uses the old name', () => {
+    const first = acceptOnboardingCapture({
+      children: [
+        {
+          name: 'Addie',
+          ageMonths: 72,
+          agePrecision: 'years',
+          corrects: 'Ada',
+          theirs: true,
+        },
+      ],
+    });
+    const second = acceptOnboardingCapture({
+      children: [{ name: 'Ada', ageMonths: 72, agePrecision: 'years' }],
+    });
+    const merged = mergeCaptures(first, second).children;
+    expect(merged).toEqual([
+      {
+        name: 'Addie',
+        ageMonths: 72,
+        agePrecision: 'years',
+        corrects: 'Ada',
+        theirs: true,
+      },
+    ]);
+  });
+
+  it('keeps a corrected child the later capture omitted', () => {
+    const first = acceptOnboardingCapture({
+      children: [
+        { name: 'Maya', ageMonths: 84, agePrecision: 'years' },
+        {
+          name: 'Addie',
+          ageMonths: 72,
+          agePrecision: 'years',
+          corrects: 'Ada',
+          theirs: true,
+        },
+      ],
+    });
+    const second = acceptOnboardingCapture({
+      children: [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+    });
+    expect(mergeCaptures(first, second).children.map((child) => child.name)).toEqual([
+      'Maya',
+      'Addie',
+    ]);
+    expect(mergeCaptures(first, second).children.find((child) => child.name === 'Addie')?.corrects).toBe(
+      'Ada',
+    );
+  });
+
   it('still adds a child whose age is not already stored', () => {
     const merged = mergeChildFacts(
       [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
