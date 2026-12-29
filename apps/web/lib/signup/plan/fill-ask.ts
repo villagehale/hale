@@ -326,137 +326,164 @@ export async function finishStaleFieldDecisions(
   let finished = 0;
   for (const row of rows) {
     const attempts = fieldDecisionAttempts(row.autoRegistration);
-    if (attempts >= FIELD_DECISION_SWEEP_ATTEMPTS) {
-      await handBackFieldDecision(database, {
-        offerId: row.id,
-        familyId: row.familyId,
-        parentUserId: row.parentUserId,
-        now: input.now,
-        attempts,
-      });
-      continue;
-    }
-    const turn: SignupRunInput = {
-      familyId: row.familyId,
-      parentUserId: row.parentUserId,
-      body: '',
-      inboundChannelMessageId: row.authorizingMessageId,
-      existingThread: true,
-      now: input.now,
-    };
-    const decided = await decideFieldsAfterClaim(
-      database,
-      turn,
-      {
-        offerId: row.id,
-        childId: row.childId,
-        activityKey: row.activityKey,
-        providerHost: row.providerHost,
-        registrationUrl: row.registrationUrl,
-      },
-      deps,
-    );
-    if (decided === 'busy') continue;
-    if (decided !== 'no_field' && decided.outcome === 'plan_cancelled') continue;
-    if (
-      decided === 'no_field' &&
-      !(await fieldDecisionStillHeld(database, { offerId: row.id, familyId: row.familyId }))
-    ) {
-      continue;
-    }
-    const reply =
-      decided === 'no_field'
-        ? await sendApprovedAfterLastField(
-            database,
-            {
-              familyId: row.familyId,
-              parentUserId: row.parentUserId,
-              now: input.now,
-              ...(deps.planWriter ? { planWriter: deps.planWriter } : {}),
-            },
-            {
-              offerId: row.id,
-              childId: row.childId,
-              parentUserId: row.parentUserId,
-              registrationUrl: row.registrationUrl,
-              providerHost: row.providerHost,
-              activityKey: row.activityKey,
-              activityLabel: row.activityLabel,
-              authorizingMessageId: row.authorizingMessageId,
-              authorizedSessionId: null,
-              planOpensAt: row.planOpensAt,
-              approvedPriceCents: row.approvedPriceCents,
-              sessions: row.sessions,
-              persisted: { state: fieldDecisionHoldState(), required: [] },
-            },
-          )
-        : decided;
-    if (reply.unsent || !reply.reply) {
-      if (decided === 'no_field' && !reply.unsent) {
-        await clearFieldDecisionHold(database, {
+    try {
+      if (attempts >= FIELD_DECISION_SWEEP_ATTEMPTS) {
+        await handBackFieldDecision(database, {
           offerId: row.id,
           familyId: row.familyId,
+          parentUserId: row.parentUserId,
           now: input.now,
+          attempts,
         });
-      } else {
+        continue;
+      }
+      const turn: SignupRunInput = {
+        familyId: row.familyId,
+        parentUserId: row.parentUserId,
+        body: '',
+        inboundChannelMessageId: row.authorizingMessageId,
+        existingThread: true,
+        now: input.now,
+      };
+      const decided = await decideFieldsAfterClaim(
+        database,
+        turn,
+        {
+          offerId: row.id,
+          childId: row.childId,
+          activityKey: row.activityKey,
+          providerHost: row.providerHost,
+          registrationUrl: row.registrationUrl,
+        },
+        deps,
+      );
+      if (decided === 'busy') continue;
+      if (decided !== 'no_field' && decided.outcome === 'plan_cancelled') continue;
+      if (
+        decided === 'no_field' &&
+        !(await fieldDecisionStillHeld(database, { offerId: row.id, familyId: row.familyId }))
+      ) {
+        continue;
+      }
+      const reply =
+        decided === 'no_field'
+          ? await sendApprovedAfterLastField(
+              database,
+              {
+                familyId: row.familyId,
+                parentUserId: row.parentUserId,
+                now: input.now,
+                ...(deps.planWriter ? { planWriter: deps.planWriter } : {}),
+              },
+              {
+                offerId: row.id,
+                childId: row.childId,
+                parentUserId: row.parentUserId,
+                registrationUrl: row.registrationUrl,
+                providerHost: row.providerHost,
+                activityKey: row.activityKey,
+                activityLabel: row.activityLabel,
+                authorizingMessageId: row.authorizingMessageId,
+                authorizedSessionId: null,
+                planOpensAt: row.planOpensAt,
+                approvedPriceCents: row.approvedPriceCents,
+                sessions: row.sessions,
+                persisted: { state: fieldDecisionHoldState(), required: [] },
+              },
+            )
+          : decided;
+      if (reply.unsent || !reply.reply) {
+        if (decided === 'no_field' && !reply.unsent) {
+          await clearFieldDecisionHold(database, {
+            offerId: row.id,
+            familyId: row.familyId,
+            now: input.now,
+          });
+        } else {
+          await noteFieldDecisionSweepFailure(database, {
+            offerId: row.id,
+            familyId: row.familyId,
+            parentUserId: row.parentUserId,
+            now: input.now,
+            attempts,
+            reason: reply.unsent ? 'field_unwritten' : 'send_failed',
+          });
+        }
+        continue;
+      }
+      if (
+        decided === 'no_field' &&
+        !(await fieldDecisionStillHeld(database, { offerId: row.id, familyId: row.familyId }))
+      ) {
+        continue;
+      }
+      if (!deps.transport) {
+        console.warn(
+          { absent: 'transport', offerId: row.id },
+          'signup plans: field decision finished with no door to tell the parent',
+        );
         await noteFieldDecisionSweepFailure(database, {
           offerId: row.id,
           familyId: row.familyId,
           parentUserId: row.parentUserId,
           now: input.now,
           attempts,
-          reason: reply.unsent ? 'field_unwritten' : 'send_failed',
+          reason: 'transport_absent',
+        });
+        continue;
+      }
+      const sent = await deliverSignupBubbles(database, deps.transport, {
+        familyId: row.familyId,
+        parentUserId: row.parentUserId,
+        bubbles: [reply.reply],
+        dedupeKey: `field-decision:${row.id}`,
+        now: input.now,
+      });
+      if (sent !== 'sent') {
+        await noteFieldDecisionSweepFailure(database, {
+          offerId: row.id,
+          familyId: row.familyId,
+          parentUserId: row.parentUserId,
+          now: input.now,
+          attempts,
+          reason: 'send_failed',
+        });
+        continue;
+      }
+      if (decided === 'no_field') {
+        await clearFieldDecisionHold(database, {
+          offerId: row.id,
+          familyId: row.familyId,
+          now: input.now,
         });
       }
-      continue;
-    }
-    if (
-      decided === 'no_field' &&
-      !(await fieldDecisionStillHeld(database, { offerId: row.id, familyId: row.familyId }))
-    ) {
-      continue;
-    }
-    if (!deps.transport) {
+      finished += 1;
+    } catch (err) {
+      // One hold must not stop the minute sweep. The throw is a failed attempt
+      // under the same cap, so a hold that keeps throwing is handed back.
       console.warn(
-        { absent: 'transport', offerId: row.id },
-        'signup plans: field decision finished with no door to tell the parent',
+        { offerId: row.id, reason: err instanceof Error ? err.name : 'unknown' },
+        'signup plans: field decision sweep failed for one hold',
       );
-      await noteFieldDecisionSweepFailure(database, {
-        offerId: row.id,
-        familyId: row.familyId,
-        parentUserId: row.parentUserId,
-        now: input.now,
-        attempts,
-        reason: 'transport_absent',
-      });
-      continue;
+      try {
+        await noteFieldDecisionSweepFailure(database, {
+          offerId: row.id,
+          familyId: row.familyId,
+          parentUserId: row.parentUserId,
+          now: input.now,
+          attempts,
+          reason: 'field_unwritten',
+        });
+      } catch (noteErr) {
+        console.warn(
+          {
+            offerId: row.id,
+            reason: noteErr instanceof Error ? noteErr.name : 'unknown',
+          },
+          'signup plans: field decision sweep could not record the failed attempt',
+        );
+      }
     }
-    const sent = await deliverSignupBubbles(database, deps.transport, {
-      familyId: row.familyId,
-      parentUserId: row.parentUserId,
-      bubbles: [reply.reply],
-      dedupeKey: `field-decision:${row.id}`,
-      now: input.now,
-    });
-    if (sent !== 'sent') {
-      await noteFieldDecisionSweepFailure(database, {
-        offerId: row.id,
-        familyId: row.familyId,
-        parentUserId: row.parentUserId,
-        now: input.now,
-        attempts,
-        reason: 'send_failed',
-      });
-      continue;
-    }
-    if (decided === 'no_field') {
-      await clearFieldDecisionHold(database, {
-        offerId: row.id,
-        familyId: row.familyId,
-        now: input.now,
-      });
-    }
-    finished += 1;
   }
   return finished;
 }
