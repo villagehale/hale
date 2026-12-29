@@ -46,12 +46,18 @@ describe('a conversational decline is none in the skill, not a keyword list', ()
 
 describe('opt-out reader guards (structural, no model)', () => {
   it('drops a reading whose echo does not match the text', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(
       acceptOptOutReading(
         { intent: 'stop', verbatim: 'stop', language: 'fr', confirmation: 'ok' },
         'arrête',
       ),
     ).toBeNull();
+    expect(warn).toHaveBeenCalledWith(
+      { reason: 'verbatim_mismatch' },
+      'opt-out reader: reading rejected',
+    );
+    warn.mockRestore();
   });
 
   it('keeps a stop with the model confirmation untouched, and the language the reader read', () => {

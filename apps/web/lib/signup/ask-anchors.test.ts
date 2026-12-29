@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { signupAskBubbleAnchors } from './ask-anchors';
+import { offerAskDelivered, presentSignupOfferLinks, signupAskBubbleAnchors } from './ask-anchors';
 
 const OFFER = {
   offerId: 'offer-pip',
@@ -120,5 +120,39 @@ describe('signup ask bubble anchors', () => {
     expect(
       signupAskBubbleAnchors(['Want me to sign Ada up? https://register.example/ada'], [offer]),
     ).toEqual([{ mode: 'replace', offerIds: ['offer-ada'] }]);
+  });
+
+  it('treats a rewritten reply that kept the registration link as delivered', () => {
+    const offerText =
+      "Want me to sign Ada up? I'll fill it in and stop at payment for you to tap.\nhttps://register.example/ada";
+    expect(
+      offerAskDelivered(
+        'Ada fits the age range. Want me to sign Ada up?\nhttps://register.example/ada',
+        offerText,
+      ),
+    ).toBe(true);
+    expect(offerAskDelivered('Want me to sign Ada up?', offerText)).toBe(false);
+  });
+
+  it('appends the recorded offer when the delivered reply dropped its registration link', () => {
+    const offer = {
+      offerId: 'offer-ada',
+      text: 'Want me to sign Ada up?\nhttps://register.example/ada',
+    };
+    expect(
+      presentSignupOfferLinks(
+        [
+          'Ada fits the age range, and withdrawals are prorated less an administration fee.',
+          'Want me to sign Ada up?',
+        ],
+        [offer],
+        true,
+      ),
+    ).toEqual([
+      'Ada fits the age range, and withdrawals are prorated less an administration fee.',
+      'Want me to sign Ada up?',
+      'Want me to sign Ada up?',
+      'https://register.example/ada',
+    ]);
   });
 });

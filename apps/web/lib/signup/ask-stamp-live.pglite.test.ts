@@ -464,6 +464,52 @@ describe('a signup ask that went out as iMessage bubbles', () => {
     expect(consents).toHaveLength(1);
     expect(yes.transport.bodies().join('\n')).not.toContain("I'll get Gymnastics");
   });
+
+  it('stamps a rewritten coach offer that dropped the registration link, then a bare yes binds', async () => {
+    const f = await household();
+    let offerId = '';
+    const asked = await parentTexts(f, 'Can you sign Ada up for Gymnastics - Beginner?', NOW, {
+      coachReply: [
+        'Gymnastics - Beginner (Tue 6:45-7:45pm, Jan 5-Mar 2) is open now for $62.10.',
+        'Ada fits the age range, and withdrawals are prorated less an administration fee.',
+        'Want me to sign Ada up?',
+        "I'll fill it in and stop at payment for you to tap.",
+      ].join('\n'),
+      recordOffer: async () => {
+        offerId = await recordGym(f);
+        return offerId;
+      },
+    });
+    expect(asked.transport.bodies().join('\n')).toContain(PAGE);
+    const stamped = await offerRow(offerId);
+    expect(stamped.lastAskedSeq).not.toBeNull();
+    expect(stamped.lastAskedMessageId).not.toBeNull();
+
+    const yes = await parentTexts(f, 'yes, sign Ada up', new Date(NOW.getTime() + 35_000), {
+      coachReply: FALSE_PROMISE,
+      planReader: reader(),
+    });
+    expect(yes.result).toMatchObject({ status: 'handled', handler: 'authorized_signup' });
+    const approved = await offerRow(offerId);
+    expect(approved.status).toBe('planned');
+    expect(approved.authorizingMessageId).toBe(yes.inboundId);
+  });
+
+  it('presents a recorded offer the coach reply did not mention, then stamps it', async () => {
+    const f = await household();
+    let offerId = '';
+    const asked = await parentTexts(f, 'Can you sign Ada up for Gymnastics - Beginner?', NOW, {
+      coachReply: 'Sure thing.',
+      recordOffer: async () => {
+        offerId = await recordGym(f);
+        return offerId;
+      },
+    });
+    expect(asked.transport.bodies().join('\n')).toContain(PAGE);
+    expect(asked.transport.bodies().join('\n')).toContain(ASK);
+    const stamped = await offerRow(offerId);
+    expect(stamped.lastAskedSeq).not.toBeNull();
+  });
 });
 
 describe('a Yes that did not move the signup ask', () => {

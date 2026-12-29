@@ -92,9 +92,9 @@ export interface SignupOfferToolPorts {
    */
   readActiveNetDetail?: (pageUrl: string) => Promise<ActiveNetActivityFacts | null>;
   /**
-   * Handed every offer this turn recorded. The router stamps it as asked once the reply that
-   * carries its text went out, so an offer whose text never reached the parent never takes
-   * their bare yes.
+   * Handed every offer this turn recorded. The router stamps it by id once the reply that
+   * presented its registration link went out, so an offer the parent was never shown never
+   * takes their bare yes.
    */
   onRecorded: (offer: RecordedSignupOffer) => void;
 }

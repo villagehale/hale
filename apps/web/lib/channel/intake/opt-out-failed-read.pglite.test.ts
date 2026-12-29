@@ -419,4 +419,82 @@ describe('VIL-931 a failed opt-out read', () => {
       await db.close();
     }
   }, 30_000);
+
+  it('logs a malformed door read when the reader returns null', async () => {
+    const logs: unknown[][] = [];
+    vi.spyOn(console, 'info').mockImplementation((...args) => {
+      logs.push(args);
+    });
+    const { db } = await parentDb();
+    try {
+      const route = routeDeps(db.database, () => null);
+      expect(
+        await routeInboundText(
+          route.deps,
+          route.transport.inbound(PHONE, 'yes, sign Ada up, door-malformed', {
+            providerId: 'pm-malformed',
+            receivedAt: NOW,
+          }),
+        ),
+      ).toBe('handed_off');
+      expect(logs).toContainEqual([
+        expect.objectContaining({ fail: 'malformed' }),
+        'intake: opt-out read',
+      ]);
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
+
+  it('logs a slow door read when the reader misses the 3s budget', async () => {
+    const logs: unknown[][] = [];
+    vi.spyOn(console, 'info').mockImplementation((...args) => {
+      logs.push(args);
+    });
+    const { db } = await parentDb();
+    try {
+      const transport = new FakeTransport();
+      const jobs: { opt_out_unread?: boolean }[] = [];
+      const intake: IntakeDeps = {
+        transport,
+        threadMessage: async () => 'conv-1',
+        openQuestions: fakeNoOpenQuestions,
+        extractor: new FakeExtractor([{ children: [], postalCode: null }]),
+        intentReader: new FakeIntentReader([]),
+        radar: fakeRadar,
+        answerComposer: fakeSilentAnswerComposer,
+        identityAsk: new FakeIdentityAsk(),
+        limiter: new FakeRateLimiter(() => NOW.getTime()),
+        friendVoice: scriptedFriendVoice,
+        optOutReader: { read: () => new Promise(() => {}) },
+        now: NOW,
+      };
+      const deps: InboundRouteDeps = {
+        database: db.database,
+        intake: () => intake,
+        enqueue: async (job) => {
+          jobs.push(job);
+        },
+        log: { info: () => {}, warn: () => {}, error: () => {} },
+        countOutcome: async () => {},
+        now: () => NOW,
+      };
+      expect(
+        await routeInboundText(
+          deps,
+          transport.inbound(PHONE, 'yes, sign Ada up, door-slow', {
+            providerId: 'pm-slow',
+            receivedAt: NOW,
+          }),
+        ),
+      ).toBe('handed_off');
+      expect(jobs[0]?.opt_out_unread).toBe(true);
+      expect(logs).toContainEqual([
+        expect.objectContaining({ fail: 'slow' }),
+        'intake: opt-out read',
+      ]);
+    } finally {
+      await db.close();
+    }
+  }, 30_000);
 });
