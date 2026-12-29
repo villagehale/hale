@@ -967,6 +967,10 @@
     "file": "signup-pending-approval-reply.md",
     "sha256": "d0d8bfa2ff74363c7b45fdc1922104bf2921b7aa6c8cd96ff793ace159ad32ea"
   },
+  "signup-plan-handoff.md": {
+    "file": "signup-plan-handoff.md",
+    "sha256": "5900c1e36e419d313f1dc6fc68b6013045d40e3b42f12ce4728037dd89ae8dd8"
+  },
   "signup-plan-hardening.md": {
     "file": "signup-plan-hardening.md",
     "sha256": "8305200e0f8e43a9b123c143b014f9f44a04a1d652ca4bb139f12d5de13ac561"

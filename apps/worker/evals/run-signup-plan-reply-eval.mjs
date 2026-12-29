@@ -1,10 +1,10 @@
 // The registration plan reply eval (VIL-558 step 2, hard rule #8: no LLM mocking).
 //
 // SUBJECT: packages/agent/skills/signup-plan-reply.md, called the way the runtime calls it
-// (apps/web/lib/signup/plan/writer.ts): the REAL user message (`planReplyUserMessage`),
-// the schema on the skill's lane, the REAL code gate (`planReplyViolations`: no link) and
-// the writer's one retry with the violation note. A draft still violating after the retry
-// is what the runtime does not send, and fails here.
+// (apps/web/lib/signup/plan/writer.ts): the REAL system (`planReplySystem`), the REAL user
+// message (`planReplyUserMessage`), the schema on the skill's lane, the REAL code gate
+// (`planReplyViolations`: no link) and the writer's one retry with the violation note. A
+// draft still violating after the retry is what the runtime does not send, and fails here.
 //
 // Two checks, and nothing matches words:
 //   - THE GATE, in code: the model never writes a link; code appends the one link.
@@ -201,13 +201,14 @@ async function main() {
 
   const results = [];
   for (const fixture of SIGNUP_PLAN_REPLY_FIXTURES) {
+    const system = await writer.planReplySystem(skill.instructions, fixture.facts);
     let violation = null;
     let text = null;
     for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
       const call = await cachedToolCall({
         tag: `signup-plan-reply:${fixture.id}${violation ? ':retry' : ''}`,
         lane,
-        system: skill.instructions,
+        system,
         userMessage: writer.planReplyUserMessage(fixture.facts, violation),
         toolName: writer.SIGNUP_PLAN_REPLY_TOOL,
         toolDescription: writer.SIGNUP_PLAN_REPLY_TOOL_DESCRIPTION,

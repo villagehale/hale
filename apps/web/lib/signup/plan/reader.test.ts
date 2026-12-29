@@ -64,6 +64,30 @@ describe('toPlanReading', () => {
     });
   });
 
+  it('binds a Chinese approval whose copied go-ahead is a prefix of an unspaced sentence', () => {
+    const text =
+      '好的，帮我报周日那个，周六的作为备选，最多120块，豁免条款可以帮我勾上';
+    expect(
+      toPlanReading(
+        raw({
+          said: '好的，帮我报',
+          choiceIds: ['sun-1000', 'sat-0900'],
+          maxPriceCents: 12_000,
+          waiverSaid: '豁免条款可以帮我勾上',
+          waiverAccepted: true,
+        }),
+        OFFER,
+        text,
+      ),
+    ).toEqual({
+      verdict: 'approve',
+      choiceIds: ['sun-1000', 'sat-0900'],
+      maxPriceCents: 12_000,
+      waiverAccepted: true,
+      named: null,
+    });
+  });
+
   it.each([
     ['an invented session', { choiceIds: ['mon-0800'] }],
     ['a repeated session', { choiceIds: ['sat-0900', 'sat-0900'] }],
