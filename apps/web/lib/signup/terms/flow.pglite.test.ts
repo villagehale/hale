@@ -692,6 +692,7 @@ describe('the yes', () => {
       now: new Date(NOW.getTime() + 60_000),
     });
     expect(approved.result.outcome).toBe('plan_approved');
+    expect(approved.written.at(-1)?.paymentEnabled).toBe(false);
     expect(approved.browserUseSignup.run).not.toHaveBeenCalled();
     const offer = await offerRow(offerId);
     expect(offer.status).toBe('planned');
@@ -702,6 +703,24 @@ describe('the yes', () => {
       taxUnknownAccepted: true,
       sessions: [{ amount: { kind: 'exact', cents: [6210] } }],
     });
+    const replyAudit = (
+      await db.database
+        .select({ after: schema.auditLog.after })
+        .from(schema.auditLog)
+        .where(eq(schema.auditLog.targetId, offerId))
+    )
+      .map((row) => row.after as { step?: string })
+      .find(
+        (after) =>
+          after.step === 'plan_reply' && (after as { moment?: string }).moment === 'approved',
+      );
+    expect(replyAudit).toMatchObject({
+      verdict: 'approve',
+      taxAccepted: true,
+      maxPriceCents: 6210,
+      rewritten: false,
+    });
+    expect(JSON.stringify(replyAudit)).not.toContain(second);
 
     await db.database
       .update(schema.authorizedSignupOffers)
@@ -722,8 +741,57 @@ describe('the yes', () => {
       now: new Date(NOW.getTime() + 3 * 60_000),
     });
     expect(again.browserUseSignup.run).not.toHaveBeenCalled();
-    await sweep(deps, new Date(NOW.getTime() + 4 * 60_000));
-    expect(inputs).toHaveLength(1);
+  });
+
+  it('tax unknown: the live yes binds when the model approves it, and the writer sees payment off', async () => {
+    const f = await household();
+    const offerId = await askedAndSent(f, { planOpensAt: new Date(NOW.getTime() - 60_000) });
+    const row = await termsRow(offerId);
+    if (!row) throw new Error('no terms');
+    await db.database
+      .update(schema.authorizedSignupTerms)
+      .set({
+        shown: {
+          ...row.shown,
+          sessions: row.shown.sessions.map((session) => ({
+            ...session,
+            rates: [{ rate: 'flat' as const, cents: 6210 }],
+            tax: 'unknown' as const,
+          })),
+        },
+      })
+      .where(eq(schema.authorizedSignupTerms.offerId, offerId));
+
+    const live =
+      'Yes, $62.10 plus any tax is fine. Go ahead and sign Ada up, and stop at payment for me.';
+    const reader: PlanReader = {
+      read: vi.fn(async ({ text, offer }) =>
+        toPlanReading(
+          {
+            reason: 'r',
+            said: text,
+            named: null,
+            verdict: 'approve',
+            choiceIds: ['s-1'],
+            maxPriceCents: 6210,
+            waiverSaid: null,
+            waiverAccepted: false,
+            question: null,
+            taxAccepted: true,
+          },
+          offer,
+          text,
+        ),
+      ),
+    };
+    const turn = await yes(f, YES, { body: live, reader });
+    expect(turn.result.outcome).toBe('plan_approved');
+    expect(turn.written.at(-1)?.paymentEnabled).toBe(false);
+    expect((await offerRow(offerId)).planMaxPriceCents).toBe(6210);
+    expect((await termsRow(offerId))?.approved).toMatchObject({
+      maxCents: 6210,
+      taxUnknownAccepted: true,
+    });
   });
 
   it('terms that never reached them bind nothing: they go out as a new ask, then bind', async () => {

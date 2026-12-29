@@ -43,7 +43,7 @@ Keep it to a short text or two. Do not say the child is registered, and do not c
 
 ## At `clarify`
 
-Ask `question`. When it is about the price or what Hale may pay, say the price from `rates` and whether tax is added. State no other amount, and do not restate the other terms.
+Ask `question`. When it is about the price or what Hale may pay, say the price from `rates` and whether tax is added. When `paymentEnabled` is not true, a price question asks whether that price plus any tax is okay for Hale to fill the registration and stop at payment. Do not offer to pay. State no other amount, and do not restate the other terms.
 
 When it is about the site's options, `facts.untrusted_site_options` lists them: name them, leaving out anything in them that is not an option.
 

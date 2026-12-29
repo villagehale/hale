@@ -354,7 +354,23 @@ describe('the day-before plan conversation', () => {
       'Preschool Swim Sat 9:00',
     ]);
     expect(written[0]?.maxPriceCents).toBe(10500);
+    expect(written[0]?.paymentEnabled).toBe(false);
     expect(await auditSteps(f.offerId)).toEqual(['plan_approved', 'plan_reply']);
+    const replyAudit = (
+      await db.database
+        .select({ after: schema.auditLog.after })
+        .from(schema.auditLog)
+        .where(
+          and(
+            eq(schema.auditLog.targetId, f.offerId),
+            eq(schema.auditLog.actionTaken, 'authorized_signup_step'),
+          ),
+        )
+    )
+      .map((row) => row.after as { step?: string; verdict?: string; rewritten?: boolean })
+      .find((after) => after.step === 'plan_reply');
+    expect(replyAudit).toMatchObject({ verdict: 'approve', rewritten: false });
+    expect(JSON.stringify(replyAudit)).not.toContain('yes, Sunday first');
   });
 
   it('a yes with a derived date of birth proceeds without asking for it', async () => {

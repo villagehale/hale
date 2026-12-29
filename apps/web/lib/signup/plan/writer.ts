@@ -84,10 +84,16 @@ export interface PlanReplyTerms {
 export interface PlanReplyFacts {
   moment: PlanReplyMoment;
   /**
-   * `auto`: Hale registers and pays with the card saved on the city account. `assisted`
-   * (ActiveNet): Hale fills the registration and the parent submits and pays on the live browser.
+   * `auto`: Hale fills the registration. When `paymentEnabled` is true, Hale also pays with
+   * the card saved on the city account. `assisted` (ActiveNet): Hale fills the registration
+   * and the parent submits and pays on the live browser.
    */
   mode: 'auto' | 'assisted';
+  /**
+   * True only when Hale may pay. False or absent: the parent pays at the handoff, and a
+   * yes means Hale fills the registration and stops at payment.
+   */
+  paymentEnabled?: boolean;
   childFirstName: string | null;
   opensAt: { local: string; timeZone: string };
   sessions: readonly PlanReplySession[];

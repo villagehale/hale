@@ -21,6 +21,7 @@ import { threadProactiveMessage } from '~/lib/channel/thread';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { runBrowserUsePlanForMode } from '../browser-use/assisted-engine';
+import { browserUseSignupPaymentEnabled } from '../browser-use/flag';
 import { liveViewUrl } from '../browser-use/live-view';
 import { releasePlanRun, settleBrowserUsePlanPayment } from '../browser-use/plan-engine';
 import type { ReceiptResult } from '../browser-use/receipt';
@@ -217,6 +218,7 @@ export function createPlanNotifier(
         {
           moment: 'run_finished',
           mode: planReplyMode(offer.registrationUrl),
+          paymentEnabled: browserUseSignupPaymentEnabled(notice.familyId),
           childFirstName: await childFirstName(database, {
             familyId: notice.familyId,
             childId: offer.childId,

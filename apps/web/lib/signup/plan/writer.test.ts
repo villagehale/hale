@@ -504,6 +504,17 @@ describe('page words on their way to the writer', () => {
     expect(planReplyUserMessage(facts, null)).toBe(JSON.stringify({ facts, violation: null }));
     expect(planReplyUsesTermsSkill(facts)).toBe(false);
   });
+
+  it('paymentEnabled false reaches the writer, and the reply skill follows it', async () => {
+    const facts: PlanReplyFacts = { ...FACTS, paymentEnabled: false };
+    expect(JSON.parse(planReplyUserMessage(facts, null)).facts.paymentEnabled).toBe(false);
+    const skill = await loadCronSkill(SIGNUP_PLAN_REPLY_SKILL);
+    expect(skill.instructions).toContain('`paymentEnabled`');
+    expect(skill.instructions).toContain('does not offer to pay');
+    expect(skill.instructions).not.toContain(
+      "checks the total against the parent's maximum, and pays with the card already saved",
+    );
+  });
 });
 
 describe('the addendum for a run stopped off the payee (VIL-825)', () => {
