@@ -11,6 +11,7 @@ import {
 import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
 import {
   catalogDayFits,
+  catalogFeeCeiling,
   catalogFeeFitsMax,
   rankPicksByConstraints,
 } from '~/lib/channel/activity/find-constraints';
@@ -89,8 +90,12 @@ export interface ActiveNetItem {
   detail_url?: string;
   fee?: { label?: string };
   location?: { label?: string };
-  /** Spots still open. 0 is a full section. Absent means the catalog did not say. */
+  /**
+   * ActiveNet list `total_open` is capacity, not remaining spots.
+   * Remaining is capacity minus `already_enrolled` when both are present.
+   */
   total_open?: number;
+  already_enrolled?: number;
 }
 
 export interface DropInRecord {
@@ -122,6 +127,11 @@ export interface TorontoRecClient {
   }): Promise<ActiveNetItem[]>;
   dropIn(courseTitle: string): Promise<DropInRecord[]>;
   location(id: number): Promise<DropInLocation | null>;
+  /**
+   * Fee-details document for a list row whose fee label is not a dollar amount.
+   * Absent, an unknown fee stays unknown.
+   */
+  feeDetails?(activityId: number): Promise<string | null>;
 }
 
 export function isTorontoTown(town: string): boolean {
@@ -272,7 +282,7 @@ function swimPick(item: ActiveNetItem): ActivityPick | null {
   return {
     name,
     when: whenParts.length > 0 ? whenParts.join(', ') : null,
-    price: item.fee?.label?.trim() || null,
+    price: catalogPrice(item.fee?.label),
     ageFit: item.age_description?.trim() || '',
     source: 'web',
     sourceName: 'City of Toronto',
@@ -664,6 +674,77 @@ function catalogPrice(label: string | undefined): string | null {
   return text;
 }
 
+/** List capacity minus enrolled. Fixtures that omit enrolled keep `total_open`. */
+function catalogOpenings(item: ActiveNetItem): number | undefined {
+  if (typeof item.total_open !== 'number') return undefined;
+  if (typeof item.already_enrolled === 'number' && Number.isFinite(item.already_enrolled)) {
+    return Math.max(0, item.total_open - item.already_enrolled);
+  }
+  return item.total_open;
+}
+
+const FEE_DETAILS =
+  'https://anc.ca.apm.activecommunities.com/toronto/rest/activity/detail/estimateprice';
+
+/** Dollar charges from the fee-details document. Percent discounts are not a fee. */
+export function feeLabelFromEstimate(payload: unknown): string | null {
+  const estimate = (
+    payload as {
+      body?: {
+        estimateprice?: {
+          free?: boolean;
+          estimate_price?: unknown;
+          prices?: { details?: { price?: unknown }[] }[];
+        };
+      };
+    }
+  ).body?.estimateprice;
+  if (!estimate) return null;
+  if (estimate.free === true) return '$0.00';
+  if (typeof estimate.estimate_price === 'string') {
+    const listed = catalogPrice(estimate.estimate_price);
+    if (listed && catalogFeeCeiling(listed) != null) return listed;
+  }
+  const amounts: number[] = [];
+  for (const block of estimate.prices ?? []) {
+    for (const detail of block.details ?? []) {
+      if (typeof detail.price !== 'string' || detail.price.includes('%')) continue;
+      const amount = catalogFeeCeiling(detail.price);
+      if (amount != null) amounts.push(amount);
+    }
+  }
+  if (amounts.length === 0) return null;
+  const low = Math.min(...amounts);
+  const high = Math.max(...amounts);
+  if (low === high) return `$${low.toFixed(2)}`;
+  return `$${low.toFixed(2)}–$${high.toFixed(2)}`;
+}
+
+async function resolveUnknownFees(
+  items: readonly ActiveNetItem[],
+  client: TorontoRecClient,
+  constraints: TorontoFindConstraints | undefined,
+): Promise<ActiveNetItem[]> {
+  if (constraints?.maxPrice == null || !client.feeDetails) return [...items];
+  const withoutPrice = { ...constraints, maxPrice: null };
+  return Promise.all(
+    items.map(async (item) => {
+      if (catalogPrice(item.fee?.label)) return item;
+      if (typeof item.id !== 'number') return item;
+      if (!matchesConstraints(item, withoutPrice)) return item;
+      try {
+        const label = await client.feeDetails?.(item.id);
+        if (!label) return item;
+        return { ...item, fee: { label } };
+      } catch (error) {
+        console.error({ reason: 'activenet_fee' }, 'activity lane: toronto fee details unread');
+        void error;
+        return item;
+      }
+    }),
+  );
+}
+
 function weekendDay(raw: string | null | undefined): boolean {
   const days = (raw ?? '').toLowerCase();
   return days.includes('sat') || days.includes('sun');
@@ -893,7 +974,7 @@ function keywordRows(
     const pick = swimPick(item);
     if (!pick) continue;
     const price = catalogPrice(item.fee?.label);
-    const openings = typeof item.total_open === 'number' ? item.total_open : undefined;
+    const openings = catalogOpenings(item);
     rows.push({
       item,
       pick: {
@@ -1061,7 +1142,11 @@ async function readKeywordCatalog(
       readOneKeyword(client, keyword, today, ageMonths, window, signal, constraints),
     ),
   );
-  const items = parts.flatMap((part) => part.items);
+  const items = await resolveUnknownFees(
+    parts.flatMap((part) => part.items),
+    client,
+    constraints,
+  );
   const chosen = chooseKeywordPicks(items, ageMonths, window, constraints);
   const fitted =
     chosen.length > 0
@@ -1246,6 +1331,7 @@ export async function readTorontoRec(
     intent === 'swim' || intent === 'both'
       ? await readSwim(client, today)
       : { items: [], failed: false };
+  const swimItems = await resolveUnknownFees(swimRead.items, client, constraints);
   const skateRead =
     intent === 'skate' || intent === 'both'
       ? await readSkate(client, today)
@@ -1255,12 +1341,12 @@ export async function readTorontoRec(
   if (skateRead.failed)
     console.error({ reason: 'drop_in' }, 'activity lane: toronto official read failed');
 
-  const swimCandidates = keepLatestSession(swimRead.items)
+  const swimCandidates = keepLatestSession(swimItems)
     .map(swimPick)
     .filter((pick): pick is ActivityPick => pick !== null)
     .filter((pick) => !nameIsExcluded(pick.name, constraints.exclude));
   const swimFits = keepLatestSession(
-    swimRead.items.filter((item) => matchesConstraints(item, constraints)),
+    swimItems.filter((item) => matchesConstraints(item, constraints)),
   )
     .map(swimPick)
     .filter((pick): pick is ActivityPick => pick !== null)
@@ -1354,6 +1440,18 @@ function defaultTorontoRecClient(signal?: AbortSignal): TorontoRecClient {
       const items = (payload as { body?: { activity_items?: ActiveNetItem[] } }).body
         ?.activity_items;
       return Array.isArray(items) ? items : [];
+    },
+    feeDetails: async (activityId) => {
+      try {
+        const payload = await readJson(`${FEE_DETAILS}/${activityId}?locale=en-US`, {
+          ...(signal ? { signal } : {}),
+        });
+        return feeLabelFromEstimate(payload);
+      } catch (error) {
+        console.error({ reason: 'activenet_fee' }, 'activity lane: toronto fee details unread');
+        void error;
+        return null;
+      }
     },
     dropIn: async (courseTitle) => {
       const readPage = async (
