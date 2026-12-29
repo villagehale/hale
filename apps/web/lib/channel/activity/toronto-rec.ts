@@ -29,9 +29,11 @@ import { absoluteHttpsUrl } from '~/lib/format/http-url';
  * title does not name the class, so the lane cannot stamp a page and the
  * model then invents "Guardian Swim" for a child who has aged out of it.
  *
- * The child's name and age never leave this process. ActiveNet is queried by
- * program-family keyword; the household age is applied to the rows we got
- * back. A fetch that fails is named and the lane falls through to web search.
+ * A named keyword search does not send the child's name or age. An empty
+ * keyword search may send the household age in years and an open-spots filter,
+ * because those are ActiveNet's own list filters. The household age is still
+ * applied to the rows we got back. A fetch that fails is named and the lane
+ * falls through to web search.
  * A fetch that succeeds and then fits nobody returns no picks, so the model
  * is not asked to invent a class.
  */
@@ -61,14 +63,21 @@ const DROP_IN_PAGE_BATCH = 8;
 const DROP_IN_PAGE_CAP = 40;
 /** ActiveNet ignores a larger page, so a keyword read walks pages of 20. */
 const KEYWORD_PAGE_SIZE = 20;
-/** Pages after the first are read together. Thirty-two keeps the full unnamed walk inside the find budget. */
-const KEYWORD_PAGE_BATCH = 32;
+/** Pages after the first are read together, matching the drop-in catalog. */
+const KEYWORD_PAGE_BATCH = 8;
 /**
- * Stop a catalog that never returns a short page. The live unnamed Toronto
- * class list is about 16,500 rows, so 900 pages covers that walk and still
- * stops a catalog that never ends.
+ * Stop a named catalog that never returns a short page. 400 pages of 20 is
+ * past the live keyword lists and still stops a catalog that never ends.
  */
-const KEYWORD_PAGE_CAP = 900;
+const KEYWORD_PAGE_CAP = 400;
+/**
+ * An empty-keyword search is the city class list. Age and open spots are
+ * ActiveNet filters. Forty pages is enough for the live Saturday list after
+ * those filters, and it stops a no-day list that is still thousands of rows.
+ */
+const UNNAMED_PAGE_CAP = 40;
+/** Fee-detail calls on one search. Unknown fees are read only when no priced fit is already in hand. */
+const FEE_DETAIL_CAP = 24;
 /** After-school starts at 3 PM, the city's own after-school clock. */
 const AFTER_SCHOOL_HOUR = 15;
 
@@ -131,6 +140,11 @@ export interface TorontoRecClient {
      * the page walk is already narrowed. Absent leaves every day.
      */
     daysOfWeek?: string | null;
+    /** Household age in years. Sent only on an empty-keyword search. */
+    minAge?: number | null;
+    maxAge?: number | null;
+    /** ActiveNet open-spots floor. 1 keeps rows that still have a spot. */
+    openSpots?: number | null;
   }): Promise<ActiveNetItem[]>;
   dropIn(courseTitle: string): Promise<DropInRecord[]>;
   location(id: number): Promise<DropInLocation | null>;
@@ -396,9 +410,10 @@ async function readSwim(
   today: string | null,
 ): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
   const dateAfter = today ? nextMonthStart(today) : null;
+  const swimWalk = { pageCap: KEYWORD_PAGE_CAP, pageBatch: KEYWORD_PAGE_BATCH };
   const jobs = SWIM_KEYWORDS.flatMap((keyword) => [
-    readPagedActiveNet(client, keyword, null),
-    ...(dateAfter ? [readPagedActiveNet(client, keyword, dateAfter)] : []),
+    readPagedActiveNet(client, keyword, null, undefined, swimWalk),
+    ...(dateAfter ? [readPagedActiveNet(client, keyword, dateAfter, undefined, swimWalk)] : []),
   ]);
   const parts = await Promise.all(jobs);
   const items = parts.flatMap((part) => part.items);
@@ -777,6 +792,26 @@ async function resolveOneFee(item: ActiveNetItem, client: TorontoRecClient): Pro
   }
 }
 
+function pricedFitInHand(
+  items: readonly ActiveNetItem[],
+  constraints: TorontoFindConstraints | undefined,
+  ageMonths: readonly number[] | undefined,
+): boolean {
+  if (constraints?.maxPrice == null) return true;
+  for (const item of items) {
+    const price = catalogPrice(item.fee?.label);
+    if (!price) continue;
+    const withoutUnknown = { ...constraints };
+    if (!matchesConstraints(item, withoutUnknown)) continue;
+    const pick = swimPick(item);
+    if (!pick || !fitsAge(pick.ageFit, ageMonths)) continue;
+    if (catalogOpenings(item) === 0) continue;
+    const amount = catalogFeeCeiling(price);
+    if (amount != null && amount <= constraints.maxPrice) return true;
+  }
+  return false;
+}
+
 async function resolveUnknownFees(
   items: readonly ActiveNetItem[],
   client: TorontoRecClient,
@@ -784,68 +819,17 @@ async function resolveUnknownFees(
   ageMonths: readonly number[] | undefined,
 ): Promise<ActiveNetItem[]> {
   if (constraints?.maxPrice == null || !client.feeDetails) return [...items];
+  if (pricedFitInHand(items, constraints, ageMonths)) return [...items];
+  const wanted = new Set<number>();
+  for (const item of items) {
+    if (wanted.size >= FEE_DETAIL_CAP) break;
+    if (!needsFeeDetails(item, constraints, ageMonths) || typeof item.id !== 'number') continue;
+    wanted.add(item.id);
+  }
   return mapPool(items, FEE_DETAIL_CONCURRENCY, async (item) => {
-    if (!needsFeeDetails(item, constraints, ageMonths)) return item;
+    if (typeof item.id !== 'number' || !wanted.has(item.id)) return item;
     return resolveOneFee(item, client);
   });
-}
-
-/** Starts fee reads as pages arrive, so the unnamed walk does not wait on the last page. */
-function startFeeWalk(
-  client: TorontoRecClient,
-  constraints: TorontoFindConstraints | undefined,
-  ageMonths: readonly number[] | undefined,
-): {
-  add: (items: readonly ActiveNetItem[]) => void;
-  finish: (items: readonly ActiveNetItem[]) => Promise<ActiveNetItem[]>;
-} {
-  if (constraints?.maxPrice == null || !client.feeDetails) {
-    return {
-      add: () => undefined,
-      finish: async (items) => [...items],
-    };
-  }
-  const pending = new Map<number, Promise<ActiveNetItem>>();
-  let active = 0;
-  const waiting: Array<() => void> = [];
-  const acquire = async () => {
-    if (active < FEE_DETAIL_CONCURRENCY) {
-      active += 1;
-      return;
-    }
-    await new Promise<void>((resolve) => waiting.push(resolve));
-  };
-  const release = () => {
-    const next = waiting.shift();
-    if (next) next();
-    else active -= 1;
-  };
-  const run = async (item: ActiveNetItem): Promise<ActiveNetItem> => {
-    await acquire();
-    try {
-      return await resolveOneFee(item, client);
-    } finally {
-      release();
-    }
-  };
-  return {
-    add(items) {
-      for (const item of items) {
-        if (typeof item.id !== 'number' || pending.has(item.id)) continue;
-        if (!needsFeeDetails(item, constraints, ageMonths)) continue;
-        pending.set(item.id, run(item));
-      }
-    },
-    async finish(items) {
-      return Promise.all(
-        items.map((item) =>
-          typeof item.id === 'number' && pending.has(item.id)
-            ? (pending.get(item.id) as Promise<ActiveNetItem>)
-            : Promise.resolve(item),
-        ),
-      );
-    },
-  };
 }
 
 function weekendDay(raw: string | null | undefined): boolean {
@@ -1163,14 +1147,42 @@ function daysOfWeekMask(day: FindDay | null | undefined): string | null {
   return day ? DAY_MASK[day] : null;
 }
 
+interface ActiveNetWalk {
+  daysOfWeek?: string | null;
+  minAge?: number | null;
+  maxAge?: number | null;
+  openSpots?: number | null;
+  pageCap: number;
+  pageBatch: number;
+}
+
+function householdAgeYears(
+  ageMonths: readonly number[] | undefined,
+): { minAge: number; maxAge: number } | null {
+  if (!ageMonths || ageMonths.length === 0) return null;
+  const years = ageMonths
+    .filter((months) => Number.isFinite(months) && months >= 0)
+    .map((months) => Math.floor(months / 12));
+  if (years.length === 0) return null;
+  return { minAge: Math.min(...years), maxAge: Math.max(...years) };
+}
+
 async function readActiveNetPage(
   client: TorontoRecClient,
   keyword: string,
   dateAfter: string | null,
   page: number,
-  daysOfWeek?: string | null,
+  walk: ActiveNetWalk,
 ): Promise<ActiveNetItem[]> {
-  return client.activeNet({ keyword, dateAfter, page, daysOfWeek: daysOfWeek ?? null });
+  return client.activeNet({
+    keyword,
+    dateAfter,
+    page,
+    daysOfWeek: walk.daysOfWeek ?? null,
+    minAge: walk.minAge ?? null,
+    maxAge: walk.maxAge ?? null,
+    openSpots: walk.openSpots ?? null,
+  });
 }
 
 /** Walk ActiveNet pages of 20 until a short page or the page cap. */
@@ -1178,14 +1190,14 @@ async function readPagedActiveNet(
   client: TorontoRecClient,
   keyword: string,
   dateAfter: string | null,
-  signal?: AbortSignal,
-  daysOfWeek?: string | null,
+  signal: AbortSignal | undefined,
+  walk: ActiveNetWalk,
   onItems?: (items: readonly ActiveNetItem[]) => void,
 ): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
   const items: ActiveNetItem[] = [];
   if (signal?.aborted) return { items, failed: false };
   try {
-    const first = await readActiveNetPage(client, keyword, dateAfter, 1, daysOfWeek);
+    const first = await readActiveNetPage(client, keyword, dateAfter, 1, walk);
     items.push(...first);
     onItems?.(first);
     if (first.length < KEYWORD_PAGE_SIZE) return { items, failed: false };
@@ -1196,20 +1208,14 @@ async function readPagedActiveNet(
     return { items, failed: items.length === 0 };
   }
   let page = 2;
-  while (page <= KEYWORD_PAGE_CAP) {
+  while (page <= walk.pageCap) {
     if (signal?.aborted) break;
     const batch: number[] = [];
-    for (
-      let offset = 0;
-      offset < KEYWORD_PAGE_BATCH && page + offset <= KEYWORD_PAGE_CAP;
-      offset += 1
-    ) {
+    for (let offset = 0; offset < walk.pageBatch && page + offset <= walk.pageCap; offset += 1) {
       batch.push(page + offset);
     }
     const settled = await Promise.allSettled(
-      batch.map((pageNumber) =>
-        readActiveNetPage(client, keyword, dateAfter, pageNumber, daysOfWeek),
-      ),
+      batch.map((pageNumber) => readActiveNetPage(client, keyword, dateAfter, pageNumber, walk)),
     );
     let stop = false;
     let batchFailed = false;
@@ -1238,15 +1244,28 @@ async function readOneKeyword(
   _ageMonths: readonly number[] | undefined,
   _window: 'weekend' | null,
   signal: AbortSignal | undefined,
-  _constraints?: TorontoFindConstraints,
+  constraints?: TorontoFindConstraints,
   onItems?: (items: readonly ActiveNetItem[]) => void,
+  ageMonths?: readonly number[],
 ): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
+  const unnamed = keyword.trim().length === 0;
+  const ages = unnamed ? householdAgeYears(ageMonths) : null;
+  const openRequired = Boolean(
+    constraints?.day || constraints?.time || constraints?.maxPrice != null,
+  );
   return readPagedActiveNet(
     client,
     keyword,
     today,
     signal,
-    daysOfWeekMask(_constraints?.day),
+    {
+      daysOfWeek: daysOfWeekMask(constraints?.day),
+      minAge: ages?.minAge ?? null,
+      maxAge: ages?.maxAge ?? null,
+      openSpots: unnamed && openRequired ? 1 : null,
+      pageCap: unnamed ? UNNAMED_PAGE_CAP : KEYWORD_PAGE_CAP,
+      pageBatch: KEYWORD_PAGE_BATCH,
+    },
     onItems,
   );
 }
@@ -1271,13 +1290,27 @@ async function readKeywordCatalog(
   const words = acceptCatalogKeywords([...keywords]);
   // An empty word is the city class catalog: age and a city, with no activity named.
   const searchWords = words.length > 0 ? words : [''];
-  const fees = startFeeWalk(client, constraints, ageMonths);
   const parts = await Promise.all(
     searchWords.map((keyword) =>
-      readOneKeyword(client, keyword, today, ageMonths, window, signal, constraints, fees.add),
+      readOneKeyword(
+        client,
+        keyword,
+        today,
+        ageMonths,
+        window,
+        signal,
+        constraints,
+        undefined,
+        ageMonths,
+      ),
     ),
   );
-  const items = await fees.finish(parts.flatMap((part) => part.items));
+  const items = await resolveUnknownFees(
+    parts.flatMap((part) => part.items),
+    client,
+    constraints,
+    ageMonths,
+  );
   const constraintInput = {
     day: constraints?.day,
     time: constraints?.time,
@@ -1504,30 +1537,28 @@ export async function readTorontoRec(
     .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths))
     .filter((pick) => !nameIsExcluded(pick.name, constraints.exclude))
     .filter((pick) => !openRequired || pick.openings !== 0);
-  const swimPicks =
-    swimFits.length > 0
+  const swimConstraintInput = {
+    day: constraints.day,
+    time: constraints.time,
+    maxPrice: constraints.maxPrice,
+    ageMonths: options.ageMonths,
+    openSpots: Boolean(constraints.day || constraints.time || constraints.maxPrice != null),
+  };
+  // Rank fits here, before distance. runNamedFind keeps this order.
+  const swimPicks = hasClassFindConstraints(swimConstraintInput)
+    ? rankPicksByConstraints(swimFits.length > 0 ? swimFits : swimCandidates, swimConstraintInput)
+    : swimFits.length > 0
       ? swimFits
-      : rankPicksByConstraints(swimCandidates, {
-          day: constraints.day,
-          time: constraints.time,
-          maxPrice: constraints.maxPrice,
-          ageMonths: options.ageMonths,
-          openSpots: Boolean(constraints.day || constraints.time || constraints.maxPrice != null),
-        });
+      : swimCandidates;
   const skateCandidates = preferCaregiver(skateRead.picks);
   const skateFits = skateCandidates
     .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths))
     .filter((pick) => skateMatchesConstraints(pick, constraints));
-  const skatePicks =
-    skateFits.length > 0
+  const skatePicks = hasClassFindConstraints(swimConstraintInput)
+    ? rankPicksByConstraints(skateFits.length > 0 ? skateFits : skateCandidates, swimConstraintInput)
+    : skateFits.length > 0
       ? skateFits
-      : rankPicksByConstraints(skateCandidates, {
-          day: constraints.day,
-          time: constraints.time,
-          maxPrice: constraints.maxPrice,
-          ageMonths: options.ageMonths,
-          openSpots: Boolean(constraints.day || constraints.time || constraints.maxPrice != null),
-        });
+      : skateCandidates;
 
   const picks = await rankPicksByDistance(
     picksAfterOffered(
@@ -1561,7 +1592,15 @@ export async function readTorontoRec(
 
 function defaultTorontoRecClient(signal?: AbortSignal): TorontoRecClient {
   return {
-    activeNet: async ({ keyword, dateAfter, page: pageNumber, daysOfWeek }) => {
+    activeNet: async ({
+      keyword,
+      dateAfter,
+      page: pageNumber,
+      daysOfWeek,
+      minAge,
+      maxAge,
+      openSpots,
+    }) => {
       const body = {
         activity_search_pattern: {
           activity_keyword: keyword,
@@ -1573,6 +1612,9 @@ function defaultTorontoRecClient(signal?: AbortSignal): TorontoRecClient {
           activity_other_category_ids: [],
           date_before: '',
           date_after: dateAfter ?? '',
+          ...(typeof minAge === 'number' ? { min_age: minAge } : {}),
+          ...(typeof maxAge === 'number' ? { max_age: maxAge } : {}),
+          ...(typeof openSpots === 'number' ? { open_spots: openSpots } : {}),
         },
         activity_transfer_pattern: {},
       };

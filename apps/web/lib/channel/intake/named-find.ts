@@ -11,7 +11,6 @@ import {
   windowWeekdayName,
 } from '~/lib/channel/activity/catalog-keyword';
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
-import { rankPicksByConstraints } from '~/lib/channel/activity/find-constraints';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { locateTorontoPlace } from '~/lib/channel/activity/toronto-place';
 import {
@@ -520,12 +519,7 @@ export async function runNamedFind(input: {
   // When every remaining row was already offered, keep the closest of those so
   // the reply can name it and say none is closer.
   const kept = unused.length > 0 ? unused : named;
-  const ranked = rankPicksByConstraints(kept, {
-    day,
-    time: input.timeOfDay,
-    maxPrice: input.maxPrice,
-    ageMonths: input.ageMonths,
-    openSpots: Boolean(day || input.timeOfDay || typeof input.maxPrice === 'number'),
-  });
-  return fromPicks(ranked, query.query.subject, keywords[0] ?? null);
+  // The finder already ranked by constraints, then distance. A second name sort
+  // here would drop that order.
+  return fromPicks(kept, query.query.subject, keywords[0] ?? null);
 }

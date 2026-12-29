@@ -17,9 +17,7 @@ import {
   JUDGE_MIN,
   REPO_ROOT,
   cachedToolCall,
-  evalGeminiRouteEnabled,
   lazyAnthropic,
-  lazyGeminiRoutedEval,
   makeCost,
   makeJudge,
   readJudgeModel,
@@ -141,16 +139,14 @@ async function nameDecline(voice, lane, cachedOnly, getClient, cost) {
 
 async function main() {
   const cachedOnly = process.argv.includes('--cached-only');
-  const judgeModel = await readJudgeModel();
-  const getClient = evalGeminiRouteEnabled()
-    ? lazyGeminiRoutedEval('first-text-friend', { judgeModel })
-    : lazyAnthropic('first-text-friend');
+  const getClient = lazyAnthropic('first-text-friend');
   const cost = makeCost();
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
   const place = await importTs(PLACE_SRC);
   const probe = await voice.friendVoiceSystem({ step: 'ack' }, false);
   const lane = agent.pickLane(probe.skill.meta.task);
+  const judgeModel = await readJudgeModel();
   const judge = makeJudge(
     judgeModel,
     judgePrompt('first-text-friend'),

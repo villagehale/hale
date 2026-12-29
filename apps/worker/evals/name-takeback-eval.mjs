@@ -29,12 +29,9 @@ import {
   dryReportLine,
   installEvalSpendCap,
   isDryRun,
-  evalGeminiRouteEnabled,
   lazyAnthropic,
-  lazyGeminiRoutedEval,
   makeCost,
   totalUsd,
-  EVAL_GEMINI_RECORD_MODEL,
 } from './lib/harness.mjs';
 import { NAME_ASK_STORED } from './lib/name-ask-stored.mjs';
 import { NAME_TAKEBACK_FIXTURES, nameTakebackMatches } from './name-takeback-fixtures.mjs';
@@ -114,9 +111,8 @@ async function loadSubject() {
 
 async function estimate() {
   const { skill, voice, callName, lane } = await loadSubject();
-  const recordModel = evalGeminiRouteEnabled() ? EVAL_GEMINI_RECORD_MODEL : lane.model;
-  const usd = suiteUsd({ lane: { ...lane, model: recordModel }, skill, voice, callName });
-  if (!evalGeminiRouteEnabled() && usd > HARD_CAP_USD) {
+  const usd = suiteUsd({ lane, skill, voice, callName });
+  if (usd > HARD_CAP_USD) {
     console.error(
       `name-takeback: estimate $${usd.toFixed(4)} is over the $${HARD_CAP_USD} cap. live API calls: 0.`,
     );
@@ -174,7 +170,7 @@ async function estimate() {
     }
   }
   console.info(
-    `name-takeback: estimate to record ${NAME_TAKEBACK_FIXTURES.length} fixtures on ${recordModel}, priced at max_tokens. live API calls: 0. nothing written. $${usd.toFixed(4)} USD. Approved cap $${HARD_CAP_USD}.`,
+    `name-takeback: estimate to record ${NAME_TAKEBACK_FIXTURES.length} fixtures on ${lane.model}, priced at max_tokens. live API calls: 0. nothing written. $${usd.toFixed(4)} USD. Approved cap $${HARD_CAP_USD}.`,
   );
 }
 
@@ -196,9 +192,7 @@ async function record() {
   }
 
   installEvalSpendCap();
-  const getClient = evalGeminiRouteEnabled()
-    ? lazyGeminiRoutedEval('name-takeback')
-    : lazyAnthropic('name-takeback');
+  const getClient = lazyAnthropic('name-takeback');
   const cost = makeCost();
   const cachedOnly = process.argv.includes('--cached-only');
   const { skill, voice, callName, lane } = await loadSubject();

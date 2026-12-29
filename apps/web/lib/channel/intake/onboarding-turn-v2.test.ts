@@ -245,7 +245,7 @@ describe('the capture', () => {
     expect(findKeywordsThisTurnOrKept({}, first)).toEqual(['drum', 'drums']);
   });
 
-  it('lit, an empty findKeywords list clears the stored interest', () => {
+  it('lit, an empty findKeywords list keeps the stored interest', () => {
     lit();
     const first = acceptOnboardingCapture({
       findAsk: 'art',
@@ -253,18 +253,18 @@ describe('the capture', () => {
       findDay: 'saturday',
       findMaxPrice: 20,
     });
-    const cleared = acceptOnboardingCapture({
+    const silent = acceptOnboardingCapture({
       findAsk: null,
       findKeywords: [],
       findDay: 'saturday',
       findTimeOfDay: 'morning',
       findMaxPrice: 20,
     });
-    expect(cleared.findKeywords).toEqual([]);
-    expect(findKeywordsThisTurnOrKept(cleared, first)).toEqual([]);
-    const merged = mergeCaptures(first, cleared);
-    expect(merged.findAsk).toBeUndefined();
-    expect(merged.findKeywords ?? []).toEqual([]);
+    expect(silent.findKeywords).toEqual([]);
+    expect(findKeywordsThisTurnOrKept(silent, first)).toEqual(['art', 'young artist']);
+    const merged = mergeCaptures(first, silent);
+    expect(merged.findAsk).toBe('art');
+    expect(merged.findKeywords).toEqual(['art', 'young artist']);
     expect(merged.findDay).toBe('saturday');
     expect(merged.findMaxPrice).toBe(20);
   });

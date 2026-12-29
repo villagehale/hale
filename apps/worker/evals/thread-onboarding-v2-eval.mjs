@@ -42,6 +42,7 @@ import { THREAD_V2_FIXTURES, threadV2Misses } from './thread-onboarding-v2-fixtu
 // Parent replies stay on Gemini, the Prod reply model. Carbon is the kat-reply
 // pin for every other call; this suite only composes the parent reply.
 const PARENT_REPLY_MODEL = 'gemini-4-neon';
+const HARD_CAP_USD = 4;
 const OTHER_CALL_MODEL = 'gemini-4-carbon';
 
 function geminiApiKey(env = process.env) {
@@ -186,7 +187,11 @@ async function estimate() {
     const tokens =
       estimateTokens((await voice.friendVoiceSystem(input, fixture.prompt === 'short')).system) +
       estimateTokens(JSON.stringify(voice.friendVoiceContext(input))) +
-      estimateTokens(voice.onboardingReplyToolSchema(input));
+      estimateTokens(
+        fixture.liveFindSchema
+          ? await voice.friendReplySchemaForTurn(input)
+          : voice.onboardingReplyToolSchema(input),
+      );
     // Worst case: the draw, a markup retry, then claim, health, shape, and length rewrites.
     usd +=
       draws *
@@ -202,8 +207,10 @@ async function record() {
   assertRunFlags(['--env-file', '--max-usd']);
   if (process.argv.includes('--live')) {
     const cap = readCapUsd();
-    if (cap === null || !(cap > 0)) {
-      console.error('thread-onboarding-v2: --live needs a caller-set --max-usd. nothing run.');
+    if (cap === null || !(cap > 0) || cap > HARD_CAP_USD) {
+      console.error(
+        `thread-onboarding-v2: --live needs a caller-set --max-usd at most ${HARD_CAP_USD}. nothing run.`,
+      );
       process.exit(2);
     }
     if (!process.env.HALE_SPEND_LEDGER) {
@@ -239,15 +246,25 @@ async function record() {
       const input = inputFor(fixture);
       const tagId = drawCount > 1 ? `${fixture.id}:draw-${drawN}` : fixture.id;
       const tag = `thread-onboarding-v2:${tagId}`;
-      const draw = async (drawTag, drawInput = input, short = fixture.prompt === 'short') =>
-        cachedToolCall({
+      const draw = async (drawTag, drawInput = input, short = fixture.prompt === 'short') => {
+        const toolSchema = fixture.liveFindSchema
+          ? await voice.friendReplySchemaForTurn(drawInput)
+          : voice.onboardingReplyToolSchema(drawInput);
+        if (fixture.liveFindSchema) {
+          for (const field of ['findDay', 'findTimeOfDay', 'findMaxPrice']) {
+            if (!(field in (toolSchema.properties ?? {}))) {
+              throw new Error(`thread-onboarding-v2: live schema missing ${field}`);
+            }
+          }
+        }
+        return cachedToolCall({
           tag: drawTag,
           lane,
           system: (await voice.friendVoiceSystem(drawInput, short)).system,
           userMessage: JSON.stringify(voice.friendVoiceContext(drawInput)),
           toolName: voice.ONBOARDING_REPLY_TOOL,
           toolDescription: voice.ONBOARDING_REPLY_TOOL_DESCRIPTION,
-          toolSchema: voice.onboardingReplyToolSchema(drawInput),
+          toolSchema,
           maxTokens: voice.onboardingReplyMaxTokens(),
           cachedOnly,
           getClient,
@@ -259,6 +276,7 @@ async function record() {
           if (err?.name !== 'StructuredOutputError') throw err;
           return { refused: err.outcome, value: null };
         });
+      };
       let result = await draw(tag);
       if (result.refused === 'tool_markup') result = await draw(`${tag}:markup-retry`);
       // Production refuses a save nothing was stored for, and asks once. The

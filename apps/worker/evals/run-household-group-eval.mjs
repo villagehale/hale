@@ -24,11 +24,9 @@ import {
   assertRunFlags,
   cachedToolCall,
   dryReportLine,
-  evalGeminiRouteEnabled,
   installEvalSpendCap,
   isDryRun,
   lazyAnthropic,
-  lazyGeminiRoutedEval,
   makeCost,
   makeJudge,
   readJudgeModel,
@@ -115,15 +113,13 @@ async function main() {
     }
   }
   installEvalSpendCap();
-  const judgeModel = await readJudgeModel();
-  const getClient = evalGeminiRouteEnabled()
-    ? lazyGeminiRoutedEval('household-group', { judgeModel })
-    : lazyAnthropic('household-group');
+  const getClient = lazyAnthropic('household-group');
   const cost = makeCost();
 
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
   const { LINQ_GROUP_TRIGGER_PHRASE } = await importTs(GROUP_SRC);
+  const judgeModel = await readJudgeModel();
   const judge = makeJudge(judgeModel, JUDGE_SYSTEM, 'household-group', cachedOnly, getClient, cost);
 
   console.log(

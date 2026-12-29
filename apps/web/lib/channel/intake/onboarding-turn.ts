@@ -402,21 +402,8 @@ export function activitiesAnswered(
 /**
  * This turn's catalog words replace the ones already stored. A later piano ask
  * does not keep drum or music from an earlier search. When this turn named
- * none, the stored words stay.
+ * none, the stored words stay. An empty list or a null ask is not a clear.
  */
-export function findInterestCleared(next: {
-  findAsk?: string | null;
-  findKeywords?: readonly string[] | null;
-}): boolean {
-  const named = acceptCatalogKeywords([
-    ...(next.findAsk ? [next.findAsk] : []),
-    ...(next.findKeywords ?? []),
-  ]);
-  if (named.length > 0) return false;
-  if (next.findKeywords !== undefined && next.findKeywords !== null) return true;
-  return next.findAsk === null;
-}
-
 export function findKeywordsThisTurnOrKept(
   next: { findAsk?: string | null; findKeywords?: readonly string[] | null },
   prior?: { findAsk?: string; findKeywords?: readonly string[] } | null,
@@ -426,7 +413,6 @@ export function findKeywordsThisTurnOrKept(
     ...(next.findKeywords ?? []),
   ]);
   if (named.length > 0) return named;
-  if (findInterestCleared(next)) return [];
   return acceptCatalogKeywords([
     ...(prior?.findAsk ? [prior.findAsk] : []),
     ...(prior?.findKeywords ?? []),
@@ -990,7 +976,6 @@ function mergeThreadV2(
   const priorActivities = prior.activities ?? [];
   const activities = [...priorActivities, ...newActivities(priorActivities, next.activities ?? [])];
   const findKeywords = findKeywordsThisTurnOrKept(next, prior);
-  const interestCleared = findInterestCleared(next);
   const findExclude = acceptFindExcludes([
     ...(next.findExclude ?? []),
     ...(prior.findExclude ?? []),
@@ -1004,11 +989,9 @@ function mergeThreadV2(
     googleLater: next.googleLater === true || prior.googleLater === true,
     ...(findKeywords[0]
       ? { findAsk: findKeywords[0], findKeywords }
-      : interestCleared
-        ? { findKeywords: [] }
-        : prior.findKeywords
-          ? { findAsk: prior.findAsk, findKeywords: prior.findKeywords }
-          : {}),
+      : prior.findKeywords
+        ? { findAsk: prior.findAsk, findKeywords: prior.findKeywords }
+        : {}),
     ...(next.findWindow || prior.findWindow
       ? { findWindow: next.findWindow ?? prior.findWindow }
       : {}),

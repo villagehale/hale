@@ -83,7 +83,6 @@ import {
   type ScheduleLimits,
   THREAD_V2_ORDER,
   acceptOnboardingCapture,
-  findInterestCleared,
   checklistAfter,
   countRejectedScheduleAdds,
   dropTakeBackName,
@@ -1689,7 +1688,7 @@ function withLiveTurnSchema<
       properties.findKeywords = {
         ...findKeywords,
         description:
-          'Up to 3 catalog keywords or synonyms for that search. Keep the activity they named: drum, drums; piano. Do not replace drum or piano with music or making music. No age and no name. Empty when they did not name an activity. On a later ask, set them again when that earlier activity still holds, including when they only ask anything cheaper or what about Sunday. Leave them empty when this ask does not keep that interest.',
+          'Up to 3 catalog keywords or synonyms for that search. Keep the activity they named: drum, drums; piano. Do not replace drum or piano with music or making music. No age and no name. Empty when they did not name an activity. On a later ask, set them again when that earlier activity still holds, including when they only ask anything cheaper or what about Sunday. A follow-up that adjusts one limit of the current search keeps the activity. A new stand-alone request that restates the limits and names no activity is a new search: leave them empty.',
       };
     }
     if (!('findPreferTransit' in properties)) {
@@ -1831,7 +1830,7 @@ const THREAD_V2_FIELDS_JSON = {
     items: { type: 'string' },
     maxItems: 3,
     description:
-      'Up to 3 catalog keywords or synonyms for that search. art, young artist, painting. music, making music. No age and no name. Empty when they did not name an activity, including a later ask that does not keep an earlier activity. Set them again when that earlier activity still holds, including when they only ask anything cheaper or what about Sunday. Leave them empty when this ask does not keep that interest. Age and a city still run a live class search.',
+      'Up to 3 catalog keywords or synonyms for that search. art, young artist, painting. music, making music. No age and no name. Empty when they did not name an activity. Set them again when that earlier activity still holds, including when they only ask anything cheaper or what about Sunday. A follow-up that adjusts one limit of the current search keeps the activity. A new stand-alone request that restates the limits and names no activity is a new search: leave them empty. Age and a city still run a live class search.',
   },
   findWindow: {
     type: ['string', 'null'],
@@ -4417,7 +4416,7 @@ export async function speakFriend(
       // or an expecting parent was asked for an age. An earlier draft goes back.
       // The last draft does not go out when that flag is the whole reply.
       const activitiesAgain = activitiesAskProblem(composed, input.recentTurns, {
-        findAsk: findInterestCleared(capture) ? null : (capture.findAsk ?? input.findAsk),
+        findAsk: capture.findAsk ?? input.findAsk,
         activitiesAsked: input.activitiesAsked,
       });
       const kidsNameAgain =

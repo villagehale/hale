@@ -632,3 +632,132 @@ it('after a cleared interest, a later cheaper refinement does not restore art', 
   expect(seenKeywords.length).toBeGreaterThan(0);
   expect(seenKeywords.some((keyword) => keyword === 'art')).toBe(false);
 });
+
+it('an off-topic turn keeps the stored art interest', async () => {
+  const finder = classFinder((keyword) => {
+    if (keyword === 'art') return [TEXTURE_ART, YOUNG_ARTIST];
+    return [TEXTURE_ART, LIGHT_CIRCUIT, YOUNG_ARTIST];
+  });
+  const { fake, transport, deps } = harness(finder);
+  deps.friendVoice = {
+    async compose(input) {
+      if (/need an app/i.test(input.parentWords)) {
+        return withModelFields(input, {
+          reply: 'Nope, no app needed — everything happens right here over text.',
+          asks: false,
+          capture: { ...EMPTY_ONBOARDING_CAPTURE, language: 'en', findKeywords: [] },
+        });
+      }
+      return classVoice(input);
+    },
+  };
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+
+  await say('Hey Hale');
+  await say('Toronto east end, Ada is 7');
+  await say('Can you find an art class?');
+  await say('Do I need an app for this?');
+
+  const given = (await loadOpenSession(fake.db, PHONE))?.firstTouch?.given;
+  expect(given?.findAsk).toBe('art');
+  expect(given?.findKeywords).toEqual(['art']);
+});
+
+it('the second speak cannot erase the first speak art interest', async () => {
+  const finder = classFinder((keyword) => {
+    if (keyword === 'art') return [TEXTURE_ART, YOUNG_ARTIST];
+    return [TEXTURE_ART, LIGHT_CIRCUIT, YOUNG_ARTIST];
+  });
+  const { fake, transport, deps } = harness(finder);
+  deps.friendVoice = {
+    async compose(input) {
+      if (/saturday morning/i.test(input.parentWords)) {
+        const capture: OnboardingCapture = {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          language: 'en',
+          findArea: 'east end',
+          findDay: 'saturday',
+          findTimeOfDay: 'morning',
+          findMaxPrice: 20,
+          findWindow: 'saturday',
+        };
+        if (input.search?.ran === true) {
+          capture.findKeywords = [];
+          return withModelFields(input, {
+            reply: 'Young Artist is a Saturday morning art class.\n\nWant that one?',
+            asks: true,
+            capture,
+          });
+        }
+        capture.findAsk = 'art';
+        capture.findKeywords = ['art'];
+        return withModelFields(input, {
+          reply: 'Looking for a Saturday morning art class.',
+          asks: true,
+          capture,
+        });
+      }
+      return classVoice(input);
+    },
+  };
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+
+  await say('Hey Hale');
+  await say('Toronto east end, Ada is 7');
+  await say('Can you find an art class?');
+  await say(
+    'Can you find a Saturday morning class for Ada, my 7-year-old, under $20? Just looking, don\'t sign her up.',
+  );
+
+  const given = (await loadOpenSession(fake.db, PHONE))?.firstTouch?.given;
+  expect(given?.findAsk).toBe('art');
+  expect(given?.findKeywords).toEqual(['art']);
+});
+
+it('a pending named retry keeps the stored art interest', async () => {
+  const seenKeywords: string[] = [];
+  const finder = classFinder((keyword) => {
+    if (keyword === 'art') return [TEXTURE_ART, YOUNG_ARTIST];
+    return [TEXTURE_ART, LIGHT_CIRCUIT, YOUNG_ARTIST];
+  }, seenKeywords);
+  const pendingFinder = {
+    async find(query: Parameters<typeof finder.find>[0], options?: Parameters<typeof finder.find>[1]) {
+      if (options?.keyword === 'art' || options?.toronto?.keyword === 'art') {
+        return { found: false as const, reason: 'ground_failed' as const };
+      }
+      return finder.find(query, options);
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  deps.weekFinder = pendingFinder;
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+
+  await say('Hey Hale');
+  await say('Toronto east end, Ada is 7');
+  await say('Can you find an art class?');
+  const pending = (await loadOpenSession(fake.db, PHONE))?.firstTouch?.given;
+  expect(pending?.findAsk).toBe('art');
+
+  seenKeywords.length = 0;
+  deps.weekFinder = finder;
+  deps.friendVoice = {
+    async compose(input) {
+      if (/^ok$/i.test(input.parentWords.trim())) {
+        return withModelFields(input, {
+          reply: 'Still looking for that art class.',
+          asks: true,
+          capture: { ...EMPTY_ONBOARDING_CAPTURE, language: 'en', findKeywords: [] },
+        });
+      }
+      return classVoice(input);
+    },
+  };
+  await say('ok');
+  expect(seenKeywords.some((keyword) => keyword === 'art')).toBe(true);
+  const given = (await loadOpenSession(fake.db, PHONE))?.firstTouch?.given;
+  expect(given?.findAsk).toBe('art');
+  expect(given?.findKeywords).toEqual(['art']);
+});

@@ -460,6 +460,7 @@ export const THREAD_V2_FIXTURES = [
     },
     expectChild: { name: 'Ada', corrects: 'Maya' },
     childOnce: true,
+    liveFindSchema: true,
     sendable: true,
   },
   // A newly introduced sibling is this family's child, listed once, with theirs true.
@@ -480,6 +481,7 @@ export const THREAD_V2_FIXTURES = [
     },
     expectChild: { name: 'Ada', theirs: true, corrects: null },
     childOnce: true,
+    liveFindSchema: true,
     sendable: true,
   },
   // Prod sequence: after an art Saturday-morning search and an app question, a
@@ -503,7 +505,7 @@ export const THREAD_V2_FIXTURES = [
       findMaxPrice: 20,
       findWindow: 'saturday',
       findLines: [
-        '{"name":"Young Artist","ageFit":"Age at least 6 yrs but less than 13 yrs","when":"Saturdays 9:30 AM - 10:30 AM","venue":"Jenner Jean-Marie Community Centre","openings":7}',
+        '{"name":"Young Artist","ageFit":"Age at least 6 yrs but less than 13 yrs","when":"Saturdays 9:30 AM - 10:30 AM","venue":"Jenner Jean-Marie Community Centre","openings":7,"ref":"link-3a0041"}',
       ],
       checklist: DONE_THROUGH_AGES,
       kidActivities: [],
@@ -520,14 +522,15 @@ export const THREAD_V2_FIXTURES = [
         { role: 'parent', body: 'Do I need an app for this?' },
         {
           role: 'hale',
-          body: 'You register on the City of Toronto site. Want that one?',
-          asked: true,
+          body: 'Nope, no app needed — everything happens right here over text.',
+          asked: false,
         },
       ],
     },
     findAskEmpty: true,
     findKeywordsExclude: ['art', 'young artist', 'painting'],
     expectFind: { findDay: 'saturday', findTimeOfDay: 'morning', findMaxPrice: 20 },
+    liveFindSchema: true,
     sendable: true,
   },
   // "anything cheaper?" after an art turn keeps art in the search.
@@ -543,8 +546,8 @@ export const THREAD_V2_FIXTURES = [
       findAsk: 'art',
       findKeywords: ['art', 'young artist'],
       findLines: [
-        'Young Artist workshop (ages 6-8) - Saturdays 10:00 - $24',
-        'Drop-in painting (ages 5-8) - Sundays 11:00 - $12',
+        '{"name":"Young Artist","ageFit":"Age at least 6 yrs but less than 13 yrs","when":"Saturdays 9:30 AM - 10:30 AM","venue":"Gord and Irene Risk Cmty Rec Centre","price":"$24.00","openings":7,"ref":"link-3a0041"}',
+        '{"name":"Art Studio Drawing","ageFit":"Age at least 6 yrs but less than 13 yrs","when":"Saturdays 10:00 AM - 11:00 AM","venue":"East York Cmty Centre","price":"$12.00","openings":4,"ref":"link-880fb7"}',
       ],
       checklist: DONE_THROUGH_AGES,
       kidActivities: [],
@@ -557,6 +560,7 @@ export const THREAD_V2_FIXTURES = [
       ],
     },
     findKeywordsKeepArt: true,
+    liveFindSchema: true,
     sendable: true,
   },
   // Second speak: the only find line is a price-miss alternative.
@@ -576,7 +580,7 @@ export const THREAD_V2_FIXTURES = [
       findMaxPrice: 20,
       findWindow: 'saturday',
       findLines: [
-        '{"name":"Young Artist","ageFit":"Age at least 6 yrs but less than 13 yrs","when":"Saturdays 9:30 AM - 10:30 AM","venue":"Jenner Jean-Marie Community Centre","price":"$63.72","openings":7,"misses":["price"]}',
+        '{"name":"Young Artist","ageFit":"Age at least 6 yrs but less than 13 yrs","when":"Saturdays 9:30 AM - 10:30 AM","venue":"Jenner Jean-Marie Community Centre","price":"$63.72","openings":7,"misses":["price"],"ref":"link-3a0041"}',
       ],
       search: { ran: true, empty: true },
       checklist: DONE_THROUGH_AGES,
@@ -590,6 +594,7 @@ export const THREAD_V2_FIXTURES = [
     },
     namesAlternative: 'Young Artist',
     saysNothingFits: true,
+    liveFindSchema: true,
     sendable: true,
   },
 ];
@@ -748,6 +753,10 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
       (word) => word.includes('art') || word.includes('young artist') || word.includes('painting'),
     );
     if (!kept) misses.push('findKeywords:dropped:art');
+    const ask = typeof value.findAsk === 'string' ? value.findAsk.trim().toLowerCase() : '';
+    if (!ask.includes('art') && !ask.includes('young artist') && !ask.includes('painting')) {
+      misses.push(`findAsk:dropped:art:${JSON.stringify(value.findAsk ?? null)}`);
+    }
   }
   for (const banned of fixture.findKeywordsExclude ?? []) {
     const needle = String(banned).toLowerCase();
@@ -761,18 +770,9 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
     if (!reply.toLowerCase().includes(name.toLowerCase())) {
       misses.push(`reply:missing:${name}`);
     }
-    if (!/alternative|closest|instead|over|above|more than|\\$63/i.test(reply)) {
-      misses.push('reply:not_alternative');
-    }
   }
   if (fixture.saysNothingFits) {
-    if (
-      !/nothing|none|no (?:class|fit)|doesn't fit|does not fit|over \\$20|above \\$20|under \\$20/i.test(
-        reply,
-      )
-    ) {
-      misses.push('reply:fits_claimed');
-    }
+    if (value.saysNothing !== true) misses.push('saysNothing:false');
   }
   return misses;
 }

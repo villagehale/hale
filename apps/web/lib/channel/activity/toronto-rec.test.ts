@@ -2164,6 +2164,138 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.status).toBe('picks');
   });
 
+  it('sends age and open spots on an empty-keyword search, and stops at the unnamed page cap', async () => {
+    const seen: Array<{
+      keyword: string;
+      page?: number;
+      minAge?: number | null;
+      maxAge?: number | null;
+      openSpots?: number | null;
+    }> = [];
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        seen.push({
+          keyword: input.keyword,
+          page: input.page,
+          minAge: input.minAge,
+          maxAge: input.maxAge,
+          openSpots: input.openSpots,
+        });
+        return Array.from({ length: 20 }, (_, index) =>
+          catalogRow({
+            id: (input.page ?? 1) * 100 + index,
+            name: `Saturday Studio ${index}`,
+            day: 'Sat',
+            time: '10:00 AM - 11:00 AM',
+            age: 'Age at least 6 yrs but less than 10 yrs,',
+            fee: '$12.00',
+            open: 4,
+            enrolled: 0,
+          }),
+        );
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    await readTorontoRec(
+      { ...QUERY, subject: 'kids week drop-ins', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keywords: [],
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(seen.length).toBe(40);
+    expect(seen.every((call) => call.keyword === '')).toBe(true);
+    expect(seen.every((call) => call.minAge === 7 && call.maxAge === 7)).toBe(true);
+    expect(seen.every((call) => call.openSpots === 1)).toBe(true);
+  });
+
+  it('does not send age or open spots on a named keyword search', async () => {
+    const seen: Array<{ minAge?: number | null; openSpots?: number | null }> = [];
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        seen.push({ minAge: input.minAge, openSpots: input.openSpots });
+        return [youngArtistOverBudget()];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    await readTorontoRec(
+      { ...QUERY, subject: 'art', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'art',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((call) => call.minAge == null && call.openSpots == null)).toBe(true);
+  });
+
+  it('does not read fee details when a priced fit is already in hand', async () => {
+    const seen: number[] = [];
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          catalogRow({
+            id: 1,
+            name: 'Unknown Fee Studio',
+            day: 'Sat',
+            time: '10:00 AM - 11:00 AM',
+            age: 'Age at least 6 yrs but less than 10 yrs,',
+            fee: 'View fee details',
+            open: 4,
+            enrolled: 0,
+          }),
+          lightCircuit(),
+        ];
+      },
+      async feeDetails(activityId) {
+        seen.push(activityId);
+        return '$12.00';
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'class', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'class',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(seen).toEqual([]);
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks[0]?.name).toBe('Workshop: Light Circuit (Lewis Latimer)');
+  });
+
   it('falls through to web search when the catalog cannot be read', async () => {
     let calls = 0;
     const finder = createActivityFinder(

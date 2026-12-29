@@ -319,11 +319,22 @@ describe('lit: the in-thread walk', () => {
     expect(addendum).toMatch(/what about Sunday/i);
     expect(addendum).toMatch(/set `findKeywords` again/i);
     const schema = (await friendReplySchemaForTurn({ step: 'activities' })) as unknown as {
-      properties: { findKeywords?: { description?: string }; findAsk?: { description?: string } };
+      properties: {
+        findKeywords?: { description?: string };
+        findAsk?: { description?: string };
+        findDay?: unknown;
+        findTimeOfDay?: unknown;
+        findMaxPrice?: unknown;
+      };
     };
     expect(schema.properties.findKeywords?.description).toMatch(/anything cheaper/i);
     expect(schema.properties.findKeywords?.description).toMatch(/what about Sunday/i);
     expect(schema.properties.findAsk?.description).toMatch(/anything cheaper/i);
+    expect(addendum).toMatch(/follow-up that adjusts one limit/i);
+    expect(addendum).toMatch(/stand-alone request that restates the limits/i);
+    expect(schema.properties.findDay).toBeTruthy();
+    expect(schema.properties.findTimeOfDay).toBeTruthy();
+    expect(schema.properties.findMaxPrice).toBeTruthy();
   });
 
   it('keeps the neighbourhood the model set for a find', () => {

@@ -251,7 +251,6 @@ import {
   agesAreComplete,
   checklistAfter,
   coldStartQuestionIsStale,
-  findInterestCleared,
   findKeywordsThisTurnOrKept,
   googleAnswered,
   kidsAreNamed,
@@ -3206,6 +3205,7 @@ function givenFromStored(
     scheduled?: FirstTouchScheduled[];
     coarseCodeAsked?: boolean;
     kidsNameAsked?: boolean;
+    clearFindInterest?: boolean;
   } = {},
 ): FirstTouchGiven | null {
   const scheduled = [...(prior?.scheduled ?? []), ...(extra.scheduled ?? [])];
@@ -3246,7 +3246,9 @@ function givenFromStored(
       : {}),
     ...(prior?.ageGiven === true || capture.ageGiven === true ? { ageGiven: true } : {}),
   };
-  const findKeywords = findKeywordsThisTurnOrKept(capture, prior);
+  const findKeywords = extra.clearFindInterest
+    ? []
+    : findKeywordsThisTurnOrKept(capture, prior);
   const findAsk = findKeywords[0];
   const findWindow =
     acceptCatalogWindow(capture.findWindow) ?? acceptCatalogWindow(prior?.findWindow);
@@ -4308,6 +4310,31 @@ async function syncOnboardingChildren(
     .where(eq(schema.children.familyId, familyId))
     .orderBy(asc(schema.children.createdAt))
     .limit(ONBOARDING_CHILD_LIMIT);
+  // Dark keeps the main walk: update a row that is already there, and insert none.
+  if (!threadOnboardingV2Enabled()) {
+    for (let index = 0; index < next.length; index++) {
+      const child = next[index];
+      const before = prior[index];
+      if (!child) continue;
+      const row =
+        mine[index] ?? mine.find((candidate) => child.name != null && candidate.name === child.name);
+      if (!row) continue;
+      const patch: { name?: string; dateOfBirth?: string; dobPrecision?: string } = {};
+      const first = kidFirstName(child.name);
+      if (first && row.name !== first) patch.name = first;
+      const exact = child.dateOfBirth ? acceptCalendarDate(child.dateOfBirth) : null;
+      if (exact && exact !== before?.dateOfBirth) {
+        patch.dateOfBirth = exact;
+        patch.dobPrecision = 'exact';
+      } else if (child.ageMonths != null && child.ageMonths !== before?.ageMonths && !exact) {
+        patch.dateOfBirth = deriveDateOfBirth(child.ageMonths, child.agePrecision ?? 'years', now);
+        patch.dobPrecision = 'derived';
+      }
+      if (patch.name == null && patch.dateOfBirth == null) continue;
+      await database.update(schema.children).set(patch).where(eq(schema.children.id, row.id));
+    }
+    return;
+  }
   const used = new Set<string>();
   for (let index = 0; index < next.length; index++) {
     const child = next[index];
@@ -4323,19 +4350,15 @@ async function syncOnboardingChildren(
     }
     if (!row) {
       // An unnamed age is not a new children row. A named child already stored
-      // is that same row. Lit, a family that already has a child gets a new
-      // row only when the model read this named child as one of theirs.
+      // is that same row. A family with no child row yet does not get one here.
+      // A family that already has a child gets a new row only when the model
+      // read this named child as one of theirs.
       if (!first) continue;
-      if (
-        mine.some((candidate) => kidFirstName(candidate.name) === first)
-      ) {
+      if (mine.length === 0) continue;
+      if (mine.some((candidate) => kidFirstName(candidate.name) === first)) {
         continue;
       }
-      if (
-        threadOnboardingV2Enabled() &&
-        mine.length > 0 &&
-        child.theirs !== true
-      ) {
+      if (child.theirs !== true) {
         continue;
       }
       const exact = child.dateOfBirth ? acceptCalendarDate(child.dateOfBirth) : null;
@@ -4484,9 +4507,9 @@ function findRefinedThisTurn(capture: OnboardingCapture): boolean {
 
 /**
  * Catalog words for this turn. The model sets findAsk and findKeywords. A class
- * they already take stays in `activities` and is not a search word. Empty words
- * mean this ask did not keep an earlier activity. A named find whose last
- * search did not land stays the search on the next turn.
+ * they already take stays in `activities` and is not a search word. A named
+ * find whose last search did not land stays the search on the next turn.
+ * Empty words on this speak are not a clear.
  */
 function keywordsForFind(
   capture: OnboardingCapture,
@@ -4498,7 +4521,6 @@ function keywordsForFind(
     ...(capture.findKeywords ?? []),
   ]);
   if (askedNow.length > 0) return askedNow;
-  if (findInterestCleared(capture)) return [];
   if (!retryStoredFind) return [];
   return findKeywordsThisTurnOrKept(capture, given);
 }
@@ -4533,6 +4555,7 @@ function findMaxPriceFor(
 function statedFindFacts(
   given: FirstTouchGiven | null | undefined,
   capture?: OnboardingCapture | null,
+  clearFindInterest = false,
 ): {
   findAsk?: string;
   findKeywords?: string[];
@@ -4549,11 +4572,12 @@ function statedFindFacts(
   kidsNameAsked?: boolean;
   activitiesAsked?: boolean;
 } {
-  const findKeywords = capture
-    ? findKeywordsThisTurnOrKept(capture, given)
-    : findKeywordsThisTurnOrKept({}, given);
+  const findKeywords = clearFindInterest
+    ? []
+    : capture
+      ? findKeywordsThisTurnOrKept(capture, given)
+      : findKeywordsThisTurnOrKept({}, given);
   const findAsk = findKeywords[0];
-  const interestCleared = capture ? findInterestCleared(capture) : false;
   const findWindow = capture?.findWindow ?? given?.findWindow;
   const findArea = capture?.findArea || given?.findArea;
   const findExclude = acceptCatalogKeywords([
@@ -4564,8 +4588,8 @@ function statedFindFacts(
   const findDay = capture?.findDay ?? given?.findDay;
   const findMaxPrice = capture?.findMaxPrice ?? given?.findMaxPrice;
   return {
-    // A clear has to overwrite the stored ask already on the speak fields.
-    ...(interestCleared
+    // A clear has to overwrite the stored ask already spread onto the speak fields.
+    ...(clearFindInterest
       ? { findAsk: undefined, findKeywords: [] }
       : {
           ...(findAsk ? { findAsk } : {}),
@@ -5179,8 +5203,12 @@ async function friendColdTurn(
   }
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
   const retryStoredFind = storedNamedFindUnfinished(given, findSearched);
-  const findKeywords = keywordsForFind(spoken.capture, given, retryStoredFind);
-  const findAsk = findKeywords[0] ?? null;
+  const firstNamed = acceptCatalogKeywords([
+    ...(spoken.capture.findAsk ? [spoken.capture.findAsk] : []),
+    ...(spoken.capture.findKeywords ?? []),
+  ]);
+  let findKeywords = keywordsForFind(spoken.capture, given, retryStoredFind);
+  let findAsk = findKeywords[0] ?? null;
   const findWindow = findWindowFor(spoken.capture, given, retryStoredFind);
   const findTown = session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null;
   const findAges = session.collected.children.flatMap((child) =>
@@ -5200,11 +5228,7 @@ async function friendColdTurn(
   // A yes to the one Google link is that card. The activity is kept, and the
   // find waits, so this turn still sends the card instead of a second draft.
   const connectorYes = spoken.capture.connectGoogle === true;
-  // Age and a city are enough. A named activity narrows the live search; it is
-  // not required before the first class. A stored find is searched again only
-  // when this turn named an activity, a window, a neighbourhood, or a constraint,
-  // or when the last named search did not finish.
-  if (
+  const runsFind =
     threadOnboardingV2Enabled() &&
     spoken.capture.stopAsking !== true &&
     !connectorYes &&
@@ -5212,8 +5236,26 @@ async function friendColdTurn(
     (askedThisTurn ||
       Boolean(acceptCatalogWindow(spoken.capture.findWindow)) ||
       retryStoredFind ||
-      (Boolean(findTown) && findAges.length > 0 && (!storedFind || refinedThisTurn)))
-  ) {
+      (Boolean(findTown) && findAges.length > 0 && (!storedFind || refinedThisTurn)));
+  // Clear only when the first speak of a new search left the interest empty.
+  // An off-topic turn, a pending retry, and the second speak keep what is stored.
+  const clearFindInterest =
+    runsFind &&
+    !retryStoredFind &&
+    firstNamed.length === 0 &&
+    Boolean(given?.findAsk || (given?.findKeywords?.length ?? 0) > 0);
+  if (clearFindInterest) {
+    findKeywords = [];
+    findAsk = null;
+  }
+  const findGiven = clearFindInterest
+    ? { ...given, findAsk: undefined, findKeywords: undefined }
+    : given;
+  // Age and a city are enough. A named activity narrows the live search; it is
+  // not required before the first class. A stored find is searched again only
+  // when this turn named an activity, a window, a neighbourhood, or a constraint,
+  // or when the last named search did not finish.
+  if (runsFind) {
     const findInput = {
       finder: deps.weekFinder ?? null,
       town: findTown,
@@ -5254,7 +5296,7 @@ async function friendColdTurn(
       { transcript: heardTranscript, door: ctx.pipe, session, database },
       friendFields(step, language, friendAddress(ctx), {
         ...coldFields,
-        ...statedFindFacts(given, spoken.capture),
+        ...statedFindFacts(findGiven, spoken.capture, clearFindInterest),
         checklist: checklistAfter(checklist, spoken.capture),
         findLines: found.lines,
         findGroups: [],
@@ -5268,6 +5310,12 @@ async function friendColdTurn(
       speakOptions,
     );
     spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
+    if (clearFindInterest) {
+      spoken = {
+        ...spoken,
+        capture: { ...spoken.capture, findAsk: undefined, findKeywords: [] },
+      };
+    }
     if (found.pending && found.subject) owedSubject = found.subject;
     const nextPages = findPagesFrom(found);
     catalogPages = nextPages;
@@ -5433,6 +5481,7 @@ async function friendColdTurn(
   const nextGiven = givenFromStored(given, stored, spoken.capture, {
     scheduled: written.scheduled,
     kidsNameAsked: spoken.asksKidsName === true,
+    clearFindInterest,
   });
   await recordOnboardingChoices(database, {
     familyId,
