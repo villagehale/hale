@@ -743,6 +743,176 @@ it('searches a city outside Toronto and names a live class', async () => {
   expect(sent).not.toContain(BARE_NOTHING);
 });
 
+const ART_ASK =
+  "Let's look again. We live in Toronto's east end and Maya is 7. Could you find her one art class on a Saturday morning for under $20? Just looking, don't sign her up.";
+const APP_ASK = 'No app needed to use Hale, right? Can we just keep talking over text?';
+const CARTOONING_URL =
+  'https://ca.apm.activecommunities.com/toronto/Activity_Search/cartooning/213426?locale=en-US';
+const CARTOONING_OTHER_URL =
+  'https://ca.apm.activecommunities.com/toronto/Activity_Search/cartooning/215119?locale=en-US';
+const YOUNG_ARTIST_URL =
+  'https://ca.apm.activecommunities.com/toronto/Activity_Search/young-artist/215122?locale=en-US';
+
+it('answers an app question after a Saturday art find without sending the class again', async () => {
+  const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
+  const finder: ActivityFinder = {
+    async find(query, options) {
+      calls.push({ query, options });
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Cartooning',
+            ageFit: '7-9',
+            when: 'Sat 11 AM-noon',
+            venue: 'Secord Cmty Centre',
+            price: null,
+            openings: 4,
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: CARTOONING_URL,
+          },
+          {
+            name: 'Cartooning',
+            ageFit: '7-9',
+            when: 'Sat 1-2 PM',
+            venue: 'Other Cmty Centre',
+            price: null,
+            openings: 2,
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: CARTOONING_OTHER_URL,
+          },
+          {
+            name: 'Young Artist',
+            ageFit: '6',
+            when: 'Sat 11:15 AM-12:15 PM',
+            venue: 'Oakridge',
+            price: null,
+            openings: 3,
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: YOUNG_ARTIST_URL,
+          },
+        ],
+      };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  deps.friendVoice = {
+    async compose(input: FriendVoiceInput) {
+      const words = input.parentWords.trim();
+      if (words === 'Toronto, Maya is 7 and Ada is 6') {
+        return withModelFields(input, {
+          reply: 'Toronto, Maya is 7 and Ada is 6.\n\nWhat should I call you?',
+          asks: true,
+          capture: {
+            ...EMPTY_ONBOARDING_CAPTURE,
+            city: 'Toronto',
+            children: [
+              { name: 'Maya', ageMonths: 84, agePrecision: 'years' as const },
+              { name: 'Ada', ageMonths: 72, agePrecision: 'years' as const },
+            ],
+            language: 'en' as const,
+          },
+        });
+      }
+      if (words === ART_ASK) {
+        const shown = input.findLines.find((line) => line.includes('Secord'));
+        const ref = shown ? (JSON.parse(shown) as { ref?: string }).ref : undefined;
+        if (!shown || input.search?.ran !== true) {
+          return withModelFields(input, {
+            reply: 'What should I call you?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              city: 'Toronto',
+              findAsk: 'art',
+              findKeywords: ['art'],
+              findWindow: 'saturday',
+              findPreferCheap: true,
+              children: [
+                { name: 'Maya', ageMonths: 84, agePrecision: 'years' as const },
+                { name: 'Ada', ageMonths: 72, agePrecision: 'years' as const },
+              ],
+              language: 'en' as const,
+            },
+          });
+        }
+        return withModelFields(input, {
+          reply: ref
+            ? `Cartooning at Secord Cmty Centre fits Maya, Sat 11 AM-noon [${ref}].\n\nWant that one?`
+            : 'Cartooning at Secord Cmty Centre fits Maya, Sat 11 AM-noon.\n\nWant that one?',
+          asks: true,
+          capture: {
+            ...EMPTY_ONBOARDING_CAPTURE,
+            city: 'Toronto',
+            findAsk: 'art',
+            findKeywords: ['art'],
+            findWindow: 'saturday',
+            findPreferCheap: true,
+            language: 'en' as const,
+          },
+        });
+      }
+      if (words === APP_ASK) {
+        const problem = input.retry?.problem ?? '';
+        const toldToRepitch =
+          problem.includes('facts.findLines') || problem.includes('They asked the price');
+        if (toldToRepitch) {
+          return withModelFields(input, {
+            reply:
+              'No app needed. We can keep talking over text.\n\nFor Maya, Cartooning is Sat 11 AM-noon at Secord Cmty Centre.\n\nFor Ada, Young Artist is Sat 11:15 AM-12:15 PM at Oakridge.\n\nWhich of those would you like reminders for?',
+            asks: true,
+            parentQuestion: true,
+            questionAnswer: 'No app needed. We can keep talking over text.',
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              language: 'en' as const,
+            },
+          });
+        }
+        return withModelFields(input, {
+          reply: 'No app needed. We can keep talking over text.',
+          asks: false,
+          parentQuestion: true,
+          questionAnswer: 'No app needed. We can keep talking over text.',
+          capture: {
+            ...EMPTY_ONBOARDING_CAPTURE,
+            language: 'en' as const,
+          },
+        });
+      }
+      return compose(input);
+    },
+  };
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, Maya is 7 and Ada is 6');
+  await say('Alex');
+  const beforeArt = transport.bodies().length;
+  await say(ART_ASK);
+  const art = transport.bodies().slice(beforeArt).join('\n');
+  expect(art).toContain('Cartooning');
+  expect(art).toContain(CARTOONING_URL);
+  expect(art).not.toContain(CARTOONING_OTHER_URL);
+  expect(art).not.toContain('Young Artist');
+  const afterArt = calls.length;
+  expect(afterArt).toBeGreaterThan(0);
+  const beforeApp = transport.bodies().length;
+  await say(APP_ASK);
+  const follow = transport.bodies().slice(beforeApp).join('\n');
+  expect(follow).toMatch(/keep talking/i);
+  expect(follow).not.toContain('Cartooning');
+  expect(follow).not.toContain(CARTOONING_URL);
+  expect(follow).not.toContain(CARTOONING_OTHER_URL);
+  expect(follow).not.toContain('Young Artist');
+  expect(follow).not.toContain(YOUNG_ARTIST_URL);
+  expect(follow).not.toContain('Ada');
+  expect(calls.length).toBe(afterArt);
+});
+
 function harness(finder: ActivityFinder): {
   fake: ReturnType<typeof makeFakeDb>;
   transport: FakeTransport;
@@ -885,10 +1055,10 @@ async function compose(input: FriendVoiceInput) {
     const science = input.findLines.find((text) => text.includes('Summer Science Camps'));
     if (science) {
       return withModelFields(input, {
-        reply: "Prices aren't listed yet for those 2027 camps.",
+        reply: "Summer Science Camps aren't listed with a price yet.",
         asks: false,
         parentQuestion: true,
-        questionAnswer: "Prices aren't listed yet for those 2027 camps.",
+        questionAnswer: "Summer Science Camps aren't listed with a price yet.",
         capture: {
           ...EMPTY_ONBOARDING_CAPTURE,
           language: 'en' as const,

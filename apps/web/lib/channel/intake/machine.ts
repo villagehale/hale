@@ -165,7 +165,7 @@ import {
   recordStopAgain,
   reenrolOnStart,
 } from './channel-state';
-import { attachFindPages, attachUnpricedFindPage } from './cited-find-pages';
+import { attachFindPages, attachUnpricedFindPage, replyNamesFind } from './cited-find-pages';
 import {
   cityOnlyAsCrossStreet,
   readColdStartAges,
@@ -4640,11 +4640,12 @@ function placeFindPages(
   voiced: string,
   pages: readonly { ref: string; url: string; title: string }[],
   lines: readonly string[],
-  parentWords: string,
   previouslySent: readonly string[] = [],
 ): string {
   const placed = attachFindPages(voiced, pages, findTitles(lines), lines);
-  if (!findHasNoPrice(lines) || !/[?\uFF1F\u061F]/u.test(parentWords)) return placed;
+  // A question mark in their text is not a price ask. The class page rides only
+  // when this reply is about that find.
+  if (!findHasNoPrice(lines) || !replyNamesFind(placed, findTitles(lines), pages)) return placed;
   return attachUnpricedFindPage(placed, pages, findTitles(lines), previouslySent, lines);
 }
 
@@ -5240,7 +5241,6 @@ async function friendColdTurn(
         voiced,
         catalogPages,
         lines,
-        inbound.body,
         priorOutboundBodies(session.transcript),
       );
       const body = tookTheLink ? `${resolved}\n${familyPageUrl()}` : resolved;
@@ -5425,13 +5425,7 @@ async function friendColdTurn(
     alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
   let voiced = friendOutbound(spoken);
   if (voiced) {
-    voiced = placeFindPages(
-      voiced,
-      catalogPages,
-      lines,
-      inbound.body,
-      priorOutboundBodies(session.transcript),
-    );
+    voiced = placeFindPages(voiced, catalogPages, lines, priorOutboundBodies(session.transcript));
   }
   const noteAskOwed = (cardPending: boolean) => {
     const owes =
@@ -6313,18 +6307,14 @@ async function provision(
       // the city and an age are known, including when no activity was named.
       weekOutcome = null;
     } else if (stored && location && session.firstTouch?.coldStart?.findSearched === true) {
-      // The ages-wait turn already showed this week's pick. Find again only
-      // for the stored line and the offer row. Do not send the class again.
-      const week = await findOneThisWeek({
-        finder: deps.weekFinder ?? null,
-        place: stored as FirstTouchPlace,
-        ageMonths: gathered.children.map((child) => child.ageMonths),
-      });
+      // The ages-wait turn already showed this week's pick. Keep that shown
+      // line. A new search can return a different class, and its link or offer
+      // would then disagree with the text they already have.
       const shownBody = session.firstTouch.coldStart.findBody.trim();
-      weekLine = shownBody || week.line;
-      weekUrl = week.url;
-      weekOutcome = shownBody ? 'found' : week.outcome;
-      weekPick = week.pick;
+      weekLine = shownBody || null;
+      weekUrl = null;
+      weekOutcome = shownBody ? 'found' : 'empty';
+      weekPick = null;
       resultsSent = true;
     } else if (stored && location) {
       deps.keepTyping?.();
@@ -6705,7 +6695,6 @@ async function provision(
         outboundBody,
         findPagesFrom(namedFind),
         namedFind.lines,
-        inbound.body,
         priorOutboundBodies(session.transcript),
       );
     }

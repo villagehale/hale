@@ -1111,12 +1111,19 @@ describe('lit: a class price, a last-ditch draft, and an activities retry', () =
       checklist: LIT_CHECKLIST,
     });
     expect(
-      judgeFriendReply("Prices aren't listed yet for those 2027 camps.", asked, {
+      judgeFriendReply('Summer Science Camps have no price listed yet.', asked, {
         parentAsked: true,
-        questionAnswer: "Prices aren't listed yet for those 2027 camps.",
+        questionAnswer: 'Summer Science Camps have no price listed yet.',
         asksHalePrice: false,
       }),
     ).toMatchObject({ ok: false, reason: 'question', detail: 'unpriced_next' });
+    expect(
+      judgeFriendReply('No app needed. We can keep talking over text.', asked, {
+        parentAsked: true,
+        questionAnswer: 'No app needed. We can keep talking over text.',
+        asksHalePrice: false,
+      }),
+    ).toEqual({ ok: true });
     expect(
       judgeFriendReply(
         "Prices aren't listed yet for those 2027 camps.\n\nWant another July camp?",
