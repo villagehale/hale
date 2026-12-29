@@ -144,12 +144,18 @@ function preferGeneralPrograms<T extends { pick: ActivityPick }>(entries: readon
   return general.length > 0 ? general : [...entries];
 }
 
+/** Known fees sort by the listed ceiling. An unknown fee stays behind a known one. */
+function alternativePrice(pick: ActivityPick): number {
+  return catalogFeeCeiling(pick.price) ?? Number.POSITIVE_INFINITY;
+}
+
 /**
  * Fits stay unmarked. When none fit, one closest open alternative keeps its
  * miss keys so the model can say what is closest. A miss is never returned as
  * an unmarked fit. A full or out-of-age row is not the alternative when an
  * open age-fit row is there. An adapted catalog program is not the fit or the
- * alternative when a general program is still there.
+ * alternative when a general program is still there. When the remaining miss
+ * is price, the alternative is the open age-fit row closest above the max.
  */
 export function rankPicksByConstraints(
   picks: readonly ActivityPick[],
@@ -176,6 +182,16 @@ export function rankPicksByConstraints(
   const ranked = [...pool].sort((left, right) => {
     if (left.ageFit !== right.ageFit) return left.ageFit ? -1 : 1;
     if (left.misses.length !== right.misses.length) return left.misses.length - right.misses.length;
+    const leftDay = !left.misses.includes('day');
+    const rightDay = !right.misses.includes('day');
+    if (constraints.day && leftDay !== rightDay) return leftDay ? -1 : 1;
+    const leftTime = !left.misses.includes('time');
+    const rightTime = !right.misses.includes('time');
+    if (constraints.time && leftTime !== rightTime) return leftTime ? -1 : 1;
+    if (constraints.maxPrice != null) {
+      const price = alternativePrice(left.pick) - alternativePrice(right.pick);
+      if (price !== 0) return price;
+    }
     return left.index - right.index;
   });
   const best = ranked[0];

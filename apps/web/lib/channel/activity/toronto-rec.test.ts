@@ -1835,6 +1835,39 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.picks.some((pick) => /Winter Texture Art/.test(pick.name))).toBe(false);
   });
 
+  it('offers the unnamed Saturday class closest above a $1 max when a cheaper later row is in the walk', async () => {
+    const badminton = catalogRow({
+      id: 210001,
+      name: 'Badminton',
+      day: 'Sat',
+      time: '10:00 AM - 11:00 AM',
+      age: 'Age at least 6 yrs but less than 13 yrs,',
+      fee: '$63.72',
+      open: 5,
+      enrolled: 1,
+      venue: 'East York Cmty Centre',
+    });
+    const client = pagedCatalogClient([badminton, lightCircuit()]);
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'kids week drop-ins', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keywords: [],
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 1,
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks).toHaveLength(1);
+    expect(read.picks[0]?.name).toBe('Workshop: Light Circuit (Lewis Latimer)');
+    expect(read.picks[0]?.price).toBe('$5.52');
+    expect(read.picks[0]?.misses).toEqual(['price']);
+  });
+
   it('returns one open age-fit alternative when no Saturday morning class fits the budget', async () => {
     const client = pagedCatalogClient([textureArt(), youngArtistOverBudget()]);
     const read = await readTorontoRec(

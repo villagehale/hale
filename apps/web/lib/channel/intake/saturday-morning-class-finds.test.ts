@@ -346,6 +346,73 @@ it('after an art turn, a fresh Saturday morning ask returns a fitting class with
   expect(sent).not.toMatch(/Winter Texture Art/);
 });
 
+it('a Saturday morning search under $1 offers the open age-fit class closest above that max', async () => {
+  const seenLines: string[] = [];
+  const badminton = catalogRow({
+    id: 210001,
+    name: 'Badminton',
+    age: 'Age at least 6 yrs but less than 13 yrs,',
+    time: '10:00 AM - 11:00 AM',
+    fee: '$63.72',
+    open: 5,
+    enrolled: 1,
+    venue: 'East York Cmty Centre',
+  });
+  const finder = classFinder(() => [badminton, LIGHT_CIRCUIT, YOUNG_ARTIST]);
+  const { fake, transport, deps } = harness(finder);
+  deps.friendVoice = {
+    async compose(input) {
+      if (input.search?.ran === true && /under \$1/i.test(input.parentWords)) {
+        seenLines.push(...input.findLines);
+      }
+      const words = input.parentWords.trim();
+      if (/under \$1/i.test(words)) {
+        const capture: OnboardingCapture = {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          language: 'en',
+          findArea: 'east end',
+          findDay: 'saturday',
+          findTimeOfDay: 'morning',
+          findMaxPrice: 1,
+          findWindow: 'saturday',
+        };
+        const line = input.findLines[0];
+        const named = line
+          ? (JSON.parse(line) as { name?: string; misses?: string[]; price?: string })
+          : null;
+        return withModelFields(input, {
+          reply: named?.name
+            ? `Nothing under $1 fits. ${named.name} is the closest, at ${named.price}.\n\nWant that one?`
+            : 'Nothing under $1 fits.\n\nWant me to look at another day?',
+          asks: true,
+          capture,
+        });
+      }
+      return classVoice(input);
+    },
+  };
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+
+  await say('Hey Hale');
+  await say('Toronto east end, Ada is 7');
+  await say('Can you find a Saturday morning class for Ada, my 7-year-old, under $1?');
+
+  expect(seenLines.length).toBeGreaterThan(0);
+  const row = JSON.parse(seenLines[0] ?? '{}') as {
+    name?: string;
+    price?: string;
+    misses?: string[];
+    openings?: number;
+  };
+  expect(row.name).toBe('Workshop: Light Circuit (Lewis Latimer)');
+  expect(row.price).toBe('$5.52');
+  expect(row.openings).toBe(6);
+  expect(row.misses).toEqual(['price']);
+  expect(seenLines.every((line) => line.includes('Light Circuit'))).toBe(true);
+  expect(seenLines.some((line) => /Badminton|Young Artist/.test(line))).toBe(false);
+});
+
 it('a Saturday morning art search with no fit returns one open age-fit alternative', async () => {
   const seenLines: string[] = [];
   const finder = classFinder(() => [ADAPTED_YOUNG_ARTIST, TEXTURE_ART, YOUNG_ARTIST]);
