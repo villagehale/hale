@@ -117,7 +117,10 @@ function deps(
     signupOffers?: { offerId: string; text: string; replacedDifferentProgram?: true }[];
     planReader?: PlanReader;
     recordOffer?: () => Promise<string>;
+    offerText?: string;
     replacedDifferentProgram?: true;
+    coachCalls?: { n: number };
+    loseOfferOnRetry?: true;
   },
 ): ChannelRouterDeps {
   return {
@@ -135,7 +138,18 @@ function deps(
     coach: {
       async respond() {
         // The offer is recorded on the coach turn, after the handlers, as offer_signup does.
+        if (options.coachCalls) options.coachCalls.n += 1;
+        if (options.loseOfferOnRetry && (options.coachCalls?.n ?? 0) > 1) {
+          return {
+            reply: 'Okay.',
+            planOffer: null,
+            activityPromise: null,
+            spotWatch: null,
+            signupOffers: [],
+          };
+        }
         const recorded = options.recordOffer ? await options.recordOffer() : null;
+        const offerText = options.offerText ?? OFFER_TEXT;
         return {
           reply: options.coachReply,
           planOffer: null,
@@ -145,7 +159,7 @@ function deps(
             ? [
                 {
                   offerId: recorded,
-                  text: OFFER_TEXT,
+                  text: offerText,
                   ...(options.replacedDifferentProgram
                     ? { replacedDifferentProgram: true as const }
                     : {}),
@@ -210,7 +224,10 @@ async function parentTexts(
     signupOffers?: { offerId: string; text: string; replacedDifferentProgram?: true }[];
     planReader?: PlanReader;
     recordOffer?: () => Promise<string>;
+    offerText?: string;
     replacedDifferentProgram?: true;
+    coachCalls?: { n: number };
+    loseOfferOnRetry?: true;
     channel?: 'sms' | 'imessage';
   },
 ) {
@@ -251,7 +268,10 @@ async function parentTexts(
       signupOffers: options.signupOffers,
       planReader: options.planReader,
       recordOffer: options.recordOffer,
+      offerText: options.offerText,
       replacedDifferentProgram: options.replacedDifferentProgram,
+      coachCalls: options.coachCalls,
+      loseOfferOnRetry: options.loseOfferOnRetry,
     }),
     job,
   );
@@ -275,6 +295,24 @@ async function recordGym(f: Household) {
     activityKey: 'gymnastics-beginner',
     activityLabel: 'Gymnastics - Beginner',
     registrationUrl: PAGE,
+    sessions: SESSIONS,
+    approvedPriceCents: null,
+    planOpensAt: new Date(NOW.getTime() - 60 * 60_000),
+    planAlreadyOpen: true,
+    now: NOW,
+  });
+  if (!recorded.ok) throw new Error(recorded.reason);
+  return recorded.id;
+}
+
+async function recordKickers(f: Household) {
+  const recorded = await recordSignupOffer(db.database, {
+    familyId: f.familyId,
+    childId: f.childId,
+    parentUserId: f.parentUserId,
+    activityKey: 'little-kickers',
+    activityLabel: 'Little Kickers',
+    registrationUrl: 'https://kickers.example-sport.test/register/sat',
     sessions: SESSIONS,
     approvedPriceCents: null,
     planOpensAt: new Date(NOW.getTime() - 60 * 60_000),
@@ -564,5 +602,36 @@ describe('a Yes that did not move the signup ask', () => {
       .from(schema.providerLoginLinks)
       .where(eq(schema.providerLoginLinks.familyId, f.familyId));
     expect(links).toHaveLength(0);
+  });
+
+  it('sends and stamps a recorded corpus offer on a stopped signup turn with one coach call', async () => {
+    const f = await household();
+    await recordKickers(f);
+    // saved-2139 from the blast-radius corpus: the writer's offer, including the
+    // payment sentence that claimsSignupStarted also matches.
+    const corpusText =
+      "Gymnastics - Beginner (Tue 6:45-7:45pm, Jan 5–Mar 2) is open now for $62.10. Ada fits the age range, there's no prerequisite, and withdrawals are prorated from the request date less an administration fee. Want me to sign Ada up? I'll fill it in and stop at payment for you to tap.";
+    const corpusOffer = planReplyBody(corpusText, PAGE);
+    let offerId = '';
+    const coachCalls = { n: 0 };
+    const asked = await parentTexts(f, 'Yes', new Date(NOW.getTime() + 35_000), {
+      coachReply: 'Sure thing.',
+      offerText: corpusOffer,
+      coachCalls,
+      loseOfferOnRetry: true,
+      planReader: reader(),
+      recordOffer: async () => {
+        offerId = await recordGym(f);
+        return offerId;
+      },
+    });
+    expect(coachCalls.n).toBe(1);
+    expect(asked.transport.bodies()).toEqual([corpusText, PAGE]);
+    expect(asked.transport.bodies().join('\n')).toContain(
+      "I'll fill it in and stop at payment for you to tap.",
+    );
+    const stamped = await offerRow(offerId);
+    expect(stamped.lastAskedSeq).not.toBeNull();
+    expect(stamped.lastAskedMessageId).not.toBeNull();
   });
 });

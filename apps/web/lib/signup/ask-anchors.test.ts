@@ -4,7 +4,9 @@ import {
   offerAskTextSurvived,
   presentCoachSignupOffer,
   signupAskBubbleAnchors,
+  withoutRecordedOfferTexts,
 } from './ask-anchors';
+import { claimsSignupStarted } from './ask-unmoved';
 
 const OFFER = {
   offerId: 'offer-pip',
@@ -217,10 +219,48 @@ describe('signup ask bubble anchors', () => {
       'activityPromise',
       'spotWatch',
       'capabilityNotes',
-      'experienceCard',
       'promiseOnlyWithFinds',
       'photoDate.offer',
+      'experienceCard',
     ]);
+  });
+
+  it('drops the experience card even when the coach reply already is the offer', () => {
+    const offer = {
+      offerId: 'offer-ada',
+      text: 'Want me to sign Ada up?\nhttps://register.example/ada',
+    };
+    const dropped: string[] = [];
+    const presented = presentCoachSignupOffer(
+      {
+        reply: offer.text,
+        signupOffers: [offer],
+        experienceCard: { url: 'https://register.example/ada', title: 'Swim' },
+        planOffer: { sentence: 'Want a plan?' },
+      },
+      (event) => {
+        if (event.field) dropped.push(event.field);
+      },
+    );
+    expect(presented.reply).toBe(offer.text);
+    expect(presented.experienceCard).toBeNull();
+    expect(presented.planOffer).toEqual({ sentence: 'Want a plan?' });
+    expect(dropped).toEqual(['experienceCard']);
+  });
+
+  it('leaves the recorded offer text out of the coach-written remainder', () => {
+    const offer =
+      "Want me to sign Ada up? I'll fill it in and stop at payment for you to tap.\nhttps://register.example/ada";
+    expect(withoutRecordedOfferTexts(offer, [{ text: offer }])).toBe('');
+    expect(claimsSignupStarted(offer)).toBe(true);
+    expect(claimsSignupStarted(withoutRecordedOfferTexts(offer, [{ text: offer }]))).toBe(false);
+    expect(
+      claimsSignupStarted(
+        withoutRecordedOfferTexts(`I'll fill it in and stop at payment for you to tap.\n${offer}`, [
+          { text: offer },
+        ]),
+      ),
+    ).toBe(true);
   });
 
   it('does not replace an empty reply or a group goodbye, and does not stamp', () => {

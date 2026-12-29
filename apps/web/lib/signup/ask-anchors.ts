@@ -135,12 +135,51 @@ function foldWithOrigin(text: string): { folded: string; origin: number[] } {
 
 /** Where this offer text starts in the reply, or null when the reply does not carry it. */
 export function offerTextStart(reply: string, offerText: string): number | null {
+  return offerTextSpan(reply, offerText)?.start ?? null;
+}
+
+function offerTextSpan(reply: string, offerText: string): { start: number; end: number } | null {
   const needle = foldAskText(offerText);
   if (needle.length === 0) return null;
   const { folded, origin } = foldWithOrigin(reply);
   const at = folded.indexOf(needle);
   if (at < 0) return null;
-  return origin[at] ?? null;
+  const start = origin[at];
+  if (start === undefined) return null;
+  const endIndex = at + needle.length;
+  const end = endIndex < origin.length ? (origin[endIndex] ?? reply.length) : reply.length;
+  return { start, end };
+}
+
+/**
+ * The coach-written words left after the recorded offer texts are taken out.
+ * A kept prefix stays. The writer's offer text does not.
+ */
+export function withoutRecordedOfferTexts(
+  reply: string,
+  offers: readonly { text: string }[],
+): string {
+  let next = reply;
+  for (const offer of offers) {
+    const span = offerTextSpan(next, offer.text);
+    if (!span) continue;
+    next = `${next.slice(0, span.start)}${next.slice(span.end)}`;
+  }
+  return next.trim();
+}
+
+/** Put stripped coach words back in front of the recorded offer texts. */
+export function replyWithRecordedOffers(
+  coachWords: string,
+  offers: readonly { text: string }[],
+): string {
+  const offerReply = offers
+    .map((offer) => offer.text.trim())
+    .filter((text) => text.length > 0)
+    .join('\n');
+  if (coachWords.length === 0) return offerReply;
+  if (offerReply.length === 0) return coachWords;
+  return `${coachWords}\n${offerReply}`;
 }
 
 function earliestOfferStart(reply: string, texts: readonly string[]): number | null {
@@ -173,10 +212,6 @@ function dropDiscardedReplySideEffects<T extends CoachSignupOfferTurn>(
   if (next.capabilityNotes != null) {
     log?.({ outcome: 'signup_offer_side_effect_dropped', field: 'capabilityNotes' });
     next.capabilityNotes = null;
-  }
-  if (next.experienceCard != null) {
-    log?.({ outcome: 'signup_offer_side_effect_dropped', field: 'experienceCard' });
-    next.experienceCard = null;
   }
   if (next.promiseOnlyWithFinds === true) {
     log?.({ outcome: 'signup_offer_side_effect_dropped', field: 'promiseOnlyWithFinds' });
@@ -229,6 +264,12 @@ export function presentCoachSignupOffer<T extends CoachSignupOfferTurn>(
 
   let next: T = { ...result, reply };
   if (reply !== result.reply) next = dropDiscardedReplySideEffects(next, log);
+  // A card can lift the registration link out of the text, so it does not ride
+  // with a presented offer even when the coach already wrote that offer.
+  if (next.experienceCard != null) {
+    log?.({ outcome: 'signup_offer_side_effect_dropped', field: 'experienceCard' });
+    next = { ...next, experienceCard: null };
+  }
   return next;
 }
 

@@ -195,8 +195,10 @@ import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import {
   offerAskTextSurvived,
   presentCoachSignupOffer,
+  replyWithRecordedOffers,
   signupAskBubbleAnchors,
   signupOfferReplyFixed,
+  withoutRecordedOfferTexts,
 } from '~/lib/signup/ask-anchors';
 import {
   SIGNUP_ASK_UNMOVED_REJECTION,
@@ -3932,7 +3934,11 @@ async function composeReconciledReply(
       deps.log.info(drop, 'channel router: coach signup offer');
     });
     const offerReplyFixed = signupOfferReplyFixed(result);
-    if (args.signupAskStopped && claimsSignupStarted(result.reply)) {
+    // The recorded offer is the writer's ask for a newly recorded offer. Its own
+    // sentence can say Hale will fill the form and stop at payment. That check
+    // applies only to coach-written words, such as a kept prefix.
+    const coachWords = withoutRecordedOfferTexts(result.reply, result.signupOffers ?? []);
+    if (args.signupAskStopped && claimsSignupStarted(coachWords)) {
       deps.log.error(
         { outcome: 'signup_start_unbacked' },
         'channel router: the reply said a sign-up started after the ask did not move',
@@ -3941,7 +3947,16 @@ async function composeReconciledReply(
         rejected = [...rejected, SIGNUP_ASK_UNMOVED_REJECTION];
         continue;
       }
-      result = { ...result, reply: withoutSignupStartClaims(result.reply) };
+      result = {
+        ...result,
+        reply:
+          (result.signupOffers ?? []).length === 0
+            ? withoutSignupStartClaims(result.reply)
+            : replyWithRecordedOffers(
+                withoutSignupStartClaims(coachWords),
+                result.signupOffers ?? [],
+              ),
+      };
     }
     verdict = reconcile(
       extractStateClaims(
