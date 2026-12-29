@@ -655,6 +655,9 @@ describe('the addendum for a sign-in stop or a payment-off handoff', () => {
   it('is asked for on those outcomes and on no other, so no other request changes', () => {
     expect(planReplyUsesHandoffSkill(finished('needs_login', 'login_wall'))).toBe(true);
     expect(planReplyUsesHandoffSkill(finished('needs_human', 'payment_off'))).toBe(true);
+    expect(
+      planReplyUsesHandoffSkill({ ...finished('needs_login', 'login_wall'), mode: 'assisted' }),
+    ).toBe(false);
     for (const [outcome, detail] of [
       ['needs_human', 'security_code'],
       ['needs_human', 'payee_mismatch'],

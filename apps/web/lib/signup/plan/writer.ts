@@ -139,9 +139,9 @@ export const SIGNUP_PLAN_TERMS_SKILL = 'signup-plan-terms';
 /** VIL-825 · the addendum for a run stopped off the payee's site. Loaded only on that detail. */
 export const SIGNUP_PLAN_HARDENING_SKILL = 'signup-plan-hardening';
 /**
- * The addendum for a run that stopped at sign-in, or because Hale is not paying.
- * Loaded only on those outcomes: every other request is unchanged. Hale adds the page
- * after the text, and the writer is told that page follows.
+ * The addendum for an auto run that stopped at sign-in, or a run that stopped because
+ * Hale is not paying. Loaded only on those outcomes: every other request is unchanged.
+ * Hale adds the page after the text, and the writer is told that page follows.
  */
 export const SIGNUP_PLAN_HANDOFF_SKILL = 'signup-plan-handoff';
 /** Staff-approval wait and its follow-up. Loaded only for those two moments. */
@@ -459,12 +459,14 @@ export function planReplyUsesHardeningSkill(facts: PlanReplyFacts): boolean {
 }
 
 /**
- * A sign-in stop, or a stop because Hale is not paying, brings the handoff addendum.
- * Every other request is unchanged.
+ * An auto sign-in stop, or a stop because Hale is not paying, brings the handoff
+ * addendum. An assisted sign-in stop stays on the recorded reply. Every other request
+ * is unchanged.
  */
 export function planReplyUsesHandoffSkill(facts: PlanReplyFacts): boolean {
   if (facts.moment !== 'run_finished' || facts.run === null) return false;
-  return facts.run.outcome === 'needs_login' || facts.run.detail === 'payment_off';
+  if (facts.run.detail === 'payment_off') return true;
+  return facts.run.outcome === 'needs_login' && facts.mode === 'auto';
 }
 
 /** The staff-approval moments bring their own addendum. Every other request is unchanged. */
