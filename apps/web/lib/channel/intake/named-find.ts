@@ -12,12 +12,7 @@ import {
 } from '~/lib/channel/activity/catalog-keyword';
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
 import { rankPicksByConstraints } from '~/lib/channel/activity/find-constraints';
-import type {
-  ActivityFindOptions,
-  ActivityFindResult,
-  ActivityFinder,
-  ActivityPick,
-} from '~/lib/channel/activity/lane';
+import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { locateTorontoPlace } from '~/lib/channel/activity/toronto-place';
 import {
   isTorontoTown,
@@ -286,7 +281,6 @@ function fromPicks(
   picks: readonly ActivityPick[],
   subject: string | null,
   requested?: string | null,
-  incomplete = false,
 ): NamedFindResult {
   const lines = picks.map((pick) => namedFindLine(pick, requested));
   const urls = picks.flatMap((pick) => {
@@ -299,7 +293,7 @@ function fromPicks(
       lines: [],
       urls: [],
       subject,
-      search: { ran: true, empty: !incomplete },
+      search: { ran: true, empty: true },
       pending: false,
       catalogOutside: null,
     };
@@ -310,14 +304,10 @@ function fromPicks(
     lines,
     urls,
     subject,
-    search: { ran: true, empty: incomplete ? false : !fit },
+    search: { ran: true, empty: !fit },
     pending: false,
     catalogOutside: null,
   };
-}
-
-function findHasFit(found: ActivityFindResult): boolean {
-  return found.found && found.picks.some((pick) => !pick.misses || pick.misses.length === 0);
 }
 
 export async function runNamedFind(input: {
@@ -367,13 +357,15 @@ export async function runNamedFind(input: {
       catalogOutside: null,
     };
   }
-  const classLimits = Boolean(input.day || input.timeOfDay || typeof input.maxPrice === 'number');
-  // Empty keywords with a day, time, or price still read the class catalog.
-  // Without that, an unnamed under-$20 ask never reaches the keyword walk.
-  const unnamed = keywords.length === 0 && !classLimits && !windowIsWeekendDropIn(input.window);
+  const day = input.day ?? acceptFindDay(windowWeekdayName(input.window));
+  // An unnamed walk with no day only sees the alphabetically first classes.
+  // A named day narrows ActiveNet first, so that walk can finish the list.
+  const unnamedDayCatalog = keywords.length === 0 && Boolean(day);
+  const unnamed =
+    keywords.length === 0 && !unnamedDayCatalog && !windowIsWeekendDropIn(input.window);
   const subjectSeed =
     choice.keywords[0] ??
-    (keywords.length === 0 && classLimits
+    (unnamedDayCatalog
       ? WEEK_FIND_SUBJECT
       : choice.program === 'weekend'
         ? 'weekend drop-in'
@@ -409,66 +401,55 @@ export async function runNamedFind(input: {
           priorReply: input.priorReply,
         })
       : input.offered;
-  const day = input.day ?? acceptFindDay(windowWeekdayName(input.window));
   const toronto = isTorontoTown(query.query.town);
   const controller = new AbortController();
   const kill = setTimeout(() => controller.abort(), NAMED_FIND_BUDGET_MS);
   if (typeof kill.unref === 'function') kill.unref();
-  const unnamedCatalog = toronto && keywords.length === 0 && classLimits;
-  const findOptions = (catalog: boolean): ActivityFindOptions => ({
-    ageMonths: input.ageMonths,
-    budgetMs: NAMED_FIND_BUDGET_MS,
-    signal: controller.signal,
-    reads: 'parallel',
-    ...(input.near?.trim() || town
-      ? {
-          near: input.near?.trim() || town,
-          locate: cachedFindLocate(town),
-        }
-      : {}),
-    ...(offered && offered.length > 0 ? { offered } : {}),
-    ...(day ? { day } : {}),
-    ...(input.timeOfDay ? { timeOfDay: input.timeOfDay } : {}),
-    ...(typeof input.maxPrice === 'number' ? { maxPrice: input.maxPrice } : {}),
-    ...(catalog && toronto && !unnamed
-      ? {
-          toronto: {
-            catalog: keywords.length === 0 && classLimits ? 'keyword' : choice.program,
-            keyword: choice.keywords[0] ?? null,
-            ...(choice.keywords.length > 0 ? { keywords: choice.keywords } : {}),
-            ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
-            ...(input.preferCheap === true ? { preferCheap: true } : {}),
-            ...(input.shortCommitment === true ? { shortCommitment: true } : {}),
-            ...(windowDaysConstraint(input.window)
-              ? { days: windowDaysConstraint(input.window) }
-              : {}),
-            ...(input.window ? { window: input.window } : {}),
-            ...(input.timeOfDay ? { time: input.timeOfDay } : {}),
-            ...(input.avoidMidday === true ? { avoidMidday: true } : {}),
-            ...(day ? { day } : {}),
-            ...(typeof input.maxPrice === 'number' ? { maxPrice: input.maxPrice } : {}),
-          },
-        }
-      : {}),
-    ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
-    ...(input.preferCheap === true ? { preferCheap: true } : {}),
-    ...(input.shortCommitment === true ? { shortCommitment: true } : {}),
-    ...(windowDaysConstraint(input.window) ? { days: windowDaysConstraint(input.window) } : {}),
-  });
-  const work = (async () => {
-    const first = await input.finder.find(query.query, findOptions(true));
-    // A capped unnamed walk that found no fit is not a complete search. Fall
-    // back to the week search the unnamed path already uses, which does not
-    // force the keyword catalog.
-    if (unnamedCatalog && first.truncated === true && !findHasFit(first)) {
-      const week = await input.finder.find(query.query, findOptions(false));
-      return { found: week, incomplete: week.truncated === true || !findHasFit(week) };
-    }
-    return { found: first, incomplete: first.truncated === true && !findHasFit(first) };
-  })().then(
-    (found) => ({ kind: 'done' as const, found }),
-    (err: unknown) => ({ kind: 'error' as const, err }),
-  );
+  const work = input.finder
+    .find(query.query, {
+      ageMonths: input.ageMonths,
+      budgetMs: NAMED_FIND_BUDGET_MS,
+      signal: controller.signal,
+      reads: 'parallel',
+      ...(input.near?.trim() || town
+        ? {
+            near: input.near?.trim() || town,
+            locate: cachedFindLocate(town),
+          }
+        : {}),
+      ...(offered && offered.length > 0 ? { offered } : {}),
+      ...(day ? { day } : {}),
+      ...(input.timeOfDay ? { timeOfDay: input.timeOfDay } : {}),
+      ...(typeof input.maxPrice === 'number' ? { maxPrice: input.maxPrice } : {}),
+      ...(toronto && (unnamedDayCatalog || !unnamed)
+        ? {
+            toronto: {
+              catalog: unnamedDayCatalog ? 'keyword' : choice.program,
+              keyword: choice.keywords[0] ?? null,
+              ...(choice.keywords.length > 0 ? { keywords: choice.keywords } : {}),
+              ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
+              ...(input.preferCheap === true ? { preferCheap: true } : {}),
+              ...(input.shortCommitment === true ? { shortCommitment: true } : {}),
+              ...(windowDaysConstraint(input.window)
+                ? { days: windowDaysConstraint(input.window) }
+                : {}),
+              ...(input.window ? { window: input.window } : {}),
+              ...(input.timeOfDay ? { time: input.timeOfDay } : {}),
+              ...(input.avoidMidday === true ? { avoidMidday: true } : {}),
+              ...(day ? { day } : {}),
+              ...(typeof input.maxPrice === 'number' ? { maxPrice: input.maxPrice } : {}),
+            },
+          }
+        : {}),
+      ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
+      ...(input.preferCheap === true ? { preferCheap: true } : {}),
+      ...(input.shortCommitment === true ? { shortCommitment: true } : {}),
+      ...(windowDaysConstraint(input.window) ? { days: windowDaysConstraint(input.window) } : {}),
+    })
+    .then(
+      (found) => ({ kind: 'done' as const, found }),
+      (err: unknown) => ({ kind: 'error' as const, err }),
+    );
   const timeout = new Promise<{ kind: 'timeout' }>((resolve) => {
     const timer = setTimeout(() => resolve({ kind: 'timeout' }), NAMED_FIND_BUDGET_MS);
     if (typeof timer.unref === 'function') timer.unref();
@@ -502,12 +483,9 @@ export async function runNamedFind(input: {
       catalogOutside: null,
     };
   }
-  const found = raced.found.found;
-  const incomplete = raced.found.incomplete;
+  const found = raced.found;
   if (!found.found) {
-    if (found.reason === 'no_picks') {
-      return fromPicks([], query.query.subject, undefined, incomplete);
-    }
+    if (found.reason === 'no_picks') return fromPicks([], query.query.subject);
     console.info({ outcome: found.reason }, 'cold-start find: no listing');
     return {
       status: found.reason === 'client_unavailable' ? 'not_configured' : 'unavailable',
@@ -545,10 +523,5 @@ export async function runNamedFind(input: {
     maxPrice: input.maxPrice,
     ageMonths: input.ageMonths,
   });
-  return fromPicks(
-    ranked,
-    query.query.subject,
-    keywords[0] ?? null,
-    incomplete && !findHasFit(found),
-  );
+  return fromPicks(ranked, query.query.subject, keywords[0] ?? null);
 }

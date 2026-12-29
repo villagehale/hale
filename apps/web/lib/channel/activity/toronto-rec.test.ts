@@ -1778,11 +1778,7 @@ describe('City of Toronto recreation catalogs', () => {
   });
 
   it('picks an open Saturday morning class under $20 for a seven-year-old before a full wrong-age near miss', async () => {
-    const client = pagedCatalogClient([
-      textureArt(),
-      lightCircuit(),
-      youngArtistOverBudget(),
-    ]);
+    const client = pagedCatalogClient([textureArt(), lightCircuit(), youngArtistOverBudget()]);
     const read = await readTorontoRec(
       { ...QUERY, subject: 'class', today: '2026-12-29 (Tuesday)' },
       {
@@ -2213,11 +2209,55 @@ describe('City of Toronto recreation catalogs', () => {
         maxPrice: 20,
       },
     );
-    expect(seen.length).toBe(40);
+    expect(seen.length).toBe(80);
     expect(seen.every((call) => call.keyword === '')).toBe(true);
     expect(seen.every((call) => call.minAge === 5 && call.maxAge === 12)).toBe(true);
     expect(seen.every((call) => call.minAge !== 7 && call.maxAge !== 7)).toBe(true);
     expect(seen.every((call) => call.openSpots === 1)).toBe(true);
+  });
+
+  it('sends one 0-4 band for a newborn, toddler, or preschool age', async () => {
+    const seen: Array<{ minAge?: number | null; maxAge?: number | null }> = [];
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        seen.push({ minAge: input.minAge, maxAge: input.maxAge });
+        return [
+          catalogRow({
+            id: 1,
+            name: 'Saturday Studio',
+            day: 'Sat',
+            time: '10:00 AM - 11:00 AM',
+            age: 'Age at least 1 yrs but less than 5 yrs,',
+            fee: '$12.00',
+            open: 4,
+            enrolled: 0,
+          }),
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    for (const ageMonths of [6, 36, 54]) {
+      seen.length = 0;
+      await readTorontoRec(
+        { ...QUERY, subject: 'kids week drop-ins', today: '2026-12-29 (Tuesday)' },
+        {
+          ageMonths: [ageMonths],
+          client,
+          program: 'keyword',
+          keywords: [],
+          day: 'saturday',
+          time: 'morning',
+          maxPrice: 20,
+        },
+      );
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen.every((call) => call.minAge === 0 && call.maxAge === 4)).toBe(true);
+    }
   });
 
   it('widens the ActiveNet age band to cover every household child', async () => {
@@ -2258,49 +2298,55 @@ describe('City of Toronto recreation catalogs', () => {
       },
     );
     expect(seen.length).toBeGreaterThan(0);
-    expect(seen.every((call) => call.minAge === 1 && call.maxAge === 12)).toBe(true);
+    expect(seen.every((call) => call.minAge === 0 && call.maxAge === 12)).toBe(true);
     expect(seen.every((call) => call.minAge !== 3 && call.maxAge !== 7)).toBe(true);
   });
 
-  it('marks an unnamed walk truncated when it stops at the page cap on a full page', async () => {
+  it('skips fee details for a class that was already offered', async () => {
+    const seen: number[] = [];
     const client: TorontoRecClient = {
-      async activeNet(input) {
-        return Array.from({ length: 20 }, (_, index) =>
-          catalogRow({
-            id: (input.page ?? 1) * 100 + index,
-            name: `Evening Studio ${index}`,
-            day: 'Sat',
-            time: '7:00 PM - 8:00 PM',
-            age: 'Age at least 6 yrs but less than 10 yrs,',
-            fee: '$80.00',
-            open: 4,
-            enrolled: 0,
-          }),
-        );
-      },
-      async dropIn() {
-        return [];
-      },
-      async location() {
-        return null;
+      ...pagedCatalogClient([
+        catalogRow({
+          id: 10,
+          name: 'Open Studio 0',
+          day: 'Sat',
+          time: '10:00 AM - 11:00 AM',
+          age: 'Age at least 6 yrs but less than 10 yrs,',
+          fee: 'View fee details',
+          open: 4,
+          enrolled: 0,
+        }),
+        catalogRow({
+          id: 11,
+          name: 'Open Studio 1',
+          day: 'Sat',
+          time: '10:00 AM - 11:00 AM',
+          age: 'Age at least 6 yrs but less than 10 yrs,',
+          fee: 'View fee details',
+          open: 4,
+          enrolled: 0,
+        }),
+      ]),
+      async feeDetails(activityId) {
+        seen.push(activityId);
+        return '$12.00';
       },
     };
     const read = await readTorontoRec(
-      { ...QUERY, subject: 'kids week drop-ins', today: '2026-12-29 (Tuesday)' },
+      { ...QUERY, subject: 'class', today: '2026-12-29 (Tuesday)' },
       {
         ageMonths: [84],
         client,
         program: 'keyword',
-        keywords: [],
+        keyword: 'class',
         day: 'saturday',
         time: 'morning',
         maxPrice: 20,
+        offered: ['Open Studio 0 @ East York Cmty Centre'],
       },
     );
-    expect(read.truncated).toBe(true);
-    expect(
-      read.status === 'none' || read.picks?.every((pick) => (pick.misses?.length ?? 0) > 0),
-    ).toBe(true);
+    expect(seen).toEqual([11]);
+    expect(read.status).toBe('picks');
   });
 
   it('does not send age or open spots on a named keyword search', async () => {

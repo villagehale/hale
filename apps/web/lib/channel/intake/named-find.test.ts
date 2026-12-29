@@ -35,84 +35,39 @@ it('seeds an unnamed constrained class search with the week subject, not the cat
   expect(found.subject).toMatch(/kids week/i);
 });
 
-it('falls back to the week search when the unnamed catalog walk stops at its page cap', async () => {
-  const calls: Array<{ toronto?: unknown }> = [];
-  const finder: ActivityFinder = {
-    async find(_query, options) {
-      calls.push({ toronto: options?.toronto });
-      if (options?.toronto) {
-        return { found: false, reason: 'no_picks', truncated: true };
-      }
-      return {
-        found: true,
-        picks: [
-          {
-            name: 'Saturday Studio',
-            ageFit: 'Age at least 6 yrs but less than 10 yrs',
-            when: 'Saturdays 10:00 AM - 11:00 AM',
-            price: '$12.00',
-            openings: 4,
-            sourceName: 'City of Toronto',
-            source: 'web',
-          },
-        ],
-      };
-    },
-  };
-  const found = await runNamedFind({
-    finder,
-    town: 'Toronto',
-    keyword: null,
-    keywords: [],
-    window: 'saturday',
-    day: 'saturday',
-    timeOfDay: 'morning',
-    maxPrice: 20,
-    ageMonths: [84],
-    now: new Date('2026-12-29T15:00:00.000Z'),
-    timeZone: 'America/Toronto',
-    householdNames: [],
-  });
-  expect(calls).toHaveLength(2);
-  expect(calls[0]?.toronto).toBeTruthy();
-  expect(calls[1]?.toronto).toBeUndefined();
-  expect(found.status).toBe('picks');
-  expect(found.search?.empty).toBe(false);
-  expect(JSON.parse(found.lines[0] ?? '{}').name).toBe('Saturday Studio');
-});
-
-it('does not mark a truncated unnamed miss as an empty search', async () => {
-  const finder: ActivityFinder = {
-    async find(_query, options) {
-      if (options?.toronto) return { found: false, reason: 'no_picks', truncated: true };
-      return { found: false, reason: 'no_picks' };
-    },
-  };
-  const found = await runNamedFind({
-    finder,
-    town: 'Toronto',
-    keyword: null,
-    keywords: [],
-    window: 'saturday',
-    day: 'saturday',
-    timeOfDay: 'morning',
-    maxPrice: 20,
-    ageMonths: [84],
-    now: new Date('2026-12-29T15:00:00.000Z'),
-    timeZone: 'America/Toronto',
-    householdNames: [],
-  });
-  expect(found.search?.ran).toBe(true);
-  expect(found.search?.empty).toBe(false);
-});
-
-it('reads the keyword catalog for an unnamed under-$20 search with no day', async () => {
+it('reads the keyword catalog for an unnamed search with a named day', async () => {
   let seenCatalog: string | undefined;
-  let seenKeywords: readonly string[] | undefined;
+  let seenDay: string | null | undefined;
   const finder: ActivityFinder = {
     async find(_query, options) {
       seenCatalog = options?.toronto?.catalog;
-      seenKeywords = options?.toronto?.keywords;
+      seenDay = options?.toronto?.day;
+      return { found: true, picks: [] };
+    },
+  };
+  await runNamedFind({
+    finder,
+    town: 'Toronto',
+    keyword: null,
+    keywords: [],
+    window: 'saturday',
+    day: 'saturday',
+    timeOfDay: 'morning',
+    maxPrice: 20,
+    ageMonths: [84],
+    now: new Date('2026-12-29T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(seenCatalog).toBe('keyword');
+  expect(seenDay).toBe('saturday');
+});
+
+it('keeps the unnamed week search when no day is named', async () => {
+  let seenToronto: unknown;
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      seenToronto = options?.toronto;
       return { found: true, picks: [] };
     },
   };
@@ -128,8 +83,7 @@ it('reads the keyword catalog for an unnamed under-$20 search with no day', asyn
     timeZone: 'America/Toronto',
     householdNames: [],
   });
-  expect(seenCatalog).toBe('keyword');
-  expect(seenKeywords ?? []).toEqual([]);
+  expect(seenToronto).toBeUndefined();
 });
 
 it('marks a price-miss alternative as an empty fit so the reply can say nothing fits', async () => {

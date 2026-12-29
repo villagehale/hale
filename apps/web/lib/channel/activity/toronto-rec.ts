@@ -70,11 +70,11 @@ const KEYWORD_PAGE_BATCH = 8;
  */
 const KEYWORD_PAGE_CAP = 400;
 /**
- * An empty-keyword search is the city class list. A FamilyStage band and open
- * spots are ActiveNet filters. Forty pages stops a no-day list that is still
- * thousands of rows. The live Saturday child-band list is longer than this cap.
+ * An empty-keyword search runs only with a named day. A FamilyStage band and
+ * open spots are ActiveNet filters. Eighty pages covers the live Saturday
+ * child-band list and still stops a catalog that never ends.
  */
-const UNNAMED_PAGE_CAP = 40;
+const UNNAMED_PAGE_CAP = 80;
 /** Fee-detail calls on one search. Unknown fees are read only when no priced fit is already in hand. */
 const FEE_DETAIL_CAP = 24;
 /** After-school starts at 3 PM, the city's own after-school clock. */
@@ -87,8 +87,6 @@ export interface TorontoRecRead {
   picks?: ActivityPick[];
   /** Named when a catalog request failed. Never the subject, a name, or a URL. */
   reason?: string;
-  /** The unnamed walk stopped at its page cap before a short page. */
-  truncated?: boolean;
 }
 
 export interface ActiveNetItem {
@@ -800,6 +798,7 @@ function pricedFitInHand(
   items: readonly ActiveNetItem[],
   constraints: TorontoFindConstraints | undefined,
   ageMonths: readonly number[] | undefined,
+  offered?: readonly string[] | null,
 ): boolean {
   if (constraints?.maxPrice == null) return true;
   for (const item of items) {
@@ -809,6 +808,7 @@ function pricedFitInHand(
     if (!matchesConstraints(item, withoutUnknown)) continue;
     const pick = swimPick(item);
     if (!pick || !fitsAge(pick.ageFit, ageMonths)) continue;
+    if (pickWasOffered(pick, offered)) continue;
     if (catalogOpenings(item) === 0) continue;
     const amount = catalogFeeCeiling(price);
     if (amount != null && amount <= constraints.maxPrice) return true;
@@ -821,13 +821,16 @@ async function resolveUnknownFees(
   client: TorontoRecClient,
   constraints: TorontoFindConstraints | undefined,
   ageMonths: readonly number[] | undefined,
+  offered?: readonly string[] | null,
 ): Promise<ActiveNetItem[]> {
   if (constraints?.maxPrice == null || !client.feeDetails) return [...items];
-  if (pricedFitInHand(items, constraints, ageMonths)) return [...items];
+  if (pricedFitInHand(items, constraints, ageMonths, offered)) return [...items];
   const wanted = new Set<number>();
   for (const item of items) {
     if (wanted.size >= FEE_DETAIL_CAP) break;
     if (!needsFeeDetails(item, constraints, ageMonths) || typeof item.id !== 'number') continue;
+    const pick = swimPick(item);
+    if (pick && pickWasOffered(pick, offered)) continue;
     wanted.add(item.id);
   }
   return mapPool(items, FEE_DETAIL_CONCURRENCY, async (item) => {
@@ -1160,11 +1163,14 @@ interface ActiveNetWalk {
   pageBatch: number;
 }
 
-/** Year edges of each FamilyStage band. Teenager stops at the 18-year product ceiling. */
+/**
+ * Year edges sent to ActiveNet. Newborn, toddler, and preschool share 0-4:
+ * a 0-0 or 4-4 request is an exact age. Teenager stops at the 18-year ceiling.
+ */
 const STAGE_YEAR_EDGES = {
-  newborn: { minAge: 0, maxAge: 0 },
-  toddler: { minAge: 1, maxAge: 3 },
-  preschool: { minAge: 4, maxAge: 4 },
+  newborn: { minAge: 0, maxAge: 4 },
+  toddler: { minAge: 0, maxAge: 4 },
+  preschool: { minAge: 0, maxAge: 4 },
   child: { minAge: 5, maxAge: 12 },
   teenager: { minAge: 13, maxAge: 17 },
 } as const;
@@ -1213,22 +1219,21 @@ async function readPagedActiveNet(
   signal: AbortSignal | undefined,
   walk: ActiveNetWalk,
   onItems?: (items: readonly ActiveNetItem[]) => void,
-): Promise<{ items: ActiveNetItem[]; failed: boolean; truncated: boolean }> {
+): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
   const items: ActiveNetItem[] = [];
-  if (signal?.aborted) return { items, failed: false, truncated: false };
+  if (signal?.aborted) return { items, failed: false };
   try {
     const first = await readActiveNetPage(client, keyword, dateAfter, 1, walk);
     items.push(...first);
     onItems?.(first);
-    if (first.length < KEYWORD_PAGE_SIZE) return { items, failed: false, truncated: false };
+    if (first.length < KEYWORD_PAGE_SIZE) return { items, failed: false };
   } catch (error) {
-    if (signal?.aborted) return { items, failed: items.length === 0, truncated: false };
+    if (signal?.aborted) return { items, failed: items.length === 0 };
     console.error({ reason: 'activenet' }, 'activity lane: toronto official read failed');
     void error;
-    return { items, failed: items.length === 0, truncated: false };
+    return { items, failed: items.length === 0 };
   }
   let page = 2;
-  let sawShort = false;
   while (page <= walk.pageCap) {
     if (signal?.aborted) break;
     const batch: number[] = [];
@@ -1242,7 +1247,7 @@ async function readPagedActiveNet(
     let batchFailed = false;
     for (const result of settled) {
       if (result.status === 'rejected') {
-        if (signal?.aborted) return { items, failed: items.length === 0, truncated: false };
+        if (signal?.aborted) return { items, failed: items.length === 0 };
         console.error({ reason: 'activenet' }, 'activity lane: toronto official read failed');
         batchFailed = true;
         continue;
@@ -1251,15 +1256,11 @@ async function readPagedActiveNet(
       onItems?.(result.value);
       if (result.value.length < KEYWORD_PAGE_SIZE) stop = true;
     }
-    if (batchFailed && items.length === 0) return { items, failed: true, truncated: false };
-    if (stop) {
-      sawShort = true;
-      break;
-    }
+    if (batchFailed && items.length === 0) return { items, failed: true };
+    if (stop) break;
     page += batch.length;
   }
-  const truncated = !sawShort && signal?.aborted !== true && page > walk.pageCap;
-  return { items, failed: false, truncated };
+  return { items, failed: false };
 }
 
 async function readOneKeyword(
@@ -1272,7 +1273,7 @@ async function readOneKeyword(
   constraints?: TorontoFindConstraints,
   onItems?: (items: readonly ActiveNetItem[]) => void,
   ageMonths?: readonly number[],
-): Promise<{ items: ActiveNetItem[]; failed: boolean; truncated: boolean }> {
+): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
   const unnamed = keyword.trim().length === 0;
   const ages = unnamed ? householdStageBandYears(ageMonths) : null;
   const openRequired = Boolean(
@@ -1335,6 +1336,7 @@ async function readKeywordCatalog(
     client,
     constraints,
     ageMonths,
+    offered,
   );
   const constraintInput = {
     day: constraints?.day,
@@ -1377,16 +1379,11 @@ async function readKeywordCatalog(
     locate,
     constraints?.preferCheap,
   );
-  const unnamedWalk = searchWords.length === 1 && searchWords[0] === '';
-  const truncated = unnamedWalk && parts.some((part) => part.truncated);
-  if (picks.length > 0) {
-    const read = finish(picks);
-    return truncated ? { ...read, truncated: true } : read;
-  }
+  if (picks.length > 0) return finish(picks);
   if (parts.some((part) => part.failed) && items.length === 0) {
     return { status: 'unavailable', reason: 'activenet' };
   }
-  return truncated ? { status: 'none', truncated: true } : { status: 'none' };
+  return { status: 'none' };
 }
 
 async function readWeekendDropIn(
@@ -1493,12 +1490,7 @@ export async function readTorontoRec(
     if (words.length === 0) words = ['Learn to Skate'];
   }
   if (intent === 'keyword') {
-    if (
-      words.length === 0 &&
-      !constraints.day &&
-      !constraints.time &&
-      constraints.maxPrice == null
-    ) {
+    if (words.length === 0 && !constraints.day) {
       return { status: 'skip' };
     }
     return readKeywordCatalog(
@@ -1551,7 +1543,13 @@ export async function readTorontoRec(
     intent === 'swim' || intent === 'both'
       ? await readSwim(client, today)
       : { items: [], failed: false };
-  const swimItems = await resolveUnknownFees(swimRead.items, client, constraints);
+  const swimItems = await resolveUnknownFees(
+    swimRead.items,
+    client,
+    constraints,
+    undefined,
+    options.offered,
+  );
   const skateRead =
     intent === 'skate' || intent === 'both'
       ? await readSkate(client, today)
