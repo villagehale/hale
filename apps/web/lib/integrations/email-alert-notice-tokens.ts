@@ -8,6 +8,13 @@ import { asHandsetReads, linksOutside } from '~/lib/format/link-shape';
  *
  * Hosts use the shared link check. Phones are 7 or more digits. Codes are letter-digit
  * tokens of 5 or more characters. Names are not checked (VIL-628).
+ *
+ * The trusted argument is the facts JSON. `linksOutside` tokenizes on whitespace, and
+ * JSON.stringify glues a sender such as `Amazon.com` to its key (`"sender":"Amazon.com"`),
+ * so the host never appears as its own word. Quotes and braces are opened first, the
+ * same reading the coach email-only gate uses, so a sender the facts already named is
+ * kept. Dropping that host left the rest of the sentence, which is how an alert started
+ * mid-sentence in lowercase and how two sentences were joined without the sender.
  */
 
 const PHONE = /\+?\d[\d\s.\-()]{6,}\d/g;
@@ -15,6 +22,7 @@ const PHONE_MIN_DIGITS = 7;
 const CODE = /(?<![A-Za-z0-9_-])[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*(?![A-Za-z0-9_])/g;
 const CODE_MIN_CHARS = 5;
 const WORD_EDGE = /^[([{<"“‘]+|[.,;:!?)\]}>"”’]+$/gu;
+const JSON_PUNCTUATION = /["{}[\]]/g;
 
 function digitsOf(text: string): string {
   return text.replace(/\D/g, '');
@@ -32,9 +40,14 @@ function codeKey(token: string): string {
   return token.replace(/[-_]/g, '').toLowerCase();
 }
 
+/** Facts JSON with quotes and braces opened, so a glued sender host is its own word. */
+export function trustedFactsReading(trusted: string): string {
+  return trusted.replace(JSON_PUNCTUATION, ' ');
+}
+
 function trustedPhones(trusted: string): Set<string> {
   const found = new Set<string>();
-  for (const match of asHandsetReads(trusted).matchAll(PHONE)) {
+  for (const match of asHandsetReads(trustedFactsReading(trusted)).matchAll(PHONE)) {
     const digits = digitsOf(match[0]);
     if (digits.length >= PHONE_MIN_DIGITS) found.add(digits);
   }
@@ -43,7 +56,7 @@ function trustedPhones(trusted: string): Set<string> {
 
 function trustedCodes(trusted: string): Set<string> {
   const found = new Set<string>();
-  for (const match of asHandsetReads(trusted).matchAll(CODE)) {
+  for (const match of asHandsetReads(trustedFactsReading(trusted)).matchAll(CODE)) {
     if (isCode(match[0])) found.add(codeKey(match[0]));
   }
   return found;
@@ -58,7 +71,7 @@ function phoneTrusted(digits: string, trusted: ReadonlySet<string>): boolean {
 }
 
 function dropHosts(text: string, trusted: string): string {
-  const untrusted = new Set(linksOutside(text, [trusted]));
+  const untrusted = new Set(linksOutside(text, [trustedFactsReading(trusted)]));
   if (untrusted.size === 0) return asHandsetReads(text);
   return asHandsetReads(text)
     .split(/\s+/)

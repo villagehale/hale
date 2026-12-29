@@ -777,14 +777,20 @@ function retryableTransport(mapped) {
 }
 
 function retryable(status) {
-  return (
-    status === 408 ||
-    status === 429 ||
-    status === 500 ||
-    status === 502 ||
-    status === 503 ||
-    status === 504
-  );
+  // Every 5xx is retried on Gemini before the router may hop to Bedrock.
+  // 408 and 429 are the same class of transient miss. A 400 stays a failover
+  // without a Gemini retry: repeating a bad request does not make it valid.
+  return status === 408 || status === 429 || (typeof status === 'number' && status >= 500);
+}
+
+function stampGeminiRetry(err, retried) {
+  if (!retried || !err || typeof err !== 'object') return err;
+  try {
+    err.geminiRetry = true;
+  } catch {
+    // A frozen error still surfaces. The flag is only for the run record.
+  }
+  return err;
 }
 
 // ── client ───────────────────────────────────────────────────────────────────
@@ -835,12 +841,18 @@ export function createGeminiClient(options = {}) {
     let attempt = 0;
     while (true) {
       if (requestOptions.signal?.aborted) {
-        throw stampTimeoutReason(new Anthropic.APIUserAbortError(), 'caller_abort');
+        throw stampGeminiRetry(
+          stampTimeoutReason(new Anthropic.APIUserAbortError(), 'caller_abort'),
+          attempt > 0,
+        );
       }
       const startedAt = Date.now();
       const left = remainingMs();
       if (left <= 0) {
-        throw stampTimeoutReason(new Anthropic.APIConnectionTimeoutError(), 'attempt_timeout');
+        throw stampGeminiRetry(
+          stampTimeoutReason(new Anthropic.APIConnectionTimeoutError(), 'attempt_timeout'),
+          attempt > 0,
+        );
       }
       // Each attempt, including a retry, stays inside what is left of the
       // caller's budget. A 30s reply lane is not given a second full 30s.
@@ -863,7 +875,7 @@ export function createGeminiClient(options = {}) {
           await new Promise((resolve) => setTimeout(resolve, geminiRetrySleepMs()));
           continue;
         }
-        throw mapped;
+        throw stampGeminiRetry(mapped, attempt > 0);
       }
       if (response.ok) return { response, signal, cap };
       const payload = await response.json().catch(() => ({}));
@@ -872,7 +884,7 @@ export function createGeminiClient(options = {}) {
         await new Promise((resolve) => setTimeout(resolve, geminiRetrySleepMs()));
         continue;
       }
-      throw apiError(response.status, payload, response.headers);
+      throw stampGeminiRetry(apiError(response.status, payload, response.headers), attempt > 0);
     }
   }
 

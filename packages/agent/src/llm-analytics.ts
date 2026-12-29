@@ -80,6 +80,64 @@ export interface ServedModelCall {
   model: string;
   latencyMs?: number;
   outcome?: 'ok' | 'failed' | 'failover';
+  /** HTTP status of the Gemini miss that caused a failover. */
+  httpStatus?: number | null;
+  /** Error kind of that miss, including `empty_reply` and `circuit_open`. */
+  errorKind?: string | null;
+  timeoutReason?: string | null;
+  /** True when a Gemini retry ran on this call before Bedrock answered. */
+  geminiRetry?: boolean;
+}
+
+/** Copy a served call without dropping the failover reason stored on the run. */
+export function copyServedCall(call: ServedModelCall): ServedModelCall {
+  return {
+    provider: call.provider,
+    model: call.model,
+    ...(typeof call.latencyMs === 'number' ? { latencyMs: call.latencyMs } : {}),
+    ...(call.outcome ? { outcome: call.outcome } : {}),
+    ...(typeof call.httpStatus === 'number' || call.httpStatus === null
+      ? { httpStatus: call.httpStatus }
+      : {}),
+    ...(typeof call.errorKind === 'string' || call.errorKind === null
+      ? { errorKind: call.errorKind }
+      : {}),
+    ...(call.timeoutReason === null || typeof call.timeoutReason === 'string'
+      ? { timeoutReason: call.timeoutReason }
+      : {}),
+    ...(typeof call.geminiRetry === 'boolean' ? { geminiRetry: call.geminiRetry } : {}),
+  };
+}
+
+export function servedCallFromRoute(
+  stamped: {
+    provider: string;
+    model: string;
+    outcome?: 'ok' | 'failed' | 'failover';
+    httpStatus?: number | null;
+    errorKind?: string | null;
+    timeoutReason?: string | null;
+    geminiRetry?: boolean;
+  },
+  latencyMs: number,
+  outcome: 'ok' | 'failed' | 'failover',
+): ServedModelCall {
+  return copyServedCall({
+    provider: stamped.provider,
+    model: stamped.model,
+    latencyMs,
+    outcome: stamped.outcome ?? outcome,
+    ...(typeof stamped.httpStatus === 'number' || stamped.httpStatus === null
+      ? { httpStatus: stamped.httpStatus }
+      : {}),
+    ...(typeof stamped.errorKind === 'string' || stamped.errorKind === null
+      ? { errorKind: stamped.errorKind }
+      : {}),
+    ...(stamped.timeoutReason === null || typeof stamped.timeoutReason === 'string'
+      ? { timeoutReason: stamped.timeoutReason }
+      : {}),
+    ...(typeof stamped.geminiRetry === 'boolean' ? { geminiRetry: stamped.geminiRetry } : {}),
+  });
 }
 
 /**
@@ -204,13 +262,27 @@ function providerForModel(model: string): string {
  * response model, then the model the caller asked for.
  */
 /** The router's stamp, or null when the call never named who served it. */
-export function servedRouteOf(
-  value: unknown,
-): { provider: string; model: string; outcome?: 'ok' | 'failed' | 'failover' } | null {
+export function servedRouteOf(value: unknown): {
+  provider: string;
+  model: string;
+  outcome?: 'ok' | 'failed' | 'failover';
+  httpStatus?: number | null;
+  errorKind?: string | null;
+  timeoutReason?: string | null;
+  geminiRetry?: boolean;
+} | null {
   if (!value || typeof value !== 'object') return null;
   const served = (
     value as {
-      [SERVED_ROUTE]?: { provider?: unknown; model?: unknown; outcome?: unknown };
+      [SERVED_ROUTE]?: {
+        provider?: unknown;
+        model?: unknown;
+        outcome?: unknown;
+        httpStatus?: unknown;
+        errorKind?: unknown;
+        timeoutReason?: unknown;
+        geminiRetry?: unknown;
+      };
     }
   )[SERVED_ROUTE];
   if (!served || typeof served.provider !== 'string' || typeof served.model !== 'string') {
@@ -221,7 +293,21 @@ export function servedRouteOf(
     served.outcome === 'ok' || served.outcome === 'failed' || served.outcome === 'failover'
       ? served.outcome
       : undefined;
-  return { provider: served.provider, model: served.model, ...(outcome ? { outcome } : {}) };
+  return {
+    provider: served.provider,
+    model: served.model,
+    ...(outcome ? { outcome } : {}),
+    ...(typeof served.httpStatus === 'number' || served.httpStatus === null
+      ? { httpStatus: served.httpStatus }
+      : {}),
+    ...(typeof served.errorKind === 'string' || served.errorKind === null
+      ? { errorKind: served.errorKind }
+      : {}),
+    ...(served.timeoutReason === null || typeof served.timeoutReason === 'string'
+      ? { timeoutReason: served.timeoutReason }
+      : {}),
+    ...(typeof served.geminiRetry === 'boolean' ? { geminiRetry: served.geminiRetry } : {}),
+  };
 }
 
 export function generationRoute(

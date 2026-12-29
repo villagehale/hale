@@ -38,7 +38,13 @@ export interface AddressFields {
   countryOptions: string[];
   countryValue: string | null;
   regionOptions: string[];
+  /** The selected option's visible label, or the control's own value. */
   regionValue: string | null;
+  /**
+   * The selected option's value attribute, when the page set one. A province
+   * code lives here when the visible label is the full name.
+   */
+  regionOptionValue?: string | null;
 }
 
 function optionMatches(options: readonly string[], matches: (value: string) => boolean): boolean {
@@ -76,10 +82,25 @@ export function addressFit(fields: AddressFields, profile: ParentAddress): Addre
   ) {
     return 'mismatch';
   }
-  if (fields.regionValue?.trim() && !matchesProfileText(fields.regionValue, profile.region)) {
+  if (
+    (fields.regionValue?.trim() || fields.regionOptionValue?.trim()) &&
+    !regionSelectionMatches(fields, profile.region)
+  ) {
     return 'mismatch';
   }
   return 'ok';
+}
+
+/**
+ * The preselected region matches when the stored region is the visible label
+ * or the selected option's own value. Only those two page strings are compared.
+ */
+function regionSelectionMatches(fields: AddressFields, region: string | null): boolean {
+  if (fields.regionValue?.trim() && matchesProfileText(fields.regionValue, region)) return true;
+  if (fields.regionOptionValue?.trim() && matchesProfileText(fields.regionOptionValue, region)) {
+    return true;
+  }
+  return false;
 }
 
 /** The only strings the runner may type into an address control. A street is the stored one, or nothing. */
@@ -142,6 +163,17 @@ function selectedText(inner: string): string | null {
   return null;
 }
 
+/** The selected option's value attribute. Empty when the page set none. */
+function selectedOptionValue(inner: string): string | null {
+  for (const match of inner.matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/gi)) {
+    const attrs = match[1] ?? '';
+    if (!/\bselected\b/i.test(attrs)) continue;
+    const value = attrs.match(/\bvalue\s*=\s*["']([^"']*)["']/i)?.[1]?.trim() ?? '';
+    return value || null;
+  }
+  return null;
+}
+
 export type AddressLabelKind = AddressKind | 'other';
 
 /** One control, as the model labeled it. `other` is not an address. */
@@ -160,6 +192,8 @@ export interface PageControl {
   required: boolean;
   options: string[];
   value: string | null;
+  /** The selected option's value attribute. Absent on an input. */
+  optionValue: string | null;
 }
 
 export interface AddressRead {
@@ -215,6 +249,7 @@ export function readPageControls(html: string): PageControl[] {
         required: isRequired(attrs),
         options: optionTexts(match[2] ?? ''),
         value: selectedText(match[2] ?? ''),
+        optionValue: selectedOptionValue(match[2] ?? ''),
       },
     });
   }
@@ -230,6 +265,7 @@ export function readPageControls(html: string): PageControl[] {
         required: isRequired(attrs),
         options: [],
         value: value || null,
+        optionValue: null,
       },
     });
   }
@@ -256,6 +292,7 @@ export function addressFieldsFrom(
     countryValue: null,
     regionOptions: [],
     regionValue: null,
+    regionOptionValue: null,
   };
   let streetRequired = false;
   for (const control of controls) {
@@ -266,6 +303,7 @@ export function addressFieldsFrom(
     } else if (kind === 'region') {
       fields.regionOptions.push(...control.options);
       if (control.value?.trim()) fields.regionValue = control.value;
+      if (control.optionValue?.trim()) fields.regionOptionValue = control.optionValue;
     } else if (kind === 'street' && control.required) {
       streetRequired = true;
     }

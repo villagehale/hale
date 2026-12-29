@@ -31,6 +31,10 @@ export interface AgentRunMetrics {
     model: string;
     latencyMs?: number;
     outcome?: 'ok' | 'failed' | 'failover';
+    httpStatus?: number | null;
+    errorKind?: string | null;
+    timeoutReason?: string | null;
+    geminiRetry?: boolean;
   }[];
 }
 

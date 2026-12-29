@@ -23,14 +23,16 @@ import {
   connectorJustClosed,
   createFriendVoiceComposer,
   dropQuestionSentences,
+  friendComposePrompt,
   friendReadProblem,
   friendReplySchemaForTurn,
-  friendComposePrompt,
   friendVoiceContext,
   friendVoiceSystem,
   friendWeekAction,
   judgeFriendReply,
   katWalkProblem,
+  kidsNameAlreadyStored,
+  kidsNameAskProblem,
   lastInboundFact,
   nameAskVoiceInput,
   offeredKidName,
@@ -159,7 +161,72 @@ describe('friend voice brief', () => {
     expect(recorded.properties).not.toHaveProperty('wantsLinks');
     const live = await friendReplySchemaForTurn();
     expect(live.properties).toHaveProperty('wantsLinks');
-    expect(live.required).toEqual(expect.arrayContaining(['asksActivities', 'wantsLinks']));
+    expect(live.required).toEqual(
+      expect.arrayContaining(['asksActivities', 'asksKidsName', 'wantsLinks']),
+    );
+    expect(recorded.properties).not.toHaveProperty('asksKidsName');
+    expect(recorded.properties).not.toHaveProperty('findPreferTransit');
+    expect(recorded.properties).not.toHaveProperty('findTimeOfDay');
+    expect(recorded.properties).not.toHaveProperty('findTooFar');
+  });
+
+  it('does not ask the child name again, and does not ask activities after a drum or piano find', () => {
+    const prior = [{ role: 'hale' as const, body: "What's your son's name?", asksKidsName: true }];
+    expect(kidsNameAlreadyStored([])).toBe(false);
+    expect(kidsNameAskProblem({ asksKidsName: true }, prior)).toBe('kids_name_again');
+    expect(kidsNameAskProblem({ asksKidsName: true }, [], true)).toBe('kids_name_again');
+    expect(kidsNameAskProblem({ asksKidsName: true }, [])).toBeNull();
+    expect(retryProblem('kids_name_again')).toMatch(/Do not ask it again/);
+    expect(activitiesAskProblem({ asksActivities: true }, [], { findAsk: 'drum' })).toBe(
+      'activities_again',
+    );
+    expect(activitiesAskProblem({ asksActivities: true }, [], { findAsk: 'piano' })).toBe(
+      'activities_again',
+    );
+    expect(activitiesAskProblem({ asksActivities: true }, [])).toBeNull();
+  });
+
+  it('hands stored find constraints as facts only when they are set', async () => {
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    const facts = (input: FriendVoiceInput) =>
+      (friendVoiceContext(input) as { facts: Record<string, unknown> }).facts;
+    expect(facts(blank({ step: 'ack' }))).not.toHaveProperty('findAsk');
+    expect(facts(blank({ step: 'ack' }))).not.toHaveProperty('findPreferCheap');
+    expect(facts(blank({ step: 'ack' }))).not.toHaveProperty('kidsNameAsked');
+    const stated = facts(
+      blank({
+        step: 'ack',
+        findAsk: 'piano',
+        findKeywords: ['piano'],
+        findArea: 'York Mills and Bayview',
+        findPreferCheap: true,
+        findShortCommitment: true,
+        findPreferTransit: true,
+        findTimeOfDay: 'late_afternoon',
+        findAvoidMidday: true,
+        kidsNameAsked: true,
+      }),
+    );
+    expect(stated.findAsk).toBe('piano');
+    expect(stated.findArea).toBe('York Mills and Bayview');
+    expect(stated.findPreferCheap).toBe(true);
+    expect(stated.findShortCommitment).toBe(true);
+    expect(stated.findPreferTransit).toBe(true);
+    expect(stated.findTimeOfDay).toBe('late_afternoon');
+    expect(stated.findAvoidMidday).toBe(true);
+    expect(stated.kidsNameAsked).toBe(true);
+    expect(stated.activitiesAsked).toBe(true);
+    const live = await friendReplySchemaForTurn();
+    expect(live.properties).toHaveProperty('findPreferTransit');
+    expect(live.properties).toHaveProperty('findTimeOfDay');
+    expect(live.properties).toHaveProperty('findAvoidMidday');
+    expect(live.properties).toHaveProperty('findTooFar');
+    const recorded = await onboardingReplySchemaForTurn();
+    expect(recorded.properties).not.toHaveProperty('findTooFar');
+    const findAsk = live.properties.findAsk as { description?: string };
+    expect(findAsk.description).toMatch(/Drum stays drum/);
+    expect(findAsk.description).toMatch(/Piano stays piano/);
   });
 
   it('hands the household group as its own fact, and leaves the key out when it is not in play (VIL-566)', () => {
@@ -3565,7 +3632,10 @@ describe('kat walk', () => {
       { step: 'activities', householdGroup: 'claimed' },
       false,
     );
-    const live = await friendComposePrompt({ step: 'activities', householdGroup: 'claimed' }, false);
+    const live = await friendComposePrompt(
+      { step: 'activities', householdGroup: 'claimed' },
+      false,
+    );
     expect(recorded.system.endsWith(kat)).toBe(true);
     expect(live.system.endsWith(kat)).toBe(true);
     vi.stubEnv('INTAKE_KAT_WALK_ENABLED', undefined);

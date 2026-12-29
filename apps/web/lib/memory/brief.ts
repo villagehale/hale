@@ -22,6 +22,11 @@ import { digestWindows } from './period';
  * absent. Commitment summaries are absent too: the open-loop ledger's sentence
  * can repeat a thread, and the brief only needs the kind.
  *
+ * Saved preference and routine facts are not capped at four lines, and asked
+ * preferences stay in the brief even when the character budget would otherwise
+ * cut the passing section. SMS has no memory-search tool, so the brief is the
+ * memory that turn can use.
+ *
  * The `workstreams:` line is those open commitments (kind, topic, due). It is
  * not the job list. Job titles stay off this line so a turn does not say the
  * same thread twice.
@@ -155,6 +160,79 @@ function briefBucket(fact: BriefFact): 'passing' | 'obligation' | 'identity' {
   return 'identity';
 }
 
+function isSavedPreferenceFact(fact: BriefFact): boolean {
+  return fact.factType === 'preference' || fact.factType === 'routine';
+}
+
+function isAskedSavedPreference(fact: BriefFact): boolean {
+  return isSavedPreferenceFact(fact) && readDisposition(fact.factValue) === 'asked';
+}
+
+/** Keep every saved preference; other facts in the bucket still stop at four. */
+function takeBriefFacts(
+  facts: readonly BriefFact[],
+  keepAll: (fact: BriefFact) => boolean,
+): BriefFact[] {
+  const kept: BriefFact[] = [];
+  let limited = 0;
+  for (const fact of facts) {
+    if (keepAll(fact)) {
+      kept.push(fact);
+      continue;
+    }
+    if (limited < FACT_LINE_LIMIT) {
+      kept.push(fact);
+      limited += 1;
+    }
+  }
+  return kept;
+}
+
+function fitBriefText(
+  header: string,
+  sections: readonly { line: string; keep: boolean }[],
+  asOfLine: string,
+): string {
+  const budget = MEMORY_BRIEF_CHAR_BUDGET - asOfLine.length - 1;
+  const assemble = (lines: readonly string[], truncated: boolean) => {
+    const body = truncated ? [...lines, 'truncated=true'] : [...lines];
+    return [header, ...body].join('\n');
+  };
+
+  let kept = [...sections];
+  let text = assemble(
+    kept.map((section) => section.line),
+    false,
+  );
+  if (text.length <= budget) return `${text}\n${asOfLine}`;
+
+  for (let i = kept.length - 1; i >= 0; i -= 1) {
+    if (
+      assemble(
+        kept.map((section) => section.line),
+        false,
+      ).length <= budget
+    ) {
+      break;
+    }
+    if (!kept[i]?.keep) kept = kept.filter((_, index) => index !== i);
+  }
+
+  const lines = kept.map((section) => section.line);
+  const dropped = kept.length < sections.length;
+  text = assemble(lines, dropped);
+  if (text.length <= budget) return `${text}\n${asOfLine}`;
+
+  // The truncated marker can push a fitted body over the budget. Prefer the
+  // unmarked body when that still fits.
+  text = assemble(lines, false);
+  if (text.length <= budget) return `${text}\n${asOfLine}`;
+
+  // Saved preferences themselves exceed the budget. Keep them whole so SMS
+  // recall does not lose a stored preference to the character cap.
+  return `${text}\n${asOfLine}`;
+}
+
 function digestFreshness(
   digest: BriefDigest | null,
   expectedPeriod: string,
@@ -184,25 +262,28 @@ export function renderMemoryBrief(input: RenderMemoryBriefInput): MemoryBrief {
     return true;
   });
 
-  const passing = facts.filter((fact) => briefBucket(fact) === 'passing').slice(0, FACT_LINE_LIMIT);
+  const passing = takeBriefFacts(
+    facts.filter((fact) => briefBucket(fact) === 'passing'),
+    isAskedSavedPreference,
+  );
   const obligations = facts
     .filter((fact) => briefBucket(fact) === 'obligation')
     .slice(0, FACT_LINE_LIMIT);
   const identity = facts.filter((fact) => briefBucket(fact) === 'identity');
 
-  const autonomy = identity
-    .filter((fact) => {
+  const autonomy = takeBriefFacts(
+    identity.filter((fact) => {
       if (fact.factType === 'voice') return true;
       const key = fact.factKey.toLowerCase();
       for (const token of AUTONOMY_TOKENS) if (key.includes(token)) return true;
       return false;
-    })
-    .slice(0, FACT_LINE_LIMIT);
+    }),
+    isSavedPreferenceFact,
+  );
   const autonomyIds = new Set(autonomy.map((fact) => `${fact.factType}:${fact.factKey}`));
   const preferences = identity
-    .filter((fact) => fact.factType === 'preference' || fact.factType === 'routine')
-    .filter((fact) => !autonomyIds.has(`${fact.factType}:${fact.factKey}`))
-    .slice(0, FACT_LINE_LIMIT);
+    .filter((fact) => isSavedPreferenceFact(fact))
+    .filter((fact) => !autonomyIds.has(`${fact.factType}:${fact.factKey}`));
   const preferenceIds = new Set(preferences.map((fact) => `${fact.factType}:${fact.factKey}`));
   const life = identity
     .filter((fact) => fact.factType === 'logistic' || fact.factType === 'relationship')
@@ -220,34 +301,62 @@ export function renderMemoryBrief(input: RenderMemoryBriefInput): MemoryBrief {
       ? 'fresh'
       : 'unavailable';
 
-  const lines: string[] = [];
-  if (autonomy.length > 0) lines.push(`autonomy: ${autonomy.map(factLine).join('; ')}`);
-  if (preferences.length > 0) lines.push(`preferences: ${preferences.map(factLine).join('; ')}`);
-  if (life.length > 0) lines.push(`life: ${life.map(factLine).join('; ')}`);
-  if (obligations.length > 0) lines.push(`obligations: ${obligations.map(factLine).join('; ')}`);
-  if (passing.length > 0) lines.push(`passing: ${passing.map(factLine).join('; ')}`);
+  const sections: { line: string; keep: boolean }[] = [];
+  if (autonomy.length > 0) {
+    sections.push({
+      line: `autonomy: ${autonomy.map(factLine).join('; ')}`,
+      keep: autonomy.some(isSavedPreferenceFact),
+    });
+  }
+  if (preferences.length > 0) {
+    sections.push({
+      line: `preferences: ${preferences.map(factLine).join('; ')}`,
+      keep: true,
+    });
+  }
+  if (life.length > 0)
+    sections.push({ line: `life: ${life.map(factLine).join('; ')}`, keep: false });
+  if (obligations.length > 0) {
+    sections.push({
+      line: `obligations: ${obligations.map(factLine).join('; ')}`,
+      keep: false,
+    });
+  }
+  if (passing.length > 0) {
+    sections.push({
+      line: `passing: ${passing.map(factLine).join('; ')}`,
+      keep: passing.some(isAskedSavedPreference),
+    });
+  }
   if (input.workstreams.length > 0) {
     const shown = input.workstreams.slice(0, WORKSTREAM_LIMIT);
-    lines.push(
-      `workstreams: ${shown
+    sections.push({
+      line: `workstreams: ${shown
         .map((row) => `${row.kind}${row.topic ? `/${row.topic}` : ''} due=${dayLabel(row.dueAt)}`)
         .join('; ')}`,
-    );
+      keep: false,
+    });
   }
   if (input.dayDigest && dayFresh !== 'unavailable') {
-    lines.push(`recency_day (${dayFresh}): ${input.dayDigest.line}`);
+    sections.push({
+      line: `recency_day (${dayFresh}): ${input.dayDigest.line}`,
+      keep: false,
+    });
   }
   if (input.weekDigest && weekFresh !== 'unavailable') {
-    lines.push(`recency_week (${weekFresh}): ${input.weekDigest.line}`);
+    sections.push({
+      line: `recency_week (${weekFresh}): ${input.weekDigest.line}`,
+      keep: false,
+    });
   }
-  if (medicalOnFile > 0) lines.push(`medical_on_file=${medicalOnFile}`);
+  if (medicalOnFile > 0) sections.push({ line: `medical_on_file=${medicalOnFile}`, keep: false });
 
   const newest = facts.reduce<Date | null>((max, fact) => {
     if (!max || fact.validFrom > max) return fact.validFrom;
     return max;
   }, null);
   const status: MemoryBriefStatus =
-    lines.length === 0 ? 'empty' : digestFreshnessLabel === 'stale' ? 'stale' : 'ok';
+    sections.length === 0 ? 'empty' : digestFreshnessLabel === 'stale' ? 'stale' : 'ok';
 
   const header = memoryBriefHeader({
     status,
@@ -256,12 +365,7 @@ export function renderMemoryBrief(input: RenderMemoryBriefInput): MemoryBrief {
     factsAsOf: newest,
   });
   const asOfLine = memoryBriefAsOfLine(input.now);
-  let text = [header, ...lines].join('\n');
-  const budget = MEMORY_BRIEF_CHAR_BUDGET - asOfLine.length - 1;
-  if (text.length > budget) {
-    text = `${text.slice(0, budget - 16)}\ntruncated=true`;
-  }
-  text = `${text}\n${asOfLine}`;
+  const text = fitBriefText(header, sections, asOfLine);
 
   return {
     status,

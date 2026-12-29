@@ -1,3 +1,4 @@
+import { copyServedCall, type ServedModelCall } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
 import { servedCallsThisTurn } from '~/lib/analytics/llm-trace';
 
@@ -10,9 +11,10 @@ import { servedCallsThisTurn } from '~/lib/analytics/llm-trace';
 export async function recordOnboardingTurnServe(
   database: Database,
   providerMessageId: string | null | undefined,
-  calls: readonly { provider: string; model: string }[] = servedCallsThisTurn(),
+  calls: readonly ServedModelCall[] = servedCallsThisTurn(),
 ): Promise<void> {
-  const last = calls[calls.length - 1];
+  const servedCalls = calls.map((call) => copyServedCall(call));
+  const last = servedCalls[servedCalls.length - 1];
   if (!providerMessageId || !last) {
     console.info(
       {
@@ -26,7 +28,6 @@ export async function recordOnboardingTurnServe(
     );
     return;
   }
-  const servedCalls = calls.map((call) => ({ provider: call.provider, model: call.model }));
   try {
     await database
       .insert(schema.smsIntakeTurnServes)

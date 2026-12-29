@@ -91,6 +91,27 @@ describe('emailAlertOfferDraft', () => {
     expect(draft?.eventTimeZone).toBeUndefined();
   });
 
+  it('offers nothing for a reminder, so a know-before-you-go note is not asked to add', () => {
+    expect(
+      emailAlertOfferDraft({
+        kind: 'reminder_only',
+        event: {
+          title: "Sheraton Hawai'i Bowl",
+          childRef: null,
+          originalTime: '2026-12-24T19:00:00.000Z',
+          newTime: null,
+          location: 'the stadium',
+        },
+        teenContent: false,
+        teenAttributed: false,
+        matchedEventRef: null,
+        booked: false,
+        from: "Sheraton Hawai'i Bowl <tickets@hawaii-bowl.example>",
+        now: NOW,
+      }),
+    ).toBeNull();
+  });
+
   it('leaves the instant alone when no zone was named', () => {
     const draft = emailAlertOfferDraft({
       kind: 'new_event',

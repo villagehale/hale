@@ -1,16 +1,18 @@
 import { type Database, schema } from '@hale/db';
 import { waitUntil } from '@vercel/functions';
 import { eq } from 'drizzle-orm';
-import { resolveFounderChannel } from '~/lib/channel/founder/channel';
-import { createOutboundTransport } from '~/lib/channel/outbound-transport';
 import { isSyntheticProbeNumber } from '~/lib/channels/phone';
 import { postOpsSlack } from '~/lib/monitoring/ops-slack';
 import { isPreviewDeploy } from '~/lib/preview/family-scope';
 
 /**
- * NHOE-158. Every new family created on Prod tells Barton once, by text from Hale's
- * number and by a Slack post: time (HST), city, partner source, onboarding stage.
- * Never the parent's phone, names or kids' names.
+ * NHOE-158. Every new family created on Prod tells ops once, by a Slack post: time
+ * (HST), city, partner source, onboarding stage. Never the parent's phone, names or
+ * kids' names.
+ *
+ * The line is an ops signal. It is not a parent text. The founder's Hale number is a
+ * parent 1:1, so texting this line from Hale's number lands it in that parent thread.
+ * Slack is the ops surface (`postOpsSlack` does not text anyone).
  *
  * Best-effort: scheduled with waitUntil after the family row commits, so it never
  * blocks or delays the parent's reply, and nothing in here throws. No model call.
@@ -57,12 +59,31 @@ export function newFamilyAlertLine(input: {
   return `New family: ${hstTime(input.at)} · ${city} · ${partnerSource(input.sourceCode)} · ${input.stage ?? 'unknown stage'}`;
 }
 
-async function sendAlert(database: Database, input: NewFamilyAlertInput): Promise<void> {
-  if (input.phoneE164 && isSyntheticProbeNumber(input.phoneE164)) return;
+export interface NewFamilyAlertPorts {
+  postSlack: typeof postOpsSlack;
+}
+
+const defaultPorts: NewFamilyAlertPorts = {
+  postSlack: postOpsSlack,
+};
+
+/** Posts the ops line. Never texts a parent thread. */
+export async function sendNewFamilyAlert(
+  database: Database,
+  input: NewFamilyAlertInput,
+  ports: NewFamilyAlertPorts = defaultPorts,
+  options: { deliver?: boolean } = {},
+): Promise<{ slack: 'posted' | 'withheld' | 'skipped_probe' }> {
+  if (input.phoneE164 && isSyntheticProbeNumber(input.phoneE164)) {
+    return { slack: 'skipped_probe' };
+  }
   // Test runs stub production and capture every send; an alert there is noise in them.
-  if (process.env.VITEST || isPreviewDeploy() || process.env.VERCEL_ENV !== 'production') {
+  if (
+    options.deliver !== true &&
+    (process.env.VITEST || isPreviewDeploy() || process.env.VERCEL_ENV !== 'production')
+  ) {
     console.info({ familyId: input.familyId }, 'new family alert: withheld outside production');
-    return;
+    return { slack: 'withheld' };
   }
   const [family] = await database
     .select({
@@ -80,27 +101,18 @@ async function sendAlert(database: Database, input: NewFamilyAlertInput): Promis
     stage: family?.stage ?? null,
   });
 
-  const slack = postOpsSlack(line, fetch, {
-    outsideProduction: false,
-    channel: process.env.SLACK_NEW_FAMILIES_CHANNEL?.trim() || undefined,
-  }).catch(() => 'failed' as const);
+  await ports
+    .postSlack(line, fetch, {
+      outsideProduction: false,
+      channel: process.env.SLACK_NEW_FAMILIES_CHANNEL?.trim() || undefined,
+    })
+    .catch(() => 'failed' as const);
 
-  const sms = (async () => {
-    const founder = await resolveFounderChannel(database);
-    if (!founder) {
-      console.warn({ familyId: input.familyId }, 'new family alert: founder channel not found');
-      return;
-    }
-    if (isSyntheticProbeNumber(founder.phoneE164)) return;
-    await createOutboundTransport().send({ to: founder.phoneE164, body: line });
-  })().catch((err: unknown) => {
-    console.error(
-      { familyId: input.familyId, name: err instanceof Error ? err.name : 'unknown' },
-      'new family alert: text not sent',
-    );
-  });
+  return { slack: 'posted' };
+}
 
-  await Promise.all([slack, sms]);
+async function sendAlert(database: Database, input: NewFamilyAlertInput): Promise<void> {
+  await sendNewFamilyAlert(database, input);
 }
 
 /** Fire-and-forget. Never throws, never awaited by the parent's turn. */

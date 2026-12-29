@@ -498,7 +498,14 @@ describe('Gemini primary reliability', () => {
     })) as unknown as { [key: symbol]: { provider: string } };
     expect(hosts.filter((host) => host === 'generativelanguage.googleapis.com')).toHaveLength(2);
     expect(hosts.at(-1)).toContain('bedrock');
-    expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({ provider: 'bedrock' });
+    expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({
+      provider: 'bedrock',
+      outcome: 'failover',
+      httpStatus: null,
+      errorKind: 'APIConnectionTimeoutError',
+      timeoutReason: 'attempt_timeout',
+      geminiRetry: true,
+    });
     const failover = logs
       .map((line) => JSON.parse(line) as { event?: string; timeoutReason?: string })
       .find((row) => row.event === 'model_route_failover');
@@ -533,6 +540,231 @@ describe('Gemini primary reliability', () => {
     expect(gemini).toBe(2);
     expect(hosts.some((host) => host.includes('bedrock'))).toBe(false);
     expect(message.content[0]).toMatchObject({ text: 'from gemini retry' });
+    expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({ provider: 'gemini' });
+  });
+
+  it('retries a parent-reply Gemini 429 before Bedrock, and stays on Gemini when the retry writes', async () => {
+    const hosts: string[] = [];
+    let gemini = 0;
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      timeout: 30_000,
+      maxRetries: 0,
+      env: KEYS,
+      fetch: (async (url: string | URL | Request) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        hosts.push(new URL(href).host);
+        if (href.includes('generativelanguage.googleapis.com')) {
+          gemini += 1;
+          return gemini === 1 ? geminiStatus(429) : geminiText('from gemini');
+        }
+        throw new Error(`unexpected host ${href}`);
+      }) as typeof fetch,
+    });
+    const message = (await client.messages.create({
+      model: 'claude-sonnet-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user', content: 'hi' }],
+    })) as unknown as { content: Array<{ text?: string }>; [key: symbol]: { provider: string } };
+    expect(gemini).toBe(2);
+    expect(hosts.some((host) => host.includes('bedrock'))).toBe(false);
+    expect(message.content[0]).toMatchObject({ text: 'from gemini' });
+    expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({ provider: 'gemini' });
+  });
+
+  it('retries a parent-reply Gemini 529 before Bedrock', async () => {
+    const hosts: string[] = [];
+    let gemini = 0;
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      timeout: 30_000,
+      maxRetries: 0,
+      env: KEYS,
+      fetch: (async (url: string | URL | Request) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        hosts.push(new URL(href).host);
+        if (href.includes('generativelanguage.googleapis.com')) {
+          gemini += 1;
+          return gemini === 1 ? geminiStatus(529) : geminiText('from gemini');
+        }
+        throw new Error(`unexpected host ${href}`);
+      }) as typeof fetch,
+    });
+    const message = (await client.messages.create({
+      model: 'claude-sonnet-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user', content: 'hi' }],
+    })) as unknown as { content: Array<{ text?: string }> };
+    expect(gemini).toBe(2);
+    expect(hosts.some((host) => host.includes('bedrock'))).toBe(false);
+    expect(message.content[0]).toMatchObject({ text: 'from gemini' });
+  });
+
+  it('stamps the failover reason after Gemini 5xx retries are spent', async () => {
+    const hosts: string[] = [];
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      timeout: 30_000,
+      maxRetries: 0,
+      env: KEYS,
+      fetch: (async (url: string | URL | Request) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        hosts.push(href);
+        if (href.includes('generativelanguage.googleapis.com')) return geminiStatus(503);
+        return new Response(JSON.stringify(BEDROCK_MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as typeof fetch,
+    });
+    const message = (await client.messages.create({
+      model: 'claude-sonnet-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user', content: 'hi' }],
+    })) as unknown as {
+      [key: symbol]: {
+        provider: string;
+        httpStatus?: number;
+        errorKind?: string;
+        timeoutReason?: string | null;
+        geminiRetry?: boolean;
+      };
+    };
+    expect(hosts.filter((href) => href.includes('generativelanguage.googleapis.com')).length).toBeGreaterThan(
+      1,
+    );
+    expect(hosts.at(-1)).toContain('bedrock');
+    expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({
+      provider: 'bedrock',
+      outcome: 'failover',
+      httpStatus: 503,
+      errorKind: 'InternalServerError',
+      timeoutReason: null,
+      geminiRetry: true,
+    });
+  });
+
+  it('stamps the failover reason after Gemini 429 retries are spent', async () => {
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      timeout: 30_000,
+      maxRetries: 0,
+      env: KEYS,
+      fetch: (async (url: string | URL | Request) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        if (href.includes('generativelanguage.googleapis.com')) return geminiStatus(429);
+        return new Response(JSON.stringify(BEDROCK_MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as typeof fetch,
+    });
+    const message = (await client.messages.create({
+      model: 'claude-sonnet-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user', content: 'hi' }],
+    })) as unknown as { [key: symbol]: Record<string, unknown> };
+    expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({
+      provider: 'bedrock',
+      outcome: 'failover',
+      httpStatus: 429,
+      errorKind: 'RateLimitError',
+      geminiRetry: true,
+    });
+  });
+
+  it('stamps the empty-reply failover reason after Gemini empty retries are spent', async () => {
+    const hosts: string[] = [];
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      timeout: 30_000,
+      maxRetries: 0,
+      env: KEYS,
+      fetch: (async (url: string | URL | Request) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        hosts.push(href);
+        if (href.includes('generativelanguage.googleapis.com')) return geminiEmpty();
+        return new Response(JSON.stringify(BEDROCK_MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as typeof fetch,
+    });
+    const message = (await client.messages.create({
+      model: 'claude-sonnet-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user', content: 'hi' }],
+    })) as unknown as { [key: symbol]: Record<string, unknown> };
+    expect(hosts.filter((href) => href.includes('generativelanguage.googleapis.com')).length).toBeGreaterThan(
+      1,
+    );
+    expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({
+      provider: 'bedrock',
+      outcome: 'failover',
+      httpStatus: 200,
+      errorKind: 'empty_reply',
+      timeoutReason: null,
+      geminiRetry: true,
+    });
+  });
+
+  it('still asks Gemini for a parent reply while the circuit is open', async () => {
+    let gemini = 0;
+    let bedrock = 0;
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      timeout: 30_000,
+      maxRetries: 0,
+      env: { ...KEYS, MODEL_CIRCUIT_FAILURES: '2', MODEL_CIRCUIT_COOLDOWN_MS: '60000' },
+      fetch: (async (url: string | URL | Request) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        if (href.includes('generativelanguage.googleapis.com')) {
+          gemini += 1;
+          return geminiStatus(503);
+        }
+        bedrock += 1;
+        return new Response(JSON.stringify(BEDROCK_MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as typeof fetch,
+    });
+    const params = {
+      model: 'claude-sonnet-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user' as const, content: 'hi' }],
+    };
+    await client.messages.create(params);
+    await client.messages.create(params);
+    const geminiBefore = gemini;
+    expect(geminiBefore).toBeGreaterThan(2);
+    expect(bedrock).toBe(2);
+
+    const recovered = createRoutedClient({
+      taskClass: 'parent_reply',
+      timeout: 30_000,
+      maxRetries: 0,
+      env: { ...KEYS, MODEL_CIRCUIT_FAILURES: '2', MODEL_CIRCUIT_COOLDOWN_MS: '60000' },
+      fetch: (async (url: string | URL | Request) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        if (href.includes('generativelanguage.googleapis.com')) {
+          gemini += 1;
+          return geminiText('gemini still answers');
+        }
+        bedrock += 1;
+        return new Response(JSON.stringify(BEDROCK_MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as typeof fetch,
+    });
+    const message = (await recovered.messages.create(params)) as unknown as {
+      content: Array<{ text?: string }>;
+      [key: symbol]: { provider: string };
+    };
+    expect(gemini).toBeGreaterThan(geminiBefore);
+    expect(bedrock).toBe(2);
+    expect(message.content[0]).toMatchObject({ text: 'gemini still answers' });
     expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({ provider: 'gemini' });
   });
 
