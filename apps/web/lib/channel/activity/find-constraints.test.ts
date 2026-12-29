@@ -144,7 +144,7 @@ it('keeps an adapted alternative when it is the only open age-fit row', () => {
   expect(ranked[0]?.misses).toEqual(['price']);
 });
 
-it('sorts constrained fits by name', () => {
+it('keeps constrained fits in input order, with open rows first', () => {
   const zebra: ActivityPick = {
     name: 'Zebra Studio',
     ageFit: 'Age at least 6 yrs but less than 10 yrs',
@@ -166,7 +166,12 @@ it('sorts constrained fits by name', () => {
     maxPrice: 20,
     ageMonths: [84],
   });
-  expect(ranked.map((pick) => pick.name)).toEqual(['Alpha Studio', 'Zebra Studio']);
+  expect(ranked.map((pick) => pick.name)).toEqual(['Zebra Studio', 'Alpha Studio']);
+  const fullZebra: ActivityPick = { ...zebra, openings: 0 };
+  const openFirst = rankPicksByConstraints([fullZebra, alpha], {
+    ageMonths: [84],
+  });
+  expect(openFirst.map((pick) => pick.name)).toEqual(['Alpha Studio', 'Zebra Studio']);
 });
 
 it('returns a general fit instead of an adapted fit when both meet the limits', () => {

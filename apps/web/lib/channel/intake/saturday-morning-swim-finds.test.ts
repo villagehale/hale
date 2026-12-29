@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { rankPicksByConstraints } from '~/lib/channel/activity/find-constraints';
-import type { ActivityFindOptions, ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
+import type { ActivityFindOptions, ActivityFinder } from '~/lib/channel/activity/lane';
 import { resetTorontoPlaceCache } from '~/lib/channel/activity/toronto-place';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import type { IntakeCollected } from './extract';
@@ -62,23 +61,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-/** The catalog ranks before it returns. runNamedFind keeps that order. */
-function catalogRanked(
-  picks: readonly ActivityPick[],
-  options?: ActivityFindOptions,
-): ActivityPick[] {
-  const marked = picks.map((pick) =>
-    pick.name.trim().toLowerCase().startsWith('adapted ') ? { ...pick, adapted: true } : pick,
-  );
-  return rankPicksByConstraints(marked, {
-    day: options?.day ?? options?.toronto?.day ?? null,
-    time: options?.timeOfDay ?? options?.toronto?.time ?? null,
-    maxPrice: options?.maxPrice ?? options?.toronto?.maxPrice ?? null,
-    ageMonths: options?.ageMonths,
-    openSpots: true,
-  });
-}
-
 function swimFinder(calls: FindCall[]): ActivityFinder {
   return {
     async find(_query, options) {
@@ -86,41 +68,38 @@ function swimFinder(calls: FindCall[]): ActivityFinder {
       calls.push({ keyword: typeof keyword === 'string' ? keyword : null, options });
       return {
         found: true,
-        picks: catalogRanked(
-          [
-            {
-              name: 'Guardian Swim 1',
-              ageFit: 'Age at least 6m but less than 6 yrs',
-              when: 'Mondays 4:30 PM - 5:00 PM',
-              price: '$56.43',
-              venue: 'Agincourt Cmty Rec Centre',
-              sourceName: 'City of Toronto',
-              source: 'web',
-              url: GUARDIAN_URL,
-            },
-            {
-              name: 'Adapted Ultra Swim Beginner',
-              ageFit: 'Age at least 5 yrs but less than 17 yrs',
-              when: 'Mondays 5:00 PM - 5:30 PM',
-              price: '$117.32',
-              venue: 'Agincourt Cmty Rec Centre',
-              sourceName: 'City of Toronto',
-              source: 'web',
-              url: ULTRA_URL,
-            },
-            {
-              name: 'Ultra Swim 1',
-              ageFit: 'Age at least 5 yrs but less than 17 yrs',
-              when: 'Saturdays 9:00 AM - 9:30 AM',
-              price: '$18.00',
-              venue: 'East York Cmty Centre',
-              sourceName: 'City of Toronto',
-              source: 'web',
-              url: SATURDAY_URL,
-            },
-          ],
-          options,
-        ),
+        picks: [
+          {
+            name: 'Guardian Swim 1',
+            ageFit: 'Age at least 6m but less than 6 yrs',
+            when: 'Mondays 4:30 PM - 5:00 PM',
+            price: '$56.43',
+            venue: 'Agincourt Cmty Rec Centre',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: GUARDIAN_URL,
+          },
+          {
+            name: 'Adapted Ultra Swim Beginner',
+            ageFit: 'Age at least 5 yrs but less than 17 yrs',
+            when: 'Mondays 5:00 PM - 5:30 PM',
+            price: '$117.32',
+            venue: 'Agincourt Cmty Rec Centre',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: ULTRA_URL,
+          },
+          {
+            name: 'Ultra Swim 1',
+            ageFit: 'Age at least 5 yrs but less than 17 yrs',
+            when: 'Saturdays 9:00 AM - 9:30 AM',
+            price: '$18.00',
+            venue: 'East York Cmty Centre',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: SATURDAY_URL,
+          },
+        ],
       };
     },
   };
@@ -289,34 +268,31 @@ it('keeps Saturday morning, $20, and age 7 off Monday over-budget swim fits', as
 it('marks the closest Monday swim as a miss when nothing is Saturday morning under $20', async () => {
   const seenLines: string[] = [];
   const finder: ActivityFinder = {
-    async find(_query, options) {
+    async find() {
       return {
         found: true,
-        picks: catalogRanked(
-          [
-            {
-              name: 'Guardian Swim 1',
-              ageFit: 'Age at least 6m but less than 6 yrs',
-              when: 'Mondays 4:30 PM - 5:00 PM',
-              price: '$56.43',
-              venue: 'Agincourt Cmty Rec Centre',
-              sourceName: 'City of Toronto',
-              source: 'web',
-              url: GUARDIAN_URL,
-            },
-            {
-              name: 'Adapted Ultra Swim Beginner',
-              ageFit: 'Age at least 5 yrs but less than 17 yrs',
-              when: 'Mondays 5:00 PM - 5:30 PM',
-              price: '$117.32',
-              venue: 'Agincourt Cmty Rec Centre',
-              sourceName: 'City of Toronto',
-              source: 'web',
-              url: ULTRA_URL,
-            },
-          ],
-          options,
-        ),
+        picks: [
+          {
+            name: 'Guardian Swim 1',
+            ageFit: 'Age at least 6m but less than 6 yrs',
+            when: 'Mondays 4:30 PM - 5:00 PM',
+            price: '$56.43',
+            venue: 'Agincourt Cmty Rec Centre',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: GUARDIAN_URL,
+          },
+          {
+            name: 'Adapted Ultra Swim Beginner',
+            ageFit: 'Age at least 5 yrs but less than 17 yrs',
+            when: 'Mondays 5:00 PM - 5:30 PM',
+            price: '$117.32',
+            venue: 'Agincourt Cmty Rec Centre',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: ULTRA_URL,
+          },
+        ],
       };
     },
   };

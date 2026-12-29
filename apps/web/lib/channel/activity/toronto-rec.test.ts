@@ -2215,8 +2215,92 @@ describe('City of Toronto recreation catalogs', () => {
     );
     expect(seen.length).toBe(40);
     expect(seen.every((call) => call.keyword === '')).toBe(true);
-    expect(seen.every((call) => call.minAge === 7 && call.maxAge === 7)).toBe(true);
+    expect(seen.every((call) => call.minAge === 5 && call.maxAge === 12)).toBe(true);
+    expect(seen.every((call) => call.minAge !== 7 && call.maxAge !== 7)).toBe(true);
     expect(seen.every((call) => call.openSpots === 1)).toBe(true);
+  });
+
+  it('widens the ActiveNet age band to cover every household child', async () => {
+    const seen: Array<{ minAge?: number | null; maxAge?: number | null }> = [];
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        seen.push({ minAge: input.minAge, maxAge: input.maxAge });
+        return [
+          catalogRow({
+            id: 1,
+            name: 'Saturday Studio',
+            day: 'Sat',
+            time: '10:00 AM - 11:00 AM',
+            age: 'Age at least 3 yrs but less than 13 yrs,',
+            fee: '$12.00',
+            open: 4,
+            enrolled: 0,
+          }),
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    await readTorontoRec(
+      { ...QUERY, subject: 'kids week drop-ins', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [36, 84],
+        client,
+        program: 'keyword',
+        keywords: [],
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((call) => call.minAge === 1 && call.maxAge === 12)).toBe(true);
+    expect(seen.every((call) => call.minAge !== 3 && call.maxAge !== 7)).toBe(true);
+  });
+
+  it('marks an unnamed walk truncated when it stops at the page cap on a full page', async () => {
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        return Array.from({ length: 20 }, (_, index) =>
+          catalogRow({
+            id: (input.page ?? 1) * 100 + index,
+            name: `Evening Studio ${index}`,
+            day: 'Sat',
+            time: '7:00 PM - 8:00 PM',
+            age: 'Age at least 6 yrs but less than 10 yrs,',
+            fee: '$80.00',
+            open: 4,
+            enrolled: 0,
+          }),
+        );
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'kids week drop-ins', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keywords: [],
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(read.truncated).toBe(true);
+    expect(
+      read.status === 'none' || read.picks?.every((pick) => (pick.misses?.length ?? 0) > 0),
+    ).toBe(true);
   });
 
   it('does not send age or open spots on a named keyword search', async () => {

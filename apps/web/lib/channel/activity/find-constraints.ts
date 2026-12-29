@@ -168,10 +168,7 @@ export function rankPicksByConstraints(
     scored.filter((entry) => entry.misses.length === 0 && (!openRequired || entry.open)),
   ).sort((left, right) => {
     if (left.open !== right.open) return left.open ? -1 : 1;
-    const leftAdapted = left.pick.adapted ? 1 : 0;
-    const rightAdapted = right.pick.adapted ? 1 : 0;
-    if (leftAdapted !== rightAdapted) return leftAdapted - rightAdapted;
-    return left.pick.name.localeCompare(right.pick.name);
+    return left.index - right.index;
   });
   if (fits.length > 0) return fits.map((entry) => entry.pick);
   const open = scored.filter((entry) => entry.open);
