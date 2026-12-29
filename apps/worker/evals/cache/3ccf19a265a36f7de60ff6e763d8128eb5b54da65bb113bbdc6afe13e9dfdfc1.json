@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Ijksa_GZN4Cio_UPifqyoAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "A light snack about 30 to 60 minutes before - like a banana or some toast - keeps her energy up without feeling heavy in the pool, then save the bigger meal for after when she's hungry.",
+        "citations": null,
+        "_gemini_signature": "ErQICrEIAVjVB3uzpaEJyP35xfoznK7kJ5BByPpIyCobpl5h/vepEo6z/JX1jFU+V5AMUOGQwPMBsM2V9ewzP1TfkPo9lKFSJj5pEJ6YhBzPLC0Sgc8++IQYtH/tRyBgNuzJN4IeOMHz6N5Zp5o5A/nwZcTUWpAIGruNGsTfLIuk5YNNUM4NDtrVdW4/etwqmQj3CkzqnluEtVMVfaGUOdEhuB7K8kKpcId//1QrUkiZd5RuwCyEKLV5bRLaO7WgwP3MeOi1AHSdNe6t1AblEHWG0fqsjSR2OpxQ43OaASv1/GwIhFdbpDlqbWqkaUrX9/mFSg/lpAI7YS0ePkHvsjlCXI3dtrITsyjtlbsXMmECEGplZka4c5sIZVXNyw2La6oIRXHjhXXf1ZaaUl+keBzLvNCYk9s6Dx+Lcc8vl3xGhA6Gqa8GVFSUyBEokCKr6OpiZ0uRk0dhGjFFctydoo87dvgNG001N+XQex0tMj9sGjlZczhKLoHoRcfo+OBYAgUI+VZAZ/8pTa5MuHMfv0obLwkn1Ey3Dy5dCkS0iKYDpYN81HmyXPXnBlBwmz4nvs7H+/IFc7gxUL3ZPsSRubFcuU3sSAOXh45gH7Gobk2ArCoscrYnH4FNrFsUuXfh3sQ8lJHRDPP5r0KySHHf6OEzI/GYqov+S6MzupDAelnCvk0DiHmL9aiKZVp+zAHKQ1e5s315r5NtUhjZcMBi20+b6fSRmZHVz2BX4afHr2zembLMLnXSyLaFomqIyHjQ0F5ePQ+CLSRfJ5daPDHVvNVW53oR+1Bj7hPgIuTUzDGTdUOdeHpwREZ3z0veGMZytHlLK0MVelH4ig6Jgxv2RYOuPPA4AMllSV4/H2JbqG0RazqZSRtxxixOXqsyFGTvGww7kkTDCn/6YdRwltcYIfcFxLHUPgk6I+LyL2/94cecBuJFk6y+Wo5n7Vh18s0K4JYGAyw+r5qg0S/4zUuIbIeG6VB72BLUBrnPOALm2Yf6gQSxgU28G8+4CX7aBpwtA0SZoJ1fcqhYYPGe7Ou9jNpZsXTobEwT4s5vJeHhk8HbNg8Won2LpMlEjSGLcJwa4nyzqlFzPqL9PdLdccBPpHs89xVyggCmW/xuzs4MKLDqqgR07f1lGY6shAqtS1t37a87frFjoEKCUYoG1v127/96bTWUUWjtP/F8gjH9Q8RU6pgEtMcbKMeNO3KBedAW2wDEshRMLAonxgEsvsG+rrmWfpBojls/TvKEfqeIL9a5p+dmGBJ2hXvOpVjocptLrZH2F6H7xpm3jKlzMundiiDEDiCZ03EMFEQFEWGxivVj41W43P2WC4W4Afm+PByWVTcyFcXRvnWcwDKinANSEqF1bkYhuGZYJapndi3AS+GrOkeSLn6xqBSTkwXaZQSOcUhrGIYlSpqbuW/F4Vaz7LhJEfgNwxg="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2507,
+      "output_tokens": 262,
+      "candidate_tokens": 46,
+      "cache_read_input_tokens": 13478,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

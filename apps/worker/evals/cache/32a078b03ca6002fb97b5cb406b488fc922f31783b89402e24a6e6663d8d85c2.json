@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_xT0sa4LJDM2FytMP-MTAoAc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "That's brutal, and you're not failing — long 1 to 3am wakeups are really common around 28 months. Tonight, keep the room dark and stay as boring and quiet as possible: a brief, calm pat or shush without picking him up or turning on a light so his brain doesn't think it's morning.",
+        "citations": null,
+        "_gemini_signature": "EusFCugFAVjVB3t7rYA2Wemoe/gQU5GtagOnG1uxOQYQW7s7B8QVZ6LouDmxUUgYSfvTUVdfLFqqqXyNISzFIt2RZUc/cVTRgH2EpcDNmt3Om8Ilmsa+relYARlqIMJgZFj8p24chGAjf1qsjhv0oiweesIOINoqQmZ7fPckyU1uZy3UqEa2YvFE5tP2I8SnVWdQblNaLqYS2vYHw0mzLQF92TyPRjvLIj4uQuq4BdV9spyIYN+1PH3o/ElCeaKOmV2CzfsopkerrX9LUVTSJWsDvSw14RHuLPCxWgC7rdGutdXCBbiwUPKXOYb6+whm0C5cRjZ/wrfE7lAYXJ5aaa3TCCxYtOSk8DczFnfqGsHpBLKjVDyi1lwm3fUSmq352iV4wFk5S6TN+CFxumlPSeR4fmSJnSwiII86LHqzL1fmyXBmcgdtJuEWGRsKGlH1wTSKUjkBzxX+jdirTM/ydiVQdhqwo2RSDnN679sIsrcm2fO4zmNN/MBM+BOwcUUCLGmy+8Hyz87vfLCwbeywKOlVcMPa7aG6z5UQRAmqUMgNxUM87A+Fa3j9HCk+GD4FIULzdOd10V3joQPRIjUlmIHrV9Jg33j6EcvLh9+HMLEdhnJL2WCzBG5sBdkkwq1DVOHd5BERUKuoohAS07RqPKZ0nlfGYtmMsd/PRtTaGAke3pKe/qcD8aa18429jaZGqmC+AHkp+iZaUANECYS9VkKZj4yUW1tsv04LvfMK3ZYbqsMJ5lppfm94GOmQ/9nyF4IEflVylM/zTT5zkw2hS44jZGZyVuc6fJOOq2dSrIbgxCZKfM9nyntjC2iVa7I+z17UIb29S4d9bsv9HpZpmWoqWrpUBmzhtJNMqYSxRYvaoaq0CaG0IHQu2fRlECMAn26xkRilgKIQ8QKPgmDfDpOa6J5lXs1xJqTZerb8A+gEQQ8XlkGutQaV87srWdlV67xzETMLk/8umVCUNZrGZktlpGHYJUwyqoWRvzN5"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2933,
+      "output_tokens": 211,
+      "candidate_tokens": 75,
+      "cache_read_input_tokens": 13476,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

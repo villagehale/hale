@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_BUgsa5_4N_Slo_UP7tiz6Qs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Gymnastics Tots 那个已取消。\n\nAda 的 Little Kickers（周六 9:30）12月1日周二早上 7:00 开放报名。要我帮你报吗？开放时我会先填好，到付款那步停下来让你点。你也可以用自己的手机或电脑一起排队，这样家里就有两个位置。\nhttps://kickers.example-sport.test/register/little-kickers-sat-0930",
+        "citations": null,
+        "_gemini_signature": "ErkJCrYJAVjVB3vIwNO4bSVqw0h+g3ltTgTo/x9yNtTHePtUedRW3cG23iJXwBaxzxeJE3aIlyF+8gXPQJ5jsbsqvYnsx6impRZmkOY8HfWcAf1xK30GFWxyR4MqExAf8RM1A7umA40pYmQ25KLQhdzzWeg5bCaoDP4SpLUbTcjFT6M4tKp8VwV4u7VeU2oUC9/s01gr8ws6TlyixbR6Q1ALRDeip8MOpP2W2+GaMSvj5wiV5EL48MvXQDHkk24ud75V11hRyZgQI8FhelRVRpHIxR5a+0wp897i6dMPq20EFIhkshAjBhE+vFS94oDTiPxmUBnShjD5WhBWVlQ45d0cv92UnIG4F63QQEgrdQqUuFMNDI3W+XylCbIXGAf3QKTUCRJqKjx3xdXBPLcnhlCsiHitzFg6FyA0RNi+MHZ64q9X+acLY7jIfcr14Pk658iVlHw5b2DvuPsbHlVTPxD9SYKc8tL0R9qy4dbQfuFC87UYbC01UZfSsHZSnRkvsk81gkiHwux1npPHUm5fdaFlpQx3akppsA74es+DgCIV4Xeb0cdgptbN8S8i9i2kTVp8L7DXSdpkPH4GM/YfS8/P4wB5UEYzDigAo6lhYdO1Ezje9xAwR72it39TwRQuDg+EzQlLk0XZfp88UHM0r3+49gH0HNPPmwunLFsVDlv6iQd85i02V2/wf5N2nQ4ENvyfJQ1qv28SmzV9K9N/scdrhoD+hjUohAHWNQhcFO8tAgLe6w9LC/gVn3NuoX7ExFoUYWpxE84tkKDESA3odm2TzOx10qlsJ3tzZk50dlZis96RwqErpfumIuCN6HiGSVweFmb8tLJmyNUMP1zZXXRAIbd2nPZjG4Rwau/T6hESNGf82Yc5scBgIWYvT3GrHFZ9LEGSUTUjWNizN0OwWHP9VMbqjcA39Kl3XYB06gA7GyQMt6pQdM89WBlj7wA6aNCm11MjojLoy7cJ47UIE8m84HL3xJBRoyghDRBnI7Jb42nBib3+AvcYwzdfKcNStV0QsGKf6K+6nycBvqLjJIs+zS9xvANeQucdVaVNlFf+gVRGZ2lNqEW5WPfAcNOsTsiMj1c4QmeVpJTY0aS/UIhuRGAEyh47o90zn9bgjb+IcutJfEQHRwT+xAMzpinkgU7iqIO/knzN5SX/Tf1cBs/icon9/JWosorzBiBDmzzCLCXIRMsurpJreO/drLjpQz0hdpRxTc+ShfIo1CU/rO7jGhiCzIWPKUdtsKjFG6d3e8RtzXped71zBuCE0CIacaMX1/uAD8ZhtGXTzpQ24ZRvOuX2p51az9DTl/xm3BjpvVsPru0TYuvtRj8hMHx61UDE8ehEodnZPHWvss/w/lEQl+HuyTt/mc9FLiuStCUiI1F4nR/2hNWWZTtTaZLilu8Cn/56tdpmt4txqgJgljXSe3ieS78a2MQDhrU8aaDJ8EUyUHc9pFNyzNmaYuwlFiYGFxPEAYMoPxBTH5FSA04b7TQ/E5g9iUIToKw0qzfN2hEJM33E27BYd2NNJESXR5TKaXFHKgd7uMZZPNV8ONsatNGjyT67oPqFZHNKDPtPuHxUU1YYfgH8faPNbLtpDoK/xVelnCMEgIO3"
+      }
+    ],
+    "usage": {
+      "input_tokens": 3414,
+      "output_tokens": 387,
+      "candidate_tokens": 106,
+      "cache_read_input_tokens": 14694,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

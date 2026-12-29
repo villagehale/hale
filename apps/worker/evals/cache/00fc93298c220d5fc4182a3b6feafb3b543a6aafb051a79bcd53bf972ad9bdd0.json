@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_XhMsa7_vOpPMytMP3obTyAc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_11163340534122399556",
+        "name": "find_activities",
+        "input": {
+          "subject": "fall programs"
+        },
+        "_gemini_signature": "EvEDCu4DAVjVB3tnz/AuTbVPgOnbwECJZtFvzhU8qTHWtX5r4sDicu/6H/5Gbq6NeyK0o+E3bP44m7kAwIrt9/sfo9tuyLj7OrvBY7Hqqms2ooKpyvPl73HNAMlIltFH7kvogODdtLTZgeRZYHKwHK+L0CrZIa1vf3F1FzIkF6KJ3iZhXbM9Y3R6AvfVyKde0RtkV0alPcf3rHkIreeRAjwxBGDqNia4yKWgkXGxdDwrRQwIXbntDIGFVjhyq6UcsiC+aIKAG1cqckP72XnG9ZTsNMkO7QTZJk1143bitFGneeK9goqsqNj4E94AJLznMDNEzg4wlMfR8+NDu14t6p8td/yy1BCQPg18QX0fdEZe6fuE+436v9eULaL/BuFYy2D14JRGM3tsJsQosWu30KAGDflfW26+w53ctVL5u3Wc866p6wdXyI/sNHOjDBJ+i/IfPFGwjdWyp+zHGkZySbAfHfA2t13MLDZstDZKQyv64XtsoYaZhP6WTzYuNH7kJhSEzgJMhNM2i+FamF1y9UlUH0kDPVC384d52TNenZAsT1ptcoxlyk6dL6u5LvLDO/X3/VgNlXwODMmxN3tHmm4jSjWko4d6OGKNSjNv6kNmzWa1cTiLFx0Ysi8snDxE62S7bOoasIovXxrOpGlKbUQOQKM="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2480,
+      "output_tokens": 99,
+      "candidate_tokens": 20,
+      "cache_read_input_tokens": 16711,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1818
+}

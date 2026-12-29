@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Ez0sa_GCGJKG1sgPgfu_8AY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Got juice boxes and orange slices on the soccer snacks list.",
+        "citations": null,
+        "_gemini_signature": "EuYGCuMGAVjVB3uMgx8cFIhPhe6d2CL4FEguIiaUFg4DrEQuLMbXGV/2iBQjWWuIVBed/BoFohcl881UsKhdGrH0uc3z9YfvL3xRoAVHjcj5d4vq8NHusR658H4nhnVTo+rQ1Ffm1VfrJvEfZg0B0/Vnap9l/y4z9KdZh9QWnvedxxb27uBKErZSYFRo/E/flvipO2w9RrHzNNElmIIvv/VUjycmOF2mrg9BpCX2tNeAHiiwFfYWzLlRDW3W/ccb1SJW6OVRppCeomsgBi87WfwPf2VR1/afw9anBA9KjIyUFi5PvFNntdGfYUROutFe3eL+ttpJM00Xl/cInYdS3jKx6skcUpyk5kw8/6gKzwcoXqSx5J6G3fXjOWoTj1KoOTCyBsIWuZobcAswlmT1sbYH9xat/adEhfTDI9rGbOciMUXD9tQXx77Hzqfe5hyMsJ9YeIH7zhBYZyYOsYefArxRCAzU9vCdFRPTMn3hbewYQGkoWx8zdZhsdV5r9RNVFOi7XdahEhh0Pq8ZGHUL1JUf+d5M5SR/OOj/t0anfbC/taMdDcEsbbrKldM3uAbYO9A6sv4rDLjqvkCbCqo+QbxMfHFd5KUHcCAtODr6dwoQkLEbkYPkilDVYg9/KpsaxQ6pYyd9bQdnNwKQdpo60zL2U/LJXI+Sn4BFSV1GwK0gnfJqe4B7s+2qNN3TGy12sOEDfWz2HFWcGXE1Rg6loxb25i7MQ+xifO1s/0+JsB5Cc/G4mrt9qq2Pxmok6waR4Sd8WphbttYB3Fw+Mly3WvHBR6EastdfR918onRrDXK3Qtbkv5WCBuRkG7oP117vghxZAXTXQ9RS4PGIuOHDM1b2SbvpR83SJaQlqpHpDVa9laGS05W0gErV97fSRNKu7tf/I5lJJR4wPu6Y8VaLh2/6jc2s5HC7wNwsJUHw0iF7Swgp6leEWLMrhUV7sWkKLXvU8/LT1RZySlq0EXOXApx77RPKLIYGlhImlmF+x5k/RrPWANtslWXy46tUOrNk4OQpiOuSA2oQeq+IQ84qMBexqNOSNKNGIOnMAzr7fFtnSbK6EhnSGjhhzGa2jFSfJ4Fafso6L3olCvAybtdJKj4M+I7SjsgPhJohT/jefG1WF84LlTDvk6Dm1J0lB51NL3Y435ZxETs1"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2172,
+      "output_tokens": 183,
+      "candidate_tokens": 13,
+      "cache_read_input_tokens": 14375,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

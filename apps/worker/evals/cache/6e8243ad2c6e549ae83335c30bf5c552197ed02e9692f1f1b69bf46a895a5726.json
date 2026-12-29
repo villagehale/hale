@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_AMwra-a3BaGsytMPkdHLoA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "At 19 months, bedtime battles are super common as independence kicks in. Tonight, try keeping the wind-down short and identical—same two or three steps in the same order—and give Remy one small choice inside it, like picking which of two books to read before lights out.",
+        "citations": null,
+        "_gemini_signature": "EuIGCt8GAVjVB3sS/bpQF8/Mpk45+8AQqYjnJ6L9a8bYgr95Wc63zemcN0VJdu4c/yIF9IaPcecvBfVYOb/1SpjGb2MqhbiJda+gBCrWPzK1hrVgjZQoD6uR3p0nMyG5I1cEF5wHo+gq2VvzbQ65WbFrzHywu0FFzJhX/qB49NclhSv05vbQItp0uqHkEmpU/ECDKtS2x3opXgVPMmy6jAYs673vWccC7GSArjwXgn4vMshTBQHpfG/vvZ1dZdW3Jmph0uA1mlTQyMxUwTs03K3n5n373fMMnuy/QKDxUsOjEY+xg+CFaTJHyO1UVsiNETSYQRK65tJqnc/DFwXap0F59LsY0BIYPX7Yb7ZmHxByPCd/QT4eU/3zorM1S1dAeUkPLdotxkEs4HE+MOVu1cU8Gpl4gxPIKkKdTjQr8MV6AYbakW4vxYDfnPlMuH6op51Mk8kAgM+s9BgSBSivY80ERKf4/stf0WHTFWvPiY96SB/y4RPDyVr2bBefxpXgSD9HYdgLz4FiN+i1Qt8sMn3uLFWpXCz0xp5qFBQCIImi7FT4jZ+NOFjjdRyyvz+aaa515Dy+35PSLSph+yBB03cCUmzTytTZxdIHv7pT1hvNKWuFvaoJlmPCEqRE/A/jkMhJhaJvddqNmqNf0VdZUloGm0cN4t84St50nfQhOlEGVnXM+4d2Xus1CyFpgJDHEAcD9UUQKGPwc3yZCcWdgeFgp9DiR3fBLn2QMu1zjqGZxAoLh5yajcZgdnlGyQodDaKaAurkbAaKGwKn8pwQPLrW2sDHIuD5Y8VhUpWX0EU9QrO5SOcvaOW/9EztmcDol0l3SitkNOyh+hC+pGO+00+HFpFtzKQMgKbdPfg+/3KX7hbrhJwXJAczuGj6wyyiToJUF1e4fIkv9zPToNFZdMyz58Mt4E8PzNDEvcLaLoGrZ0hXVRcEmCPJfJKOv+uhkR2JiY79ZRJyjwqzKgQ9YjVSNHtxnMyxtbHHLugQCftlx+Dsu5GCreMlodMF9c4DVB93evqmgSSOrk/mI7GsCxSxZ91L15Zfx8+WyNPE79SCu0Rg/TeXZe3ol8ZBx2ChpUp3uo6oNvhmMXPMBtQ7GmNvfFnW49tZtSFQm+YaPxrm1lIzzaevLoYcL00zV3WSA4ConTY="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2571,
+      "output_tokens": 224,
+      "candidate_tokens": 60,
+      "cache_read_input_tokens": 16636,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1732
+}

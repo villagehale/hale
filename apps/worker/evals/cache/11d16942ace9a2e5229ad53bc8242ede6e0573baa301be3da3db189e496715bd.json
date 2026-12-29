@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_MBosa9CxEsbjytMPjKqbkQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "J'ai mis les couches et le lait d'avoine sur la liste d'épicerie.",
+        "citations": null,
+        "_gemini_signature": "EscJCsQJAVjVB3uYi0StBVyuuh2+KT3l6LIvE5MM2SAyyEQZ+XRk1JBAE01DMBwIU1IbY4Rl4I8dciOK7/JCM42UzVGBqDWIj6MlENf9VlnFY35zoKx8dgf5LfpQNLhiBvucz2u2baYFODxYNLk70jPU7mZKIv8LzlueY8hrw1HRNHxT43ezgpMhRY9C2IateE0uh6CsSYbbdasa9iaWfptR1PT/5p0CoP5YLrDwNpBzMV3rMpciAc2Qz0Z4vNeg6xRBKiouTgURpu80+GoAeE2EtW3hxA0OmX6bvHJ7UFooW2P7CcFOBKaklbKw21IswtLKSOzDEj0W8c3Fp5tRt+DyUFnr3XtTE/mWPpUQ2uwPtwzJ9Sb6A5H2ov2NKHhAaejCu25kg6fmDlHxeljqjiuhR1NEkecg0TTsZJB0LWdKOwVfVaT4I9Bn/Fz5gwt3SXtqUS8+a2bZRL0i1izL92UlsNdkx82y+Vw5AC16fbF6TBWKBHU3nF70i0lCCK8gpQtSwceu+cPOnpd2eEFiQLiMyp4qKEjuiBKuMa1fVhAhjKrzp7xjN4QVhECRQ/L/rzCMyeK/8qu02NaEJOCRX3JLzzvXb/bZhOhXa3GR5wlYlo8U+JKhg7/44lcWFAUbrjUtWT2yV/GS66jUo76IIu6z0lZDfUKg37zZnJJy7nwXAgofjgQ2lZa350V0kAztQLq2UBF8+OxalFobrPDjyj7g2W7Rox8Q0HV0jXt4QTfedZMWBO/9lXlytXvEa7HcMGoqS3rdum8Xw/9/pooMq6z1l4cUM7B3hpoEk32EsmgTKB1hKf9jN1Jq4cTp1qVSB9xqjNszqCmp4GRWJetQEjT15UZcCzSidH7N53FcjgAz/go/EXPUTaxNFjgIU3dqXhe3QtM+UXc2D/q76OG8zAWnSU68yK+a4pmCazcoVFgUT7ca9joX4Q0gYCT45t2iuQBMYMuntibddlXV7GiAmTHvPjXqB5039rbaWTSehIiBnvaLEOzL5H+EFjx7Ehr+jWdu1KhWVkqyAPc9Yt20CmaKDon5UueMdmjv25sw+yqjJzaP0lkVJ+KVAJ4jd/r074DBGKvSs+alI6x3n9SB/6NWp6yNkO3u2guClc6faIOliw2vgjXOho34viHg4KzWoQGu4YkPCGmPtKMBI+/5onv4M5ieL7duFkixJwFyE5R3Com5RkX6dI0UKIjgqkXJdfdoJ2ckSYw7MnJ8tcLBGoe/UByRyfSPg3CNJPsQppVR9XKUkT4ZLVtHEaOE0hMIGXy1NLTbrsiebaw6uaHbsk83r/IhxoYOOBzoQo4/RpYM84cKvbTxLcc0O06GHKRF24A7Gg7hJXJ/F7Tpbcnc54JEfL7Dw6xJsoorD33e5qukVAzxolLmX3X181p3QafRTNpRJvD8xEHYehtLdYz7cnJ4AUAJ6DNZXJ+OQ0k2Ce6YagljKLs8BGYlZQlnxaLwD8Xzzg/pOglT3aKcKd9aGjbVq/lP6xXcZBJwjX8CRGeegUrhz8ImkQoNgrlzLtFgbeZD73E7GnKCaCRvOW5JoWkRRaFoxblQ89qXzZzUzZgWImyfZ9SlhdmD6xsdRD8c4kUzLpKMnEoC1GbfYQhfkIdGHgIDwbwSHtY="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2191,
+      "output_tokens": 303,
+      "candidate_tokens": 23,
+      "cache_read_input_tokens": 14217,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

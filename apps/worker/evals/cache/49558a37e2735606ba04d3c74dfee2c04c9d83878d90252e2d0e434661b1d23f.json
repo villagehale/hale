@@ -1,0 +1,41 @@
+{
+  "response": {
+    "id": "msg_gem_wr4ra9aJJoejo_UPs9yb6AU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_8974205318257373307",
+        "name": "lookup_week",
+        "input": {
+          "weekOffset": 0
+        },
+        "_gemini_signature": "EsgICsUIAVjVB3v7oX8aHWrRkOwVAXR7MN7E/FZf9VP37Y2FoAjKf1tqtLz/QwZJOSd7Sy82PQgs9/0gcOa4098Ca4Vf45EonWxwDOLVOahHW1X1pCtG5ZPHYVPYwrpVD2DJ8D3q2FdlCfeJ08MlZ3K4VdQiz2EWSqe+Z1G8+TMLih/RZ6mTXDzaO5P5N+Qr2iW7Es+QWlSOn26KigaSesr9B2ySg+yIqihCV0eoLvaKKNjKbei8KAHIhDRPqPSosGAF5XovAtFcTrRFQI5wG0HS7Y4QZl5fz4VzWruTEEjdU6h9B5PC7ovv9+c0E2ulDO6cKe8aUsCyjKbj+YM2EWII6zrSR3+8LAk44eoX2UyQWOvCwitLx+kU1Xn2RFJbwsJheJmVjhx1FZgJthbfsbHYvHog2U9p6cvMqAI/rAnxWZqk3XViAD4QlanlJy/NaY3bKtivPcIfvC+eLfxKVDsyfJypCiDj5l7gzj0fhFfLMITuAUeSSkVQjbPlmU2XkLb5+luPWvceyDW1naXtthWh/c5OwsCnXgR1ikoxpqHumy1zN0pj+yE/hKgLuFUMXBG3Nv6WaHFZ7XHKBVnYH088epQY15Jz2cg75se1XLe+WTRsiQBpbQKLYmkkE079MAOaA1PGGQCSdgrLYDzk9eqZ+OrQJ2VvPMc6oESKhgIXpVcATtb6Fwwvr8AdnDg1fknXmLoQ1jhTlFKCeT/9glGbM2rE6NRa0rKRqX44zMigWZ9NJhJayvaYPfriipT94GPAA1Dk00rWReBVVFAdpsaDkgwXCGhxuvhAfTAp96Be4avWyo1FoRTYbN+3/Sf8odP9jef8SXVi7Z+2TKtw1naO1DX4vCS/cQV9KGm68pNJE8Ck7bVRtvRXjE4RFBsRAIUYB3fbYuXjukMPAxOeAlNUb4sKDMBn1brlefRDRXkqB56K7MuFU77+A16OPIVOQCdtUhdB+suY5qzyTGuqjP2xZANEWWMXl29uFAdj5LgU3oz+1VaGuhCUAso9HWu97AcEG5ZppeSWB8RegN7hI40/KBxouTpyPsNHK0HTbN2eIGZca9t8D6J19zN06X3kFPMxVVCOAn5tPXrQwv3GE3nUSqLInMda7vuRVRMndiC+gORxZI79wqUUqnjAbjQdTUxBpi9Udwgr8J6hS5h6+ybP+yuyfu3X5BRUmUx9EjarX8vLHh9srDBUfiFh6YNCEc+IirSVFAkzJWNYW4xEdWE78aTgaTFu/vfZJeTcigf2TIQw3QytvxHVKiOdMWBJjw1bWKi/EXKP1gJXxxFmDZn3l4qSbTzA8C0x/f6Ueo5lrzH5K+QA4oYj5iTp3GhndwpnVfMXsChGsQjxby41tJd2WPxsav3WBb4nj3+WoGvQ7lSKsOvCl+b49JWZ14kzk8gZ9OjQi7LaWDXUtxLZZSC/5+kYVBM+MVnOaOAjoNc5lhU6ASRtLRPR5g=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_8974205318257374230",
+        "name": "search_village",
+        "input": {
+          "days": "weekend",
+          "indoor": true
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2270,
+      "output_tokens": 288,
+      "candidate_tokens": 40,
+      "cache_read_input_tokens": 15906,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

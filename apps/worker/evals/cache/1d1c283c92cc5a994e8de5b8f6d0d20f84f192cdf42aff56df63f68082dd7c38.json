@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_TcYra6uFAsytwbUP__Ws6A0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Skipping story time for nap and swim for Jonah, there's Preschool soccer at the community centre on Saturday Dec 5 at 9:00am for Jonah, though it's 3 to 5 so it leaves Mina out. [link-eed125]\n\nWant me to keep an eye out for something on Saturday that fits Mina too?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2067,
+      "output_tokens": 676,
+      "candidate_tokens": 75,
+      "cache_read_input_tokens": 19063,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 7447
+}

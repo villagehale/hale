@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Cj0sa4LfJ7aMytMPq66K4AM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "That's huge, especially at two and a half. Putting her face in the water for the first time is such a big milestone, and it sounds like she knew it too.",
+        "citations": null,
+        "_gemini_signature": "EpcCCpQCAVjVB3uGKTlwahFP3N9hgHej2sz9R4IIZDBHrPxdyFeK7+F8koVmgTHVLZCeLRvkCepRJSdwezsxvlTnYwqc+kdRh24EvvCFUsgQNfduZOHurTUSa7TECIJSrY3ktmp/LTvIvviCoKqQrTg4OYbAyIafH9Ofc+m/oGibzRoD5rwzyyUtexekE6Pc14E327882ipYR9fwxRfk56IC1ehiObzhzZ8Xy7iW4Wj9MvaMg6Ep4ldAJbUD6VDBMDQq/0K4tSsWuyEKxNfWvQqyQifskSd5SrWuArGjQxi3mq4zV5iMpiP8ZcLGlzA3iDftQQZNZL+A/nxlZHiU9X1BRKgB7+lJ6tJXzVMXNOwem/uMxQEBAE14"
+      }
+    ],
+    "usage": {
+      "input_tokens": 57581,
+      "output_tokens": 60,
+      "candidate_tokens": 38,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

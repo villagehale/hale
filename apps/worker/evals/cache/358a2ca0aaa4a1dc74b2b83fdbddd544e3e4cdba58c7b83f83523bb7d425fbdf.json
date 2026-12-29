@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Sending only the reply with no tapback is the right call because Hale cannot cancel the reminder and needs to explain that clearly, whereas adding a tapback could look like confirmation.",
+    "score": 5
+  }
+}

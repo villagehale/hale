@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_mDosa4rPELygytMPgMmekAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "At 19 months, night waking is often about how Remy falls asleep at bedtime — if they're rocked or fed to sleep, they'll look for that same help when they wake between cycles. Tonight, try putting Remy down awake after the bedtime routine and keeping any night check-ins brief and boring.",
+        "citations": null,
+        "_gemini_signature": "EtIECs8EAVjVB3uWnASK8QyBq1iKmLCOU345ADkMxHagOahZCJrVjjP7O2lf5s4F40hezS2YL18EzJ9Honr+wcq8qEo1uUHWi/OeZrA/IKP0ZIbViwHrk3wdWae7J1fsSR+WvZfZz6vJAsmVwLkxUk090aTBtd54QWjaPxkF0m2nyKQD4vISywwIjJHzlrrdGBUE35v9eI08YAkkNPHOqTncX0jF0ydVlq+6giEKFfWQrtf+pEQ6Ia1/hshWmX140IDQ1L6JaZC7T3Unbsb08ejOZNU0GPpqEENL48KObC6IXMfJkLzbSYNqNKIMFR0/ztQwpSy7cYQzSaMJQIw019RAG4lRhaKDu9hGdNTvpUWurXAGcGysPtndZrm8HgzXUSU+zzrt+4PHl2toi4N0tOar3wspC8axOopG7lCuhKYqZI+FKGbGMNMkIEyRBkOn9YbvasfQJQoSoyn0g+faTq4u2csHJgDTEUoq3L6wDiG3PfqVWgTdZx3pdlr5AvalqvDBLF1ACSXYWWnQ1JCOurL6o5CNW5U4HoXX3TyQ6BIoPJeBGzUlpnqaPt7Xa6m3VWg4uatjDZoBQStkdQkjq2AL4GJFy+MlQ5jJtNVD2YLJxrsUbE8z0P7cO7xb2bRcntcNDlxavgm6MedsC7gdYRraPRt6qhr0+O3lPmgf9743s18ZRCG7gXLvxqIzKhe54UUJx/rEUGNVQHlAQrR0Y0LOG6fe46BwZdN+ntjsxBwa1z8Y1R+2gS0IIJaZLRMCMnOZE7yIjMtnF91UP+yYOyTS5AlF"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2292,
+      "output_tokens": 173,
+      "candidate_tokens": 65,
+      "cache_read_input_tokens": 17051,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1856
+}

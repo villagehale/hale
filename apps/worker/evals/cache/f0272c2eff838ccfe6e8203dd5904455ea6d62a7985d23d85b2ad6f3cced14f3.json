@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_XRAsa9GSLfOlo_UP8qqAwAk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "There's a private item Tue 3:45pm. What it is isn't mine to share.",
+        "citations": null,
+        "_gemini_signature": "EuwICukIAVjVB3vT9UnGTvONw3G+Dp+lSRWT6oquYoJpFkXO87fS7z6cLgC1Anq3r2h2WLOI02RRZzzd9zzcvsWW3MfcTiXa3UyAg00yG8QVMGNXQT+6eyACmSPa/swsOl2j9i9dz/UTzi6ANjMxuim/rBcJS7/5O6eY49duS4kFPPZTQnXz1wjn6G0SqVbQdkcnsZldS1rQCur3NpelHYXTbN7FKZ9YJgnmhT2WWUl5rymEWDOILXIcl07chtkVQC7y24sKGN3sgq8Nvr7qKzl8vcd/OG7ZWnEvLE0Be+RYdF4HjqC1Yz/YMmv3eXLwNCMlgUwf1/VaO2tZLwsdZyQf+QmJFVAh9wdFbMVmqvGgYpPyCeyLDSh5L2jcR0nK/SZqh/9nn3RB7wzkbw9qXKklIjm6OJjAaNbdJs7uvs0pRQdvysFK9uuRpAvAdzkY3nQXt5TMQhVYOdBVoydt0jkieJbxrHuAui9l7WtZAThOzANrxBkZqASH/NtPQ+2j1hmsaxv7ljUJBlJdTfUZWudxYHrTH7DyM6jvj0Jy9W2+poQq0DE6vwcxlRWeWsWrqdaSCBhs/PkEz/+cniX2//awva8705eKTWZvhGdBsJZMirmW8/C5k8eHFJGmahEa/eJn1ukDH/Py1gwukdO6zfA4Ptuh8Ar1+m8w79SYJL4jPhLqyqXAJZxPb89KL8s0RAJx3MDpxPhRFxsmk30RdH9cQ2Ss8Lk8jx6zUzMWd2ZfrfYbO8QTkj+iGh/GMmZCrWnEjzhWT3k1IJ/4+kw+Oy8NQiRTe8xdgzy55zs+6IRQWehYmECPRhLJcL9/QZsLXb44c3QbMSTbbKrOGB9DE536CKQUTaO5TlBxj89Ze8g9kYfmasBPtWL91epxSoISoTTgg4xCITW8Z9Q949AJSTb5S62VTG+eu4l0PLAEFW+ZH1E/C4AXcFnamre8HiIHOO9kaVgY1/PyWuYMlo2rHSgBanL6l74VPNJU+KgAXz8l1YkGfNzzpQoujTLsW1TlYolNa50TeXLAWugZZBPlQZUXq/MmnIYUu0tgCKf3IgXT/6DFHNq0JcKT8lfCnHgOvOuUa55+xmyHP8Z83vjo4E7OCCrRBUn03Hadx3h2g98CzwBjAqXqQo6QH4LZHmTVZZilWDqL8tGYiFilmY2/le0NjxKPbTvIExY5nGlMDhCx/7imTPdbS68hlY/ERgUWa49YKx5C01QmEKYuEZIvMKaQ7DCxVpBkdD2hroVOcVvzGQ1a0nA1BR5x0Y/uhnJhdVJ9rrthzD9Qv7xHiTQm7vbRySxaCOsCMO3M12LRsMZiwGY9/0vDcVFSVJ8S6+0nQ4aOHhGAw6aHWd+DCGP4B4YHo+sqG06sE7y4E9glRI/V1SzHZ8pucfXn8tNwHSVqnC3csVEHse7a1too1TEYhQmpH9Gtbg8d1FGuPWmIWPlV+Oiz8/jMqgUc35t4fzWUh1H1ZSqR/1/mtOJ/nyrfa1/5rQG+7/Hfokf9Fcw/AQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 3001,
+      "output_tokens": 298,
+      "candidate_tokens": 25,
+      "cache_read_input_tokens": 16126,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2978
+}

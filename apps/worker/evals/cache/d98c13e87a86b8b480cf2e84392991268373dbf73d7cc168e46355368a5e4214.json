@@ -1,0 +1,21 @@
+{
+  "value": {
+    "claimsSaved": false,
+    "reply": "Inbox and calendar are shared. I only keep Maya's, never send or edit.\n\nYou can disconnect anytime.\n\nWant me to watch your Gmail and calendar for Maya's stuff?\n\nGoogle shows an unverified-app screen. Tap Advanced, then continue.",
+    "questionAnswer": "Inbox and calendar are shared. I only keep Maya's, never send or edit.",
+    "asks": true,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "joinPointer": null,
+    "parentQuestion": true
+  },
+  "latencyMs": 5223,
+  "usage": {
+    "input_tokens": 6583,
+    "output_tokens": 1059,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

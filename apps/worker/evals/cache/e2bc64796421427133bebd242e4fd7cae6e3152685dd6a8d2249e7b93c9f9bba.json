@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_asEra9qxFIuko_UPn8-LqQ4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim, Gellert Community Centre runs Tuesdays and Thursdays at 6pm for 6 months to 3, with 3 spots left. [link-a93d02]\n\nPreschool swim, Mold-Masters SportsPlex is Wednesdays at 5:30pm for ages 2 to 4, and it's full with a waitlist open.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2686,
+      "output_tokens": 656,
+      "candidate_tokens": 79,
+      "cache_read_input_tokens": 16582,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3525
+}

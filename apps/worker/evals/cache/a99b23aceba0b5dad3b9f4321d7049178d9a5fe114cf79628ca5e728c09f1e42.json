@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_J0Ysa7DsPLLAxdIPk4CPqAc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Danforth Library 周日下午2点（11月15日）有 Toddler music circle，室内免费活动，适合1到3岁。[link-60f088]",
+        "citations": null,
+        "_gemini_signature": "EpQICpEIAVjVB3sywkejcafk7Vy/Th5y223ifa8kRD7nEBmVyGqhQzuXLoRz9DprAzP3XZtlv4rCbF9MgZgAyoLojyf4giKDVO0hZ+9kQ9fDkaa489rIsN+ZolYrXJGcjCXBgiTq07AKabRGPg9FhPbAWCKheph/YooI9WtJRCUVgfbVR/2gH1/WY21ShM6mu9ryFd7Ae7cf547vP4pSWbkw6vLL7nZztRx8FCIg3lcB+fVkbXVR/WlLWIwKhcUFjoFnVWrbDph0VxN/k0IP/wvC28D/OXMr1jgQnlKUenIqW/0SWzgBlip0snmeQdcshs3CEsrxDEgZUmzMagOCtjzJjnAwAZHcT8fGonxpjT9u38+6xIUgkk37B4YAuRh6Yer7trWGoIYfAeXRk4da1LIihXr2xxuaCVRvm/Ho13rI+o1NYmtI8kbitkjYsfY+29qQ7AYZjQRr5RuEK+x9a5t9KhqrrQKxT7qsbVyGrGC7bCCNgoUs4D9QL/LTOOVHTXG4w8U1dJFnbJX8VakBU4LHaFXdkl4WM8dSfsIBTvMyhGxp2m4wy4noArZNql4KqqBk0uUwcT4UuMYgqx2C1EfUBE0ghpqk5mYlClKgTMOJNdwBzlDISDj09wx/DhMyjZ41L2YBzvYnwEvrlZzzX0oyWG3XgKjh7JGlTVTQ1RqzuemhKlrFiAdQjzTggxwIagOeQgKVWA9ijKw7xxwTl/bLvS3kBTWYEmP4xBJCeoBQyTfE/EJFWcmzZ3LFrloPpeqDjewOZ4coiVvCoG+ZtfykXEG+oPEasRG3O0Fy9n5C/jDL2DSORBjpck5gaMHjZN6BCeyLHVZmIyTOnLScoe2+pansOyrblbuxcYWOpq5AteBo7cwy76B8sMPlGnuXzHHwNXZH9ajGdWJbgOwbKlZ09oJ5vvJSDmKXX1sPbsGkqI+AkCesAcadb34XMgwfs9aczDhRGwzqSio+J/WCd3/hjcTqp4GxK1aMxqmcwoWd4mG/nyE9ozP0IqRkiHfH/QwhABRATWqxvWMz9hs44i36h31sScnbzox58oJvQeMU3OJDnHwWsdjY/JQ6MrT3NrArlYlGNfM+e9IEuSkdERVk/5DTuumv2NbnFX92pQCCS0OtFbmDpjg94mtJ05Gc784MZE5gpeDO87cJbzM3NzYr3nlU9QTuQ57WXRdQkdXAGyvMpids7VHZZyIRX6eIMQYw9T6Pr5C+19yLshWwHBOuoG8VLv2vqhqdtXjI1yrSiSKvF2zWO64LcStAHByJh6shj6tvPuRDHwJdWf0tu6eROgiu6JH97nv4x50fOD8QkcFkcvyLg2ob9pkkkdjQX/WGSH0HwpzDJ2hLyDJa5r8l9evz3jAsz6/4hC06EjZbkBU3E6ph"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2585,
+      "output_tokens": 328,
+      "candidate_tokens": 40,
+      "cache_read_input_tokens": 16132,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

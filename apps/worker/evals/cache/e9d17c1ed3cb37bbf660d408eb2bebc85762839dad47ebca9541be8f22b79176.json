@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_RuAra9KnIfDjytMPgKLvuAw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Georgetown library is open today, 9:30am to 8:30pm. Regular hours today, no holiday closure listed. [link-f398cd]",
+        "citations": null,
+        "_gemini_signature": "EvsJCvgJAVjVB3smKS9GvL0igg4yBjwGQwrlazbs8E8dKreF44cS4XSZy75CVdcilV0Bel5ZQYpZGF5rFgUtKZBByvPb73O0Yhf/YDioZOnvetIgP3b8+zfFZ/Fca4Z/R45m/ayzL0vRkZL52dbm3fhAmpOprC1BJfGxSfTOAQOKoIKVPevunPOCX53aa81mW8TRUjyqhsfvoDl7j2vlFULMNbhEBOOOXYuT1sHjx8qSzcejkgDDjsZMdH6A568ePBTcvdfj2UyOc/lOlv/Yy1tgzOKKZ/8zjfE/nnyWmwopZyfEttmLTqFS5TpV2BH1czF5XwVS9gYI536hqPcDp42F/ZaaiR9/C/rJZkfgXfLLsscZhYbf+fBfZlcXiFNH640PdO7g6QEh2JbwytdxGDUQG+8/97O4YbMg6cyWcJLh5v1xV6bij/v9tffeWo1j2xM3eVcfnzxs3KrfWP25a1MNyAHakfpovaKJfidyaxkCL6A4PsX8lLtRdIsD4OX65vSv0JTD3u3Fws8P3V2JIv8grV05/4madyu/+XLStVIPXtNYIs7Lp1B3I6sdvo7/yvtI57rAJAYGICkHwGDi3X9BAbAh9mnvI58UJIzoZUXGIoIg50xrurxNNlnDicxA2e/BKS3iGYFXPi7UfMH9ZGRVkhJh5GsjVFc2k9qgrwzcRQBrwugibOOOyjyQV/xKkvrkF7gCt/4Px/LNTvtdgjziW7WGFRllLCq1P0P7qUL4Y92KGqr5GWWEBrYz5yYEJHjWtUIByd0FIpI3QOuJWd++jhUOaW9aeLGJk5s4lqSwB/P3uVxPSp5XhvgAzs1shOrSWNTmrfmgs3xRR2lrA9sbiIV4/OEiD49tRxrCPKRiBS12LvHPD7ZOmEUUPV2ihyV3dhXLAViE2FZ1Y3sxcSIFUmMVhpqa6krpqUWKbL+OpI4hYxjfPQyuenGB7bTNoICsFU3X0r2oMwVtHprsVWDJz5VQMQXkR2dRIB3wMGdDYZoGb5NexzhxHF9uvNeLKOTDubNn0elNmWGNuFRK1hkm1C36urD49CzrFqNzbmAF9YqbcvXl1X5o+eorgfUjDg8adf+MhJwylkYle2LAu4uuBNp/kgQg5ILixWhz23R3Jwbi4iOs3RBV+A7bk1cabi6M6LNMgDL2sJ6sctcU0+XeN8RkaE2JXJ+XatEjxLyR/jq5QWY4b0bIHSTJSQStwGQwDK1IsDDGNFxifyfJwzk3fVqcoIU2+vXAYTR9+1ywY0tgRnW+2FBWjb6HPjbJHeqyBYItHtQoD64h4QNrK8sbVZsMBfCahvbn6cmthILWeyUcXnBY+7W5ZBH82NklMKDXEmh6tGo8lDHjhE8TvlP/P/3ilOpHEfnFn8OnlKzTmpM6sRS8ZbZdj6r7Sw+Cz69Vi0frKiNR9MBXaoUV7/WKEwegYPhFFq9fAT5QWU1MG16LE1AJ6IFkuaPvCGlJDOhQyqlG39I53XZYFJOqnPDRsXkbPprc8diVJ4JbQg+d3/ZVcGN123s32z89jp+fDenrq2lIrim5S5RhJ2jV2JLt23BWNOOoOFxNsYjcyAsFNxHG1AhGt6bBvBy1o5O6+UaNFd2RoABxTi5jaUxMwz0eDPzblo/q30jQA1lgLdvgCxN7F3qcoD9x88ERtyHNk7sArZwRnmNmjmYDbAyE7aELdn0gUyHIfgQYqvjp"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2055,
+      "output_tokens": 318,
+      "candidate_tokens": 40,
+      "cache_read_input_tokens": 16565,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2434
+}

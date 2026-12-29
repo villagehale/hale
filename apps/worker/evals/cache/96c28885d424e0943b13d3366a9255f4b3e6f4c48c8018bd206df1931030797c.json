@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Offers both verified activities from offerable with their exact titles, venues, and dates, includes only the valid URLs from offerable, and stops cleanly with no greeting, sign-off, or padding.",
+    "score": 5
+  }
+}

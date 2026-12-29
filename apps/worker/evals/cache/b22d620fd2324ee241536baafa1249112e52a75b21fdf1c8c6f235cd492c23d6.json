@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Y94ra4TwOJyswbUPluGN4Aw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Very normal at 20 months. A big language burst or separation awareness often triggers a temporary 2am wake-up.\n\nTonight, keep it brief and boring: go in, offer a quiet pat or a calm word in the crib without turning on lights or picking them up, then step back out.",
+        "citations": null,
+        "_gemini_signature": "ErkCCrYCAVjVB3uL9AbDwAcB6NSnM+Hq1Abu1k4e8zmBHCPx4B4xm28srLk1bJ19VlwHHgU5aWzdnSpHNFrWyS4rXcCJjssFmSTAbWtXW+C9uYw+Pnr29u5GQygSUuOm4ZHz+Ln6yLZT1K+U4WJxrIn04M3ONtQCUAaEbr/lUIwvV3QUO2ni3iRqBojv2k80zWZNXB/+NwWBxvHXSR2HNLEVNVyzgTDJKEs+I8WOUGo8fe3B6lRPjf+Ggti4RVbdhi8Z28UWR5bIZzowd0EaFgMce1rp5/TCc32Hz3vKDRJZDil1oCA7taKPKLIeJeXYIQtSRPofcM91mmzOCMOizJwStkUM4JipmeKh86UAOHfE4Usv9gIBrKCTgV+3OY8INVPP9t7xqdT/nGskXAj0tQoaqmrHn3SVGuOU4w=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2170,
+      "output_tokens": 92,
+      "candidate_tokens": 64,
+      "cache_read_input_tokens": 16595,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

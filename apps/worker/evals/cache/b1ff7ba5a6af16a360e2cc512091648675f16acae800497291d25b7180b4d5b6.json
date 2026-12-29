@@ -1,0 +1,22 @@
+{
+  "value": {
+    "stopAsking": false,
+    "asks": true,
+    "language": "en",
+    "parentQuestion": false,
+    "googleLater": true,
+    "joinPointer": null,
+    "claimsSaved": false,
+    "connectGoogle": false,
+    "reply": "No problem. Would you like a reminder for Swim at the rec centre for Maya?",
+    "connectorsOffered": [],
+    "questionAnswer": ""
+  },
+  "latencyMs": 3045,
+  "usage": {
+    "input_tokens": 9079,
+    "output_tokens": 633,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

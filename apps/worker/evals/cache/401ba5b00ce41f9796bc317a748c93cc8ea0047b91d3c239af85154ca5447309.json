@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_aqora5_9La24xdIPkuy_2QQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2988789495615049557",
+        "name": "search_village",
+        "input": {
+          "childId": "child-toddler",
+          "subject": "swimming"
+        },
+        "_gemini_signature": "EsUGCsIGAVjVB3syVVDuLg2SdjfZkTv1iXChF88VYITht/7e6pySZ40FFc1ANUqq7NdPwUyLvRIIKUsnKdLiAeD39ROPeefdDAnXwISBQZoZN7L5PZyirgPCKqQHkckYL7yb/NnnHUauS8Rv+NQlwO78u7X3UksvN8x/ZVuL1wmf41rYuAMA1bDNj1nuGHL2lxSJnNjUJMdaHrtJ7YHg5sv6bQtLX+jP90QWb0jbRi4fT2I3ygz+xhrVCdFLyeWaatoJyKskIiAL8RRP/F8tvj/2Ml9hpBaeAha1jwDqOT32pkxDaMrSkN1oylYomjQVp8DNP4s9EAxbPZo6Sew5ztdaOfZslOte8TvGybVXMIJKW/BI3yOM5JsiDyAjTOXtccAfxVGN6117ceFUF0o9LSpMXDzNsMusgIBgiGTV58WYffIpghR/yGn4V3VVPED2a0TxC/sqDk6ypBWrpoisBLb5gOwIoDuOzCj5nX0FRRe2ktp6M/PBm7BdEaSAlJB1uySph+RNIV9MQO04GZkY5Qx3O7Ce0eJr/s9w7E1HtyQ1z1f1FcgxSAhbi4gKIF1z9JBHw/tbNd6zMEBmzY+DGtJ0/Nmq9bRLwZhZAslVWOxcwF4RZ7aMxhygvAY4EZDvJzmvmgO97rlbOKDYYphcQGGvZaNqD22svoaWQKeEtDeGUCK5xN0hv2JoY4wY65XRrEYIqfSgFcv/At2uX6TPqtCIH8GA3pBf92y5Fwao12F6tvqysbWd6duH5g1SyUpSUzcPL4ThlF2qk6ReLbZkulYsqDgVGp3aPfMZ1zt/tWdxi6XDjaIk35+USrsonKBSw3XseMc8vu8q6+gW7CapS72YxOWptFP7tCmSwi+1em92hqiIFBT9gPBaFo0ZSUcifXeU8VUA0IvfguzIETLAKeqMBuf3NH5CKa0X1nvsSR0SpaGlfWnnMUfFrncwvHdV+j2bdBY7lB7zTXoFtZrZA24JcPvGnRVfFmWPYKFPirVWJDb3+2Vyni/APiU3MGQBSc42PfCbFXysQ0bEMaJ0Xe+KG191UnOXd/C83hUbOgMFsdn85NfGrOkzEjJB218CfiD0KQbDoG8p1dv+HzZynkMIYtMUIXGc"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2257,
+      "output_tokens": 187,
+      "candidate_tokens": 30,
+      "cache_read_input_tokens": 15746,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

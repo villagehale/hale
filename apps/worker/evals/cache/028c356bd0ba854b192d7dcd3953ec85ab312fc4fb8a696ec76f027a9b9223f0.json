@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_8RMsa-zNKaeKytMP0-nwiQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_11177158666401488506",
+        "name": "find_activities",
+        "input": {
+          "subject": "park playground"
+        },
+        "_gemini_signature": "EtwJCtkJAVjVB3vNNoYDtK/glAKtngavz8w2XQaGNbWlNuXBhls/YUH/GUMKJVQk2d1Y3bYwS8gYyCmQW6v2PCcRQk1xvXN9WWoLNPR3PDGftEhjYhEEnkDzI7clgmxfTvjNsS0F/efxLHcYXTjZoL+FsnjBkGd2vqpxH4cKqFjCq6TbGBlC0B7nLrq3iaD4W8HNPmjgJrvZ4iNv+Yz+7sCgxsRk9IUg+BHNYfBcoXpbJwlj4w5hwSvTdGmKrIES4mxw7oDD0y4TM9ojziOw4OHUcfmBE+eW9PvRNqSuI8Jindm8GNLZI3Yyy5dEbwGzlmgHdiVeWQYAKOMAKEbybvwBIdgrCrD7oXlPtfox0xlkCkyCLn6MSefWRRza0lSABtNy7XfPf/WX/OW/PZJbbZ3fbLgwefwcsR/cTES57CJd/xAuWwJI/mrxIyBWKbfVuek911VxJDBMPT2ALcXjWnh1Ah7UIrZGA6AIU+NgBRjjAvdm30XNqB8T2tdqIn4sq7pVjwwgNEPVF710u1iffDRHw8annVWe/NM9Sx7M55aMB67T9zo6vMh+9I+4qziwtcnu+JwCtW/YqZ4XkQg1UjKlR71CnMFbShMUoO9OPGkJmsSzJjwUjXd6e2jEakMf5LfEAJe5O8UlAP8IkRNQR9h+K3Cg79iap4MopklMgRAkoV4rYrPgiJnboldFFKOhX1cHK0Giz64diwrYtF+m1TNHnqklB++Dzu/c0YrmOqxfS4Cv7RJ2UTdjef1oqrj80HZG3diacm28M3rx4zuPpOMk9o1tF7ZpEdYPwP08CdaJivESzgjjHvsooE1LcTHwGYrwKBMLoUrI7GUphu4CGpGnECAR/SMSz4UdHEBx8L4cxkje0r97MZSQPwsu5Bcoi7KfoEdq100Y6ayVVNPf4lzzrWaUE/u/jogg/kGWpq6TpvGd6LLQGTvSIOZhYkxL+N/nfioELgxBcWAW2ARY0m+/jy3e7qRyfn2HO0kDgkMAboSnAvVgXq3Wh5S4SikUmpSse7Gx/ZhlXGGLTpAVzvr4tIFeqv+7i1Asw1xwebaIU90HBHeuxB7DXtbOnj1YFJ/YcAMOQv4ZhqoC/SJUXm9faGzEFefcpmdt7hri8Rw8nzuy+6X12Siv8mZT79UkEVSCIH1LcPASBHRJhoxNa4ULAwGpiXb1sNxMbiG6WlxDslCFQ1XO6ExM+rJvZXFeZaGQf0wy5GRxOGHR5xbzVn1YNDDcxJ33gaCM78was8xFTGnqFdPOPZWngdtndgknNVBO0lRRvROXhUgthuytbGL8R3g1HXCbUll+hdATuca3RsyapekU5ZXEbDFAcXskTnWx+yS+sjYijLdNOjI4YtCs3z/wmwhE6DwiaJA9V6atBGOMKhcguCeAMV+0cIsAxrY9Np0nuvRghMu92d/m+xw3GF1VopyLLtiY+vbcN6dwrYjRMYQnLOkHacKv7E/SPIr/qBET54y/CJDAOcCZRjLHrlToEPH1mr/002GwiEwYhXwH/IrlDEtzejRcr8v0alxmDJ+99U2lzw3M17nccWR/LLvXZuAEohcnJTrqzxf4Sz6tKUOF7WeaNv7r3NGm80gBjFB5EkTPJN5bXfPfPbVRjJMTprxw7r0eTjPKFqpU4Jvq3dbhMDOIH6o2kdI="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2150,
+      "output_tokens": 314,
+      "candidate_tokens": 20,
+      "cache_read_input_tokens": 17277,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2263
+}

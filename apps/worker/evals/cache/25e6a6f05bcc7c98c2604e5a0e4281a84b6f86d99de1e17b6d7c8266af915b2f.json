@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_gem_K-Era_OcKpyko_UP8snUgAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_9280722635166048934",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-05",
+          "window": "Saturday"
+        },
+        "_gemini_signature": "EvYHCvMHAVjVB3ubDnpPujuIhgvzhiE/S4SSlJMO5IjeVT4kpmQNqWgDE5ZLhrf2x8bm12Py+ZNX2uBYfY11THo0L7iY5cjsOJUfZDFuYtMVUGvy7d+MpSoLxy3+3OpUara7j7/AMHqpCM0sfmJQErFvndalllXOu5D8JQbBQX2tijyYizPF+brKLGS2RO9GkHQAbam4XxcC8i4IuVKwCrVd2Bi1BOQzdm9MhFgp0sVVmKCcSN6RxT4FYoYAk+fCbZxX7kSfNFtb3yAaDB1R1dbJxylnP3y8QjrHwAUH8SkaIsmgCT3Q3riY+Mw/Xw71nkYBtN/CR4HJzHF4NZNRjIxnHVXXT6m1CWAsoBSfjDw3PHp+hAxdkUGgtUjG0XkxAjao02c9nmie6JIdDjO82Yx+/nXjEtS/FAJB5ucfNjDHXBPbqJ9yLQiIZGRUhsJ4VqVihHZ509fCl9lVWALeQs0L35igcBm47vKoSwG9Rr6aWSPfWSosKNrbcqS6JmMToYQimyxkUNvYG2GltW3X/e4178UJDOYSUVivrP61GdLijF5qG0A7xuVmwvw4wgYzeN1Bh1Db13zDiJaxddpkto1qiNmD/aIIgTkTyk6q6vzdPi4NJC2ci9SxCkjwVMChwLcTv/tr4oW7ocNBqBMZLAOKXBYE07dPMfgktPxnRUY66fyWwjuzMktZ8ELFWvvhT4SjJGSSwkQXYv6T61roaPfmM9Qa0Vf9QgsQXVf98WOMQOJk5e+c09tmv+3sRcWJ9d6Apt/RPLyKwFHDYVEuWSd6SqIMvkdhh1oSEAf1Xwf0nNbvHASFS7AkZ27tt3R1H3MwkPa3VOtSVX7cnqr/RDe+KyDi5yBw3CqKXbP85sgzjdwKSzGsDWXzKawJlsbVW2hVAL5OlZGKbva2LpRl+QL22Qs9QxwAQ30wOLi8IWqTUNtPr9Uc+3aHrYOUQRooARVma9shiWhEWO5/oD8qnKmfZGdmULQmpj+IscdKlIcl0i4ZDPlF+MM/6oRWnr/hk11LHZwhXHOGg32dYAK1h1MRz2L69NWS/8aUTBRHDAnap4d3C2r3LXXdDfaP9trq8xcFzAnRDE715/QZgOkeg9bc8mTNX9bUuzyc0Z3K7hKUY/cLv9D7GDgClnAjZz9Z7ldB+o4YpngvH45hgQJR94VG6icCAcm/h/PEk04rii4aLJcP3H6g/bScSkRyVZAwaFhUmr/wrP0zUPLuzti7k6+ruryFaHUKxstABsat0CgBSJcMov0SO0NQmkXoAvhlG61okuveG6otUs9RFGX96RBB62GZD2qbYnAyVlPG0gA+M2tWz7hfBuN2I7UuWDUjf6IVUjnQZFQA"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_9280722635166049515",
+        "name": "search_village",
+        "input": {
+          "window": "Saturday",
+          "date": "2026-12-05"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2058,
+      "output_tokens": 311,
+      "candidate_tokens": 67,
+      "cache_read_input_tokens": 18564,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2312
+}

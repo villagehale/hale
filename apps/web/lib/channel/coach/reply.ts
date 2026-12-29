@@ -1,5 +1,5 @@
 import { namesSource } from '@hale/types';
-import { prefixSentencesToBubbles } from '~/lib/channel/blank-line-bubbles';
+import { packSentencesWhole } from '~/lib/channel/blank-line-bubbles';
 import { distinctiveWords, mentionsActivity } from '~/lib/channel/followup/screen';
 import { reachesForTheHealthLine } from '~/lib/channel/off-domain/copy';
 import { hasLinkShape, withoutLinks } from '~/lib/format/link-shape';
@@ -233,7 +233,10 @@ export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolea
           args.children,
           args.now,
         );
-  const pieces = args.bubbles ? bubblesWithPage(cited) : bodies;
+  const shaped = args.bubbles
+    ? bubblesWithPage(cited).filter((piece) => !/^[.,;:!?]+$/u.test(piece))
+    : bodies;
+  const pieces = args.bubbles && urls.length > 0 ? closeFindWithQuestion(shaped, urls) : shaped;
   // The offer and the nearby count ride the last bubble that has words. A page is a
   // bubble of its own (E6), so when pages follow that bubble the tail goes out as the
   // final bubble rather than sharing one with an address.
@@ -321,6 +324,16 @@ function tidyAfterCut(words: string): string {
 /** A bubble that is one page address and nothing else. */
 function isPageBubble(piece: string, urls: readonly string[]): boolean {
   return urls.includes(piece);
+}
+
+/** A page that landed after the closing question moves back in front of it. */
+function closeFindWithQuestion(pieces: readonly string[], urls: readonly string[]): string[] {
+  const questionAt = pieces.findLastIndex(
+    (piece) => /[?？]/.test(piece) && !isPageBubble(piece, urls),
+  );
+  if (questionAt < 0 || questionAt === pieces.length - 1) return [...pieces];
+  const question = pieces[questionAt] as string;
+  return [...pieces.filter((_, index) => index !== questionAt), question];
 }
 
 /**
@@ -442,29 +455,21 @@ const KAT_REPLY_CAP = 120;
 
 /**
  * Kat reply only. A page address stays its own bubble. A bubble past one
- * phone line is broken where the model already broke it: a sentence, then a
- * pause. A single sentence with no pause stays whole up to 120 characters.
- * Past 120 it breaks at a space, into pieces of one phone line. No words are added. A comma stays with the
- * piece it was written on.
+ * phone line is broken at the sentences the model wrote. A sentence stays
+ * whole through 120 characters, commas included. Past 120 it breaks at a
+ * space, and a piece does not end on a hyphen. No words are added.
  */
 export function settleKatReplyBubbles(bubbles: readonly string[]): string[] {
   const out: string[] = [];
   for (const bubble of bubbles) {
     const trimmed = bubble.trim();
-    if (trimmed.length === 0) continue;
+    if (trimmed.length === 0 || /^[.,;:!?]+$/u.test(trimmed)) continue;
     if (isAddressBubble(trimmed) || trimmed.length <= KAT_REPLY_SOFT) {
       out.push(trimmed);
       continue;
     }
-    const packed = prefixSentencesToBubbles(trimmed, KAT_REPLY_SOFT, 8, KAT_REPLY_CAP) ?? trimmed;
-    for (const piece of bubblesOf(packed)) {
-      if (piece.length <= KAT_REPLY_CAP) {
-        out.push(piece);
-        continue;
-      }
-      const tighter = prefixSentencesToBubbles(piece, KAT_REPLY_CAP, 8) ?? piece;
-      out.push(...bubblesOf(tighter));
-    }
+    const packed = packSentencesWhole(trimmed, KAT_REPLY_CAP) ?? trimmed;
+    out.push(...bubblesOf(packed));
   }
   return out;
 }

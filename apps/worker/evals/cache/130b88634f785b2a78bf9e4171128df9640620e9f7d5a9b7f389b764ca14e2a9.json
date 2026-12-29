@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_UQosa_zBDNXS0_gP-vnhyQY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON drop-in, Georgetown is Saturdays 9:30am to 12pm, indoor and great for Sebby. [link-967bc1]\n\nToddler story time, Georgetown Library is Saturdays 10:30am for 18 months to 3. [link-9d337e]",
+        "citations": null,
+        "_gemini_signature": "EuMICuAIAVjVB3udrPzjPudH+U1triFSFSdg5J6oiKM2eT5ERu8wjAw47uvyx7Q67NHROZPY/gEEcDIzbKIpkWLX6tAeCvLaQBIFeeW+Zcub+1HkarsvcGx7GI0POe7GAm1VxV7VAeN9pgZsofTPfv+1jvF5A43IUBdFg8Q7xudvMe/RYX/9kULTvA+UbyzfH1xCCNYlC5bmIVso4MZOJJjaLodxgUVEV/CkNPH/wb+CoyLfUrV+/pp53fzkfKhVGl5yiVHCLylHNeyxL8xbDELUIf8oS/X4Mz3vSSGaZusWZ9dwAbv8J3uVDYHTEL+6KVSVOWH3CTQ/e5yBirduu0EeuOhUXJDAVAb+8quPt3sNkZeDmE0i/ewMmnna4V/oTRiPk/0Zjid5KMFoDFAujCUVMoSSMfXQ+d2k9Hf8QTZgEGLfxGDGSd97NIGUEQhH20wuhzK+19r34Z+0PCK8KuzngDXAlz1nVODu6zdB6Er3SKtE89JEFU+VIYe4U5V7g3sXkw5nlGBvRkP55mj0jMC+ZsS0QPVZtLOpk0qLvE16VGf7AzO4MdY7YygggOAsHXXNZsS7jJe0O6OZjdv14NDFf1WXlF1G51yQEKY00o0yCMnqDs9yomp5YfR9pGXn4GLfaRporte0l7LWhP95+6XJrQiNhYa5y9E7dv96IB2Ab8PSTem0r1vNJWx0rsJ6Fcuw4V8d1bMVlFxI+LuAq1LLHfwqOQgiwkDKVuVWp66y2N+GzlOsYeFJ5dALAsNIUbiIP8CKhkuM4lHzDbdMnB1NXnm8hSwfN+Fl5IEMH5OYuVnnULv63L2Lbca688h3bMAeljFp83PAIPwKU1DkU20scxNtcX0SWD6tLvrVb006n3HUxhBExohRsSqb5jwy3GE0P6HfCNIBwBXn1aAqu/8uSNm+BOjsajOs9i7h6Hc7qQRrwyL3lT/ZghTkEzBI2NEiBMD/wCZvKY/c5BXWJcCOqnAdnFlEJxOJ79XQ0ludyBjuaGKcqB42xj1U0Q0Gif3H68p0y8yn1NMyoCK5FiscxW6uHrpgpucPL94WVKoiSK8QUwDqRYInNmynpXvCKkNre0qYPCwaGkYBCgv14Gkvbfpv9NVlgDkXipUd4Vry9F/o6+/t93CSV8nqTbGFUwdVNZWmavCMOgKobVtXEcn1jhrn3CuJnL95h/NLFQ4JN6LXbqAvyyWhTaOC3KRPUujYZrA2zTSMS6gg4WVgCUAChcvG6ASJZT7wJtjLdouV2KX2wq+/Poa+B4OhlkRWsLsyOiaWdEF/AJpvFHHFuKox/rTxwDwQL/ZG0sDwviAiFYSjdLZ2DiokUxTDNjRW9tAsm+juNLjnsaNxjZ4Q0FppcFjm03CbrRDqt2g8sN6dA2LhouaeLtjpwxCE9/lnAzHr6m8FBW2tl3NJFyE1+h13XF6l4C/tuLWoWRsBHzYQn3wh4B0B2M2pe3pz/k1w2AeVAqhvfM/fW7b30L5GQIWVP2R3gQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2109,
+      "output_tokens": 391,
+      "candidate_tokens": 74,
+      "cache_read_input_tokens": 17215,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2490
+}

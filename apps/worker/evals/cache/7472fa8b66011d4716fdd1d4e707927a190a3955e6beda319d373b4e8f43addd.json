@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_ZBAsa6baO62CytMPk5nA2A0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Cancel Monday and Thursday swim? I'll line up the rest.",
+        "citations": null,
+        "_gemini_signature": "EqEECp4EAVjVB3vAeK9eJHvwDQFbuSlOpku9XMAEbM/ZOeY/8qWsElx9XNGXzMPkrMjEnUHN2+GTXjYleAoN0dpmdvR/1kA9T1p0VpHkyIXlLA0sBuPgIsdeL/NHTPitgPMrFD8qCd3Om1TkqkVavrbSKTKTTt7qNF4dlxNHUXvEcdqAc1b1PyLSC0lYBaaf6RKDajOl1wZt3yNmVsfBeGHkIxGeqLJn0ispcCEMF5Sl6a8mQDP08v2bnR6jUzHOLipGaT9qbrABonuFELSl5VokMMu4u5XEHVXBIzoEweMho9iAtieJXd/NBaWVUIUkrCGdtPwdcouh1ui0DqrWu2GXlQL0kos/nEG0nQxTF7dhHayhenZYDul2SDX4iqAumCXc3vuNTznBLdqxp0An3u8g3QgYxJL9aPQ422Wq6oFLmDi4u3WnD8H8fwMZmSyu9RPvtVSB2vuMZZwdgDc4K/CDhRYAo4dmo15Gf/6Z/NbsY2ufjVZNcUGEs5mKxWFq0HkCTS41e4eeq+0DdNM6Pwsvb5h7yOOKHXpqD8prGwLhBbLpoFlEME26VZa1lQsL6ER9Flai+Q41PA5d7EwXUmfDRn7V6t0SJ3XhoQTBGScm68gYjJC7ZTPhze0YknWW0ydMziLwLjQzhfKb0k1rNtsHPTCm0k/Q4gkWH0zrn8i/t3+Rum67y3SgT/Km/x1n1D7VIQ7284suv5sBQICXjVJ3vXk="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2256,
+      "output_tokens": 102,
+      "candidate_tokens": 15,
+      "cache_read_input_tokens": 17065,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 975
+}

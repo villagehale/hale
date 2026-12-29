@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_mWQsa7H5EMugytMP-ev30Ao",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing turned up for fall programs for Ada's age under $900 yet. I'll look again and text you what I find.",
+        "citations": null,
+        "_gemini_signature": "EucDCuQDAVjVB3vKuzOraacpBptD5SBMS/8QY/3VPZZQsMgv7GBoqwsirJu1TKTNlfcDtMaBVYMFXXV3ra1RFr+kanOk4DFyYQ4T3Fd4RZE5P07fVlwiHJ1XWIr0YI/qFkuF39xPjc8IcWSv9kMnM6f0qWa42ANmvmwhZ1yNml0aIkgIJTOh+kyirqMqamTfRNL1zoPYcC4YdEi9R7YWlVMWcfjwgZtLE9lRxvGpkTU1P2MlpkW/XpyeS6ZibqMMW1XO/jwrqVStO/PCqcZuLAFGT+dvxxmffDKXY/yDh9gw5ecTTnOGgMqFQtroYf1dCTvje3gP6pCeISpiNE93NMKLKO5Estr51uWdmkBA06BWoljFpq+goeQ/K7VswUQ1waTu7KOZeETPsI3GNmGEhdsWLEINYiicJgUCDrzHLzNWAZ0auuIoildhBOxuoNDc5fJr/9SK6GBT8z0n/FfsjW0wKD96jEG7i6mTPgf4JW92aLSVKZL59GhqmICayaosR/JRDEdbAzVnVxxLauzRxw6SL0xTT+AEZ2AZdwodpBvRc3Wh8z3zYMZuTHVzs5E+trgNklFIdg4kf5vGGcYiy2pO821Ry16iIZOGOdVk91ZCL7Sl4sgNyKQj9X3RfyrwIwdAJeDdZA8c5A=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2260,
+      "output_tokens": 114,
+      "candidate_tokens": 31,
+      "cache_read_input_tokens": 17785,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1599
+}

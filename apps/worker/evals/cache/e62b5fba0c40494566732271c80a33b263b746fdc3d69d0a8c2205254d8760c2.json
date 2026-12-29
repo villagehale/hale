@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_T8Era8KgLM6ao_UPg-K56Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"reason\": \"Contains usable activity names, times, and locations for the parent\", \"withhold\": \"no\"}",
+        "citations": null,
+        "_gemini_signature": "EssBCsgBAVjVB3uLfZdx/2szt7TS3hkhoFRY4rFdjxLhAB0iBA1P9sRAX9eFpo+w3VOl6HQM+63zd8W6eVKyCnTzd2j4OzDDYleEmmV9kpVFaqs86DeQwf1wHpdBL64H4Yg6H7WyAcIpXNya7BRSww1+4Bxd1hRsQ5eAzHjSy3gVk1h+y3LX2m9CuaOe8rj4gP5capQCnJbLcSSG5S9eyalkaCu1VnkFlflK3ROJa/qb4KEt9DkzXWE6bhn8wFb+ZjIko9L8bIDBQEeBXLQ="
+      }
+    ],
+    "usage": {
+      "input_tokens": 638,
+      "output_tokens": 37,
+      "candidate_tokens": 37,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2972
+}

@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_Fjksa9qxJLqyytMP0JfSqAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_298525630643043265",
+        "name": "search_village",
+        "input": {
+          "subject": "toddler swimming class winter",
+          "childId": "child-toddler"
+        },
+        "_gemini_signature": "ErUHCrIHAVjVB3s2APnnVPZYe5gUsgAhdxs/l9qw1OMWEMjgwtYwbcSRxGX4AGiRmQpSfrOefmjUZuf5LiHCxHDvkll1aQy96wTQd3ivOGAQy4rTi2keIzhn2qQxK0N9MJsRaXKdxTDSmMZ/uvgGxIS4tjn0S6wy8tJuNcDZOjyYIKwoqiy2v+xU8aI/bPIVhsR/a7e2dnd01zks28qYuSVc+8v+Hklkv1iXoklb69dAP9Dta/P8u65JDokD8KFpuGDg5C9ewS+Aln3YBG6WZwnDSE9UummBIyidVnBQ1COkwqPErnS0+EPUyRtgoxWZn+GAepcd3X3nvKE4JUHTBVQTqsZivvnQlDO9AkCkWVMFeK8Kd0YiRDeJUu2ij8+QTyc009sfQdGa1exn4WkLkST0x17x7swi0GsyGJQE6+6IupGS4drfWv3cFY8p9lG+ABLAUvxKRQrmbORTilWIR1L6+ZUFFpTivBQ+ZRojkNAnQyWrni91I0mXB4z4BVAqWslHUKu8fTta5gRtAhRL3W5At1bt7KqpU/Bb+GVgo5jhauXD83DZU49g0KDmeMp+3gjmwBEtylK/ikjkHE4HtIuK2A+JdjRRiD+ujxG1D9W/s3z48kZa6NlYGBYLrhioPT+2h9/kb4XFMFJiOGVkVgZTr0+bNwuP9xe+x8lnmLsUsicj/nW+o9bTL2O3kOIEkNBR4QmEfyvAPkx2mw6FJk5Xl1aLuM+CI4CEQsmjY3zRNGoSSuOhG4gYcCnoc5xMyDicAKXCA8GJnSXkNXhSbD63CajhrmlaDpCdoInisBvgGdOo+6s+pKQSm3uV73V0IVdmbdAHfpWR9ivrmr9kEgnEo5FT5ArSQomWHrI1UTdW0R60Aw6dThLPqCp562CMJzItMv7uu7TwHaTfhHodD9EK5bDDU1G9fmVgOuH6NG4YuN8v+FbZxn9rHu5jam8A0l6288VNMzna00dYJ2bNr7/OSg+n2J8n4IcIpyxH6N279QmtjZX/7tD/X75i8QlPfurXVgqvrxwzYZ4KJ9n6jAmMmhzJzRZKHEUZnEuVmDcUaAfORUe3UfH7dobXMhW6mxg8w+bX6lWgEckScu2IYay76tRSRtDmF4Jn1U7C8cx1pJhhVor3f6LiNpKiWWAWPoBipceyfM6bhrdf0M7s5ecf5d3dhg0hqpQAF3PpDLHNaRd7VsxXcWk2O5xXHwgCYZxu9klT3M+6DoasASXuWq0zUYKxYZrUUZ3DaxZY4aD2SlesRf76fA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2257,
+      "output_tokens": 222,
+      "candidate_tokens": 35,
+      "cache_read_input_tokens": 15991,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

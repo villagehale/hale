@@ -1,0 +1,24 @@
+{
+  "value": {
+    "reply": "Got it, Maya is 6! Swim at the rec centre (ages 6-8) is Saturdays at 10:00.\n\nIs Maya doing any classes or activities right now?",
+    "joinPointer": null,
+    "connectorsOffered": [],
+    "parentQuestion": false,
+    "asks": true,
+    "claimsSaved": false,
+    "children": [
+      {
+        "agePrecision": "years",
+        "ageMonths": 72,
+        "name": "Maya"
+      }
+    ]
+  },
+  "latencyMs": 4413,
+  "usage": {
+    "input_tokens": 9051,
+    "output_tokens": 750,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

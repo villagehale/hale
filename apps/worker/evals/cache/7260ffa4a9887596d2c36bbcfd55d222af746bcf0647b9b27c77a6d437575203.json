@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_iEYsa6iOI5Glo_UP2P3lmQo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_574782516270920742",
+        "name": "promise_activity_followup",
+        "input": {
+          "childId": "child-toddler",
+          "subject": "toddler gymnastics this winter"
+        },
+        "_gemini_signature": "EvIHCu8HAVjVB3s6NR2OXFgtOD85w12JNu7JetuDjtLpthYm4RBpyt06u50sGG4uSvo0nYxxiHRFiU4H1QhE2Wo+TkSxVG9uy4inqkDfGRher1GrPoq7tqp77fHWGgxvhXnrJzt3MW60HyBRaVkQMo7Sg36YWQtXg1utEHdyEw+DLakwbFlcziA0SLs53jj/iRtiZ4O4gx7xWnO8C9wSpy44H2R1g3yVroJSNJ6N5leLy38qMKswqUU+gvvXJiz/kmHqxDycJ6vbrV053U48UD90ppLJQkrssJfpXEcsf9V/5VqwIeOEcGlzAOikJTJ4AxVkWPJtGjEVkigyFYoleo7J04hXZrAUFyx9TsK4CZD7lVjXkhrt6aXoZuBDjXAmavOYWQDIbfnfwzLLfiWtPLRhuwJ3ViN3MoAkFWalGCsNGqQUSbcsTniSwP5Ur0AY95NXZrN0josV36nn+dFsS5tgfCq6SUfDaO86msw52g8PhS8TD4OO9bvbHiwkKiVXLBT8yhSDFJrsTHWMIQLi8Z8yKE1oHdTu9+p6znTAN6xSwxPJqSe29+ymsa2/SfSfJ8Yloo6uPhbRHXK0tDafI0iA5rkL2aCE3VmstOiUPvX04mwiYvjt1n5M0s5TSKweEUXcLajyZH/M2VSmAiITNyV8BYSVrnRg7T4PUC7P3RxSak+w2WU2qY0l/BhSBW1dtj2kvaCZjWzo8RiKw1s4UftMJUdfLuDPTX1SNwph3EQ+wf0UnrZmjTIjHV+WsqUjg8Vdagc4CL0eYp92oz5tFyq82blGDKEAJRe4skh1a/uvnWcfoyd9BcOvOXjnMv0woCxZxLmPtP8VOnHZ5oU2mff30VuRLJKePfDs2APKFUh8n6dhQh5aaeQlchrmTA67uOiIwPK0BrTaTLW6FwYbd9zmHWHJcoMWWJx1Zv1P44r4wsNTXM9NHlbKmFM8Y75jCXEz15Y9SlVMWAEy7v5D0W+WaehWgWlItuKPVgGV22pttspdnzTGodYxY3phNFbUFfZXS1YaQtIdy/0ZbhppOSdqweQ5pq8+2LxP84RVxvJoOQZWUTAd/xhTHYQJRE7lud7celCuZLaHFchMA/SOgOt1fYazWFjZRZvYal5gQe5LUL0LlsGFA1/XjjmW1Wuoii/l1sfUpmBghGoYHaQl2QiXce1v8j1qRm54d1tYh50VlC46kwUAsA7XAC9R4Dx1vtEuin5VhBmb8DZsI2Q53rLrZyGtTS5igD9SJaF7HiIqjSesVrwX5wQSy1/FaOfrxFj6OmuxKXT9M3u94e5MU+r57gT0TboWKDjyPeu+ZotJu2WDit3Nglb8pAIyIAQzcJdMzoU="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2054,
+      "output_tokens": 242,
+      "candidate_tokens": 37,
+      "cache_read_input_tokens": 16733,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

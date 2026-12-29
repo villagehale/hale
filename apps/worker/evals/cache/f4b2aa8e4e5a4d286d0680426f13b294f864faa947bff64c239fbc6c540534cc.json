@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Ij0sa6G5HKqio_UPjMW50A0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "鸡蛋和酱油加上了，清单上还有伟之前加的牛奶。",
+        "citations": null,
+        "_gemini_signature": "EuADCt0DAVjVB3vJdLFLrRBA3ze2k3GhHg5U//IVf0rl/7W7EoFMFvndX7tuUzWX0nzMi2Ye0sh49tgJWyPh//qM0i5v0Zyv4U2LMe7H7/tk4uKe8Xy/ptt77JI0PHtCYXzDYI1mNjjtTEs2pS67TKdMy2z0/x6AzEelV9RwRTeAGrxYEMSyfrLSIgyAvWLsXt/Ada+1NRY1f8Bpfdm7dpYDe0P6j22+lUJI+ihurFXOC8H+9WFyBZWEoKdxnlX6t6W+bL0NmXSph1nJIMmcjT0GLeyzY47PpX8mixhNiBulmZTcvLVKfHDBzi2wv9wIpqTxEtxEPwsqkekeYMKn0cB5fH6VQunVYNBGzMSEbWoUhG7wBD3YB6M4J8qIWY8vAFZLoMI/oph79xSKEmpfEw7UXyAlLSnlhfB+aZS0GLAf0UPIM8j2WZ2/6Bs2tdXARwM8AOMi2kRhoy/ZinBVe7MkGjuuqa/MjEdkJOG8wg/dLyZF/mP9+r8y22ZjHSYpXISS060pSyubW1hAY0VKOGbHNqKV960KZ2toVQZO814/LPllKEckLgdxyMFrUDYfWJxdLgQJPsMl/+Xm2kmqd/adrAgUdLqra4m4EqUTN1MZIsEObjqtJ1SKcA9kWGh8bRRH"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2185,
+      "output_tokens": 83,
+      "candidate_tokens": 17,
+      "cache_read_input_tokens": 14368,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

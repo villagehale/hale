@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_STosa4_XOL2EytMP1NSi4Ao",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Got it, I'll keep watching for Cartwheels' fall dates and text you as soon as they're up.",
+        "citations": null,
+        "_gemini_signature": "Eo8DCowDAVjVB3t4vUHAAlTLG0ew5R/eb04Zj6r5SUciqoNGc7KIxv9jw6iCNzTUwRhH6R2L5QTKQ9lkLHvvWu4iFxeQ11OyMfwQqdIej+avwReaKJ6iAedClsKUDjGDH9b3BWsN9wIwtV28YBEL+iGyEmstGlKAx8ZJwn8McyMoIqS469E5VKB1YGriFXBlXOY7ACg26vj+cGo5YeeZtUdphA8rrPZIyRI1HrLx99yJMT3N9TJg71S3gwXMddoohqVrWFEB560Isb7kN1pGXId+Xt5Yn0g9JaH910r17QdzhxViH55IJIKqsdTZInIREF+/BKgQzaEefToeU1fw+PdfrS0Cq0ZLiXwS0Z1Z4oZpnWBZyvgy1z8/t54fSptZhfln9WKop2Mvm8CcZY/YL0a2gLXa+bMRaQl65iD+OvWWHCjhUzhObv8khi5QuqlQ2l2ycmtGm4IEDm4LrBoA4SdWyUkMorVmpn5Su0FNpqehpKjJ1iCuJdBn3StoxCujldyo7FZR7K4X0bruE/VIkEA8"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2437,
+      "output_tokens": 74,
+      "candidate_tokens": 26,
+      "cache_read_input_tokens": 17051,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1517
+}

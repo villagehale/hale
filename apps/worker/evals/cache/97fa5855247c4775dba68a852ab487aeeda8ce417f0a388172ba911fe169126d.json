@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_IBMsa5beLcKEuMYPtoL4gA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Yes, I can text you a one-tap link to connect it. Text me the words \"connect my Google Calendar\" and I'll send it over.",
+        "citations": null,
+        "_gemini_signature": "Ev4JCvsJAVjVB3vnzEyky27q+xMaXZhNgJHvU/84TYR3V9X6UAMasRoBolq8CxLKqEHV/trwsKovWV37LXZphNjj7mkcQrJWS/YjHOVvnv86tZntI3Ii8ST3+ijW9P0hZQ7t6okcx2j5f69TBD1KsFcGMsjGY/SkNTVITTXp2J/B9kyJ82MeoqzRBhA3LyiCAVAOvsNYwyd4Q/ksAA782y8fdetyNMtNiNNYkazhucZiamoiajToe80jBxUCybRkFkEOubjSX6Wiy4nzu1YA52uQ9pJg/8Ld5/fO/QXNTYDiUCLTMjsKkHuPxzA3g1EnGkHPgo7xepbNmVehFX1srKvjM20H3XcYnj2Fvk4IHZSxXbLVkESywVzUDduRkrGlmuCI+kJBHHfAJ2YoQfhVT8EGa9Zi50xiezeOH/tYyrhaHV4GcLU88H4vV4CdN4Rz1hwo30XvhIp06tlEPcczMnUAh9JGL9V0tiMEp9mHf4mBSMreu1gJZElN+23/SXcSqdRxjBPkgSIdTKD0mWbaUI3voJzN8tuDOiZO95gK+Wrrdah12D/Vfea6ADfOJb5t5zP6IJXNwOawlgmENmFGLP5oTN7FnAv4lEnT1MbNRl/Zk+OUFR1x58XEMZGoB6/M8spHDiZu+s0J0UlqDegUzLP6/QQKSCn7m2WzrB+s9vvOnJrUJEAIw2zyNgAedaXsGDQ8pGAh+mHoI6oki2ZOlk8a/vYbow54E9iI7YtnFi3OK1XStSRQZlDjXUPqCjymSWqkXaHZvOh1t7gYRZJznbtDM7gZ7PqB2+EufyG5w+S3r9XBy0zp1XGr2p53JocQjc1+jUSAJJ9oRARzRkUym/6C8LlBHvwBL8zEIx71ZvOdx2see+yAuW3+35lFfg8StVtHdiG+dRbzNpfHp9y3hp6lLjqnfUt+2En1FdxZ2IK662gXJXUgEj85EH0u4NneVMbxSIHe1SiRRrOR8CySBA9e/hYc8e1E+bDcaY9DPnmrYpHAvan1CG4Il4O0849x7o3SDaVWZD65m0HL5OWbThjhILuGL4ppox0KLvMiHZa4JuVJk5Xw7ZwfIJzzPjknQzAz3v6or9diuz7I0rOPUkY7Dfywx9Adz42eiKtJ1ZC3+beo4xUUczsNWHRsYcVBmAnPen+gRrHc6QnJWWGwUlkBriHNw/XrU/1e4ZFdgv1i8eXvUrMw9rNXcZnWyHdivEdLJeWDiWR7a8v8BOtAa1UdKDOAAMn5fND2DZRgoo5pDVcuXURGy2ZmXRTic8D5z2fGjTVa1fw9QFEb+cGWFjl5vxk5sS3Nwy4Ngrc1gF6x+6muXkcuMOS9LCgYUT56wClPMhgjrprt9TUTTFT6HNK59vjlGRfZQim70UR+hPWslvHLsIV31igxg1JTaq9gBY1Aa73XG8EtSU9u4a54gSD+9fXNX3HpkJRGGQbpUp3rZ9o6RvD5zl4nwhIHDtAdQHA886QH2Tg/4C3r28XpWF36WpN1AUFK+uWzpFwaISXH5x4qE34nmSDU8Uh+vZ3I77frnGARnaN1+O1K+5nW4Y3Zda5aWlyM19LSOQ1Hr550IXUgAe+/ql50Vsy4UmwSOB+qwv0DERaXJoVzPosMiPDwDROTVEMFeSRFi4SbPhgTvS3R3MarfdlBBQPkoBxdo0HjJGkguVyP/bgVgT8W75QOj7bTIvYfE06VyUFPNIi5"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18656,
+      "output_tokens": 284,
+      "candidate_tokens": 34,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1889
+}

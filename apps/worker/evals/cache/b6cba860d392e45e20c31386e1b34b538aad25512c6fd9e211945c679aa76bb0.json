@@ -1,0 +1,18 @@
+{
+  "value": {
+    "connectorsOffered": [],
+    "handOff": null,
+    "parentQuestion": false,
+    "claimsSaved": false,
+    "joinPointer": null,
+    "asks": true,
+    "reply": "Swim at the rec centre — want a weekly reminder for Maya?"
+  },
+  "latencyMs": 3456,
+  "usage": {
+    "input_tokens": 7014,
+    "output_tokens": 684,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

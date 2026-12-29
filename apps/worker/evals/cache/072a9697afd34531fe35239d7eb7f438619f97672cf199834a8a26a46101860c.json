@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_1N4ra-eTCI2t5NoPw_CYkQk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_985320279306945781",
+        "name": "share_experience_card",
+        "input": {
+          "ref": "link-7ca715",
+          "title": "Harbour Art Studio kids classes (ages 6-12)"
+        },
+        "_gemini_signature": "EoMKCoAKAVjVB3umg38qR4vYGqz4qAazDyD91rxS2c0RAMkxFAS0KA0fdVJx2QuB1vqRdKc7ATeuY9EJ51+2Y3y5YalK/K6ytyrGI8O/XS32//fmk3+2WLfemyIh55geYJWMki/FYe23N/eggDe9wxmMSaJsZwP2mDL01WnmQUqQjfTi8iTT5aclSeHQ1fKvgtGbhkJ793Tme28OFG9Qu42izlT+n7LjlArl4MWbbwP+TBya5LXCy/p1AWKZD+yt0htQqd+lbBQ10VdC+2M9CGtNLK43EPlG87G2z4pvWv6bP0HK/IJVzXDwsADihMubrqLzm/vJqRb0yc1DR6G+PL13FdZlCxp6ut+oG16Yy3cdHCOBy83TFYeg2H6qhr7EPs6doTgFmVXaN9UdrvEPyEGzLMITx4DlUPmoXsUxzPHvrEuJP0l0wZif4+2cIwhCD0xm4DjsxAgFLKR/tUAtA36/TrZE6zHieXtfBe4Q8gEXDAWstRZRA60q0z5ZbYe7ZO7P/bnBdop53XHFJWTxAqAMBiJRXJyHPjqDRyMrRtCh88k7aKcCJgakOPq28ZqyPvQnfJjt7OdAilTXCDWNTPC5F6qCoDgdnej4o7/7JStjiiOjFay4h3GU6X8qeQpKhwlfBa9LxwjW/iKTXyVJmfKCL0SNBccQHT0FusCf34AI8Z9II/gJYDz3wNfRyAEiUilejOtkqFCLBCFUXEILl4alT6o+E+TIJvhdtFL3m5OIEyY/3yRi3gZ9eVUHBA4xJM+yU/MaUhn81HRpnTYZmCnZDJDDcIG9RF96QP36SVpLp1D53NmPuKx6bHZwrShRVV5pKMdAFLjuPS5MaX8ofDd0B45sS3efCM5bYedUiLeab8CHAjQib8llPcbPd41GtbFTYZnSyT1eT8Pj6eeLeb5ciifqyYRXrK9ziw5EWjQsXz53fzf5pfY6EEA701UtoYhhgasbmvohsPHLqLIfLHbKyBnVUxWMZ3klX5fS5Lb6j1r0KnVssO1pTC8/LaEj2PFhI/e9595PpUfzUn7ldwf8eJG7JQ8glu3lyu46mSag4jqrXtRHeBuqRlbxbGOTTckAGnTJbvAV/aGZqFlJwR5s4EPHzbygOsB0Dhi/1JxgB9Kv/lmgDgTNeDMz/A1lwR7FNjIYJsZpFLuxsmLWySg5CPK5AlbcQfcWH1Jz5uEbdE6dbZ1NdPZM2vbQjucDz1wsCdwaJJ/KZCOHZTmMWbzglRkjILujQAZzS+4tSVaVDU4ePAL3g8+dYwrWhlLaI1PMyHDgx5RwM9Mv2/ZTLlAPijD5ZsD6L+gnnvK94/iLNVUHPliye8yUUDhgt3bXGIaZUbaS8LdWet/0Wco/4EHoh82Wkcgi12ZLQ+JwyZMpErV4Gj5DyNMAfqZ1+H0ioFLPRZP4by6YQ+cOm+GDDv/KfcqEXWgOOgdlK2UDdiMT/FekzGAKMVwpw5GdCF52V/kJgg41BWeq7Fcx+PtydCcPP5DPSyOfAxpl5fPto//Ica9uPeXgeiH6mVGq1DAdPBViD7kSXRBtUyGKPAu8RIF+QjN8tGY+7ngmwve4Yk5LatOAtgpMFdh7w1mv2NGJTyiXuuOdjycmOTNZAkK3zeD9yKpWAYgwSAFhABmQqGhgsJz9HANLBoG1cl8HaBd+deAHvk/O/dk/Dm3TZsKGic9L0Vb9oLMKtc64KyIXcRQ6hhqzDbA="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2807,
+      "output_tokens": 371,
+      "candidate_tokens": 46,
+      "cache_read_input_tokens": 16668,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2721
+}

@@ -1976,6 +1976,9 @@ describe('friend voice onboarding', () => {
     const followed = await handleInboundSms(fake.db, inbound(transport, '4 and 7'), deps);
     expect(followed.status).toBe('provisioned');
     expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place?.city).toBe('Kelowna');
+    expect(
+      transport.bodies().filter((body) => body === 'https://www.kelowna.ca/parks/drop-in'),
+    ).toHaveLength(1);
   });
 
   it('says the week is empty without a catalog line or a postal ask', async () => {
@@ -2001,7 +2004,7 @@ describe('friend voice onboarding', () => {
     expect(bodies.join('\n').match(/[?？]/g) ?? []).toHaveLength(1);
   });
 
-  it('sends the ages question before a slow week find, then the pick', async () => {
+  it('waits for a slow week find and sends the pick with the ages question', async () => {
     vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
     let started = false;
     let release: () => void = () => {};
@@ -2051,21 +2054,102 @@ describe('friend voice onboarding', () => {
     await vi.waitUntil(() => pending.length > 0);
     expect(transport.bodies().join('\n')).not.toContain(url);
     pending.shift()?.();
-    await vi.waitUntil(() =>
-      transport.bodies().some((body) => body.includes('How old are your kids?')),
-    );
+    await vi.waitUntil(() => started);
+    expect(transport.bodies().join('\n')).not.toContain('How old are your kids?');
     expect(typing.length).toBeGreaterThan(0);
     expect(transport.bodies().join('\n')).not.toContain(url);
+    expect(transport.bodies().join('\n')).not.toContain('How old are your kids?');
     expect(transport.bodies().join('\n')).not.toMatch(/I'll look|look for next/);
-    await vi.waitUntil(() => started);
     release();
     const opened = await done;
     expect(opened.status).toBe('first_touch');
     expect(transport.bodies()).toContain(url);
+    expect(transport.bodies().filter((body) => body === url)).toHaveLength(1);
     const agesAt = transport.bodies().findIndex((body) => body.includes('How old are your kids?'));
     const urlAt = transport.bodies().indexOf(url);
     expect(agesAt).toBeGreaterThanOrEqual(0);
-    expect(urlAt).toBeGreaterThan(agesAt);
+    expect(urlAt).toBeGreaterThanOrEqual(0);
+    expect(urlAt).toBeLessThan(agesAt);
+  });
+
+  it('answers a slow find turn once, and does not repeat a class already sent', async () => {
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const url = 'https://www.kelowna.ca/parks/drop-in';
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find() {
+          await gate;
+          return {
+            found: true,
+            picks: [
+              {
+                name: 'Kelowna Drop-in',
+                ageFit: 'all ages',
+                when: 'Saturday',
+                price: null,
+                sourceName: 'City of Kelowna',
+                source: 'web',
+                url,
+              },
+            ],
+          };
+        },
+      },
+    });
+    const pending: Array<() => void> = [];
+    deps.findLeadClock = {
+      now: () => 0,
+      delay(_ms, onFire) {
+        pending.push(onFire);
+        return () => {
+          const at = pending.indexOf(onFire);
+          if (at >= 0) pending.splice(at, 1);
+        };
+      },
+    };
+    const first = handleInboundSms(
+      fake.db,
+      inbound(transport, 'Kelowna', { providerId: 'slow-find-1' }),
+      deps,
+    );
+    await vi.waitUntil(() => pending.length > 0);
+    pending.shift()?.();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    // The 8s budget used to send the ages ask here, then the pick ~10s later.
+    expect(transport.bodies()).toEqual([]);
+    release();
+    const opened = await first;
+    expect(opened.status).toBe('first_touch');
+    const afterFirst = transport.bodies();
+    expect(afterFirst.join('\n')).toContain('How old are your kids?');
+    expect(afterFirst).toContain(url);
+    expect(afterFirst.filter((body) => body === url)).toHaveLength(1);
+
+    const again = await handleInboundSms(
+      fake.db,
+      inbound(transport, 'Kelowna', { providerId: 'slow-find-1' }),
+      deps,
+    );
+    expect(again.status).toBe('duplicate');
+    expect(transport.bodies()).toEqual(afterFirst);
+
+    await handleInboundSms(
+      fake.db,
+      inbound(transport, 'Do I need an app, or does this work over text?', {
+        providerId: 'slow-find-2',
+      }),
+      deps,
+    );
+    expect(transport.bodies().filter((body) => body === url)).toHaveLength(1);
+    expect(transport.bodies().slice(afterFirst.length).join('\n')).not.toContain(url);
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.coldStart?.findSearched).toBe(true);
   });
 
   it('folds a burst into one reply', async () => {

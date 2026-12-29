@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_bmQsa7vuCpOE1sgP-oT36Ao",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_9880485101784851022",
+        "name": "find_activities",
+        "input": {
+          "subject": "kids activities",
+          "childId": "kid-lin",
+          "window": "Sunday afternoon"
+        },
+        "_gemini_signature": "Eo0GCooGAVjVB3uOCBg+pDN62T8OplPVY+mcqC+4+JjtUUkwHGv44agt06CRatoRLEduuRXW8TW4L+q/qhOWJ7BMIkbk66vNud6bJHNJc/zy1qKs3NIVZfTnE+8ZT9I3GEKPsZSbvHwMt6/k5BPL6piAKTJSZxhWFvt8BGqGGOCy7yQ0aO3k02KBu8GHcq8R/vwLNXS8//dPr0ZRl6RFIBF/9NNETerUjJrbDbHZvj4EQ662yC0KzF3NwGozYCcvGm52duEa2YB6bUs9jTZhZ5fQxONC2xwJLqaWZMgThDj+mVKi+lbyA2MuhRfirI5OhW5SLBV30wcMttUQhqNklKw/Z91gONKYfdDf52q14RqiRINjzuNGZE0bGyKyM10LRasebrlrUqC1U69gYuypmwGk/o3ILG0l4BdrI38X9WK8khXxSxrVZ6rZrnEzOyA8GPS7VRv0JUBf3wifQzIkLcD++qOLcPZZvrVtorBFMojc9d5S7OPmTQX8QdnwCawJUVgM6ekUOGZMSMpupZK/rouYbMCALF5tWDANdY9jM5J22Fc5UPZwBwe8hc1v0Hsvr4/hAFPpwrKSDdBBh255eVbCtL8VHq5NvKd73Ec2eKND1htl5AzgEK1+GlcxnI8qhRYVFEUxXoAZCYXCu3JmsYCPLIGopUB5zxu9afAEGSjwa1WNEzVg60FqJMB5ZJ+6y5IuGydZtTMUb4CYvhkCQe/5TV1+bMpREPYrkHc8LoXYgfNwHQo2GO4q4NX2JRkWWU+h5jnGP/zKcdSGcGlKSOLQID5hvI4k3QZAPUNewLw/rRXSkpqZxz/Afe/WNyA37OotXqTzEBDVo+2VV9Z6vI4U208K1l5VVhXuG1ufTsOQ6RKQYXzdPdgIDmZ4Qq0shkUmZp9jVlY+G/NtgTX6EC375YNSy0VATkrwpskCMVqy6f8/Fs09eyZwE4jYsNnUH1ffHxh8MOznKr/+qt2lxuMGHqEVXuBPoGSZcksSPU79J15jtQ7afkqvGByc60PANwoET9f7Yi5Qv0hQwCGitw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2061,
+      "output_tokens": 210,
+      "candidate_tokens": 36,
+      "cache_read_input_tokens": 17362,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2305
+}

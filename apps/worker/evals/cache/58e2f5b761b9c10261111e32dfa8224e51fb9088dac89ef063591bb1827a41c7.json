@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_PTksa5qwMcbjytMPrbajsQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I'm really sorry about that - I gave you the wrong time. Your calendar does have Swim lesson at 10am Saturday.",
+        "citations": null,
+        "_gemini_signature": "EvIGCu8GAVjVB3vRUndfd/W8I1o7hgsRBOyUvpURDDdm3tN+Dn/MHNE121zbJtG0pguyHMj/zYNC6MoPac+MouK0SrLCxsm+9rBP7hpgC6Ay0xZdAsgJr3M7WdxVVpZ/Ra2fOcJYIcLGAUj2qaySPOkCkoFe0ocaE7GHYYoVJkclwGgzoHhRILNYYkOlf3IvYfncyDd9i0DR9XiHt6qCK+FQFrHVALzFsXoLtcZprxJLqzNxODU6fB2heEvLxvHKbGHauTeqa8CKTYJ3udI0D9iGRxLWF8GuzyrKn2DndoUVG9zOZdnZMJ6kmjeumw+6lwqmX2VstNO5/ef5wX0i6axVEewE/pDBg+Kp7BR4hpY6z835BzXwQZmMsJ410XvkWsguVhWuk2/bLiRvcDcQex8wvp6b316iQCIUWqsKdaliP32VwpEF3OC2T6UzBNpmvKb1/7lTUCTmB32qH3hbMreIEIj4Wf2p+htx3jzu2S5U2ZwmkfE4p7czJJiCbJhZ1ZDDhYEN1m68btqIMZsKUC+a7dqFymFUt+cBqbysNTR8Ff8mac0LX9+Y/bw7IrRwkQdgZ5MxRXjBmWQs4BmMmvK43u5COzZY/+Sch6bCsTHv3srKRKDBN8N8jCDIoahw63ger+ADh1Tua52zNre2ecuzo6GTJZOYpLVcoFnxuWyMmncUaRB6SGGrLyYEHA7/vDjXpnEnjJpmT/9JJK36HMiKTRIkhhxkArpi10dbCphCqEwoZ3gSLQzz0zzRoxmov9Fqf6mygXLx3Ll+G9FAWzwGyIU/muu+J2WD9hp9pVPevStswnOt0nQ07nd7AMf4qK4EGOZ+Es/fcmpqXF069l5UWIAfh8NvdO/sDRO+aL9bHs9sehnyj+4eQCJU2OPp8wqPnlepOBW0fNoi/n6atXDgK4TuJsbFajcAZz6vCLE4qE4nyDc5K+O57ohTxvvX3B2kqz0Mz4oPq4vXRXA2WGDOTydV6bao12l9gAi2qbIt1YOWi66PNh964f+1g0aFXilVNsOG2dxzbV3Fb5tSgOoh21RIBWsLAKSl6Aqwyvf0RaksCmk5Rzhb/z+CvuTfpq7sJ5uN8SPkyeYWL4ygSTdNt4dNYyS9dl3+CX1RnKmf5IKiqBvwGZSF7L1zRI9vfRRVbf29k87IhDUBBuFfn5A5usiK"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2473,
+      "output_tokens": 245,
+      "candidate_tokens": 29,
+      "cache_read_input_tokens": 13478,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

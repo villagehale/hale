@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_6D0sa-rzMcy7wbUPkYul-Aw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Gymnastics Tots 那个先取消了。\n\nAda 的 Little Kickers（周六 9:30）12月1日周二早上7:00开放报名。要我帮 Ada 报吗？开放时我先帮你填好，到付款那步停下让你点确认。你也可以自己用手机或电脑同时排队，这样家里能占两个位子。\nhttps://kickers.example-sport.test/register/little-kickers-sat-0930",
+        "citations": null,
+        "_gemini_signature": "Eq4ICqsIAVjVB3sEMPi9RAmc5tsAAVbNDWI51H2WKPe0xDcJYbE9NqYWbu2MRSxwMnCMS/oXvLL2qaKM9gm6g9Ap+B9ri1tuL+iRTx6aELMqRKp6W60/URoVUj4AEyl4v+DsCmu6i3YEc1xL0FAh4hI6+q6hUtnFicHWXF8OR4BoU31z2Nt93JRq/hmoPJXpNb4/uI8CiWFq9vCJXXidIkzkw5zd9RFbMtmD/UCJ0zSyArSBZ7cdLG+NnDdzA3GscOc8zZACLY0LDr0Qs7sfK63cEXYQVcVftiO5RfShSLiDl7N5pyqKfcmTDulJGQPCpG6kUS/Qyy8+9wMft+rYabyJPqafw856UvpCycgXQDNNkHIVT5pKVwn9cBwSxEFPxb84xAY2O+wOw3x1T+M2fzkmiMiEyalw54t83SvNXpSQJ0DAifadoByj5A5I1VP7q92B92514LRJwbqZiiRkoxUzABjN/RA0Pp/DaFNTLqeUUucixD3cC/pnKVbJPwjg/lIZLFcQxLvIVlcJEBb9nDVpN2G2zfxaH7lsUEpXK/7dgftIxwu5Nr6G8u7Xx3ASjHswwFXqYJx+n+kwlbnnVbPd9lmeCSgWflJ3htKeG1Tm4HPCBtbc2ege1L0CGhqQCZi/xvjg3/DdecOr0nL9bouOrTyt+ogBwe5UNL48b6dKZK0UdD/+UmPlQ4rrVCQOXuZ7fotwC/8JrG04G/Gxwrm9vNu0hSp3HKOJCeF1N+IfSK9iuIPuUg7YQrNs3fmOTRurxZEuyI3gshbBjjjsJVSnTYiyYM+5QwY98a2Ugl+hw36Qion97gL3rAhqA5fFJPyul+/x9T3Ma6V6XydaDJ38G8vfAjRyiCi/kKA5XcJNPpgwzS6bbXPMiSszdJonIJE07Nup2AYWNUWFnPrzKeWj/FIwpQChB+AxWj2UYRUt2tK4Mjut16Sfmhtx9+AB52PjpDgSbPE3oACf2rLUBjEoyfRyjwiTYmg5IT2sovoq+HqsQtYGc4oreMTznyPQ8wrpLMjkvwL8GqOmVInqKcX/XQG7wjK8Hl6XNcTX7DK2Nr6XKwMMXqVYFchiYO0XmifnhBLBmoR6OkNB/ibC+RRXpRQEzRYRpWgWTxdPOQltrZpEXsBr8FlRCCIAPpmqKutnWF2VvWHFka/y37NwrDtKRuARrWJiKOGirK/EBme9Gxk4NEszaH19oZRnVZq0gIgfr8hSksOp/PZMgD0TzEbIu6jw2noCMLE/DYP3NlIGGyUm3wacnDxNX18XdqCRorIHBxI5IDaVVyuWWAWkNoJvTLkDb4E60VaDF4NuxroAZFAkv9+fda6NUEWZGNXEiQUr12/6bWX0fP5PoBy+M+ZFW4gTOx898B23xs5+eDMF8ZiZGeg6oo4Q9vsh65xpfl91N55DXdYdr7Lc7f6BOYA="
+      }
+    ],
+    "usage": {
+      "input_tokens": 3367,
+      "output_tokens": 324,
+      "candidate_tokens": 111,
+      "cache_read_input_tokens": 14565,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

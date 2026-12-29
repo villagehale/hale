@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_wD4sa7aWPObExdIP5aKW4Qk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim, Gellert Community Centre runs Tuesdays and Thursdays at 6pm for 6 months to 3, with 3 spots left. [link-a93d02]\n\nPreschool swim, Mold-Masters SportsPlex runs Wednesdays at 5:30pm for ages 2 to 4, and it's full with a waitlist open. [link-f41e4b]",
+        "citations": null,
+        "_gemini_signature": "EvgJCvUJAVjVB3tij392d+SJ9CRn2kCSPwhBDinC/vWllYHLkKv120fakFiQWk3hkYe9qGyN1yW3GnljSKKUavzeAoeaqJDSjTPnw1/4cNd/QJaClp/8acmllRqoa+N8aZhp3Pwds4Fi1g3zTMa3FgPi8OpNxqpwx8Z8uQulGYhAjauLzuIip0rQQarv9uRsNSgLuFM3YLJqB3Xe+Z2GEhUwDG2LsV0WFkOIDkoK1MfD2AhZ1DAkxuf1ShuIxEVHMCAXQV8lydOlfgcbSfeLjk84h9f9ZhhbdHPrpWoPsA8gmiaT/BaayVeZxRIsW3BCGM8L12oN6Id6TzOvhn8sSM6tS1sVtbGPWkPqoX8FSHJ59zSOaXZ99dMI59gLl2cwkujguYoXBiYoEZS9vzHncaD+sUqay0NGMwzsrHRNRzrXWGDjVBFUgR0oC6ge5VanFQs0vOCU95S8swulGTVZisM+G9Z/eI13glwjaIijrUsxcXDQYVo1tOYa8m2xMvbrX+HPl2ks8IS4sFN4uCaCUySjy5WTEho/QtT8qx9v5TVXmwvwVHHGzh/xPuPrIkHhqWFcMCR7Z2vYin6yrRuux6w8dTTNtUkvmZPptb0CVr/itBsEmUE88T/lBa+M2CTJktsS+2kXB9j0lr/bATs79PX2jD4yrf/hrXfTJqH+zBWQCIfhcB2RiquwPph2UtC0aHPkn+/DmbwVZUOMB9tDKMKN2kdNfJ328pH3q2Ikk9q3TeQpPjf82Eq5Tu63gvfj0wh3ovJz3JKoev/sVVejew8+8CF9R+Pgs+p70a5DLM5I5+67xHiPD0Y4bEWEGwzhSodra0Alm53bListAgmCHL1sAkym/Lgmagxi9pICtQ9+L4ELjUFVw2Ox/oqrqoA9NDScD27GxWQsNOXNp58itp5h4NkdrnGrPFFQf5zYrz5MW/B4gAzSDpMwWyf4o1MQzT/qnmfvQuqo2Hq1kGO2y0IhjqyIvi/FqtHY//i1oGrAMkQ7AOKwqScXCDrS5qf4kB5pUHOkw4J1MAjVZERPi8RRqpBC0957teFQ4wr8p18zdf6Sp2eABseNDQ2nnJdpzo6GaqG9RHcrjuqdm23uxZ+jnC9Spabau4jgA3YVCFZ8yO5g6GzgUFGseAFW87jUwwUwkeFEyIn1Vr9TmecwF7m7jvS2Wo6j0iot1mALgS7Yk5vkkuX8YHnTaPU7DDXinuqPxdaVMp5ft/D/Ojie7r2vHHvscoGBhO1byr8pQkgzPz1FilcCG3QtBRmtJIRkdlUtU3B8wzmttp0QT66ZBM9N00Cl6lSGOztzB/iyieYK/sWvMfDXddXJ9zqW+bikUfNswtKqrlAOhw//ttbQXBwSpzvVPtEbIV9ogEUpMhmx/D+v4IHYI+il/gRoiXcCqg+z0vZRNd97R1zicpyrYukyk1UNX7p+ayY6JCbN/0+tmUEts1st7bM+gW8uW28QydlEHi0PiWPF8cEVgzHkgVzDCMLpVEh8z+pLoAzsNPi3cWrjzMj6qi6E0N4B82ymtiqM5xR0Opz2Tg0se10ZC7pm4Tv5LgsXr8WW+7a278DNBYHmjwy5J+dSloV9uY0q/ss+jhGjYMCQOdlaElnzUo9mJTsmZPCnjfHy8VB46JwLRJn1d6+5d35X0695Q2BIs0bpKxZGi1dEz6bYiI6eU9hsxNgbjzyX2g4K"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2691,
+      "output_tokens": 427,
+      "candidate_tokens": 89,
+      "cache_read_input_tokens": 16667,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2660
+}

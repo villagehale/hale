@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Cleanly resolves the single matching soccer event, drafts the move, and asks for confirmation in a plain, concise question without greetings, sign-offs, or keyword prompts.",
+    "score": 5
+  }
+}

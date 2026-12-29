@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_0BEsa9O7DbHAxdIPpqDooQc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Most babies start around 6 months, so Theo's just about there. He's ready when he can sit up with support, hold his head steady, and reach for what you're eating - for now, letting him sit with you at mealtimes is a great way to build that interest.",
+        "citations": null,
+        "_gemini_signature": "EusICugIAVjVB3vWl+adtCZLXOz5dQnp/lw8WwLX6pfpymyWtVSnLf4svYLC9BDPZZC911e0EE4jj28R48MC/JNYSdCM0DWKUrvhGM00NcTDnp6FS7d5Bf65nsiCeahLywLyRGWtoHGy0TJU/fbyuQedYwmPegC489y4t57g2pfFIIjPJh1ExSqt7/mK7UrE5hr/kJdcZULEDbVZcsx+wWqDUQR3by9CvWRLOtSNwNHrRlo9RnxF6QZPn74zTVGgo4EVqXv1ZA3EKC+JsrrRYK5H+Ig6QBN0k5pxRkNZvDJGUrQF2r19Gyqtlo3e1qiUzElQvBvn8tDKuiMeuUEonbjOgNKdq7kiwnkaDCZSCApWnSLGD5vhqpCI8h5f044HulMUE+uiS4MKK2hDuagO1C5jeLubGBZMpov1PXY5U9O6MKbTjCoi3NuSaGbF8nV3zxawISVq2qZBNvhnxgOs/Q4Vcq2EtDZ+DmHQWG8cW+0hMGgiRcpOas+9xKBW1gBRyMYOw5uFDLq+VvVKIFas5VAkrNQpdEE6oKh7tIkQ+XNraPb9CmzN0pPTJ13ic5th1OXk+KNC4UWnBfigD11pd8MiqlgFtaoImsVorqO+nHkQhwrZBz3L92M4IWRifzgRXBqhLa4B2hoxu8rvziQJMK7d/HRvSMRFRjoTx86ZeDUNDsqtyxXa8BuCu48b0h7+C7GchrDUMTUYIg85/Qt7jm61saHwp8cUfvkYy4AIZJtZ+aJLojCRHbIIhXc26q2ZcSUHWaqxVoj1a/d10qmOHqvDky4hNdmKlRhqjmf30oX3oNNgH+QaLMaVU5Ye7KexQ60VAOIKw8tzRR+BQPl+g2Z+5/JczPZDQR68FNeDOtIzSlkhPGcdjwqvnruYDy7bQd7dUT7PPSAZqB3D/Yv6fntVW9O64iXSAbyJ08Loswez0mtAsR0eKbYtaSlFPPtCXhUO1Vam3k0sSgcu094h0VKckOQJbfcqfH71Lf0JUBzdURO4v/FemDA0142POjWTGlyF2buRcPYS2W2CNXTqQExu289HhC5qCsi/Vog4T2w+479v5chkAvFkflaiuJ8EIwsQ8TQMb9W6Oyiy3zzYJE8FnpZuXFo5eiqhs+e2pZIfQWK8k+1UFZ9lhizu9REleti2FBr3hLFYRo3J6sQcQzbuMQf1MPKovloX7FvoCWbHRZnk4dmzecqNjYkbWmJMIlpZpsoYkMLiwW70c5kkIIGe3S/D+TBdtW2dyRn1KyORSdNZw+OcMXhNEj4PwpTSNbL1NOUSeCxyfrWRKivWfmlcVFszWIiW0O2ePs/foJ62F0sToRtLVWquxT5MZcapRkE/yfWoe1imGL5UeVrR0sHUoKzCkU4VYAIBpQfEJq2CXL72tW4kHwTisEWkBo0C2S3MG0l1q18B9EUdKWjY8tAVS+wKv64o48dTErr901S8TqiVy0DN48Q4pNzIvfd8/4YNZ6WhBMcD8Td+FBleSm3E6sl1dLCXHRybWSOC"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2059,
+      "output_tokens": 310,
+      "candidate_tokens": 64,
+      "cache_read_input_tokens": 17431,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2095
+}

@@ -1,0 +1,48 @@
+{
+  "response": {
+    "id": "msg_gem_2z0sa6CFHvejuMYP_97f-Ag",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_12253691504383337841",
+        "name": "offer_signup",
+        "input": {
+          "sessions": [
+            {
+              "label": "Saturday 10:15",
+              "startsAt": "10:15",
+              "full": false,
+              "endsAt": "10:15",
+              "id": "sat-1015",
+              "priceCents": null
+            }
+          ],
+          "activity": "Gymnastics Tots",
+          "registrationUrl": "https://gym.example-rec.test/register/gymnastics-tots-sat-1015",
+          "approvedPriceCents": null,
+          "source": "chat",
+          "opensAt": "2026-12-01T07:00:00-05:00",
+          "child": "Ada",
+          "evidence": "can you get Ada into Gymnastics Tots, the Saturday 10:15 class? registration opens Dec 1 at 7am https://gym.example-rec.test/register/gymnastics-tots-sat-1015"
+        },
+        "_gemini_signature": "Es4LCssLAVjVB3uSodOsSf95DJMj/Bj9kfxrk+vvgoN8F8DSoFEh7/15+0tVJao7VNj5WspjDshecpb1EoWQ4xTmWhrVT8eJl2O99HeI2oFeFR3bqUclf2aasQnTv06LBT02ryQSxhwr8oHl9k8T6z5yfr3UyEJ+C+dPhvyb7tLZNlG1XFMqUc5CVBVbcViXQf+jT2DxhBScz7Vx/hM/qnPNpqfj1y/k9EAFjmmS+WpNxOdJjIYLH3lokY1FFbwAGRzTwCTRI0t4ZupdXB0WSFDqJyP18ItgCzP6ZRXWHTTHYHHCxRUjX8UJ6IhFN+xdVwhLhI4GKaA406AIur4uKbKLGlbViBhYEoByt/r+UXW+MDj0q7cdN9pTosacIrJkRh8DIvjYBn8NgC9cWfyZfXLEzZ3vEjmjXpdMtWLz7T7VHIWBvgB/GpuP094rarqRD4PMfUtEEMbW2IdHDQLpd6tXJm+22+SKPTGYeHbWD+qem64Y4eQectb0E2iaaKnOKs+Ctm7xjlLmQt8NRj55r/Zq4d3zAZTawDTi+BXP1mJNlJSZq9hajhrGozuIDut7sfQBkgvlx2JeQcZAqIq4APfvyPyc237G3pUIBIiKEX2AKGhCA+k60/jQFSIXuVFxk8LpCbw1gvpB7t9BtcM723mKCCpyNo9JkDbvBlIm8NMsLR1FQaotJz5Zikz3Bc2jABEe87+BRac+JGK2hlqzluF4pz/zfJdwSiqt2Cpo+TLfnHC6TayuAC+H1mkJmRG9vsngJqbwWYbU7CHeLuppNIGRNdNqxt2iPI8MDgQIfERz2rapJOXqtge5RQ6qDXb/bfXGUvAWKqivSLm2WgyrVW4xBQGmcMw/B//DZ/qN77WW+L57t2HaZVHuaNGwssxN/7tUsA+u2zc4PvBgXh4JpHxDO4pZhYtcRsVR2eJtOSFdD5zfhq1xORGpfJ/vbNdqO4tiFKRcR98hjdRkOEgK6RdrrjJkrAg713M2mfLwYs7m9+B1PDu3DiGsZXWfc2Jag3FWPuwU4mtfgpClK3/Fi3PoXLFC/Hk5g1BCIsEIL/3O6YS5mEaSi+vHS4s1c8li1ZzgiaX6ETHdBgecE/acRSX0vO7d6iR4iL5CH0TS77BeV4Wv+K34KxStsvliXy/AwgXKNXBXcXIU9Q+BUbBlBRmVlz052LqeL3SC01BZajek0BbmDfY/oOwHHxXJmMNtO+TvYjq1hU1gp5Zm8CHTb7fU+94oFC6kaOT0b1gIiDZDoxN7YI1qyZSWLWCWHIeWeh1vqJEOwtdEebtVZFJb9RkK7Pdx6alK4aq9vN7dN1NefMrTtluussyymXKqtyh0YO5EaV/3IwwWaHKqQVcvqqo87fsMGOy9UC31tv/R4pCN2hj0/Y2J81CPxkWekI9ou+IIKrx7u/6iJopXxx/+fpj7sA1zDedzkA/aW9iL/H15RX1RSzHv++NCASSnYtXre/MKcH1RbXe4TK3+CpybbGekS0fXRj5h4Nq5uRK2ZwqvXI2LUQBieQecLDHv8ykZsr6koOJ44qq1gfspp6h36p65gfQ86qZXXhHa1r8FwQCpWoqqwWN10CfgKYBW5t6S+StMX87B5t3zEisR/uNoXExujpfSucJLHZvkvf9bVvp64Z2Hlm/B5ccki6nxHboqiBdy0HYX9sdp/bKxW2tSRgku9AbPgKsMP3eS91ovS4Sw5wmKld8mcTxQofn/nVSSz6eUW2V/CqEzEnoYIlLqvtKl28czi0Fd2hmdE/T8+u1n5IaccxqWTfEs+qULapId6GTD90h3wn99AbpeC/x4Hp9yJQRNM0siTa8Ba5SfBu3Z7uKrLMPWFfUG6LfimIEixnrm5Yx3w1OaUFlyyEUMZz2ZxiB9rFRd4R8nrKqDKB1XwKhf4KdWsfqpUlzMVPuJH835Ql8bRadQJ6KpAJTN9d+DiVkeY/dd3rTZiEjTbvV0hjo3Q5gpNHp5EETSVQ6ICQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 16894,
+      "output_tokens": 708,
+      "candidate_tokens": 220,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

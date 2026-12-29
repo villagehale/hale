@@ -1,0 +1,24 @@
+{
+  "value": {
+    "joinPointer": null,
+    "claimsSaved": false,
+    "arguedName": false,
+    "expecting": true,
+    "placeReacted": false,
+    "reasked": false,
+    "asks": true,
+    "reply": "Exciting! Which city are you in, and when is the baby due?",
+    "language": "en",
+    "placeAsk": "none",
+    "connectorsOffered": [],
+    "parentQuestion": false,
+    "stillAsksAge": false
+  },
+  "latencyMs": 3917,
+  "usage": {
+    "input_tokens": 6457,
+    "output_tokens": 806,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

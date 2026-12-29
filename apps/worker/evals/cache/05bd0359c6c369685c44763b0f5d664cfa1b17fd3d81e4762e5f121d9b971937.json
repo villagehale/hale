@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_wagra-COLYylo_UPvK2jkAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toddler story time at Toronto Public Library is Saturday Dec 5 at 10:30am, and it fits both Mina and Jonah. [link-80a1f7]",
+        "citations": null,
+        "_gemini_signature": "ErcLCrQLAVjVB3vFQ+2tkvc/BsJsmISa//fxLYRoQVOYKXukhshC2lZki7AP2kdC0SXRKQCd+1ANYdHawxvkBCiHLL9QHJCqehQjetXa9rnb35P/CYAYN2ulWMwsr1hhc1ziamBrZUEVh26G0skgX+gHKNkZNo464oZK1gMC+kAUE3p5Bfevz2sCFiqWPVpPL4MSfS0eZ/vkD6nHzRqqLjt2NL4frJEYiPWiGfPBkRPE1nGcxbRKbmejxVwzy7RxrU+wc04ShAmngjSc4uK6Ey9ItuxcE07tRU+4dsRM7uJqmtKMx3HJuEd234zVYOEtCUO6uuTDNYXz+IUkejL59ZgaE2iQbfwkGdZYSUEaZ96frX8Qk0Qe0JDyeEtXyIIyw+3EgDftEwG9hpz+boYgjLmPxecX5tDuz8nOm8cB0hi4PQAwmB0rQP5JWuIywmgigcCqrrCVWHHKbGzhF59x29d7mI/UUc1w2PG6ahn/Zwjy/Jmz8EnbByvhp/OejDFFlcdpyuWndSvvvIRr+Eh9CANoaxHWykbRjvfEymj/DNVdlAFSlJEpWq3gcCfpZCPicPK5i4wt6R8ei8X5Vn1iV7iUi51dkvSpRpj0cV6dpTiGqAO1lULdxnQU+eTgHWA6q3kbFpRpKr7nGGXemhscO9UooJCyGSdfv94oRQahBKaf4GeqvT24rBcHqM7/QvvdARXVDLDNOL0jgYJEUeBRPT3FBlSpHo/pxUDqQxJp+XXllsNi7CgPXdy4Axcu185RfSTdVSpTW9emPt9y+R8S1Oj0q2IexeY+eBHift34WnMIPkf4gpAroNh1CUP9O7Qp1zSgzLXTQ6lYBmzk9iavpuHQkIgAnl8AWrWkcGS+4UqEIyWtY3gX7vQQ9f1u1NsnDOi+MxAlkCeh3ddlmRHOd+i3xLmdVnM1y3d2ONr4DR3BTo/6U63alvJTOBqdn9XjoypvAYI8fJVZK+PCd1HN5l0Vw5Yy1wEGWO3rug4n7emk5L81lWFjNYJKMynlr3Wpuu9P+CBXjxfffUeV1hEegeHxhTgonFPOdLtopJQ61fGFx3yhVbvDw8zPhx1NFB/qfrJ+9C9k7LICUK2vpVcuCpk98cAdztQw+Oi8mGBYXXqPVO+gjMb/DzXrdPM6pQTkLEV2p61+jMip1ygYaZQmTUaUc8jCndPjjgiRSBZk4KZAK/5/b9ywYQHKGev8EQQfubQdbk00dggZsrv2dvIRqljPJVDocig/6xjaMlBoTk/B9GSD8g5pXg/2GbwnxUdks6l1vBkL4G8GX+XIAh9Ci+z5dXY3cNJ3EUhMHtlGl3lL21+wSKezB1rI2Dl5sSDd0JBPQG3v8oORjI1YwLwpCCprX+lYu5BtozUaNbH/wXjMuqpllxkDiblHPJvI1TuPNk0B30kTOTWjbvLJsQqBmP/cKnuEtOlefe9OC++SSZQrm4GmYsm5jO2ho34tr7kZIOpj3CJPd/iy4tWorMttfsv3PMNHGJ4bRCtIFmByMvJwKMChfr25QNhHQho+Jomf+npTrgkFDJwKcJu/v0ed9ox/dUwOyqgsW0OGNLph1XPk0ZFTLYHIx/VlmINX7IsaZ+5+gC6DUt2/SGHXjweSNkQYPkeFijxc6ekAi17EQLooiIoyKlxu2Px1oScTFub6679PQCaPmp12skLEW6/M6WA8pTCnb4K2Np9rZZQA96tWn87BsAQ8svvlYiZa+yxy9ItEYVqrKa0rmC0BNjDGP0p+vv/3BL3PCfVD4CyPrGUPtSji7mRuON5nCrLhnSKhZ9OcVYkJt32nWLre4KBcD2GNlHJL+CQT7zwsLLEmgV5rLnmD1J6LD4OHim7UlpNf41BZXsQjZ8ClLPhz8kNpQ3Km1rg+cT5v3d630KFJxZyRY5F/rhNukAYST0HzIOPc9JO5UJgOuyAch+QV8O0BTkyiAtRDekjq3sw="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2800,
+      "output_tokens": 409,
+      "candidate_tokens": 41,
+      "cache_read_input_tokens": 18084,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3942
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_QMkra_SvPPaEuMYPm8Tl4Q0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Cancel Thursday swim at 5:15pm? You've got soccer practice Saturday at 10am at Cedarvale Park, and for something indoors there's Central Library story time at Bloor/Gladstone branch, Sat, Aug 8. [link-c9bfa2]",
+        "citations": null,
+        "_gemini_signature": "EvcGCvQGAVjVB3vSkG9HiNOn6W2EfuXSfza3v9I3ITlWTHCj80f2lUnrCygVRMxG86s3D5YtZVZG8If8DONIp+bKIe7apyToTvVPMaQ53LPP1a/iTjO0JuPAHSInCBCxpmOPdljANr3j0GGvPcJPdmExwVxkZ2TmxW0oBsZf5HYCdowThXrq9tzSW9nINkdBSktK24ZPBm8iLd0LxPYbo8LFaEYqDhf6I5xU21gIEwsrW3sZAApDCx4qFdzndLvGME0cKm6SfEXkQxlNw85sr4rr6vsin7ivVNoiHSVsLclW1xgDe7XVqKrRCDdxMvqli1I+aKsj6QFSzHq1cvBF+r7yn8i10/n0Y/v3vvZUxN8BIEzxMBJ4O+chnjlsuN2g3UwT0n0cJSeeZNGF/QPeWCMKrxZENoomkFwuzqMSQNyqk7oYVI86VPpk5KVRqhjdzbUIe+zXCQ5XJTssrepoVuzKHPW6KOMudkdIa+XXrsk/LHrbObj3t3mQ+NldwD9GBkAAW31Aq1WiXbJqnY32K+ExtKOZJTzdXVYrbud9Jw214LVjtakhXHFHJDBywjZZ/cDQliuP6/oIf3E8AZ/XnZw7c/fjxJuMJreSMkClMSi3ztP1F7dxYl4obk/hjlHLH1NNie7psTqyxNA6pOawvq5ztXIMUcsKgcouJ9D2lrD5+e9WonagWHg7u643yapaMiigVFAlAtmIaN1e6HDsxAIEKYMv0Cb8wfKycufRMjXf3c6tX3yljxMWWFymjbCSBzdq5eErwLqGUhnlaMGwRPTqMRn3rrq37hmH2Qa597xNPHUow2aIn6bE+OTd60sHMG3HO1UPPIg1HcSwNk83mqegtMkeqIZfn3w/N8rx87YcPQdYT0XbN+B1gQNYO2gmUnrun3I4b/cRVlT/tOPgQAO+Ygw16vndHDo0+SvQQIarOjbtPeJIuyCT0jz2/RhE2NIzTc1pj21VIHKq+2g9yK+ZdHk0R5YbUnmk/e+MvOEd+E+SL9sJH2b430ihpr7PtJm/aDzaz4mT9/ECVUb5R7l5debTxLkcOxZRYXev6wsRvD9ZJmwedhO8I3q90kM8z68oC6oAJKXYroOk0Is8PKgJhncQsr0/XmZAQEWV6QuJzW9hf0ZBrmIMPVeV/i8go48bVRQ21FlgBs+qgozVVvynOsy+fk+L9+g="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2517,
+      "output_tokens": 275,
+      "candidate_tokens": 62,
+      "cache_read_input_tokens": 17322,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 4291
+}

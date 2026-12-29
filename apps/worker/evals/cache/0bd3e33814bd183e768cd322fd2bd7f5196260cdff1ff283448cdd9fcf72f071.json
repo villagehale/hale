@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_294ra6B9v47BtQ-9hdfxDw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Both fit Ada's age: Harbour Art Studio and Lakeshore Art Studio both list Kids classes for ages 6 to 12 on their sites, with several classes and sessions on each page and no prices listed. Harbour Art Studio [link-7ca715] and Lakeshore Art Studio [link-d61337] are both worth a look depending on which schedule works better for you.",
+        "citations": null,
+        "_gemini_signature": "EsIKCr8KAVjVB3u55GZmMDr2HkwQYu2MxYg59bRkybQS+RqgB5uG8IycbXMWqzEfD1QWqO5kbWnti3skMVpnisBecR+zCWyy1ShHWdlmVgSQNA+dbF4EvzaEOx8uPZTUWCqffshrYb/Su+FUilEFVeshcHRqXO/g1GSMcbBuCll9UjGcVjWndO7IQFsDCzWvF0hbyyC9xxEW3VvCmkDjA/i76PlXqygAmztjb1eV2aizvjqkM0aG7QJ7TE8zed32Y+SADU9R04cbRTM0XHDjt4lXclb20H1uaH3o9jB7JnMB0XF0MaGrrs8nZkIOJT8S2OJZC1HEczjhy8e3CegKGd2l1X+XvByN3KeiguKCkp+3mzGGLd3mqQ2aKTXOuVBDdiRL9bO6H2CfUoHvfNVXtUcnZLkrz6IvOyruXSNDDYEwB18mmZwdSQek2vVS6BCJurB7esdiZGKtNEwNMRMe5ftGnJ+X7V5MLaLOSOs00F/F2RfIN2w+BWByUHLnLOuch08yc2nl/CERiGzBLFV6BdEeRzmvzyN38N3Vu3C1fZaf/73/FVlCNRtgySmXlcmhALv2EfduEEf4fIQ8tJb8idsLjoq5K8yYfaSx4QRPVK5DsJqZipssJDKwSuN1nrbkCecZv0Ov+CFdDnT7+W9fAlVVa0RseQaMmto/egRPrEFELypYRrJU3qrn1qvfQSDb2Re19dzchyImInWn+Irmh3l3RUWdeszUhFNDRJ0GPJxGrPuDGsIuovPw7jsy/BuuQJuRH94vqzEfFasu2Yr7FQLtq4t97UExConi63sx4SkDOaM1FPl7UH5cdgDjaJur1056UWALHhc0wRO1GcfC1NiDlPh6Lei6tKgnW8YgdiLCOpH+b0xOXa+3z2wa7m/a8jZv1N/RG+RaJ9cCvIq4TjAodk/WHLULepdEavCLaMfjL6z/r7QXpAsFtQrHQcH3RcOAOZwpbl30QrcUwaevy3kEl06wqXQHdvgnxM86Nvi5IekhzGsK9DwYD4ROQIBvBp2ymINZqToj3Bgt2dTfdNNzi9H74LwDkVaWip42JxyzCRpgNLeIfqMoHRFTr55wWSZG3vMc/q6iGAvUsJ7OpiP01CeKOgHd59qftCPcQpAT9xO6ndycncy/8Btu0gBk03gxhx6bwvacHnnbT9oo1YLWifMZFGM0XdhZfN/yR7fuztIcspAwrUACH/z+E/uAYdaqQFOiFdAjWffQUnAGKk2KArnobczYsFTW/DuYjxhHzc8+EH10vOKho5KTfzD2vYxlGhcqWoEZaILx7VvdwU+iQ5xphz3m+uaYLhUtuxzqsfU7OJ9VqSY0FHqJK6uqQo1Zl/XU+p4LGpB6viltEqJHmVfW0FSMPezCarU3vxd2ise69/PA3UgUiHKqcxmsOCSN23NXea8iXYzqZqHwZVtoGLMe30K/9He2C4HFf36iC3KmZH8/RKbv9dOtnjO33g6INYu6Zbf77677DDKTSflW+wQGwKTrFXofHh+S3fo20mTa48OfftwfGBvC53PR5Xlt4kwSnBnEaPEJ4Ou9uYcxkAsAHQ4ZLeli9IrYTldu+MZtjRehCjmIUHdCc7SWYZirG6RsGoaIqrm9QikQVQzbfU91YFBpmSPA9eAQQHIFo/RFRwWK+R7ZeZUPiqrrhgeynxUJfgc6aHaKmfkNs/RuDmCZLOyMev8spmtcRz4/EUW+iEgWtEbEk0GY9h78lBecbaA399oqcB7M4IljNO1YtBO1okzYPXaRLfpXgIO3S2ZNSCkOt7o+IyuURGcdKU6xWwk="
+      }
+    ],
+    "usage": {
+      "input_tokens": 3100,
+      "output_tokens": 435,
+      "candidate_tokens": 86,
+      "cache_read_input_tokens": 16668,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2347
+}

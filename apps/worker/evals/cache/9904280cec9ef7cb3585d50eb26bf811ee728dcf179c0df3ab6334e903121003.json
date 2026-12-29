@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_lGQsa7TTBOylo_UPro_HiA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3365263909402305769",
+        "name": "find_activities",
+        "input": {
+          "subject": "fall programs",
+          "childId": "kid-ada",
+          "window": "fall"
+        },
+        "_gemini_signature": "EtMECtAEAVjVB3tPL492x8Pla6qcN8Qhm3oZ8HFM0XpkdEeiMjkbXFWH5Y/krikpebeAjNyJwN1mGcqYFGlBdLIQo5vW5NPtXpSwRHfyHPhxVI2mGJTw1Lrq262qlSa9voRLWNVmw8g6MyPXGxuWgygneOWvaZ0Xr9nMkiRQ55yEO1kITEfm0YopqqxSXs5W4670dRnpERXqUIHd2TellxlPT+mtHSJkcd/5ta4ov+7BsTxgMkbngu2ejR/staOaqnimuGAiC/ES0Hd4XwTRfB3l1n1yw05+psEe7TDhCr1nsBUlM5+UOq7U07uP0pw/qqOUEPbTMcrsNXRpHRycdv50Oo17RltiOVL+fRJSnyQRRnsTwICQuzLH7TNH6aPkzHGjdBUyMR4B85WO9CE2dawA9el2Vbbo2ZxgL0otlBSbKk09X+ropD417hCBmbkEBtikd7exdTRBOhouXMvldNw/Hat6eQuItPOyM00CB4HuM4G3wdRpAUT/h/jBtzHldhQmBSW6sJ98h65D9iR3rJv+YvmQrlFJWDQUDYoqAABrp7tgKmzQBOsrDCwdP0xgRz5SbgSinIBeylOmcdjKJzjcRl7CycqwcL2oy5sAkzjkZa8WRAkcC9a7E+iLAdw9BNjLwL2nX1NVU86JVt+3T+M+BA4GDUrLzc3vHhRwRc34XvAJHAlqCYSTQLOofhjmh6tfjOARTiCng/OGrCj4QG2oDEK+zp5RPrDZJhGUZGXTSoypwUocQIz+UXf4KWkVfflFSM+zVlYH1L0zTJJyuD+9rWxezg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2119,
+      "output_tokens": 152,
+      "candidate_tokens": 35,
+      "cache_read_input_tokens": 17181,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1710
+}

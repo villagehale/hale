@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_PR0sa5dHk-DK0w_ZvKihBw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_5951803321807341405",
+        "name": "turn_off_autonomy",
+        "input": {
+          "kinds": [
+            "send_email",
+            "reply_to_email"
+          ],
+          "interpretation": "The parent asked Hale to stop sending or replying to emails without asking first."
+        },
+        "_gemini_signature": "Eq4FCqsFAVjVB3tdI6HgwrZsvSZnYbnZ8b0mmBgJDbULjI3UdvHsvKpO8VAxnb+OjTPrfOxm7t76C0Uaw9SThB1RNmbheU56MXvAAZSnN6rWpweiBYeh+bDTSlhIU2Y6IlNGWKoHeMcd1RQijVyNrRBg7XL4iC+FgeLZVj8OiPSLbkwfv+5q1doXYGjTLyhKoXAObGc06kbPxoBQeXCkO45m8SqLSPfaLpjPyA/UsgIi4wtxJyjvSgd6TKRjpQxtB/EW1G8bDRhU+KmNGsK2i7mAodD+qCXk2ElbFPY1/57sIhJTXV6Ja4HoeZ9YHiz1VHfPLU3YEGM0lZdIGlei3nc7ByHqwa+R+Ok2fxk01fBCrHAx2eSF4TwaFSS77M7mV+TTMXmizPrcPM6q/XqgSH91bqa9eB6bxYhX/WcGk7N/jrr5cdN/TMVrFZF4gLpORoE5jKrEcI9L5tegAVXByTO4waGNflxjoyUz89OrrJ3By2dOvgHnhhjrkOx+NG5xlLA/1aBjasWQ4IAdOxfo/aiEgaB1FrFDE7Zue2tmZo4fkL5hJDzd7ZknDXkZdS5O+1gS+C8j2L8jCK37XSMm5oP83KOA4NJR0O+rhj5lHta8kitybxccqPMhERXaB02YSAg1zC09NWSl4KV6CMm5E8aWjm/3qAq8T/wb0Hy0OAEqSRANtflN00azdjJulZqCV37mOUTxAk2SZUZsHVdQYdbuG2Q5iy4aLOxMMBgbVhqzvW7TZGwsoiMk9OChq0sRVGLRqSngDBpdKlbSuY6h1B/9/E1Gigx7Y89n/J+XmaFae+U1F5I0BsXsU7T5jNlTeTYIYRcydhtWqZAhbZgVpFFneRg742D/lzdTUboiGrxLF+WSOvNA01bzPKGITLCOPi6mA4Qul4mcM43HlUV3Nd4="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18997,
+      "output_tokens": 187,
+      "candidate_tokens": 52,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1695
+}

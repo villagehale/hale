@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_bb8ra-nTOaGCytMP7OzhqAg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3564666688615948859",
+        "name": "find_activities",
+        "input": {
+          "subject": "indoor toddler activities",
+          "childId": "child-toddler",
+          "window": "today",
+          "days": "weekend"
+        },
+        "_gemini_signature": "EqAECp0EAVjVB3vS9bzQqrRKnKloDr3W2myfPuf/R9eqtpw0TeAK8IJki/ErYcnvAybjBsSWQ3r7DSzw87ncOj3oFr+Mlogc0Dn+TELMClB4QwIzBjU4cyO+u0JxCdePDhTcBItVvmEX1RBkGFZJu10kj5cZdjnhrx4o6m4eEU/ZSPLqRyxs+umN06SrjtLadxBgUBZzueMVCBH7U6eKdD6zH1NNeFbjl/FDeVP0dvt1bJJwDZKruUIhLX+9GrnWfXI0/86ELZ7M+CfcwXNBgcCqgidA8I3KIs0bObBu9bffNJLwwBV6bFxsQT4MA55oTnt+SMV7Lx/gcU5EgL/3PDshvCW5QgFeTR/9xHFiuA3v6Tu78fcingf3AfL2ABVBjmVuP2XeE2ggeeaPebLar07CFCTMqf8oZAq0Fzv5K+Ro7vRVikqsakBxf4F3A3Nc2CCapQhPRZdMvZi4PnKow+AI/TIWgVH4zXyUO8fGQ1uU92XY9QjU8/NYlKOXyv4qIqzkmR68AMNl7EEYxDEjiBpBBr3GK7QFXQNWwLIb3s2YmkIAO7W3eTxz5IE17HZJkTaBkwGOzLBqObd0taisbZepr12rEVVJ50p3+PR1GMN3XoGg5oQ68b+5NwWLr+zCu582UfVehRZwxS2g5o0aAfzbDYCL8H/R/N45pG8mANwW3ckXKlhGX+eC1FLXPlo1bhv8EQckU5PIcPzsg9ywMQk3IA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2801,
+      "output_tokens": 146,
+      "candidate_tokens": 44,
+      "cache_read_input_tokens": 15176,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Ahosa4yuIKbj0_gP0KGS0QI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "お米ありがとう！リストから消しといたよ。",
+        "citations": null,
+        "_gemini_signature": "EuUFCuIFAVjVB3sJ5k0hEDu7FoIXUpfHruS5Wygzu3T8YfqwxB1XTTumDS0XyspMj4bvf30Mizt7HnlFz1t+BgHJiiWyzkMNf4yl/N+fYGLVyUAps/bRXXZdhLodmZLyxIu88EafAUWph6q0gGiHpJ/PiznNh6A9+EfiqdsVjCtMz4UyFMXtxHpJpGmQoQDbLYbYNL73feRO2JKFhx3N/DBrIAh+30KEHZ/T2SQrgXO8EKRkNfKADwOSoi+8CWB4YtqJcuprYXhsdexbFJpmT3bbLaLzNEAOXNsRZKIFe4PzdAYdnj0UdWX/rY/d9IPwWvU9hD1ErR2npV5FNCvC11hlT6gf3XflTsGmu6/V/jSC+RNOoC3uDflYTfpRPGx7AO9463e910heddldBiZ6ZnqKmdk0vzt2Uogciw/E40gkfe+tEhTXlLdtRTqB9QD53be/2SlJOqxXFv6wyDR23DUl4t/X0UssQo1HDxEXRt40Y7RgB+Oj6yUt03DTO0UkRlroXI5dqeqO8fFu3jJKJQV0bJI2sLH83CvT95bn+fMddJ2OXAva0eRuLbXD/4G6A/pwEU971nXlCwL/SErFor0+xagyKACxqTox8zVHDTq2/ic/ekweTMLVdfyEDk6LpezuVexaIsAUGlXO5P0AtK38pDUCQEx1IM/sWKCnovXO8YtDEE85k9pwEEr8Oqg1yB0XaX+krv/0YPcvKfoFeUp8RP47IcTBU/VhRdeZJ4c6G7Gark+U0M4xxQqT7GshO8lSzNDp+aLLMBYAwk0QaF19WqfRP3hHTWeFRTwpKXKDfjqWsYiO8z5cuhJYW3lmsJPdwsLe6GICx0iws156i086ZB3tEIg8j9kmHnJ+MkVu4w9MPN0ZXYNPPT7wcC13ZkT1CHU5tqczxMnZg79ewMy8c6/5JDaFkhclT36ymBIApP8H20wu2zdEw875q8053XNCRJRmJmElqpo7etXkggs5ifuL9meI"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2233,
+      "output_tokens": 141,
+      "candidate_tokens": 12,
+      "cache_read_input_tokens": 14202,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

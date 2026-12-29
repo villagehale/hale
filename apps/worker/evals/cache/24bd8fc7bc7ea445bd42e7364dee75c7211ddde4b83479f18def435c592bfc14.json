@@ -1,0 +1,41 @@
+{
+  "response": {
+    "id": "msg_gem_Jzksa6bIFObExdIP5aKW4Qk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_1979078357139975200",
+        "name": "propose_calendar_cancel",
+        "input": {
+          "eventId": "evt-swim-mon"
+        },
+        "_gemini_signature": "EpgICpUIAVjVB3tiPs+wP2AqkjLRB6P1KRrOt1BjnUNfRSx5HF7D1YuZNqLtUg0jUiTMXPdeq9QrvGoKMvLtzfFuAh6Y+6cancOobKJGDNdEI8TFYlaJuPYq2lO1Zl+7Kjm3CdGm0yh9jMeGswGjqzZPL2z+yId7a4tuUCU1qRL4+EG/byBqgsZVbXPsMPv6uRXeVa0cu8BZv6NSBBM3VSR7RPHH6eNCvjLgcC/wfFj5mJEkVtmO4eSo+vHUHlDLSxWWN/gP4L/U0GOFSid0218V7/zU1x262To8c8cB1v33nAvUJ8sIQkWqu7td7djblD8KOy362oStGR8Of+YpqIbUnr3RwegBptY3oa784TdVgK83KDfvW6H4zlPsrKA/hAGIxVUg7uqRl6dAaonkUrlmFvqvQ0h74NehQNnRnVuZQ9b6Hng/ZBFQHxc5NthABaURPlvMSNlYTlJyV/aTLLWA7M4mv3QEh6Dxta8UhZ89I8Ye3MwiESh3/7UUOyAZ5fKxqJtNHovHY9G2zYuGtg+UnQo73DRSldhbD7IqB0AOAHOZ+yssioB8u6qTNmjdqdPjOJGB/Dg6Ndnvdi3OuAAckX12RZbT16VjbhBj93peQXd+rU8eRQrEC39pI6mj00QKZI33GDoOtIbNShHXBPoiYN4Be5Jr254PiXrK2Ga+bkgjc1Okfn8or9+uFkYO5uZ92dbBUr2HeCU179q+3Ads5LUaHEG6Ac6yyOQK0PCS0rKAWSU0CpI8vAYMhhmg0/OLUqcqzf7zmRtthMuAnTbfirwwG3JG4hZ5lg+FU324y1q6f0W/PVyr9PdH/Y35y/cBp6hbP/aqcc0uwmdmnhAVEND8USXEYGZVCITEh6Pr5QRH22I/cm8TxHWfdfNRA3AxRlKHHfZSGD5hSnWZR7LXTJlvmyICLA1yZRVLerntiqSDK7pKKx01svvU7sf7ITvr4rHM40PfezxrObAnQOl+Vtwe0hRMBE0SxsULAenpmt9Qsk2JoRS9nT4JTQ3zoNj44oyvRPVlaEyYjYLAnCAmPihwNBxI5ZuocaSCJd5IjDFQUL+vyFSndRT2CQdyvE504U44i2tatbmf4Lo8W4wPF1aRxMwfBiKrlCd6tNC7011wlusDy7DysS94riJZ827lmA3+b36d3uuY/cP/3H5Z92koNwfGOUY8KI4bfCoPjsFliuiA8QHfYKY5ayDLUiXfeASZof+TOP6OSL+jOUOIWqfXTzeOY9yOiRyNVK8r4eNCtZ5gFikblFDAYwH3SiOFlTixlv6o6GFicvkFIcK/DQOR7iS0Hia06V6oxqvt7GMqPQx6pMCioCq6OTZkaLkzpyKIj/IN1RjYcpJsUP5fxXghTL+f1PK/capwlFk0dnWEa0YSO/ue9Q=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_1979078357139973933",
+        "name": "propose_calendar_cancel",
+        "input": {
+          "eventId": "evt-swim-thu"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2952,
+      "output_tokens": 301,
+      "candidate_tokens": 52,
+      "cache_read_input_tokens": 16202,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1948
+}

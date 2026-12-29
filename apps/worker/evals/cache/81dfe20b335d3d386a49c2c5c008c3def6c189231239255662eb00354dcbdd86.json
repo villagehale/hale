@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_fs4ra_CbOZm-xdIP2qCVgA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_8959683989946870777",
+        "name": "lookup_week",
+        "input": {},
+        "_gemini_signature": "Et0GCtoGAVjVB3s+Kd7ti4jpNmSh16VR6UH7vlj+CGwbPYMb5R+AylIEsIh1KBWjUxXQtdjL4gDmLYCKFbER6BVe4k6s9TOSiiqhBItEInfBRcN0/MvIcm1wLSVaNwuzIPYhZbtZ5no7GPrFuR/qqMIWDp4Rn37Nj6QYCdxN67QFJsMVMzyUgRYXO9mdfDyWKbX9RL7nwxNWHTvo1WA9MOuPutttKHm79wOfDoig0jXZLMsXJw2uWGO6PcLHyMkrilzSGvlGNE9sSDdreT8mLp07D2kyjU2lDVW9JKB97jAJ3MVHgjk71LNyJce7B6/FZDnjojyXHdFinSduGPEHNUMGC4XxtaJtcXws/XaR3d5/vOAzgeAxWiDG72gdJm0JuXeFIVDaO/Nq3ZIuQ/AP++JnTurcyXGWdre6oRg7dk4BgHOi3x0rnAm+RYVo5xXumEc2f/TxptpFPFNx7xt7HewFyQGuPVf20xK/7+ikNYB5/hV5N8YpabtGPTmi+xgx5m3GG0u0D9aN2ZZlmtMLw1JGNMpAK4pHitlDEz2/PWIvsCPe3lulCZ2Wn4EtcNQz1TGzEIBl1gQha6NBIeIVSlZuii1bKRAKNVuZY55DymJclmDkg6F5gIRqOP8bcy7Ix4qhcLdDo23DhqyBg6tgO2pFVD+aI9aFhywzPxSY2qxex1h84ow2rctnYIg+bA438winWoD1Nu/V4Tzr6WL2VtUzYCkp5/G1GOV2gw6J7iU89lzQT4fBoJJR373layMYQjkZlVRyF2y2hegHySeomEvR38ww5xKKwfaDDhaWBt6f2oRNVLSuJQa6Dt24pIbwhQgk26kNj1PWzw0sgia1PnR7AjXjH6CqJPO/XcsFoIM0OeCVO5oEAR0ZJYk16lUSuepHbtYfXxMbLxZIQJaldo9adu3xRVJ3j9iITjVMHkKCHeO4+pgXRX4wFMkiQEoJF42Z5mFCmO0dnjLNFDMJJJGTu/7/qbTiF/MGk1GUQ+44YsORW25MD+a724hEC8DEvshwkuq0LuRwILOMvk9C6xczXiHcfpIzwE6DjRq9NyuC1aItr/TPioKv2DFHrFER/bcsJrKn/p4KfFzbtG8kC8TzCd88W1a8MK2XWHV6GABTkOuO9+W/6vXbmTqZMrNi"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_8959683989946871122",
+        "name": "search_village",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 18635,
+      "output_tokens": 228,
+      "candidate_tokens": 25,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2682
+}

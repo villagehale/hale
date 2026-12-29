@@ -1,0 +1,41 @@
+{
+  "response": {
+    "id": "msg_gem_MEIsa7DsI6CLytMP9_-m8Ag",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_10299684090020307625",
+        "name": "search_village",
+        "input": {
+          "date": "2026-11-26",
+          "window": "today"
+        },
+        "_gemini_signature": "EvkICvYIAVjVB3srNQeH8j6XGPAqcM1oGvUYrAAA6DgsWzmXpw9WGgQQ97NVVR8R4qL7yrDLHA53YyS5jw/jPBnvnReRRasnz3UXY1U8sIHNMEX+KRFaxrO6aZt1SkQKsA256bbqkm3dT6YIIjgcaqSYMhZJLdHIjsrWx5Ozf7l6nPflP40WIdSXG+py927UiQq6cEIL40PMA4Z1w/FS2D+NBJWwvk4CgMUbPumYP7djgRGAkNQy+5Mz+8+h9jQJ2uBwqBcEytskyA7dPGAlrRdZcpsudopzCEfYlAAJQSiHEZVldWQkvSNEOG6BJbUIIQ+QmhGjl50GUh5gqDyW+F8w6lRCClpccMM8R2ZndDx4fhXHCfp+sOpNA1IFHvkyUQ42R2Ru3bjXD/VMkNbjJtWDGYBjiESMyzBsO51VVrkC2CFi3xQUeie2wE8QSwXDA0L5gquetLh1wLjNuFrWTXnteR5pPRGDcWQDQPY8++KhuNUTCk+ORgC9rCfecGj93wmw/c+GUiqA4ndzE0imwYXsTtelThlLCWjhZUk8RAM7djJVVx+Ej4yDBdEXmG+RzKmx/rjcYRNBN/JPreagcpHnDvND056oBtQAVLxtYS4WaRempu3bC3vBIS3Ni5KnhNP7bJR3VzuDczuU1wOdSNu2PRuL3WZFD7ENgl4g5+GtoMINhRfYffDe03Sx/NhJ+zf559bzB0NZWEme15XPfNgJ79kwBT1bwX5zHmiK9aLMPq2IIc7yctb1GZIAYvCGxrAK/HaYL/DU9NnqUoDdVH1+TOPXmc4ebak3JqWcxPfe+d/gEPGI7VcZ2dmvut7kUJGWEVT4iOwGv/p/OP6AIntjkaC9YCH9fm+ljyD6fAi39oWqMUIsgDhI+4I4xC6JLxYhhVWyVmkO2dZLNbNchf94tbJM58sSxroNQfizCgVAwoIC672njxOUJ/rf+7mj6zLc2jZz6c8lOK/2Qyx1ZXTvgqWvVUMYItVpwQtviOQMvrIptnQVUkhFqUS7EOOrM5+KwuwTF+jFjJWTY2QL1tLppgCvmuoTylMA+DNM3PGfvyqRedOpYZbRlHCyBWbfT5LjZmvhWpyEZUGB3CZpHx+cvJvdXPUuINPg0DVtMUoST4Mc/MmC68+VoU8g1tpXKZhr59vGwmbg0fSEWXMyGmVrUOa8UaOL8C5ZtzyyXhrcUMU0lMQirR01X9rfMJtuXrIdmtBhYhPeFl+jazvDKHlLlIW8Z+tDTQdE7+oVmQwVRQt+JXMxAiEEDpGmTaUk39z2ULzdIIL5s5JNwUAJHLL3HTBH3e5ptOyQpy8BY41SLnYaOF10C7EZKC6D0eY4M4mP64rUSuGwXayYtHF8VB9UgmuJKj9QwVUmFtVWiOQ9wiHTS6v41ol+dvW/moHBdrInggyuARsxl8KBdclN0H2Auip4YCeKmW7OUFVGES1XgvKpjqqmrYljmIuVXiuV8fAy10SkVKcz30w/dBFb86kHjYWSXYFVwEDy2LoT2+N/7sl2p3QtQLFGpxM="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_10299684090020309344",
+        "name": "lookup_week",
+        "input": {
+          "weekOffset": 0
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 17718,
+      "output_tokens": 352,
+      "candidate_tokens": 51,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_RUMsa_vPGKmHytMPrIeC6Ak",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Got it, I'll text you as soon as Cartwheels posts their fall dates.",
+        "citations": null,
+        "_gemini_signature": "EvgBCvUBAVjVB3sl1loUxmiu0uZzolMGayTYx2rDqbiAJneso7gGz7sCvf/Uls5w3np4M8TwcJsyBMEbWa4RI0iKZeHKKWJc/CzziTR05Fnbiaw8MZMDm9JD5jVceqQ4TrtwfFMXzs3eUby90D6YJlFBKFILmGWr68edXbj3OmMA2/myYBk8YPyFCNKTP4F9i88q9jYMNcFIttSd/CPrDLKUGVfhAj+f6xBqVtSsF2jiXfhwgJH5v1Kwi1r8kQkYvtfmYtRdHOxP6eA8H0hKeqzOgaOaky9oxcXXonAZGvdWos/OZZAoKM5wUP5Bzzg/nUuFONOb7Zw6ynU="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2061,
+      "output_tokens": 34,
+      "candidate_tokens": 19,
+      "cache_read_input_tokens": 17436,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1867
+}

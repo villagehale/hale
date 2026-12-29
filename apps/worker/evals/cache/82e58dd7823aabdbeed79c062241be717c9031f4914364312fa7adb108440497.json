@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_Gkcsa8aGE42ko_UPqvDDsAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_14389505347429159914",
+        "name": "add_to_group_list",
+        "input": {
+          "listName": "Maleta playa",
+          "items": [
+            "protector solar",
+            "trajes de baño de los niños"
+          ]
+        },
+        "_gemini_signature": "EvcCCvQCAVjVB3vMDIS5vJPv3Afc2elloRFk4Tkqgc76GsQKci/pbj+7QMetaCwDJnMoPFH319qoBitn/q2+vuVZxVTS9fNBsRut4ZZfMnaLxg0j16eQ201NDIyyYLOJotuL3BuY/CrIR8LGpR304+Qoex/MI8iJhbhZ4ijKYGioS6gzb3EUlFRtt5Uwe/KcIroWIJYiS29M5q0zcdaYNHMmk9uZXzOVD5h4zMPfNuW5tqu168sMz47Ws6B4iXvFvP4CKixoh1GvRsQsGgA2KvAmTWqz/6z9LNtkWmqaLI4fM1XRy8ECQAwN/Ewj4+bnJH4oQ6xlpuJUdyw0jt4LKvACmHKrdbFGx8ejEvwiak5/cTzL6CjNGu+gaa9kWoZQIHlvPzYIVbQ/wETeVu/oxGJqDOmLbgz+CC6ia3vHwmd9GP0S8oMpMSmQ3tzD9aYcYVdzLqQhv+5hdDN6v7Yc4glh2VpILHKb9BwbZNuXU27zlmrs34hn6yG8"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2579,
+      "output_tokens": 94,
+      "candidate_tokens": 43,
+      "cache_read_input_tokens": 14011,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

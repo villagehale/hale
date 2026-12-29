@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The response immediately answers the question using accurate hours and holiday status grounded in the lookup result, with no extraneous details.",
+    "score": 5
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_ywgsa46XEZyko_UPi7KxyQ4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_1903562404963236706",
+        "name": "find_activities",
+        "input": {
+          "window": "today",
+          "subject": "indoor toddler drop-in",
+          "days": "weekend"
+        },
+        "_gemini_signature": "Ev4CCvsCAVjVB3ui37bbcf+jHdAJa5wBNF0xreXA6gW7oY/8FY4DbTlo/gUPVTuJzbDGgQGTw5IIDEBuIn9w83AavLUtD+TuteJgvfHEBOGZREn0ONeqgyozm0KilZtbhVTIUPu7vPvgQEJbtIsF+ZAa6huw7S8qLnSlp0xNOW0NyNO3DmRHw+jnS6xv5WLrqKD+0jMEMrJ/VolCl2+tGAFzq0VEWNtBV1+G/4GiGYuu84K6PFhezStBxhxK635l0cn0DSG0nan/cIInKzEEkXKmAsWeXpXaW/Oz/zyBTDosKvD/CuYy+VylgEMDs02Ti7SKpXmMyUOqeRwJ7kjLGnMMjaR9xojKSyZsq6GYDRODdgueWUXCjHsa3ieO/D5VC2nCe7+icDN5e8Ywtb9ZMOmmANLTQv5pRXXYKIiC1IW0bcCNNtC6Ixk7ybAor4eIu4bSYHhG1Si/jilNzu82wgSr/qYcJjoEaaGE/BxddVQababCLTVY+3U7OfMgECLCqw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2168,
+      "output_tokens": 86,
+      "candidate_tokens": 35,
+      "cache_read_input_tokens": 15866,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

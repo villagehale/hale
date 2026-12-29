@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_R0Ysa9vWIY_iytMPwYqT8Qo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Add the rink shift Sat, Nov 14, 4:00 to 8:00?",
+        "citations": null,
+        "_gemini_signature": "Eo4HCosHAVjVB3uiTCyS40cDpmcMOpuLzFK2hctIJ2p4eMhOZWQd1Z3bmMTpfAAerBGjWzT1r++ECLEehauBy/4Basv/AwQ49r5zAoJtGGni9ZvoIXFol7zu0lLM5Rttwvn/IlQP2+OGGo8u6KuTucCqXuyESRmRBMZQRpJ81X38b2kmCRypgiqd3xy6XZiZKcXkQFenyaq1AYsE2u+HYGB0oCaR3xDRZU1m1N3soFLFsvYbXqHy6DEnO5qixFYdDa5w6RWUUEt9FEBTNcYDrt1aJNviaDBmpeYVC1w14J7ioivrTZx3HhX7DkpObufhUUdXKa4YCwWYePbZ6D/WxGKFOIEyx6QRM+4SybNvJrZi8NBzG9SpsTe8rajPVg9BGc4Xyw+ZdL60yUqWiP5WEo1lHC4/Bk0PlNujoz1lCaFwDA9c7JZuXu76JF6W/DsDCNhCzGSqtIvZbzW9pxTnDWGbAjvNGbrx/2YlhllaSuYcrhmpZ12XWtauyp313DMgPfWf8VKFoNjoyp32NW62BL7/gdhaRyH8rH8r9ZvHenA900imBZPceC+LDtCZroMfRPTxoXUFk+qb3PPh57Ni24UJZ+imWGz7fS5k/Bmg6zQ8VafgIWPAbkF2eRgr3DqVLJ+bvPV2T7f7182DFhpzYb2djs7O54pOw7u4ueyWhKpHBBCv3YY4BK2wYqvfbA7k23pEIjXPwdRyeYrlYFquD5ZBhD/LCJWRoGUnM9zhVoIZrYfaO+MRGJgc7UTZCrhGWGFZcL+mw3MwzcVoqhUqBgbWFdOqkJeLsLawSZX5VATs/saZj1iAsfwcYIM0Dy19X+W4Y5MaOv1Ni2mZImqJU7UJK2wc3uMWynuPmvTz+B76Hz+heCjVJ2sPhRFsTmtrEv1wkoOgTO/6RsIeW9SvzHHjz6s9ZiXPe8Sd8A5UONbpthMZiesqSMU1gtJiiTRpQo8K+xaJ1GzCk3/RRrMsqK6FfL03fumJ4cIUFHTBUQgdl+A75LZZnc+CKpgG0Cgj5BYXyjmGwqpamUpH02XlnbX8ab04jX0IP8NhEgSg8I2DBdA0FcCca046061QVPLmZbCDQPIUzhomT1g3lPP+5//Uel3l/T5p3osDZeve909JpjV2N8hwv/Haob8xuq8Ofrgz9XFAlllI1iZ1pK4rSY4udD9QDL9hGFqog/battUVMsPpkDdASPJU84fXmIQIUA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2156,
+      "output_tokens": 240,
+      "candidate_tokens": 24,
+      "cache_read_input_tokens": 16712,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

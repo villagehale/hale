@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_4OEra5rrEKGsytMPkdHLoA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nice, you're all set with that. Since your calendar isn't connected, it's not on a calendar I can write to.",
+        "citations": null,
+        "_gemini_signature": "EtYJCtMJAVjVB3vtBVutFp94cAaMBQekF4Ht/V6NF7dD17aECVyfjs7IIbkKaWV1PdB+oFdA+vq/hJVupndXG9YjULvWuadBkwEh8BMWu0MWdW3aRwdsRplSXT3jS8EDmi417aqmWDaYPTV5CsWN8wTLu9sZ2AIouvalIMMhsWhFQjWr92vT52zXusEcp8gb+7hT36Ca+dXgzD1IpJjQ8pZJxhE3PTHKPAIW30bSusb+LNFKZEuZqK3v0kh+VNVJdIcyd2Pqr55tcwRDQkMsUoHR2FYn+mpA2qvnk+hfbryVud0nswLPuqJYqsrhZVGnhjCa9yepJNxzSSQuvVsZ14/MF4KEKG5J+UoRIRE6n2xfHJ0qdLk3Jg1w1uzcAGRPUJiXwbE377cZ4FukUnF66ShPVDw+LfmRrC/ggJbO55yxfBfUsPQOsmuH3v26TMe/yrD+6ELSzEZmzxILPDEhV+g++OpVaCWdvCD5Rv0yi4FfbVJCjpwkMdtglBUbKJMC84ptFz8OQ5wSjdBkcirW0yXSl6eYw1JPPX93GdeMot1RJ1ERFusKrngxEruWI/vNYz5O5vwomhhOSogo4xncEpWNprgZE+miHUaTRdMcOfMk4GZy+CTYV0q7cSQcCz5C1LWWHIwGQDgxhJNnBO0whs1/ZlBy6YHItFCdGWIPDKLAdFpkUKAmE68/X2fI0z33yc071wpjSRKQboouHgfwhqJSqucHc+TUBtkqEIhHZ2UI1WQjUvprB3omAEOE1/U/3WHartpgsl4/xhUqhxbUPa0bQQoLkcx1/q/YHlfHRYWzM19lblk0yw2rITuTbtFgWDSF5sGC7BJhg7ODE8F2X4bT/KtSq96zrrTNhW1m+E+zhs43c/zZPcrHA/xC4CUlsCM2VBJFKqeFcxSYg6MlI9hvvlBRT80mmT5neP4vMTIj70G26rhW3FkJIvlMmo+Z2Z923qFtGZbsRL+lsAmemvOG4wd6wqL8ajf4HWI2RKioOEb6rdXMorWx5IlHrAkZbvsS0cfap6IqZ3w4+/VELZ4nLMTUmQOv5+NfgImXRVecsy+pSQrmzTdxSJr0HpMNrM0UaYgH1UH8W9Tg2heYl+JiyP7NLtsT/W3LL6kc4pYPyF3V7t0E2RKxr6XqDlD8P62An7uEvtearlnYGVEiP+C0M4DE5YlOEVbx4fhRFBV08NzbxVITeLEq9iBDHVuRrUXy+2gB71eoBmYUGNJvmkFGq/uWxJwQTIrbGLjSgNqH4aRi15MJsUh+fW2lKPD7XtAfQZNCno0CmkDIeusw9FbWQjYTK3lTOcS/WYOxS0+OPTTP7Re+jWhR3HToH35XyY9t+P07HlAS+ydfPsOPDeGorxeMCL0Or2uEnkTXWsgyNwxFF1UwCVYUYW5VgIp7V7Xekt7II+mbMtvPmm+R1uOXWl3X3SIkDPnBFib9Un1E/8h6awyY0rSWsZ3WbnyiFnKf06x1yFhLRmNkJ4AZuUq51F2GkmQGKrNCAoQCNI+VT0lO1jK6y/hN2Du9bxFwh5t9lizByuo283uNYYiqan9mRG99sinYpz6XXhVW1RwuN+1P6G9URF5J1FeKusLF0xjMZeLQUa8d+n4+l+DCYTPQ0v5jDy8a1Srel+5jroMPGVm559YOmI0="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2341,
+      "output_tokens": 304,
+      "candidate_tokens": 31,
+      "cache_read_input_tokens": 17701,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2055
+}

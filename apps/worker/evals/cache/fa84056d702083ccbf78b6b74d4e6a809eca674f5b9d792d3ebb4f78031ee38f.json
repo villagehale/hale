@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_6EYsa-SPGcDk0_gPutXz2Q0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Cottage packing still has bug spray, life jackets, and sunscreen.",
+        "citations": null,
+        "_gemini_signature": "EuwECukEAVjVB3vtUD/ThiJHkSDC9bMdB4dWq2xMAw4GblNbvTPoBw2YuM3UThTkLrs7tN5RV4rsMBsHMClWeIGM/35DmjODD1HZBtdYg9oRthrN2xpieS2lZHZkKS9kOkkAR1P71TI7u+nq3nh9htT/oJ421fUxx69FjFmGnkp//LIYcRM8V8Zs4BHT00LZDucfEDgYe4vyfd8HVcA23ukPuv5Pi7ZWBQa35LUfBX4YRuzy/Akylz1pz86yTwTIeAk0K6rtHwz5HAv6LZTFsK8XaBtIVKlhQ/57Eh6xFv7qpD5999R67CkBx613+oxtCsEXGYyNghj1fb00n1XPitG9lxcPiXgJ08HLp7Tc0v6gz8PfaKPYDJin+x2Hu9wyrF5QRE2Kvyfdv3sS/FeHhHUBt0pcMwDZ8tELiz/KCSptCVdrF31dlPEPJNZKwVt3mCYasyAhsZD4C7H0TaU9WwXGh7Kfe8nrratCBfspjNGV/KfI7mTKZe4bBde58VNsUP9TtCbWi/zAbjv7o7JVrSd9fnOYU9bwzzsy38yBNMVsdwWT36WSsqMeQAucTT5EErNpZ4U/El32pC4tXTTEljIL7LT36/FcQIRxezrlkHUA3c3UkaPx9ANoUN7uqEUyZVw0CwUPd7NwtbBl1CLjBxuFHWiQXLryqG1HHb8zIl+G+WV8VyHcPdrBS5kQ6HM2KfHytSlyTFvwPP26g/kfpfL0b7fgN53q2GNfYzvwOUt+i6m2M+LRELFbs+2LlqfEbGyJSaNOUqaREm2gzMaq8OP+IQqdEKMh1Zy9G7tDksJT2p/Lm+V/RBt7jWRadXM="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2679,
+      "output_tokens": 132,
+      "candidate_tokens": 15,
+      "cache_read_input_tokens": 14011,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_sUQsa_zOB5fhytMP1Y7q4QM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_9290087198126255586",
+        "name": "search_village",
+        "input": {
+          "query": "fall"
+        },
+        "_gemini_signature": "Ev8HCvwHAVjVB3vMUfv9CoMnmBnxdbrw84m5pl/UM86r9RjpCL+A84l1n0imXMnsMh80X86otlGp/wDa1WOt72uqVHsCK9oDnBs7eQAi9vQ/oIq1f2HvwxWlgYyXEnuxH45/FIyl2omrzfNpLjfGjms81RuoneTQ5tMKZujtzuHB1oY4mLCHu0o3l5KwOjrit6EbGJm9JNaomgSGQ9EbSeb1lrEiPElB+DuiRAVAmo+vVVWoSaQvVigcq8cqa27rxqkg+fNqI2ChcmCFKvMfpH5KoV4ievFMwC6IOXbQYCuGfBbKlibV6mAsuEKxMLPlZWudbjDGCzDVtwXCkhWN9XSV3M4lGrnQ/o+egWtdzumUOINJKX8mz577HgqApgcyBb8XICIwDmH3k60jmbAPgnlsb0G0MEq2lYPbTI2MAdxxOVmhfIdPCiG06Erk2gZr8HeFtBfdlIqPsiobEDdfX3vZVDoXzzYxD5U82ni78oCj19j1S6ZaNvLCx+1SuR+L+jlui+Zv62QwQonnU2sokgLRXdXCWz6HTsKZCDuS1SL9P/DjJ+Vf45oZpfTBBDP54/Pjy4uI8rqyofs/vR9keuCGMIVAWcOiTDfrC42TDWAYoZP6VwRyMsPio1sdp8akSukH5cL6TXNmU6kZJI2LLS6LR6Hpz1HZOPxj1/j1lBVMvXR59X8ZDvbJ3LF6W4IJ6Uu6aNVslupkwVlQ+YMi8KJWuPnctsvSqhrArbjySglkQhLtOEyteDrYE3Vuq92vycZrR7fB38Oida2/XyE2hUvI2v65CayRdSqEcZEkTioFfjcp2hVwndeJFXeYogYvqFkyEDizTSH9Kmcuw3kKmSkLrPwl3wkbRBszGQZOZuYS99mMowWZ2yZlymqX1FDpMr3HIjzhu9SAQVgf6qwz9Hb0vu+mVXcqcnBA7GkhWav4+H38IAME1hhnj6SNZQXWbdOGgZV4Sv/It2dlgIdZvRSiiMljN2Uuhr3eTxNhsq6PJ9DGp0dnTJ2XFkXrvNRPa+qVeQr5y/dcN/RHf25Vv5N3xlHwJChXhwsXAAKky93J3p8NRtD+Gwzpo7mxVWd1WhrhZVyV8wsSLSx48dklsteoVX/5WoMUMDHVrvycRmQTk6DMohXUbMwOr8D42BETGYlO7Z3nzPCg9dGiFL8ZgOX/1oShOMNVh2qAZ0aSMH1A4fYLUW1QhthZer0a0M6Hq1fcu3btGFHvocpAKpyaSH355lSNV1qpgmbZvHj3bB4cn76YQYVW4NyHl6kC9QZo9Lc2gmiMgM6o0q0q5niRng5NQHbkhqYMYa1uadLHZGuo3Zmdj/9+NOYVPKy1en4sew+/E4HNmpN2ayONZIOZmiNs"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18960,
+      "output_tokens": 244,
+      "candidate_tokens": 19,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2019
+}

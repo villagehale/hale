@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_DKora8W1Arfg0_gP-I6-uQ4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toronto winter swim registration opens Tue Dec 8 at 7 a.m.",
+        "citations": null,
+        "_gemini_signature": "EoQICoEIAVjVB3t5+MVnzI99lxaAnh7R+6v2afHDXKuf1HIZ6ysuHld++thxN2pSMC9erRn4OdV42+Em8xDhDYleoJkKLfSnZ3NNOHWrkhmVDD5OTmmL0mzxBVYHJJPOlO9GmIKIdrjlD+yRIskPBYFUcdgJQAg8B1tFzO3sUmkSvrt+4i7kgQhDIu0RQMq3Ih5PZyfXiQfR55q2TtyGNr98xeRlO9eaGXaWTkZbn7AqkydOT0C5f/wXrEZLHz2DiUiQKm6Oa0/dFgl36ve/zXOjOqv6v251CZgelCi0agk3lcmaZIPZpjxHGKSR4bhamVbDb+Mty5gwf5of/vXT5UfXV3JppOaiXs8DEqyneYP/gGcOP1oUWuIQWxZXaVX+J7E3WjfZb6FYF5+vsyEkIy+xulhvocskJ0CRQEYFtS6Q8M7erMGShAIARWcaDdbr7vUUAeWyfS97642mNEbmE9thQJ53gkiOCMBVFZPlODkvUmMjJGlg6ar9REUEwRcwp91JgYqc1UVB6dR6bdjCcPoPzBACnhcKjXHMC269e4YH8ZMC90y2wd3AOqrCLPWHzkQ+OVzWfOh2s/VOe1jDGJSBMIKtJLordYBomiTp3749QamsccDLKXzfVR3L/HS8m3X7fKkFbdLj3V1jUixeC/EY1mv1a6gcQRMcfM7aclzkBidQYIbwhhqOad0He8FS9U/3HT5+yQbb9f0Hn1w/P11/KL8towkLiX8sxRmudS8/HWqr5CRH2TL0uPv0RL913cBKnXIncuIGdAtcizA6hQ0wilj8mzGDME8PeC9enB0gGkFmSTxcTm+lKK3Y/Qdatzvd+oAfA8rQU70xanf0Glj3/gpKb/gHZaA47TbeIx7fk0Ap08o2hZ4ra3RSgMbrJvk1hvlisQBIheWgw4HDLZAoEEwygAkuLSGTQXHbzjj9xuFUGEkg1QDJiW3Srer57vyLbOrWnlVLm0SmVbKOPuMb1Hh9LgCpCJGYTdGGxnsOOdth335Z2ItBLFuvWWZI7iXICGtjo7kgYNFzVsMmVe7AxjS90uqPjOZn8rqdJ+0gzOJManzFcJzUqb74zHS2YRskrWpBcN7yN5lBd3VB0LbK7oF7X0er1yKsUnK8fk5HPXLw7NPtHoa0+sdqkxXgrS3kyEzKxj5tWtDKC0JfhMtLY0KgUITfYAPe9YWqagcXL2EkZU2vMNqnzi0OTAvbT6flBk9kdLsjRB6ERbKsOmUkCewKEnKDxAFk/FWNOxB77DrEBOZq88Pb/UrTKiamEH4PAkurazk3Qw1kelwaMfliIz/G1q0P1aOVge/s+5ps4mcLqck77EGRr4zAMb8yK+8grF1q+AduyRPv5mjrBI53Ibnd/c4="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2359,
+      "output_tokens": 247,
+      "candidate_tokens": 17,
+      "cache_read_input_tokens": 17516,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1859
+}

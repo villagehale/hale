@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_0Aksa-6ZBYrhytMP6Z-PaA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON festival dinner is at 5pm in Acton.",
+        "citations": null,
+        "_gemini_signature": "ErIICq8IAVjVB3uiDf8W7HRqJBzCQhIJWXuy2pjYhtWSIZ/VXux3v0mr33Em1vifKwacYHFzSLMP2wbWPUoc4YGfC0ItwLqCZxF/gb88BHT9bjML5NQcPdC+qNAR2SEJaBFSebqCbJEJ4UExD25weM2n32Yygh9ReEJ7s2fWgAULbTuCUVZNyw09QtM6Gktn4c1JU2KEHOZWqXjWxvbyF9fRpmFR97uh0KiXMAco4Apx/YtN636B3IXuLalVohs4ZxN6HjCfBPUMGmY06posT9S87yuipeyXbQIQrOPSDxLKBYfcI2LSaDznIhpk/nnSUc6fUVL2gvLIo5h+wvG7lfhYtDdRoguOkW1HJS2FH60aCrXvu07gDlk1mxyR/yG5gSXfRCnqqRSRcjuuQmpac/q9bUVMMFayswm+dKZJWStVob+Nu9Oey+E5uuVHCq29jP4SBbISD6nPP9FdPOn0jvEnubWLjz2EUrbo+tOZPCwcvEHv/wyzOhyDL0/GWWiEt/f7SMaueocPjbDVw59mm4o8nx/Gb/vG4ktPZiK7rHIr0aKKUo47OlQwzT6fDznixtu12dl+k5LiMrnTZQ5DFBXwM4ZwZDrgBntPybDXDNXFv3sKfgU9Xle7nNWm3xhNkAKj4Vkcjhd+/mE+ll54du7L3b1Fmq1Wt8U3OCnnDsHKPPwPItblOCNyZfIa05a0/1P4q/JhWLHyhec5oU/3cGGYEhDBHwplY+l55XtP5FsAAWeqjy2WQBr3MVTFCFdeXu2PKZKX2I6wTcE83Vv1nzcGKUwODdLz+czVbP0dP3YweiJ4KGs2BOzq2AqqFbyzvbWEWe5VEZe+MMYF05mkNRkkiVRsCtp+wZZxP7/dlc35KodcUsewff2H4mxOioz+71xahC76PvmlH6Gc/A+zcMB2IylUttIbPhSpVK2DQtht//LlCR1owxGoItGQkkcYdFBGjinvm94Bxf12fr3HJCT4X1vHU8g+7mjzheb56EYpJHNjPFzcobFprooZLiLF0oaTtEe+m2a7O0+5dePB9pLcDixBy+ooMChc6vGYwhTCxiEFlQUSz9e5SNbDH3Z/gjLivlw7kEbGqAckcdJw8L67qv0y+85nVG0NJn9JQ0dIe2X+2nxlhnTuSeQ/7/FxALH4r0U55jJEHxDv4jOHzetPUpTO4IWo9nW4cbgMFwHyM9kfkrKhZcJ1y/uqeLNaWfKqkP2rHvP95N7p3V1OtHGtbTzp5VEi7n4hDKqISA5tlZ5aR3dNFZBAqxZg2Ey6g2d+wc43bWveYFNkY5wjFslWojgRSgG2U0ZLoNkyhRpDM47Wqv5Gjd143YVWekcf6NutBHeyVt4RDsM4ex3tjLL+CSSTOriuIi4JDjlJy5E6woCILGOAIbVt7+QQaAHB+eNoS3M6CPqvp09lmWcqNAklWIAH"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2056,
+      "output_tokens": 272,
+      "candidate_tokens": 13,
+      "cache_read_input_tokens": 16473,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1691
+}

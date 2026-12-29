@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_McEra-TbMryq5NoPjabM2Qw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"reason\":\"Names two specific local activities with times and places\",\"withhold\":\"no\"}",
+        "citations": null,
+        "_gemini_signature": "EssBCsgBAVjVB3taMGuFdfnAmMywda4b5iCC8QP8DavDfetzg2L85pJEoYuuFO44RB74LEZpkDoT3p851Q4HPPiNpqKqPVoZqB4ZhuHge46gm61Uq/JF2yJI3k86e+sfjNtm1oL5dvof4+ji/cFHr34NG+c8T8mn7iOLdp/TDyqdDRQsT3EZAVfbZjjRvU1tVGD9qwg/u22dFUfFv+FvcOtu+tS/RaP0RLDC0CF3oaqJjgah2bC6QvHV+RQWTnUBqNwO6E04AZs//31JFg4="
+      }
+    ],
+    "usage": {
+      "input_tokens": 644,
+      "output_tokens": 31,
+      "candidate_tokens": 31,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2848
+}

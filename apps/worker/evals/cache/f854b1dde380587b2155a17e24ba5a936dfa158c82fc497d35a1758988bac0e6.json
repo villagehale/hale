@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_VhMsa7qgN7ih5NoP3tmz6Ag",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Halton Hills fall registration opens Sep 1, 7:00 a.m. for residents (Sep 8 for everyone else) - I'm on it, and I'll text you before it opens.",
+        "citations": null,
+        "_gemini_signature": "EukKCuYKAVjVB3uwXJ9YniOOdGN2Cp6jen9AZE5gu+d5AF1wQDQO8tAV69zFTj6ZJ5xuRMoAt7z5pkhlOPOZ5SvOIxRtozSpi/VawCDk04clzBiG3vTQTZgQte2sJ5OxALVYk5byRN69jJLr0WkTlPQxTPDBDhTR/RCNK3PVG728/DJ5fXYxbdiih4Aa2BYQscboWBbT6CYR32cR99T66d6hTjRxzJOzNnHxw/+1KQPd14I2e/kvCbIOZ0YZ+49VO00E0hK6KJjGJqdKYZ4k5gQceTX+X9CRrq2p7EhfZfu6xdOrzz0Y1LMtLKjhOYqNwZ/tYUdzyw33fCIImMBPrmM/5glSHeaNd+lHPhaEMcj5uwFVNzgti7F3+/hoDcyKaiY01wHYXudb/IUtSoTwueFdUeT4f2goZot1NItstMIzcklHS/My1NR/Sj+Be9WSVqGg8lL5PwM0Xlvifk/5NMMcmcfbW7CB9T6PC8cYy9gh/CB7AFRBES8y3GF69s8baDYoFRZxxa8udEQ/YNdRB97JTgTa6DmkejT7R/fZS5zpiYAoCQlhkSQrWMcPZTRq9WpIK7LEJPZR8w0ETTzLq0eHz9F1X6V+FsKmJZcu6o3DiaHXtUSR5EFhinRiU9rznB1rAmeTDrKJ/PBqSzP6dhi6MiGGwUygibgdBq5RsG0RmNaNpWpWy4uWp/3Ci1FwJzMOFFZxQlRv/c7nmr2yqh13aDaJyf/hID5XowBreoAJ+AkRtkatl6dN9IUiI7OFXpxwKZ7N9pnNnA1dvPnXkGhqdiFR4g9sEyegCIXgC+ybD6Mr3dcFP8QrjHNKGiyf6Xq4dkdb5Iqz7q/SJ79/IwzT1tbRMdaaOgJiPpC7bj08gcqDx9ObjTloaTbPzSWxFrwkaUSZNKjJ10R/6vEYjyPGq6Gebzlehh/qZkwY+1Nha1meUaQUgu98qbhq4y4ifHfrOnJFJQK+AlJ8hOcM4Eu5c7MxXgsyJF1Q/8TNRyeny3Si9R5jeFhH/2sgkOmMgsM84FB9L1PxCCS6ZggmMUZYYKP43SlHqtbyGErNpU3plnQFa7b428BMZ3GnNo/nWkJ+33YCQBQF9vdIUGzSLrRUJdhAdYk+EUn1qpRjOwn6RZJ0+/pybx23+ma+vhu5Atqa9Q4JM8/EapLLl3o6/5Mm5mtDnl1GTl/OFiS16GoJ2k6BmKydz9ZfFMmoLJ7ffQyMnnEmDBsaFHvi/bzmqBBk6PcqX6xZ0UNCaAks4MV2zlo1kmpdqQDayqZLkNcaEc35bm1SfgFDiXuNxksvxqLm6IAfgbKLhY/I8/+4IXGWg/wH6LZ9STyC/8FoGE8mg7yoY2KUEBJiNv+b+rVvagpopWs/qpObhLGMdXW9P6tmQ1vO8LWccDaxIAmBQXyj5aZVV77KwGzGltIS5ryFjjGcYDCJJDOm8uRYbtg1xWC4CMO/0cXZadUfkU7lP/hZhSMM+ygUATOzjnCl+diyoBhC6DD4lsQ4QiRvc4H8lPOIoIwCXHxFyb0OTTcU6MEX4Fq31R2MfeFIV++F5Qu+a1QNYDAvuWxymttxQFQkA4IEjnUr0EEXwTcgBycaf+bPxkil68etEyf7+Z5Xs9x+ZQaHByzcpn3gEYkxNj8xzV/zOo1T9dxw19rA7b3nTEDVoaujbRffqicm0KFjQGbKky71lvHHtKXNU1EeB9tRVK2c2oKKiuEcYlcYClq61r0SGPT3wr6rIKuZvLAJHmo3CNrZYs40X3fp3xSOa+fFoK7fniH/db/fx6tPsSsmVwszoIUeIoM08oLGH2LsvZeoILZT2uU7UNi+5b6k1Ust6ubCjtazJgEkFrutjok="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18723,
+      "output_tokens": 389,
+      "candidate_tokens": 47,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 3321
+}

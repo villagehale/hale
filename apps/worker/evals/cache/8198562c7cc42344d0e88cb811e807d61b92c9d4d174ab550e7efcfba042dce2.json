@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_CR8sa9ypNc6ao_UPg-K56Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You've got swim lesson on Saturday at 10 a.m. at the community pool, and that's all that's on the calendar for the weekend.",
+        "citations": null,
+        "_gemini_signature": "EpoDCpcDAVjVB3uk/6XsVHOry5RYR5wzj/lEukTjmmMwSP9lHPSm13wFgNIrrEjKWXasp3kQairivuASepMYIMIO7ylreyLrlNX2bKX5ym4Wu20TCEOq+xRD+zkUnZRTjzsiVfWzbb0rPpnnDdpUP9CMpOmzAcOdItMFfdka7O4zVGYKBaWyVT6HpOlmySfqyN+GRLzxxLXKnS06aK5skRfxR0puOolILgIc92btSkGiFqi3efaA0NDa+bTj+PrxQkmBIkWx1A18nyHUhZAczxaYUv+u2yOF0JzGZ7uXJ0XFTWyX8QmInFRep+SIYcFsOrFbHpPuPoOAFIV45COaioBhaCLKqXhnxcPjdehSUQHtgWHkpoOpBwhM7M+1SOAnGNKiMUAN8D+Qsg9+y4ZjALXnRNkQ2VL17J4ThCss+IK3i9V7rXsVjtl7HilPVY7aR8NS5lTTbw/uw5OEJadD3zMYtKBb9k2vQx6LkjmRIywqaFI8A/771YgHANkxTQK4EPG7ZcbUk4r38t5/RMIUELpos5v/lEGulBNi5dQ="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2416,
+      "output_tokens": 98,
+      "candidate_tokens": 37,
+      "cache_read_input_tokens": 13375,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

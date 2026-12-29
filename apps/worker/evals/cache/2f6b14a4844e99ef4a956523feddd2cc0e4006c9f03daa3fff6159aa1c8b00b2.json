@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_X0Isa6S2AbvdytMPrruGkA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "An injury like that isn't one I can assess. Call Health811 at 811 any time to speak with a nurse, or 911 if it's an emergency.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 15861,
+      "output_tokens": 452,
+      "candidate_tokens": 43,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

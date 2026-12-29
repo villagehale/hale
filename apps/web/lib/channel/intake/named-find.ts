@@ -1,9 +1,17 @@
 import {
+  type FindDay,
   type FindTimeOfDay,
   acceptCatalogKeywords,
+  acceptFindDay,
   catalogForKeywords,
+  whenFitsWindow,
+  windowDaysConstraint,
+  windowIsWeekendDropIn,
+  windowMonths,
+  windowWeekdayName,
 } from '~/lib/channel/activity/catalog-keyword';
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
+import { rankPicksByConstraints } from '~/lib/channel/activity/find-constraints';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { locateTorontoPlace } from '~/lib/channel/activity/toronto-place';
 import {
@@ -24,12 +32,14 @@ import { WEEK_FIND_SUBJECT } from './first-touch-find';
  * the lane classifies that live lookup. The child's name and age stay off the
  * query: age is applied to the rows after they come back. A finder that is
  * absent is logged and named `not_configured` (rule #11). A search that does
- * not return inside the budget is `pending`: the reply says it is looking,
- * and the caller writes an activity_followup so the look is owed.
+ * not return inside the budget is `pending`: the reply gives a concrete next
+ * step in the same turn, and the caller writes an activity_followup so the look is owed.
  *
  * A keyword catalog is walked live, page by page. Dance is dozens of pages;
  * the old 8s window returned before later pages, so a too-far reply only saw
- * the first name-ordered slice.
+ * the first name-ordered slice. A city outside Toronto is searched live the
+ * same way the activity lane already searches it. The search is not refused
+ * for the town.
  */
 export const NAMED_FIND_BUDGET_MS = 40_000;
 
@@ -41,7 +51,7 @@ export interface NamedFindResult {
   subject: string | null;
   search: { ran: boolean; empty: boolean; unavailable?: boolean } | null;
   pending: boolean;
-  /** The city, when it is outside the Toronto catalog and no search was run. */
+  /** Always null. A city outside Toronto is searched live, not refused. */
   catalogOutside: string | null;
 }
 
@@ -69,6 +79,7 @@ export function namedFindLine(pick: ActivityPick, requested?: string | null): st
     ...(typeof pick.openings === 'number' ? { openings: pick.openings } : {}),
     ...(pick.openings === 0 ? { full: true } : {}),
     ...(pick.alternative ? { alternative: pick.alternative } : {}),
+    ...(pick.misses && pick.misses.length > 0 ? { misses: pick.misses } : {}),
     ...(page ? { ref: linkRef(page) } : {}),
   });
 }
@@ -305,7 +316,7 @@ export async function runNamedFind(input: {
   near?: string | null;
   keyword: string | null;
   keywords?: readonly string[] | null;
-  window: 'weekend' | null;
+  window: string | null;
   ageMonths: readonly number[];
   now: Date;
   timeZone: string | null;
@@ -316,6 +327,8 @@ export async function runNamedFind(input: {
   preferTransit?: boolean | null;
   timeOfDay?: FindTimeOfDay | null;
   avoidMidday?: boolean | null;
+  day?: FindDay | null;
+  maxPrice?: number | null;
   /** Venue keys or page refs already offered to this parent. */
   offered?: readonly string[] | null;
   /** The parent said the offered class is too far. */
@@ -326,18 +339,6 @@ export async function runNamedFind(input: {
   priorReply?: string | readonly string[] | null;
 }): Promise<NamedFindResult> {
   const town = input.town?.trim() ?? '';
-  if (town !== '' && !isTorontoTown(town)) {
-    console.info({ outcome: 'outside' }, 'cold-start find: city is outside the catalog');
-    return {
-      status: 'outside',
-      lines: [],
-      urls: [],
-      subject: null,
-      search: null,
-      pending: false,
-      catalogOutside: town,
-    };
-  }
   const keywords = acceptCatalogKeywords([
     ...(input.keyword ? [input.keyword] : []),
     ...(input.keywords ?? []),
@@ -355,7 +356,7 @@ export async function runNamedFind(input: {
       catalogOutside: null,
     };
   }
-  const unnamed = keywords.length === 0 && input.window !== 'weekend';
+  const unnamed = keywords.length === 0 && !windowIsWeekendDropIn(input.window);
   const subjectSeed =
     choice.keywords[0] ??
     (choice.program === 'weekend'
@@ -370,6 +371,7 @@ export async function runNamedFind(input: {
     stage: null,
     householdNames: input.householdNames,
     today,
+    window: input.window,
   });
   if (!query.ok) {
     console.info({ outcome: 'refused', reason: query.refusal }, 'cold-start find: query refused');
@@ -391,6 +393,7 @@ export async function runNamedFind(input: {
           priorReply: input.priorReply,
         })
       : input.offered;
+  const day = input.day ?? acceptFindDay(windowWeekdayName(input.window));
   const toronto = isTorontoTown(query.query.town);
   const controller = new AbortController();
   const kill = setTimeout(() => controller.abort(), NAMED_FIND_BUDGET_MS);
@@ -408,6 +411,9 @@ export async function runNamedFind(input: {
           }
         : {}),
       ...(offered && offered.length > 0 ? { offered } : {}),
+      ...(day ? { day } : {}),
+      ...(input.timeOfDay ? { timeOfDay: input.timeOfDay } : {}),
+      ...(typeof input.maxPrice === 'number' ? { maxPrice: input.maxPrice } : {}),
       ...(toronto && !unnamed
         ? {
             toronto: {
@@ -417,11 +423,21 @@ export async function runNamedFind(input: {
               ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
               ...(input.preferCheap === true ? { preferCheap: true } : {}),
               ...(input.shortCommitment === true ? { shortCommitment: true } : {}),
+              ...(windowDaysConstraint(input.window)
+                ? { days: windowDaysConstraint(input.window) }
+                : {}),
+              ...(input.window ? { window: input.window } : {}),
               ...(input.timeOfDay ? { time: input.timeOfDay } : {}),
               ...(input.avoidMidday === true ? { avoidMidday: true } : {}),
+              ...(day ? { day } : {}),
+              ...(typeof input.maxPrice === 'number' ? { maxPrice: input.maxPrice } : {}),
             },
           }
         : {}),
+      ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
+      ...(input.preferCheap === true ? { preferCheap: true } : {}),
+      ...(input.shortCommitment === true ? { shortCommitment: true } : {}),
+      ...(windowDaysConstraint(input.window) ? { days: windowDaysConstraint(input.window) } : {}),
     })
     .then(
       (found) => ({ kind: 'done' as const, found }),
@@ -477,7 +493,15 @@ export async function runNamedFind(input: {
       catalogOutside: null,
     };
   }
-  const named = preferKeywordNamePicks(found.picks, keywords);
+  const monthWindow = windowMonths(input.window)
+    ? input.window
+    : windowWeekdayName(input.window)
+      ? null
+      : input.window;
+  const named = preferKeywordNamePicks(
+    found.picks.filter((pick) => whenFitsWindow(pick.when, monthWindow)),
+    keywords,
+  );
   const unused = omitOfferedPicks(named, offered).filter(
     (pick) =>
       input.tooFar !== true ||
@@ -485,5 +509,12 @@ export async function runNamedFind(input: {
   );
   // When every remaining row was already offered, keep the closest of those so
   // the reply can name it and say none is closer.
-  return fromPicks(unused.length > 0 ? unused : named, query.query.subject, keywords[0] ?? null);
+  const kept = unused.length > 0 ? unused : named;
+  const ranked = rankPicksByConstraints(kept, {
+    day,
+    time: input.timeOfDay,
+    maxPrice: input.maxPrice,
+    ageMonths: input.ageMonths,
+  });
+  return fromPicks(ranked, query.query.subject, keywords[0] ?? null);
 }

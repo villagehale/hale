@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_Wwssa5SNMrWs5NoP2Jb1iQY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON drop-in, Georgetown is Saturdays 9:30am to 12pm, indoor and for ages 0 to 6. [link-967bc1]\n\nToddler story time, Georgetown Library is Saturdays at 10:30am, indoor and a great fit for Sebby at 18 months to 3. [link-9d337e]",
+        "citations": null,
+        "_gemini_signature": "ErwGCrkGAVjVB3sg3iv94B1PejipEu6QsJCc4XoWu54Um864e4hW2qSHQyX8+sc7SeWs1Vz7rL33hsqeUfGFTW8CEgADXGzMaAHNFHlbuf4nFeYP8YXpFILh/wW2LMzTamq+ks6j3qE2A3irbkdadG+fkk45SpR0lMjwTer4cxnQPHzndPNfydv8Roaec51jJ4mo75SRZi4x/C2P15gAybpAw8oR4qYOnN6ZSbj4rxLsURc/Sza3Nk3Mz0PtL4BfiRHpeJMxWUOMGgjGNf49m0IuiTCm6rY6NwL4FXV3fvZQOXkaYjhUyVtO4uh7X4rlofXETEchnellBcH0g9h8OvYz7z8wsMQjm9ss0GWypDqWlnTefI0Eq+9b/IQjA1PAWRsc6qUoHz1N24cVpC2z6UMHDHYaoGAy+35KRh7WyverQjKMwDL0tPFq8/qgzH2S93U2ceEXwh01Tob/4PV5ZyPj1KT2ZGGtNl2DROX/QcuzNFuhGTTH1Kc+RfREuUujk6T4JwzbjOD25omboOlinYhTeSHB5/i3lK/TE5xarVkD1Zo5aZkI+JU3KnfIKS9HUyMEW+pcaC4WyOQN8uq1FFMRQhXFScLYslWr5qdrmj2AzWJXDL/YoyFMhpJ6q8Rp1/JzVxj7q5kiYf2I5IxE9WMFoDWc1vPEMbfbTKweJVkp4ptxYVE6tPVv0EwPzxuIug4Ci+Mrg1V4l5nCQA8KGz8LklsA/P2NzG2xajZLJb6Vm/YD1NYuJ65ShiEpjkTMqySSKjsgzAHbsk57d2dJ7RBe5mMJODXJlgjPV3azXXPo5N6gjpM9jFQWk23TQaoFfY/Ce01qVVEOa508u3CtoUPbymxsOVLuJiPnrEC87Q+aWfQVc3UwuTSLWUVseyHv4lhDenZ1rYvltG9/QNcBr7skn13D/pssB6fn9/IftqAFT+TEfVofVtFHorgpZDN9ZnBBTuNR86uvVDfmzEiq5HBaiqdUYA7dMuIHFMWxt7N1ChbTQ6zsLz4SB6ojfxH1T15XhO1UY1bQZqRK5WmR854LamO7Amy3ClefW/4MgDSnU3Pik2sG8bEnbUzuHK8xwrFYDuYy9rzkEzjk6zT7"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2087,
+      "output_tokens": 291,
+      "candidate_tokens": 87,
+      "cache_read_input_tokens": 17215,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2237
+}

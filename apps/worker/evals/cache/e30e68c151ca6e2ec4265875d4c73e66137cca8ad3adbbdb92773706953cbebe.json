@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_3xYsa4GZGNvBxdIPpfO40A0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_13611053837212929349",
+        "name": "lookup_conditions",
+        "input": {
+          "dates": [
+            "2026-11-14"
+          ],
+          "what": "Community pool towel policy"
+        },
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 15701,
+      "output_tokens": 427,
+      "candidate_tokens": 37,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

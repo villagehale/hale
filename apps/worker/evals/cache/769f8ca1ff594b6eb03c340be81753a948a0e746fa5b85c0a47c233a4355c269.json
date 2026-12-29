@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_6Dgsa7-KG67gytMPtaaq-AI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Today's Thanksgiving, so places may be closed or on holiday hours and it's worth checking before you go. Willow Branch Library's events page lists Toddler story time Thursdays at 10:30 a.m., free for 18 months to 3 years. [link-ce743d] Riverbend Community Centre's program page also lists Little Movers drop-in Thursdays 9:30 to 11:30 a.m., free for 1 to 4 years. [link-c6988f]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2295,
+      "output_tokens": 814,
+      "candidate_tokens": 120,
+      "cache_read_input_tokens": 16000,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

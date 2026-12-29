@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_gem_D94ra7uCEKGJiLMPzaXcsQI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_9531233725353829223",
+        "name": "propose_calendar_add",
+        "input": {
+          "title": "Wren's shift at the rink",
+          "date": "2026-11-14",
+          "place": "the rink",
+          "startTime": "16:00",
+          "endTime": "20:00",
+          "childId": "child-teen",
+          "weekday": "Saturday"
+        },
+        "_gemini_signature": "EsEJCr4JAVjVB3vP7I7s1hbYlTySqQCryTMcjTGJ56P3AQRLBc+z5Zo0CFmSXZrv6VWfZdfyQfL9P3IjH3/Jv8Eo3Cn4fcte+2/9/hLVoDv62U7IbgwppSuxiFexRCZB85ddkY3yRKhQhVmxsTP2cYU+BGksrOmMLhkMEbA3AAWP1OkA8Fu4iTh8s6FHa0lp7CfB7Z54LrPTqKOAV63vSu3gSo5QsUDFSl9IFXiNMQB3KTMYuxpRI9KIW26KzAlCyaRjul7CgXFxAKCmsgKTauJTzzszJupAQpW445R8mDk3lfOTC8NQuWRI2nETejjVCLSfjsWXYrq5GjCLxReLSTiYbPFknzvVzz7cHXPCB1GOM3px3lMtDOaZyH4OSB+LbrB4tU9swtrwyuJGT1kItGXFD5wBG1PdyOzC4fH80/NkojvfuoTwzMpk+MUqEO012ayEY3KlQH1O5yFfJgoZ2Mbbzidb9sJT/kFteOxkTfBnnsc+uvJqhyCOGlRzxDaNRET1wDk2e6Uu8HyYU+0A8SsEpUhlZ+iWB9Z2jV/K+6nLSQviYp5FMLrSVA8tpOf1iebNHs/ea1hItTzW4k1NPDLKtwLrunsG/FZkQEKzVB/9ptlrHf075SFAFeKUGpKzum0QM9dTqauzJ1xyc4FaPOsk7GqhlHE29zZWkQEUMX7vXY8UG3cwkTNCH+wBVoJ8LMRVLs+aHMXihHWKshwpMPreW1sHWsnrblgLuLFg+aT8LGlsotIUVfZP89cGhc7BzX3nemhEN4E0YB6SskB+yME9c0ZfMMRQspS9goKQ7HoTnHI7Q/zu/QBXJP4nNWpZzanaU7m3xOigkiFMHe+BW8BzKfTPEZzBskC/QUgBVK4tMwHUV833yA056wPa+vgJsmF4+XB12us15yBTYDsGpdZ1DYKjHmTR5bru/D6ThDgo65Y/Yv66PMWlpGIC7bAeGjFlrvXcgL2pR+MKsa/XqIC0o5InePJOocylShc7eLKSQSqSf8sUzuVcPZZpn8OopZ/OgbEulV75poNHV5twKWlfug2Qfs0jejO6ij2DY9ubD1HSW7NZyDX8OQ/BqTxiReUg+A5S3I13HjkRmNdtnAdAUrTySCe1AhWgyvnjRJlxEnCRckOauGm+9XAaoBDUjkQMB6OQFxirdaVB38AY3pLVbeOj3AcpkV3+4mPt95NtmV4TKWMw6qLP7fbvLAJ2ZkX0aNo9ds3RxXWK2Oozu1ChfAggxsQ+4qDyklWkNGZ2k8lEJ+l4hFuGLZ6eFpTX7HvqmlSfQFRt/qe9kxotwy0ba/UTbru1+/1AWTaSintC6X7mTO8yCLb3bKg4FyupynaP65Xb0/gijjvoZaAxyX+6YUowoyrPTRoWz2e/UNgdVC7QLvHIMdvcfOKB4hseFUmwlykoETUOW5nZP7dv3Qz2gg8egjbSHQDyxRd94xi1U7JUVC2opNzYd1+bcoHb0di0c9zvTwxe22QetCdyLRrxeJRior4r2UY/NAbs7OLL1kcP025cAyyAsmt1AN0tGkUw0HtWRscgtHEDoYSnZfpmBVqo0w/RVTrC29i+tF8i6u4cnG2j5dyzkq8+TLSAOyYZePIUwQhDsbqYdrY8kbC6GeE="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18102,
+      "output_tokens": 476,
+      "candidate_tokens": 88,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_XBEsa_HGJuqD1sgP1cqw6QM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Central Library story time is at Bloor/Gladstone branch on Sat, Aug 8, a free indoor drop-in for all ages. [link-c9bfa2]\n\nRiverdale Farm is on Sun, Aug 9, a free outdoor farm that's open daily. [link-b8b9f6]",
+        "citations": null,
+        "_gemini_signature": "EpcICpQIAVjVB3tBuqpi2vEA+d9degLCrZArmhdf91wg+mies/e37TtsPvPcXZIVoqdFLzdzPzAiBwa5PP48BPvSX6ugDA6FPBOkv7v5Lk7dxUlaN2pTBuoc8j1Tw3qkQNUebR2a/Z7qu3G4YXWOYnKPopN9esaabYFt7TvCxv88Y6TMHq0D6L1FcelV+mco07U5Drf41Qg9sufFAy1R1iNNJkmnQmxiRPp/h8kFDkqEEe0xhV7YDeQilBhWUwJ//lW46bgL0Yil74Y7ww8B1CQLrcG+SvCdRk80WTLhfn2wvNhZmp9CYI6BJldBl5USiVH7Q7vVSSgAwXNMtIYx7EgudgoNCeYTn5kSvME/8UouaH47pKi8Igglx495LqYsIhj96qShEWVDhdDmvLQWMIo90lQAxIxewUU7KymhmIJh19j1V3smDBvit0V+9WNAunRSWJ2rpO4ssWuQTz3HkLdXB6JLLY4tsxBYq1mjNXcb7S2cE/jYdJ9755isXgLDZ2VMTgflVaPTSoka/ukBf62uvAEnV16XBDa7l5iX5cBPqXYhijF0qISVBTQZHPVTQ/+cTe54CUI8IDP1noAEzmhn9ISZLaedG7q8x5dByyCoUAFaMzBeLFaV/YwxgH6GXJml2Vq6wTJs/POVw3sheKshzVRMPtbJV05VxlgcMeg9Q62iqjVv0XPDfdkmHYC8sqkbivqCESdwCXGdCCTUtrbI1JLl9oqt7Vbl3VhZbEGJsjOEfLX5OPC4Uuoubl1OXfY09UOIo1P/N3XO8JVi9qqtK/BQcK6t4Uxe87BvIdOteJuuQWlvOzN4V3mzIjPNupLhMeFD9LHY4pOLgnAMuKUxFilp4C+nZPJXTCfYMoWEr0+wUg+E8MWwD9HMor3reNZhe9CqF/da4xp14tSNOE7mo8e+nYnv1WVO4lUG5HOtbwdQwu+ioFtj4bP2XO1/2jCIZpT4SiF9izWJt6xxNjmRUT6Jo7MsOoXwvtssqR43PjnD0I2V5BeNgXJCQL0q+pNB/eBr/ec+Kic+65e82V1ek4PwnhH4j8CojqBabF5x1ie5nHBvS0SLXkSZZ8nPwBV8XaYYthkC0JKnhPbxX3URqIT8nPhD3sS4Dmy9rLLnUgsHHyY750C/2bm8Z+PdwO8j0gHRJM88tyJz9hQ7crtwurMf4TIqeUIFPEVdcrz0krAufk8WK+iklGs9sKkuzTMDhsWVKYYsXbqWF2fHxadW19ipkRSNQ7mpkO8ch5zttkGP3LVJrQFuVOEsI4NtFkj4M+5iDHMxPIdYJ3hFXx8j0a5Cb8AH52EUxaTHc/TnGw62B34qHvHDauz2VLn1LPQlYfvwpK/3Uopka79r6Fn0rBxJ8gDUS5kG8kjFzLg8bRmL2GJEXuqY"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2822,
+      "output_tokens": 324,
+      "candidate_tokens": 70,
+      "cache_read_input_tokens": 16126,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1780
+}

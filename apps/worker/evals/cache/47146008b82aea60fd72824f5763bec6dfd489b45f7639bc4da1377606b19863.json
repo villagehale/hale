@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_sQgsa8SUNJKG1sgPgfu_8AY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Little Movers drop-in is on Mondays 9:30 to 11:30 a.m. for ages 1 to 4, free per Riverbend Community Centre's program page. [link-c6988f]\n\nToddler story time is Mondays at 10:30 a.m. for 18 months to 3 years, free per Willow Branch Library's events page. [link-ce743d]",
+        "citations": null,
+        "_gemini_signature": "EvoHCvcHAVjVB3tk2k6OjSRBjjVA3XR9ydSnPUZGgWxXcbLThzohlJF6n7PxSmghSghs1gile1fapRz64NEu8XWAzUKMrFOIXtm6vG8vynmmi3Bju5B5JMRgpwWVSqDvBIVtzcJrtAvXvDhyJGm2s7cJHoFGQtkhuvCaRekFpJ9t547oDCx5w1QTtlaPZbj3oIE19vhGIJfuICFfPMCSTtRBJa9kNcvBNO15R1HcUO9Jv98JJyiuyvYqTzLPtRazAPv4i97cCOL/TK8e4DLgkmInQWqymlSk4g0IyYXwVUWGHl1CugAQK43L7QlWxuEAtiJndNNfwKB/hbX88dkZcNks+QKz6GB/Atp3DT5MWnkKVT0ev97nLBm/ovDn+qQ/HOZDUKzqDt7/XFimoRyXWBX6KzcPPQaRcNBrED+i0lpZmMcMlJn7NXDQOPO6kx4Vl1E8CE8sOqqOwmpAwViSAfCbrb/2OtXuFNZfTg0rHpSaiNsM+snRed9FT4T9WKTUEusvbhpM19C8b9AOi4alE9nIFj1U54wsyHNTlgEJJMof90PIhJ/GlfdDxTQdjtJA6ibfwoy2pCFrl1/KZRImMo2fNo7mpZQeUFr0weZBPEPMv8hfo6c99dhnBH4doKelBtkU3TgjhXDV6eOfAzMg2vA9rFQlpMweq1euqb6ybxkAJKUjbqw/3vQVlpXKupQJ7F2FBmLKHDOE8wVqi1V53orn+x/V6BNyVqMr/cpR2cew2xL6e9Oj/DXoXPlEvAUmFYGeIGrfa+Xo+wA77VNP2qJOAQ3xe2cSwtl4g3QakKuJmifls5e5nUWhmdGDcj6OxkC/8CRwiGueJmHfH16RecN7xRu2oOXxuLctD4IDsm6OsPwJHSEnakVP7OSOMcGWfpx5txf8IN7d4Jmps+P/nDAUMrmR7/4gVKwzFdcnYh8QPDFmP6tVJmw9ezcSA00vzS26dR6+q71CsoXG18ZGjIgj7xfH2RJsd9zFx8TZOW+lF4aMnIuj21Hf7gaC/IEJwRJbAZkxtz7d2COfAUyS7ttmiLkR3RK3cDQzp1F8ENheeTLi3seqtjDj88+WxV9UQAoICC2nzcJi1WPbw0GgMMwFvstdQ8+xrCCMjbjZrlYfkt1r9egKGVCxkza8y9G4KYg6X7h2bZDNAg/1k0aELqxVIv+fgSgTGbD05TZK+2wTpWVfp0Go4IL897jWdCzFm4u3pbQprwXM2PwprAZD9Y6n9S75uY4chcU5dQKAUwuCcUfh1C5ii90VHIWaoJbbDaJ9PU6xR3MhioYuyjKRRCkRaUIMQYHyN8Uu3ZqTpRebVz+yxoDSxyNaw074EDxeF7U2hcW7ZJRDlozRXg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2351,
+      "output_tokens": 362,
+      "candidate_tokens": 102,
+      "cache_read_input_tokens": 15928,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

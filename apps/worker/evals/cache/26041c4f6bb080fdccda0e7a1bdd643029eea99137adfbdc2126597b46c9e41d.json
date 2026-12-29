@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_kxMsa-ORFZPMytMP_KPT8Ac",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Tiny Gym at Cartwheels was $124 for the term, Sundays at 9:30.",
+        "citations": null,
+        "_gemini_signature": "EtwHCtkHAVjVB3vJ6EnJ1b6g8rVmkL5kQ7kKF6YC9qZam1Svf3AtfBgibCnSJuYYEAuh3t1WPS09NtvVETXEhj0L8nJBk/JVRoymAS82WwNK0tPBpExG54Ye1nxcZkMrbDaoyjB48qYF+OzcQ5pQbc3C83iMrry7weBR6Z0Rhl1jSm2jJq76zjV/qKo6gjK+CqHNCcGuu1oQ7wW4SHYRWstHbXk2+f7lSFzPeOcoKFwrBSNFY1UBnO2skeE7Jhje+ub2HsbDzfaThVDwmgK/VtEA6beILVAHy0rlc/5iMSkimRPhZMe3LnGRH7g3XhvS1afQpsu2Znz2w+lVBJiNN0heOq8XTVLpGSmJEgt9y1ucdSFvq3qfIqOefWangCm9Th4r3h1nIP23uxMM5vCUnjVp1WGR/NgNDbHD2gAHa+0bNXauWhJIOF2drX7JPGeN5nrAnOw0DJaZAEnhBzMbYoD8kohvbqnV3G+TcoOq6bUHGjRf4O12RB3c8OeHyTlFUmQ4dIe5w4kKSb91D2SYSr+uMvSbIXseyWHsZJZXNHLpq3RK4rcwfhnL+iPTySGjPW6LptncrQoKq728rp0oArtVHCe+i4ivpZZPOAmQNkvOMlEKLPbji5v+cT4N1fL7+9dTAVMYDJL3HBsk32tFJ2/LIyazvTjPtT40HUlWtEt109VDuulhgR1r89EAbf+JVbaAMiCkWfLVdck/mncdl1tdThw5Z08jOPS+XB5jTgzmkOrpzwNyk7lrPscE0znG9xOsm/o5kkyyYqUhXgJt9AwzCy7qysN04Hn3tuMehJ9CL6BuKcROJMj2ZmWrj6xWNokv/3LP44g1/xGqqIZMHgmfGlwRl4f9iMvUjUGpb+jlnTNDG/7I5Q7vmZkMJc5lEfGSwOODGOXLbgyDEAC+S2z/3E24TzU1T6Qp6YS2EBIYVvJ4kaaClH/KYimKOL3oBsOWYu6TBdFGoBTnF9SK0Ey2NQc2FU5UNYcUh/sjahgxISlYqF9tChCNAG1QDFGe6KKItNGxg5n/toLlQZ9Kes+cLLNv/+oL5s7ysRmYfsc9iKLPbHhvWIGRFRALowAjFnSgqkclCpzIwZR3cP6gn9ueQs7J0pKJAOro1UGv/I8sDcioN6vUDOQCFmcyacf7MDWVbZQgoHRrSlN3IuDvYbg/V0MpA8sC4B9sHhVb9yz+noPHFnjjf+jqqU+IhGuCjtZ3/99U5Fy9aZxzRzfmKpwhvP8U+LtEnlPufbkwOz45sxznrkzldR3P4WVi+zFM+qEdE6nhquNKXWCelAZAUjQvdYgjeu9GO82JKxbajQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2083,
+      "output_tokens": 230,
+      "candidate_tokens": 23,
+      "cache_read_input_tokens": 17272,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1584
+}

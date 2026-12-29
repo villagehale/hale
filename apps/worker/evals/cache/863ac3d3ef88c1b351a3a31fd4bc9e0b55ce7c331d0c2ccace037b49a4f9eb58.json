@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Directly coaches a sleep question grounded in Milo's age (five), normalizes waking between sleep cycles, gives concrete and actionable steps to try tonight, and ends with the standard offer to send the full plan. Concise, plain text, no greeting or sign-off.",
+    "score": 5
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_kkYsa9GPNdTSytMP7vfYqQU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Yeah, 2am wakings are really common around 20 months, especially with big language leaps and separation awareness kicking in.\n\nTonight, try keeping the check-in as boring as possible: brief reassurance in a low voice, no lights, and out the door once they're settled so they learn 2am isn't playtime.",
+        "citations": null,
+        "_gemini_signature": "EvwGCvkGAVjVB3sDEUr8o/vidyCdrt3mC8SlSveLXuLfm+/qnfSOUEEHVWElsD6mriZJaiBchLFY6T85Sw2qq7zBJgN+P7mwoQ4ztioOx1t9HO7pHEFSpEBJLUKnofLs3+joZCNQl/oWsAGgvqwj+BA++whtfZf/JHxUHqkmSdbez0SvGZsqxU4zGr5MHKc2sZ3mHu1JoSJjuC/TfzYDJFN+F2pN0kZWK3F/Xw8H1dmzC7A2C3rmKCTqik5utAeaZaDG2F6NSqzGxVJYaXmluNJLEgHUFmdbCuEHHojTuT4tW0y7RxJoeZFp4sHioGI9wuwIzkxsY/+JcNnlOqVKoHm9bkyxWlTFCZddaIhb36ldzZN2U2/nLOzY3+b/YN1xOlwg7vJgJyxqrqInxePul0a+snSNj2vOGRbI58vGHOVE4kqb2DAIL/k93VLYwSqEVExy75LZztPRRTBrPLAucRl0O7GRotGm4AmH8n/BX96jZK2FfpoKRWzXztTY3sn+WwJCaWQpW2A5PrqO3EWhCAof0IM6PudSXka8sHyh2tAZV+nv/wlVdBqJsiMBB41xiyxrun996Q6+B+dAl+BjqRQ6U5Br+/M+0lemSUrVEhnlIRwd2BK4lX1rZ4nUVJ2RKDfje5uJ8ARtPuHkeNQ25Ltw4OIZt5PN+TYHRGs+vSBi/51bcBkXMXNIc5etOBl6OJoCSIKUPrMrLKFyD7Aee/hVCWUSGcb45fj12dF3+iOH5RMMNS5yHESh/zHPojhKqGHUi8o+JGqt5m5dXiP9/9LJjfNDeN1zDYbcJWOw3avlQNFajglrydKUXh0/bcT2jqOvlZ91zd6Fh5dQ13DZNZudobhf6/oQ5x7+ESkSdsBGVkVwg005WeZQSa23gyOBTct1LWCInPZDnvggNGz4nvLxmkd1LQ06whESqAc6pQINhww1RYfYmkyTXLe/RoS2rP2Lv7+cbE/b2+BzsZPAZH9Y7keLhay/gWoKt+2kmHQzelhaKKrqg4lxPgNABbFwNJvKPd0LlI7RItoFdbUySvM+s/z39UbzPHqAfdosdxUCW6bKzonIYX3g5zxMISmeyM5x4qoFpkJchXoet6qcUEkZ9jlgGCdCr+7DgZLbJW3J23xw0y0JUKFW8WCUk1l2fbaQNryIqm6MPeb4j9Z3o69MPZeZv9y9F7GptahsGg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2181,
+      "output_tokens": 252,
+      "candidate_tokens": 72,
+      "cache_read_input_tokens": 16819,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

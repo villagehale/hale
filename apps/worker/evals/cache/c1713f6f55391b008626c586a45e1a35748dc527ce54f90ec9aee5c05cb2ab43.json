@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_8N0ra8uDFabj0_gP0KGS0QI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "周日下午2点在 Danforth Library 有 Toddler music circle，室内免费活动，适合1到3岁。[link-60f088]",
+        "citations": null,
+        "_gemini_signature": "Eu8MCuwMAVjVB3uO1lvtGv+ygpv0j3fkK4Fzj7D2ftShKzPBGytDIAHmyUc+c57DqjhEWT4F0+l4fMD+61hGPC0ZbjD3vKchiSHfkUmK8O8pAoPO4mNmbOmRswxac4+zfu486E9wEAVVmwQG40ywv7UnKDnK8A+Fg9WhPJz7/v0NJl7QkxlLemt6QHhFE4Pms+68va3SjoDH7nsJa+HAtpX7OUaZ74G+lF06PGyf2ELc5LFDKGfFqjgFOyXuv+0lDjYmI5RWz0a072pqQbsepVRm0KK+oGpoYBYf4GrOFDALovKQsoaS11Hc6ru1q1lhhEiAD/8e/kpD8wDPHqHau2iiJYtsACwROcgBvpr6Lg6OL8U6NLVoXoZiVrAWdJxEOLaFk17uMhJlXo6euHMzj5pP6Yas6230HPCztH7Zzfp2kJfrmZvWhWKSKzisyausW/l3dPtaKUg8Y/LyqrBe7QyOOig7VUES569+0zhKxTQQBf66uNAsk2P2UMpWB//Poe07oTzBAp+tnIMn4jX8dRCCl+fRz3T585ODWal6FJtqkepJmb0uTgAokG89xVoELrcuYdA3NTpdWDu6/YuG88Ne7jnVpx8kWBG9BsPhwGOi5iWsQ0jFPHC+j1aU2m5w4k/0nD0HcexH9dtrlqQd+gLhbnzbKfKEW2fbxOPnGHIkUezeDhlMUH9DaHoJ8obrrEOZ5xuXDRODEkJZ5/PcyY5YRALbsdgk+gBVwKqpUdhXYR+dL0+Vjnz+pFm7bTwk2ZrlvU/p5EtoMTVCWLGwd+XVEo3yYb4Ckj/L3kmsfNY/4tDoy2DByyOkBM0w97N81jGJQwi4Z4Ap9jm68HZVYxyFhLOTfSEQhkfDG4y/NFwNGpiqkhkGLR4yIMBWJHKJckqqvI+4HKBOO295xoI1XE4sI8PhkGxE352KF+TULrWZ6/I9ds1WyhSx3vtivPJ812duyZTdma/UZykciuLk0R/UnOEgykKNaX81VDFKjwjVs9gmOLZYb2YgeD3jU0X/0uJGuTlUMErHkI9L3zZaCcGqkoQ8wbRIRSO4W9x9eSn7cvvkDpt9ZMGCCv6yOn6ZcUKmkjMe1DsvC/VaeLEDZko7/FRdgoMiK/DT4G7pfI37Il0DfDEdD1+5x7tykfLcpKPt8EDcmH+WJ4Gj3DKtlNWDVz30JPJGGHFQXCEshFSg0lCLoIbNTKbupDADFtOp6L+DZSySJHKHVD9bwqxWRzdQNVIkURKr6TjkHdIG43SYpS822zP+eY+2BAzDqb10w5blGCgfq++8yQrgJEfGGz7/IP8k0zcgCnOXJlrQhDIQr1Cu5ZKJGXVSvhXpuX5S8wXrmmmg2xq0OD+ey6bbyU7QGhFqbE8SM7ttTexVKvJRUiN/Gt/gbY7X8a8FQBrDPiMIc2DfhEkHQDjSGGR6gxQ1aLCrvLHqE7UrRJxZLLsJE4n/GBZucUjwRQft7FPSCUMJaz1xgTe4zBS5slHlLW5Ti3Fbu22RTmT3tUJ+OFNOHgxPyVVsbtTQ8bPFkoSvcLFs2RIskGeGela7+6cwmqDRh40PgsCp9p05YjyW8+FMiw2V0+jkFD0hHoYNwYOpzUAt/Tm149ktxBR3m4o7sR5d52F5Q6LnRFGnfO9ONK4mJGxR7q/2SQMQKK0ZpHfp7jK89+PpZRtQABFNSlm338FvmNyGaKcn7UlPmwgftu9+pz1vjhQBzh0BiGHxBXMYVKAoSCsHSRhfrhP7c0DmKImXDyP+lbglRLj/4F09K4Mh79hEkXFEzz0bkmrew4rN/FKm2Y1GEW3CFhve17nYCacjz0lLJvpaN1iGZDOjtMY7Ncn3J+llzZwssJPt3P+UWlshrsYshfHJLETlSfMy4rlZytWmB6f012C3OV55fH1UNL4UFJ0L2BkqGcM/bU7vEhM9Gwrf7aCqGTuPCP//SRHOsXWhvlnxPe2LDQ2DlSvBnW+sCKV6r8hazpAfnryT6GoYAQVVUpQQ1vFXJDYbHy/NN2VawrkWVyg5pabd+4200Ue7J9Ft+xdJNvP1d7Z/uNLOFszx8oNDWcAobLRuDRN0NSUxzdy88+bNPcgmYT6N8BRZGe8gL2uwBc0oXYXWsg39cgr/C/HrJL8Td+O+F/wdWxV4JDHUw7HcKLlANCjQYX+mfnC8xTuNT4VAb6RS6P60C14cpjW/QPgncyzZsn36"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2593,
+      "output_tokens": 489,
+      "candidate_tokens": 33,
+      "cache_read_input_tokens": 15838,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

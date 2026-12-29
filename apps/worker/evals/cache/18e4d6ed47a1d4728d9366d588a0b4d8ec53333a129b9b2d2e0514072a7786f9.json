@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_4iEsa7LAJ6Oi0_gPiZLO8QY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_8265049605288384589",
+        "name": "promise_activity_followup",
+        "input": {
+          "childId": "kid-ada",
+          "subject": "fall programs under $900"
+        },
+        "_gemini_signature": "EvYDCvMDAVjVB3vgkAXnKICDCcRo+M7T9QR21dq91bOzRIEwmR6u6iX1NU42N3B8CF+sXIf5N7q60nngAH2VEjradEHvzt5027fhBkJCagbUo7tt6dGn21cDwRAZN0C8IA/vgkgwE/XVLQrl8OXvnKgntZNYu6CSo2gLLoSzXnF+RtfAdZAWKSB/OA7skBzYg7wBVr22zSOF1+9VjDWhB5YqvYcKQIOi1NkXfs4ymJFltjj3UkIJMJWZo/1BiUCZXHfZMnoHrqkkEMUMQgj9dG9GnjHhMtIBQmLrOwR5sCKR/KoFLP5asXcXnqifsMIkR41fJNl6Mo2AKLe07mTrRVgYv1ZTlhgI0KHNYZY4MEB07AE0PLNeh1O/5KaMF3y3smrQsOpuqpHzfXKO56Cizmi+y3ZtaFYqSbUi3JHyr76q1E8Mt+WcJsJfIMVahY7mknZfYJza9Zzv7oqejTV+C1ssX2ufrVB3p8DiEV68I1c+syS92qFljpnJAvXwuYSt1/oBUO3BYumxI+uilWMPG7oChwXdz1KtPN9+cGeBNr4Zdky5veCZhNNL3B5sMHWq0RwmwVLSTFZ4a/zSpxlUhw+JNpy35s32S0paTkVtMWVEhh128NPSY4r7qsE9QQDRiuEC/rGU8A2UxQJ4MEf/aEUClLcjO/sKCw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2052,
+      "output_tokens": 120,
+      "candidate_tokens": 36,
+      "cache_read_input_tokens": 17441,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1229
+}

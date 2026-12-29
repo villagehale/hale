@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_XyAsa8KiKPzExdIPkMTCkQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Two-hour night wakings are brutal, especially at 28 months when big toddler feelings hit hard. Tonight, keep the room dark and boring - go in briefly for a calm pat and a quiet \"time to sleep\", then step back out so there's nothing to rally for.",
+        "citations": null,
+        "_gemini_signature": "EtUHCtIHAVjVB3tkHrdXnKYrMbsrOUfKFFByJa5vyJ3eUU3qqv/UECs82dF9lPvMta6OUaIiHY8iGJZz8ID3DncRhs7hxUhHBSuoOnanIEwQvX2bawNZZANaNnTxFms2cGD95tJ3G70CKjyJU0sK5TFi5HuZ2WNCUcmT1HvhX/YIcJYJnvTjRj/aiJXyIFO7b1Wjt5HfL6mZ+PYLFMzsAZv8axke4WK4HUQgYtw5oMvteLwV55hwwcIO8Ocl73C9FIvITUWwjMAcShqr9milVFvWenZRJe7MHk8tYIgqh64XVQV4EjmmLpDAqgodr6lvSrDHOErTE3+6moT8JPq7c9fcIzm4NgmXeI9WaURrw21eVgYtY4ZJRlpkRCjILmxwX/nDfp3Ai0RtdVKtyHcGabYJ19eOOPQszt8dOE/PWiS7141kfi84qHKpShaFKjs5Y3rA81lywjrlRPHSMTtxUTvvI5FiLy+oEURHJ50j6DPxAI/cSjhGO8OcOF8TF4ortqUF5IxuexLP776bYkcNAE2hcRPtnIubYseDZ/wpY98s+Gvi+CiGBPAoIxmgaLkWhYbvg9HoPo9ARqyU5Jl2ogN7KBcaeG7bj8/4sdtndi51KuElwBW77W7cO5uJtcDlYdM8p5ESn+mN4VKdrFoAkccboHADgv55lPd7V5+1qMXRJeNN5O0HBCXvAtH3VyFj5rPGSyxfDQve5K6GbRbOXRCzn12fsoi9S2uULtLjyOXIRjfD54xp2s8AFo66xZX4XgvXhQ2mwtzOZ5z6B7c5tNbTwTX2EQQkwr07dc+TEmabbcinuKmJtI+WLLkzNH16PtBaeJYK4dkTJ+sPxxy0+VJSy009DnplziBdXecXTHrHKj8xZntoCwvwt+ovVKvzQQhsJXHzpkUM79MAlcQPEEYu0LdcksYg1h5razadiLh1irWLjGWMFf3Anp3TL4JO5X2WtTmYXTapWJleqH0IqdThQKTNxvuf7RQIDDnwq6A4S/bGZ9ECPsfw+Y7CCVHuu1icwP7npmbq35r56mLOHmYSBHJq9iMoYaoZgXruOli9f4l5lrPxbnfDIrtorpif4pTVOKql6UX4FAX+XXrwkvR8uWi/k0IoEgnnjs1tHXqq5Dt3t4z578sjKLwLvm28sJvEsk7o33R7NOvQKTM+DV9gH/7yULtf7LrWvnchj/y6zS61R6Y7S6g3rO8GscqbbUrj1gTbRN6l4IEHWjnWdldqKxG5pk9+f6e+juFiOZqjPXXdJkAJymF1ByCklyp8YfKjcOzegV6w8zzTKtu2+/Sog/KY2UUf"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2940,
+      "output_tokens": 254,
+      "candidate_tokens": 60,
+      "cache_read_input_tokens": 13416,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

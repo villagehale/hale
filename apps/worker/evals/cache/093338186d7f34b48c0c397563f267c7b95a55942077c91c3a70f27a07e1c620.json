@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_xskra9jKHYn70_gPpvvC6Qw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Cancel Monday and Thursday swim? I'll line up the rest.",
+        "citations": null,
+        "_gemini_signature": "EqICCp8CAVjVB3usfAVyXr+AUQvctdwDesA2cHOP6gwLYnoBy0SXkSIZsO40liK9nLgAe7Wu+PJKcgx8KtOPXKPGWlP6cQou8gmBXxh0ABtCryzqJwus8Mkb5DiuIgrgp+KSPDMadwiEEZ/LC8jUCDWp5ZjkDmOvjcJexaSM/rcybez0Jc1gWO/iGV5qcvGFYs2OdodH4QNuMXzVfHLrOafhdHv0Dg0BuG/wE40e60mwGqYNYNrpzDDx2g7PFWaxigodajlPwNyXvRX1v4gsc6T2um8SVv4nKZVFr5jBI+grttq5jjBTYZzYr2PFWNXt2B0ewTvpEtfbdldBmMHu2l9Er6RO+bt4k5erOpmxw7ELz/xHD6YJ59Q8S4qv/+iDVicyMHk="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2198,
+      "output_tokens": 35,
+      "candidate_tokens": 15,
+      "cache_read_input_tokens": 17214,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 18396
+}

@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_gem_C0Usa6DcIZfhytMPpsTp2QE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_4383920247712993977",
+        "name": "get_framework_guidance",
+        "input": {
+          "ageMonths": 63,
+          "stage": "child"
+        },
+        "_gemini_signature": "EvIFCu8FAVjVB3tjbIaJKouGMIWtixe6ARBGI7JSdAVjhSojMt75kNTQviiktq2b4GpG5+8boNBGwUDxaKTibfkYSy94+M4mVkB5xQ2/PPRuOD/twQZOqN9kxii6GCbJ4PkfeOpiIc86a5YF84/4kST2rH8D5FWVB5KQzwuGQ6UIPXxi9e3BbThwmYAT0IHMDO6vEXLTrfjt2I4QszzjaBv77+D4p7ya8PAh1NefACL7uOUVozVKnQPigdTfNV4KY+dQM04uJGj7i6ORH/bmI/LbV+8RJPrdEQWi70Ql9H5ViF0O9aixEg9Kifr4+fvSbZ4rlWCAzM0uiUG2TVTA1VJN3F5cFBhOhJfYdS9fiZSKIn/pAsNpPSlbrKRKXX4Cdpdy6Wl+vWQgOFlHsDg/J859dP/Wmp5TpxTwCaZGCB3miD4yfsb1KuLRWiEADLzI6E9orkoMS6xCM2Jfb9o7KGm/Ip3O0KIrFeEc6ktUcHkYYnNzQ8ZjSALe4nW9JcTU1K9UeGIt/SCZego8fLCULZYF5dNl9cVLtpgOt/kQcoC1WJx0fjkVBH7PNYtm1+BLZ7Pc8jL1LFp6wflL+x4qGuDLhJs/bMT1PDq6pFL/cFldoy94o8MPPY4XBsv5FCKTsGh7daUbUhMaX0egDtzCqMBKv+/TjvBoSIaIBaMvza6UH6x69AHjVLK44eZLAb1hd5CrZIXKHHdtSgK99W5Z1349B9T+dPHA+CFvrrT0H6NK+7hRam2srG2rtI+rw2clXVxsYEXZTs8yAuNUIZC3Y9Vm0fevId9gJw/ttzGRJyFNDyKQAi5cNkLyHFuvHx80Do4FqNX8GAIRoCFdJidPlMjwtqjazJbxwZzbr7SGwiwZHlVY+nz6SAOfTk5z0g2AcdMhP3B/3Q1T5ywIGqCXZq5iifojh6Q0EiQLVsvV928Vpzb5A+L3gmS0sUk7DMcla5TIOMHAm6tlA/16Rt1/ieU67PYZO0hBu/Vojdb5rL3JssUyEQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_4383920247712993630",
+        "name": "offer_full_plan",
+        "input": {
+          "offer": "Want me to send the full plan?",
+          "topic": "sleep",
+          "childId": "kid-milo"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18870,
+      "output_tokens": 233,
+      "candidate_tokens": 70,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2119
+}

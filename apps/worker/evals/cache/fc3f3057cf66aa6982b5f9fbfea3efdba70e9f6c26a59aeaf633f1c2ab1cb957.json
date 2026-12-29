@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_Yaora53vIo3hytMP1PXvmQc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2049552128873093879",
+        "name": "search_village",
+        "input": {
+          "childId": "child-toddler",
+          "subject": "toddler swimming class winter"
+        },
+        "_gemini_signature": "EpoGCpcGAVjVB3vwtiw3PXDBuFw7CbilGDO6uCsGdElxonkzNPFaJuiHtolEnF+lqFQz5Neo9eqemONFBByT2FziK7KgH4yBBVOqMx1s+Sl2ENSdJB5GkVYY9pcR5zyOGR4YfCiSv+poz0ACA2gnCYzETZOOXqYy07cYkAfyvzlVcBsKOp7EMKd68FinuZfJyx93I99m3vS/tipIN0C87OWFpsV7qMu1GwKTYBOpKwHhMpTSNGK3pBkFzEd/ip7HNx4RHAvDAQbF1Bhu9F3W6yrWvfod/dwqSr934sg4X0Y8LPwpzorppE9qcJdnq0W5fcO0Kc0kboNh5/hY/5irkZ8y4CQfyvBbLE3bWiAk0yDRRz8oaEUxAmRd7isI9I7dd7lSL0SrBm04HbAZN1sGkhW4rg/BCHe+S1N5BXzfqFDil5a1R62Ajd6WAVbzHo1MqnvJtXsVj5CKibkn2JzqtB95nGbrwZNLZ/5sEdIblkX3JwXNh0pWYRWiM/OEzJdj2B6DyUWEpITOjN+IpHLGw2LJFJkSYPYUvgVmB4e7G/31JLogyQbEJFW5kv3xL+KMYjxh6pfCxMch1LexRju/G7YzB1ATgJSP2/R86lcom0Ct+FNrdhwYA0R/noaar+Iy7PMuFLjcPUZR+EF5OiIi/jTzX3/FQNJKhXeZk7zGbBEmmJd+ntpzwDtrVRR2TXRCFpkPe6QNKcOxL28rqDZrZEZNuCBqNFdy6/3wZPjZCp50zexcf4Nr1yqsiVoe3EHbhgl/CiiAC7kYghxgAjbjegqIarDv9kF+Ahh8lRW35EjE08y2GDcn5JGWk2PRAgNUjGmPYshH5r96rMh1ajm6/3DeRtqtCbAnmMOw6MTz+Ibl80+YvMd9VIv58yWnYzDS/MY7w+XWIbCdcN0CqrC/lpAYu0wkQ6xmZBa+MrsWkMVBLKGC0WPvAlDe3kxz7EhJhbuJDf0Y7NICEgGtTd3pt9CGKC5z/ere9irqFe3EElLoad6rj3yBJHIKZHCuCUTfCSt5GI0VBmz7EGXcWh3FNSKKVcXfI8rSZXe/wCs="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18003,
+      "output_tokens": 186,
+      "candidate_tokens": 35,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

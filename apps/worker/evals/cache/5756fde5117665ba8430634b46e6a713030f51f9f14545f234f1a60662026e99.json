@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_mCEsa77mFrygytMPi8Wd8Ac",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Markham Museum has Sunday drop-in at the museum for ages 6-12, Sunday afternoon, their site says (no price listed). [link-e88d48]",
+        "citations": null,
+        "_gemini_signature": "EvwHCvkHAVjVB3vG8VmTItEPpRzv0RyZ9fMUj0rV8dNSwu+RiOI2tDjp3Z9HZIXdNGvjMzM2wxhV39F4l4h8+Y6MfY8T70Te1oyLDt6LXIoS/bGHweTFw8K8wGqDippjTJBeoGaD8abi5r0TtxpyOmaRapSozmJYDIdNbQDNlW6EyyXCkWxDuFp+aoOJf2AmSdNgJoxsAqLWgcaKAqA5XVgxiELznMWOEnep7gsKs4rgdMFw8tVS68BBb9wgslI99P6LYXG0n77vGV+/dxzytxAx2Y0/NzUrOP5RJpqgOuvpcRX2otvRrLOHq/LdagHITupQY3lHso7enafr5J1udN0L68ZPUv0EOospZXTG0tNFqZBVTzhYmF7onUxXuYPJmaEEDNJiO23uQ30uwCrjEzhLBd9P1jLYVa6g4kyf2tMHpS7vapZe3opf9eVm6qd0QNzs3U1yr0VZWtcCNeNT4I3ax3zf3IFIYJJ+2ogxR8MKCWC7rMpYvmcNwaQ026Mt0ESMyVfp1bIhUMH3CvPXjTz9W4a8j2cTA5J0NICf2aKEngjv03Gdl9vzaw8WvZ8nDcpEqxmrQyjKJNxpghBuyUBm+bXOK44OZnVHB9Ww3qdlEOpE8GHl5qDE8CfPssGQ6Ho73aKggSzkSLu9Jjlyz0qmeSj4sAb9SjEKndkL0X8Efp++hUX3yYyFIRgOunq6hPFM39E2+OvuxGzMe+MzfCmF3qZ5uHyPfzxjsicE7Rv8M3wP+c00kWrdgM9frxCPl5IvXcFtjHCZGFzeV5JCVN6OxJtDKtsoJe/s6uchcor3PfsnbJnjdt+ZeeVIYjHZfaqhV1rzTaYwRF1xSF65YmKRdzHt8z1LK15SCKA+QW3a67yNthmpfWbAkJ8nObL71z3h9BOQ6tF2fHRM7ExD6nV6uo+mb4T3xamKW9SSU0FaJpLWinixB8+iFV9PQdsR/UTk1aiwCNt6g/UP843A3bGdnE5xl3HJj3Jxcncp+aDVAKFex21neOy/YCPRUC+XL5UM2WkcsX/Qh2Yd1HCjCrnEH+IVbS2uHysqR438ep8RoIniudgKAw5l/Qm/gBhyXewkPacASZIxL1PPQxmJNBAZ8mPTcOc9KMTaOiEwl8bCr1274kiGXtqfSsmbn6ujJcWtNzweU4TdbS2Xov5hKNhEay84lvTCCAOQTDhVG+T+FEzWYVgFXIDW2YWJVvw6nbvXtYis5qAyOtkOTm7Nq3BoroZKrTeTo3+FRbLa2SBx9BTfdLJwk1tsRrb262uSg/oYRFVa/zalLVSqlgJ4GEn8RCVuv1PlP5HJz9bsQEIvdSctyOKDXBqVL5w3LXoR/9KGPz7Hsk4OQsaxgGfO"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2276,
+      "output_tokens": 310,
+      "candidate_tokens": 41,
+      "cache_read_input_tokens": 17313,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2697
+}

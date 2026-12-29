@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_1UQsa9jgIaHMxdIPzaGroQo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Tiny Gym - Remy's 19 months, so it's the under-3.5 class with a parent.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2132,
+      "output_tokens": 416,
+      "candidate_tokens": 27,
+      "cache_read_input_tokens": 17315,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2351
+}

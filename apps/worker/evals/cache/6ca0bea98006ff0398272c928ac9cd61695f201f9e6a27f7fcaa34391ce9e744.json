@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_3SEsa9ONNpPMytMPl5DUkAo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_11842618440984715594",
+        "name": "search_village",
+        "input": {
+          "query": "fall program"
+        },
+        "_gemini_signature": "EooGCocGAVjVB3vYh2TCi7oKhKtPVzUstMTXP8raqtcTWmkS1z4lhfeDUcNq3DLyIhhsa1BgRiwXISqRn64WbooY+JHl0rXwCZ5Yze7PAaCueiuFmdR4WBGs3OK9K6m0ce/BAVJMDkXl+804Mg77W6wO6iz59vCvf0u9cLz1/EYy6r5XFcDXnVOxnJ1MyZzYYyvFaipqIOG8eXkcKrDQaS0JxRESM0wgeHhedupUgVOweHkJsDTAlRVhkOhVWEQnInqRlDGIhpa/eDeozHX2Ebq2RHNje+HYQj+gYDdWO5SQgu+nhUcUCEY5tRNsqoHKfLFlbXMgPq101Us4QO637uOgWiDBI9KGRch74sXqHuBVHi9Y2KtFKp8hlUM8kn7g5CVIvR3AFi0ju/oxfrUS7zu6+X6EDmzH0y6FcA2i9dKOBfw0j8R/btarpY09aZqlv8t1XITfAHV6cnMbfR6wh/wCl7G7LjNkcSI4P3OW5XUlzAoEGlCLHvshW5D1wQhJfXcntZkQTifAbdrsrd9dmQDVfboie3zCf1I14Or5/Intnq66XzcAg5evrASx2DDu/9saPWbE8CEqeH+QI58PyEJ/mMGLFof4pqQbw9H2aSid6OVa+gC5kEXjFBnVs+ODhQkGzOa8V5GnXzL4s+6ecf1eoxJM263ky6+CaoVc0+rSZeAMpC4Ifx11XCXGrvpvoMDiSTWn4PGRK5QpfOQTJUWTc6OMBfZlF+bZErUs7t/6r0liB2ZzZ2OAFlEwsX9CdT7OfB6G7skNA/RLQKkTr6ItY5Qx0XxX7maIcc+a+Flagxh+X4/Vzhg4CUzlMD4x4pEiLv40rajrpW2LQMCo2Sdnbm+QcanbHaw9fuMTFOVLR81xb8UZg2rGnP9c2ks8Ltf3HANS9k53svt2c+Oo+CISRO5GFwSiQbdZ6FHoCWcM42zWvs7FuBir0fi1tmagL7qZm759blp03Dt+mKKhi04v+UQ0w7brsg90WzBJe+saTCTmUZogG+UdVWIcn8XTMyxQZyXH//eeKVPNsQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18700,
+      "output_tokens": 195,
+      "candidate_tokens": 20,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1575
+}

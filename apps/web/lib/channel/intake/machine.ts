@@ -10,9 +10,15 @@ import { noteMessage } from '~/lib/analytics/product-hooks';
 import { captureServerEvent, captureWebEvent, hashFamilyId } from '~/lib/analytics/server-capture';
 import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
 import {
+  type FindDay,
   type FindTimeOfDay,
   acceptCatalogKeywords,
+  acceptCatalogWindow,
+  acceptFindDay,
+  acceptFindExcludes,
+  acceptFindMaxPrice,
   acceptFindTimeOfDay,
+  windowWeekdayName,
 } from '~/lib/channel/activity/catalog-keyword';
 import {
   defaultActivityPromisePorts,
@@ -159,6 +165,7 @@ import {
   recordStopAgain,
   reenrolOnStart,
 } from './channel-state';
+import { attachFindPages, attachUnpricedFindPage } from './cited-find-pages';
 import {
   cityOnlyAsCrossStreet,
   readColdStartAges,
@@ -3183,13 +3190,15 @@ function givenFromStored(
     ageGiven?: boolean;
     findAsk?: string;
     findKeywords?: string[];
-    findWindow?: 'weekend';
+    findWindow?: string;
     findArea?: string;
     findExclude?: string[];
     findPreferCheap?: boolean;
     findShortCommitment?: boolean;
     findPreferTransit?: boolean;
     findTimeOfDay?: FindTimeOfDay;
+    findDay?: FindDay;
+    findMaxPrice?: number;
     findAvoidMidday?: boolean;
   },
   extra: {
@@ -3238,9 +3247,10 @@ function givenFromStored(
   };
   const findKeywords = findKeywordsThisTurnOrKept(capture, prior);
   const findAsk = findKeywords[0];
-  const findWindow = capture.findWindow ?? prior?.findWindow;
+  const findWindow =
+    acceptCatalogWindow(capture.findWindow) ?? acceptCatalogWindow(prior?.findWindow);
   const findArea = capture.findArea ?? prior?.findArea;
-  const findExclude = acceptCatalogKeywords([
+  const findExclude = acceptFindExcludes([
     ...(capture.findExclude ?? []),
     ...(prior?.findExclude ?? []),
   ]);
@@ -3249,6 +3259,8 @@ function givenFromStored(
     capture.findShortCommitment === true || prior?.findShortCommitment === true;
   const findPreferTransit = capture.findPreferTransit === true || prior?.findPreferTransit === true;
   const findTimeOfDay = capture.findTimeOfDay ?? prior?.findTimeOfDay;
+  const findDay = capture.findDay ?? prior?.findDay;
+  const findMaxPrice = capture.findMaxPrice ?? prior?.findMaxPrice;
   const findAvoidMidday = capture.findAvoidMidday === true || prior?.findAvoidMidday === true;
   const kidsNameAsked = prior?.kidsNameAsked === true || extra.kidsNameAsked === true;
   if (findAsk) {
@@ -3262,6 +3274,8 @@ function givenFromStored(
   if (findShortCommitment) given.findShortCommitment = true;
   if (findPreferTransit) given.findPreferTransit = true;
   if (findTimeOfDay) given.findTimeOfDay = findTimeOfDay;
+  if (findDay) given.findDay = findDay;
+  if (findMaxPrice != null) given.findMaxPrice = findMaxPrice;
   if (findAvoidMidday) given.findAvoidMidday = true;
   if (kidsNameAsked) given.kidsNameAsked = true;
   if (
@@ -3294,6 +3308,8 @@ function givenFromStored(
     given.findShortCommitment !== true &&
     given.findPreferTransit !== true &&
     !given.findTimeOfDay &&
+    !given.findDay &&
+    given.findMaxPrice == null &&
     given.findAvoidMidday !== true &&
     given.kidsNameAsked !== true
   ) {
@@ -3534,7 +3550,12 @@ async function deliverColdStartWeek(
     /** Already sent this turn, when the page was read. Null when it was not. */
     registrationOpening: RegistrationHand | null;
   },
-): Promise<{ transcript: TranscriptEntry[]; sent: boolean }> {
+): Promise<{
+  transcript: TranscriptEntry[];
+  sent: boolean;
+  findBody: string;
+  findSearched: boolean;
+}> {
   const common = {
     parentWords: args.inbound.body,
     placeLabel: args.place.city || args.place.areaCoarse,
@@ -3548,6 +3569,16 @@ async function deliverColdStartWeek(
     ...registrationVoice(args.registrationOpening),
   };
   const sentLines = new Set<string>();
+  for (const entry of args.transcript) {
+    if (entry.direction !== 'out') continue;
+    const body = entry.body.trim();
+    if (!body) continue;
+    sentLines.add(body);
+    for (const line of body.split('\n')) {
+      const trimmed = line.trim();
+      if (trimmed) sentLines.add(trimmed);
+    }
+  }
   let transcript = args.transcript;
   const send = async (bubbles: readonly string[]) => {
     for (const bubble of bubbles) {
@@ -3556,6 +3587,17 @@ async function deliverColdStartWeek(
       ({ transcript } = await sendAndRecord(database, ctx, text, deps, transcript));
     }
   };
+  const prior = ctx.session.firstTouch?.coldStart;
+  if (prior?.findSearched === true) {
+    const knownBubbles = !args.stalePlaceAsk && args.voiced ? [args.voiced] : [];
+    if (knownBubbles.length > 0) await send(knownBubbles);
+    return {
+      transcript,
+      sent: knownBubbles.length > 0,
+      findBody: prior.findBody,
+      findSearched: true,
+    };
+  }
   const known = async (): Promise<string[]> => {
     if (!args.stalePlaceAsk) return args.voiced ? [args.voiced] : [];
     const ages = await friendSpeak(
@@ -3617,7 +3659,41 @@ async function deliverColdStartWeek(
     ...(deps.findLeadClock ? { clock: deps.findLeadClock } : {}),
     keepTyping: () => deps.keepTyping?.(),
   });
-  return { transcript, sent: lead.knownSent || lead.resultsSent };
+  const found = lead.value;
+  const findBody = found?.line?.trim() ? found.line : '';
+  const findSearched =
+    found != null &&
+    (found.outcome === 'found' || found.outcome === 'empty' || found.outcome === 'refused');
+  return {
+    transcript,
+    sent: lead.knownSent || lead.resultsSent,
+    findBody,
+    findSearched,
+  };
+}
+
+function agesWaitColdStart(
+  group: boolean,
+  findBody: string,
+  prior: ColdStartProgress | null | undefined,
+): ColdStartProgress {
+  return {
+    step: prior?.step ?? 'pick',
+    group,
+    findBody,
+    activity: prior?.activity ?? null,
+    day: prior?.day ?? null,
+    nameLineSent: prior?.nameLineSent === true,
+    signupDateKnown: prior?.signupDateKnown === true,
+    signupAsked: prior?.signupAsked === true,
+    calendarAsked: prior?.calendarAsked === true,
+    emailAsked: prior?.emailAsked === true,
+    schoolMentioned: prior?.schoolMentioned === true,
+    findSearched: true,
+    ...(prior?.offeredFinds && prior.offeredFinds.length > 0
+      ? { offeredFinds: prior.offeredFinds }
+      : {}),
+  };
 }
 
 /**
@@ -3882,6 +3958,7 @@ async function friendOnboardingTurn(
     locationRequest,
     given,
     clarify: session.firstTouch?.clarify ?? null,
+    ...(session.firstTouch?.coldStart ? { coldStart: session.firstTouch.coldStart } : {}),
     ...(afterAsk ? { lastAsk: afterAsk } : {}),
   };
   const provisionKids = childrenForProvision(children, agesKnown(collected.children, given));
@@ -3905,7 +3982,8 @@ async function friendOnboardingTurn(
       },
     );
   }
-  if (!spoken.activityOffer && cityAges && settled && nextPlace) {
+  const weekAlreadySearched = session.firstTouch?.coldStart?.findSearched === true;
+  if (!spoken.activityOffer && cityAges && settled && nextPlace && !weekAlreadySearched) {
     const stalePlaceAsk = spoken.step === 'place' || spoken.step === 'place_card';
     const preview = await deliverColdStartWeek(database, ctx, deps, {
       transcript,
@@ -3928,7 +4006,18 @@ async function friendOnboardingTurn(
           collected,
           lastProviderId: inbound.providerId,
           ladderLanguage: language,
-          firstTouch: baseTouch,
+          firstTouch: {
+            ...baseTouch,
+            ...(preview.findSearched
+              ? {
+                  coldStart: agesWaitColdStart(
+                    ctx.pipe.isGroup,
+                    preview.findBody,
+                    session.firstTouch?.coldStart,
+                  ),
+                }
+              : {}),
+          },
         },
         now,
       );
@@ -4335,20 +4424,34 @@ async function recordOnboardingChoices(
   }
 }
 
-/**
- * Catalog words for this turn. The model sets findAsk and findKeywords. An
- * answer to the activities question sets activities and may not set findAsk;
- * those words are the search too. Health stays off the catalog.
- */
-function keywordsForFind(capture: OnboardingCapture, given?: FirstTouchGiven | null): string[] {
-  // What they asked to find wins. A later piano ask replaces drum or music.
-  // Classes they already take stay in `activities` and are the search only
-  // when this turn named no find and none is stored.
-  const asked = findKeywordsThisTurnOrKept(capture, given);
-  if (asked.length > 0) return asked;
-  return acceptCatalogKeywords(
-    (capture.activities ?? []).flatMap((item) => (item.health ? [] : [item.activity])),
+function findRefinedThisTurn(capture: OnboardingCapture): boolean {
+  return (
+    Boolean(capture.findArea?.trim()) ||
+    (capture.findExclude?.length ?? 0) > 0 ||
+    capture.findPreferCheap === true ||
+    capture.findShortCommitment === true ||
+    Boolean(acceptCatalogWindow(capture.findWindow))
   );
+}
+
+/**
+ * Catalog words for this turn. The model sets findAsk and findKeywords. A class
+ * they already take stays in `activities` and is not a search word. A later
+ * cheaper, nearer, or window ask reuses the find they already named. A named
+ * find whose last search did not land stays the search on the next turn.
+ */
+function keywordsForFind(
+  capture: OnboardingCapture,
+  given?: FirstTouchGiven | null,
+  retryStoredFind = false,
+): string[] {
+  const askedNow = acceptCatalogKeywords([
+    ...(capture.findAsk ? [capture.findAsk] : []),
+    ...(capture.findKeywords ?? []),
+  ]);
+  if (askedNow.length > 0) return askedNow;
+  if (!findRefinedThisTurn(capture) && !retryStoredFind) return [];
+  return findKeywordsThisTurnOrKept(capture, given);
 }
 
 function findTimeOfDayFor(
@@ -4358,19 +4461,41 @@ function findTimeOfDayFor(
   return acceptFindTimeOfDay(capture.findTimeOfDay) ?? given?.findTimeOfDay ?? null;
 }
 
+function findDayFor(
+  capture: OnboardingCapture,
+  given?: FirstTouchGiven | null,
+  window?: string | null,
+): FindDay | null {
+  return (
+    acceptFindDay(capture.findDay) ??
+    given?.findDay ??
+    acceptFindDay(windowWeekdayName(window ?? capture.findWindow ?? given?.findWindow)) ??
+    null
+  );
+}
+
+function findMaxPriceFor(
+  capture: OnboardingCapture,
+  given?: FirstTouchGiven | null,
+): number | null {
+  return acceptFindMaxPrice(capture.findMaxPrice) ?? given?.findMaxPrice ?? null;
+}
+
 function statedFindFacts(
   given: FirstTouchGiven | null | undefined,
   capture?: OnboardingCapture | null,
 ): {
   findAsk?: string;
   findKeywords?: string[];
-  findWindow?: 'weekend';
+  findWindow?: string;
   findArea?: string;
   findExclude?: string[];
   findPreferCheap?: boolean;
   findShortCommitment?: boolean;
   findPreferTransit?: boolean;
   findTimeOfDay?: FindTimeOfDay;
+  findDay?: FindDay;
+  findMaxPrice?: number;
   findAvoidMidday?: boolean;
   kidsNameAsked?: boolean;
   activitiesAsked?: boolean;
@@ -4384,6 +4509,8 @@ function statedFindFacts(
     ...(given?.findExclude ?? []),
   ]);
   const findTimeOfDay = capture?.findTimeOfDay ?? given?.findTimeOfDay;
+  const findDay = capture?.findDay ?? given?.findDay;
+  const findMaxPrice = capture?.findMaxPrice ?? given?.findMaxPrice;
   return {
     ...(findAsk ? { findAsk } : {}),
     ...(findKeywords.length > 0 ? { findKeywords } : {}),
@@ -4400,6 +4527,8 @@ function statedFindFacts(
       ? { findPreferTransit: true }
       : {}),
     ...(findTimeOfDay ? { findTimeOfDay } : {}),
+    ...(findDay ? { findDay } : {}),
+    ...(findMaxPrice != null ? { findMaxPrice } : {}),
     ...(capture?.findAvoidMidday === true || given?.findAvoidMidday === true
       ? { findAvoidMidday: true }
       : {}),
@@ -4411,9 +4540,25 @@ function statedFindFacts(
 function findWindowFor(
   capture: OnboardingCapture,
   given?: FirstTouchGiven | null,
-): 'weekend' | null {
-  if (capture.findWindow === 'weekend' || given?.findWindow === 'weekend') return 'weekend';
-  return null;
+  retryStoredFind = false,
+): string | null {
+  const now = acceptCatalogWindow(capture.findWindow);
+  if (now) return now;
+  if (!findRefinedThisTurn(capture) && !retryStoredFind) return null;
+  return acceptCatalogWindow(given?.findWindow);
+}
+
+/** A named find was stored, and the last search for it did not finish. */
+function storedNamedFindUnfinished(
+  given: FirstTouchGiven | null | undefined,
+  findSearched: boolean,
+): boolean {
+  if (findSearched) return false;
+  return Boolean(
+    given?.findAsk ||
+      (given?.findKeywords?.length ?? 0) > 0 ||
+      acceptCatalogWindow(given?.findWindow),
+  );
 }
 
 function findAreaFor(
@@ -4425,7 +4570,7 @@ function findAreaFor(
 }
 
 function findExcludeFor(capture: OnboardingCapture, given?: FirstTouchGiven | null): string[] {
-  return acceptCatalogKeywords([...(capture.findExclude ?? []), ...(given?.findExclude ?? [])]);
+  return acceptFindExcludes([...(capture.findExclude ?? []), ...(given?.findExclude ?? [])]);
 }
 
 async function placeFromArea(
@@ -4450,52 +4595,72 @@ async function placeFromArea(
 }
 
 /**
- * A find line carries a ref, never the address. When the reply cites that ref,
- * the page goes out as its own bubble. A page the reply did not cite stays off.
+ * A find line carries a ref, never the address. The page is paired by that ref,
+ * so a line with no page cannot pick up the next line's URL.
  */
-function findTitle(line: string | undefined): string {
-  if (!line) return 'class';
-  try {
-    const parsed = JSON.parse(line) as { name?: unknown };
-    return typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : 'class';
-  } catch {
-    return 'class';
-  }
-}
-
 function findPagesFrom(found: {
   urls: readonly string[];
   lines: readonly string[];
 }): { ref: string; url: string; title: string }[] {
-  return found.urls.map((url, index) => ({
-    ref: linkRef(url),
-    url,
-    title: findTitle(found.lines[index]),
-  }));
+  const urlsByRef = new Map<string, string>();
+  for (const raw of found.urls) {
+    const url = absoluteHttpsUrl(raw);
+    if (url) urlsByRef.set(linkRef(url), url);
+  }
+  const pages: { ref: string; url: string; title: string }[] = [];
+  for (const line of found.lines) {
+    try {
+      const parsed = JSON.parse(line) as { ref?: unknown; name?: unknown };
+      const ref = typeof parsed.ref === 'string' ? parsed.ref : null;
+      const url = ref ? urlsByRef.get(ref) : undefined;
+      if (!ref || !url) continue;
+      const title =
+        typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : 'class';
+      pages.push({ ref, url, title });
+    } catch {
+      // A line that is not fields has no page of its own.
+    }
+  }
+  return pages;
 }
 
-/**
- * Replace every `[link-…]` marker with the page from this turn's table, or
- * from the finds already stored on the session. An unknown marker is removed
- * so it never reaches a parent. Blank lines stay, so the bubble split holds.
- */
-function attachCitedFindPages(
+function findHasNoPrice(lines: readonly string[]): boolean {
+  if (lines.length === 0) return false;
+  return lines.every((line) => {
+    try {
+      const parsed = JSON.parse(line) as { price?: unknown };
+      return typeof parsed.price !== 'string' || parsed.price.trim().length === 0;
+    } catch {
+      return true;
+    }
+  });
+}
+
+function placeFindPages(
   voiced: string,
-  pages: readonly { ref: string; url: string }[],
+  pages: readonly { ref: string; url: string; title: string }[],
+  lines: readonly string[],
+  parentWords: string,
+  previouslySent: readonly string[] = [],
 ): string {
-  const byRef = new Map(pages.map((page) => [page.ref.toLowerCase(), page.url]));
-  const cited: string[] = [];
-  const body = voiced
-    .replace(/\[\s*(link-[0-9a-f]{6})\s*\]/gi, (_marker, ref: string) => {
-      const url = absoluteHttpsUrl(byRef.get(ref.toLowerCase()));
-      if (url && !cited.includes(url)) cited.push(url);
-      return '';
-    })
-    .replace(/[ \t]{2,}/g, ' ')
-    .replace(/ +\n/g, '\n')
-    .trim();
-  if (cited.length === 0) return body;
-  return `${body}\n\n${cited.join('\n\n')}`;
+  const placed = attachFindPages(voiced, pages, findTitles(lines), lines);
+  if (!findHasNoPrice(lines) || !/[?\uFF1F\u061F]/u.test(parentWords)) return placed;
+  return attachUnpricedFindPage(placed, pages, findTitles(lines), previouslySent, lines);
+}
+
+function priorOutboundBodies(transcript: readonly { direction: string; body: string }[]): string[] {
+  return transcript.filter((entry) => entry.direction === 'out').map((entry) => entry.body);
+}
+
+function findTitles(lines: readonly string[]): string[] {
+  return lines.flatMap((line) => {
+    try {
+      const parsed = JSON.parse(line) as { name?: unknown };
+      return typeof parsed.name === 'string' && parsed.name.trim() ? [parsed.name.trim()] : [];
+    } catch {
+      return [];
+    }
+  });
 }
 
 /** The inbound just heard, on the session transcript. Post-family recordInbound
@@ -4847,6 +5012,7 @@ async function friendColdTurn(
     ),
     children: friendChildren(session.collected.children),
     findLines: lines,
+    ...(given?.findArea ? { findArea: given.findArea } : {}),
     findGroups: groupsFromFindBody(progress.findBody),
     listKind: 'none' as const,
     activity: progress.activity,
@@ -4951,40 +5117,43 @@ async function friendColdTurn(
     }
   }
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
-  const findKeywords = keywordsForFind(spoken.capture, given);
+  const retryStoredFind = storedNamedFindUnfinished(given, findSearched);
+  const findKeywords = keywordsForFind(spoken.capture, given, retryStoredFind);
   const findAsk = findKeywords[0] ?? null;
-  const findWindow = findWindowFor(spoken.capture, given);
+  const findWindow = findWindowFor(spoken.capture, given, retryStoredFind);
   const findTown = session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null;
   const findAges = session.collected.children.flatMap((child) =>
     child.ageMonths == null ? [] : [child.ageMonths],
   );
   const storedFind = latestFindBody.trim().length > 0 || progress.findSearched === true;
   const refinedThisTurn =
-    Boolean(spoken.capture.findArea?.trim()) ||
-    (spoken.capture.findExclude?.length ?? 0) > 0 ||
-    spoken.capture.findPreferCheap === true ||
-    spoken.capture.findShortCommitment === true ||
+    findRefinedThisTurn(spoken.capture) ||
     spoken.capture.findPreferTransit === true ||
     Boolean(spoken.capture.findTimeOfDay) ||
+    Boolean(spoken.capture.findDay) ||
+    spoken.capture.findMaxPrice != null ||
     spoken.capture.findAvoidMidday === true ||
-    spoken.capture.findTooFar === true ||
-    Boolean(spoken.capture.findAsk);
+    spoken.capture.findTooFar === true;
+  const askedThisTurn =
+    Boolean(spoken.capture.findAsk?.trim()) || (spoken.capture.findKeywords?.length ?? 0) > 0;
   // A yes to the one Google link is that card. The activity is kept, and the
   // find waits, so this turn still sends the card instead of a second draft.
   const connectorYes = spoken.capture.connectGoogle === true;
   // Age and a city are enough. A named activity narrows the live search; it is
-  // not required before the first class. A stored find is searched again when
-  // this turn named an activity, a window, a neighbourhood, or a constraint.
+  // not required before the first class. A stored find is searched again only
+  // when this turn named an activity, a window, a neighbourhood, or a constraint,
+  // or when the last named search did not finish.
   if (
     threadOnboardingV2Enabled() &&
     spoken.capture.stopAsking !== true &&
     !connectorYes &&
     !spoken.activityOffer &&
-    (findAsk ||
-      findWindow ||
+    (askedThisTurn ||
+      Boolean(acceptCatalogWindow(spoken.capture.findWindow)) ||
+      retryStoredFind ||
       (Boolean(findTown) && findAges.length > 0 && (!storedFind || refinedThisTurn)))
   ) {
-    const found = await runNamedFind({
+    const findInput = {
       finder: deps.weekFinder ?? null,
       town: findTown,
       near: findAreaFor(spoken.capture, given, findTown),
@@ -4997,6 +5166,8 @@ async function friendColdTurn(
         spoken.capture.findShortCommitment === true || given?.findShortCommitment === true,
       preferTransit: spoken.capture.findPreferTransit === true || given?.findPreferTransit === true,
       timeOfDay: findTimeOfDayFor(spoken.capture, given),
+      day: findDayFor(spoken.capture, given, findWindow),
+      maxPrice: findMaxPriceFor(spoken.capture, given),
       avoidMidday: spoken.capture.findAvoidMidday === true || given?.findAvoidMidday === true,
       offered: progress.offeredFinds ?? [],
       tooFar: spoken.capture.findTooFar === true,
@@ -5010,7 +5181,13 @@ async function friendColdTurn(
       householdNames: session.collected.children.flatMap((child) =>
         child.name ? [child.name] : [],
       ),
-    });
+    };
+    let found = await runNamedFind(findInput);
+    // The lane already retries once. A not_grounded miss can still land on the
+    // next look, which is how a later turn found the same July camps.
+    if (found.lines.length === 0 && found.status === 'unavailable') {
+      found = await runNamedFind(findInput);
+    }
     const second = await friendSpeak(
       deps,
       { transcript: heardTranscript, door: ctx.pipe, session, database },
@@ -5020,6 +5197,9 @@ async function friendColdTurn(
         checklist: checklistAfter(checklist, spoken.capture),
         findLines: found.lines,
         findGroups: [],
+        ...(findAreaFor(spoken.capture, given, findTown)
+          ? { findArea: findAreaFor(spoken.capture, given, findTown) }
+          : {}),
         ...(found.search ? { search: found.search } : {}),
         ...(found.pending ? { findPending: true } : {}),
         ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
@@ -5029,12 +5209,19 @@ async function friendColdTurn(
     spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
     if (found.pending && found.subject) owedSubject = found.subject;
     const nextPages = findPagesFrom(found);
-    if (nextPages.length > 0) catalogPages = nextPages;
+    catalogPages = nextPages;
     if (found.lines.length > 0) {
       latestFindBody = found.lines.join('\n');
       lines = found.lines;
+    } else {
+      // A new search that brought no lines is not the earlier find. Leaving those
+      // lines would answer a later price question from a class they did not ask for.
+      latestFindBody = '';
+      lines = [];
     }
-    if (!found.pending) findSearched = true;
+    // A pending named search is unfinished even when an earlier area find had
+    // already set findSearched. The next text retries that named search.
+    findSearched = !found.pending;
     const searchedHandOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
     if (searchedHandOff) {
       return { status: 'ignored', reason: 'no_open_conversation', walkHandOff: searchedHandOff };
@@ -5049,7 +5236,13 @@ async function friendColdTurn(
       alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
     const voiced = friendOutbound(spoken);
     if (voiced) {
-      const resolved = attachCitedFindPages(voiced, catalogPages);
+      const resolved = placeFindPages(
+        voiced,
+        catalogPages,
+        lines,
+        inbound.body,
+        priorOutboundBodies(session.transcript),
+      );
       const body = tookTheLink ? `${resolved}\n${familyPageUrl()}` : resolved;
       const key = tookTheLink ? COPARENT_STEP_TEMPLATE_KEY : undefined;
       await sendAndRecord(database, ctx, body, deps, recorded.transcript, key);
@@ -5207,8 +5400,8 @@ async function friendColdTurn(
   const nextProgress: ColdStartProgress = {
     ...progress,
     findBody: latestFindBody,
-    ...(findSearched ? { findSearched: true } : {}),
-    ...(catalogPages.length > 0 ? { findPages: catalogPages } : {}),
+    findSearched,
+    findPages: catalogPages,
     ...(() => {
       const named = linesNamedInReply(friendOutbound(spoken) ?? '', lines);
       const offeredFinds = mergeOfferedKeys(progress.offeredFinds, named);
@@ -5231,7 +5424,15 @@ async function friendColdTurn(
   const recorded =
     alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
   let voiced = friendOutbound(spoken);
-  if (voiced) voiced = attachCitedFindPages(voiced, catalogPages);
+  if (voiced) {
+    voiced = placeFindPages(
+      voiced,
+      catalogPages,
+      lines,
+      inbound.body,
+      priorOutboundBodies(session.transcript),
+    );
+  }
   const noteAskOwed = (cardPending: boolean) => {
     const owes =
       spoken.asks ||
@@ -6088,6 +6289,16 @@ async function provision(
   let weekPick: Awaited<ReturnType<typeof findOneThisWeek>>['pick'] = null;
   let resultsSent = false;
   const sentBodies = new Set<string>();
+  for (const entry of gathered.transcript) {
+    if (entry.direction !== 'out') continue;
+    const body = entry.body.trim();
+    if (!body) continue;
+    sentBodies.add(body);
+    for (const line of body.split('\n')) {
+      const trimmed = line.trim();
+      if (trimmed) sentBodies.add(trimmed);
+    }
+  }
   const placeLabel =
     session.firstTouch?.place?.city ||
     session.firstTouch?.place?.areaCoarse ||
@@ -6101,6 +6312,20 @@ async function provision(
       // The week line is not spoken on its own. The live find below runs once
       // the city and an age are known, including when no activity was named.
       weekOutcome = null;
+    } else if (stored && location && session.firstTouch?.coldStart?.findSearched === true) {
+      // The ages-wait turn already showed this week's pick. Find again only
+      // for the stored line and the offer row. Do not send the class again.
+      const week = await findOneThisWeek({
+        finder: deps.weekFinder ?? null,
+        place: stored as FirstTouchPlace,
+        ageMonths: gathered.children.map((child) => child.ageMonths),
+      });
+      const shownBody = session.firstTouch.coldStart.findBody.trim();
+      weekLine = shownBody || week.line;
+      weekUrl = week.url;
+      weekOutcome = shownBody ? 'found' : week.outcome;
+      weekPick = week.pick;
+      resultsSent = true;
     } else if (stored && location) {
       deps.keepTyping?.();
       const given = session.firstTouch?.given ?? null;
@@ -6225,7 +6450,7 @@ async function provision(
     Boolean(
       session.firstTouch?.given?.findAsk ||
         (session.firstTouch?.given?.findKeywords?.length ?? 0) > 0 ||
-        session.firstTouch?.given?.findWindow,
+        acceptCatalogWindow(session.firstTouch?.given?.findWindow),
     );
   // City and an age are enough for the live search. A named activity is not.
   const areaFind =
@@ -6242,12 +6467,18 @@ async function provision(
             null,
           keyword: askedFind ? (session.firstTouch?.given?.findAsk ?? null) : null,
           keywords: askedFind ? (session.firstTouch?.given?.findKeywords ?? []) : [],
-          window: session.firstTouch?.given?.findWindow === 'weekend' ? 'weekend' : null,
+          window: acceptCatalogWindow(session.firstTouch?.given?.findWindow),
           exclude: session.firstTouch?.given?.findExclude ?? [],
           preferCheap: session.firstTouch?.given?.findPreferCheap === true,
           shortCommitment: session.firstTouch?.given?.findShortCommitment === true,
           preferTransit: session.firstTouch?.given?.findPreferTransit === true,
           timeOfDay: session.firstTouch?.given?.findTimeOfDay ?? null,
+          day:
+            session.firstTouch?.given?.findDay ??
+            acceptFindDay(
+              windowWeekdayName(acceptCatalogWindow(session.firstTouch?.given?.findWindow)),
+            ),
+          maxPrice: session.firstTouch?.given?.findMaxPrice ?? null,
           avoidMidday: session.firstTouch?.given?.findAvoidMidday === true,
           offered: session.firstTouch?.coldStart?.offeredFinds ?? [],
           priorFindLines: linesOfFind(session.firstTouch?.coldStart?.findBody ?? ''),
@@ -6371,6 +6602,7 @@ async function provision(
     }
     const common = {
       placeLabel,
+      ...(given?.findArea ? { findArea: given.findArea } : {}),
       agesLabel: summarizeChildren(gathered.collected.children),
       ageMonths: children.map((child) => child.ageMonths),
       children: friendChildren(children),
@@ -6443,8 +6675,8 @@ async function provision(
       ),
     ]);
     // A map that did not all land is owed, exactly as one the model could not write.
-    // A slow find already sent its bubbles from the lead. Record the offer, and
-    // do not send the same lines again.
+    // A find already shown on the ages-wait turn, or sent by the lead, is not
+    // sent again. Record the offer.
     const offered = (radar?.groups?.flatMap((group) => group.picks ?? []) ?? []).map(withSourceUrl);
     if (resultsSent) {
       if (offered.length) await recordActivityOffers(database, familyId, offered, now);
@@ -6469,9 +6701,13 @@ async function provision(
     }
     outboundBody = mapUnsent ? '' : (friendOutbound(spoken) ?? '');
     if (outboundBody && namedFind) {
-      outboundBody = attachCitedFindPages(outboundBody, findPagesFrom(namedFind));
-    } else if (outboundBody) {
-      outboundBody = attachCitedFindPages(outboundBody, []);
+      outboundBody = placeFindPages(
+        outboundBody,
+        findPagesFrom(namedFind),
+        namedFind.lines,
+        inbound.body,
+        priorOutboundBodies(session.transcript),
+      );
     }
     outboundBody = unseenBubble(sentBodies, outboundBody) ?? '';
     if (!connectorSent && outboundBody.trim().length === 0) askUnsent = unsentReason(spoken);

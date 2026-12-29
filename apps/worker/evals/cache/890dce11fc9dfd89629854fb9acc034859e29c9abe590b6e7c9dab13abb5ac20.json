@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Plainly says Hale does not connect to Google Drive, accurately names the two Google services Hale does connect (Calendar and Gmail) with the exact plain phrases that trigger the connect link, includes no URL or padding, and stops cleanly in one sentence.",
+    "score": 5
+  }
+}

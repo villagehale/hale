@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_Dcsra6KSEpWoxdIP_am2wAE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Got it, I'll keep an eye out for Cartwheels' fall dates for Remy and text you as soon as they post.",
+        "citations": null,
+        "_gemini_signature": "EvgCCvUCAVjVB3uS9zLDFPZBiTScOxXLhzrVCJx+Uk1l0s3+uzgyIsqq/T6jRziFDg6hYPQPui9pSjHsuERa5voM2XVJ7ut+UETLkI2/10HTG9lVdAoHzUPbEwqZprY2mGGGOnOWHZ+gnXmJcmRWqtBbxFSgF4dZK/vjEvJvlVg8s/wIQYbjfkz36DwgPfpJ4IEfEVlhomc1s2D6etktUjXBTkK5pNDDEwUUIL59n73KmqVCGxsqgOoclOkJNkZzCLd0gXEuZNSG40uZNMewXk/XCWTgFFLJ3vb5B5BfVNRVg/8Nkuvii4QaPdJQQqXW9KBVmfgGSHmexKL3PaGbO3k+oaUu7hsDwZlUyBMCVRnzku6RXzsXm3ZdSxydMmrcN/qmu3jDk4+mYzisueHHumweBLYSxDp2+UAu6YVhlRf+3MFvtbi47AEnG5e5gBO6S8oiqDg6c/FOCT58xAJ670slz8vV3FqQ/Nuc+KMTsetiXnhYePgVS9M5Yg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2263,
+      "output_tokens": 70,
+      "candidate_tokens": 28,
+      "cache_read_input_tokens": 17121,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1027
+}

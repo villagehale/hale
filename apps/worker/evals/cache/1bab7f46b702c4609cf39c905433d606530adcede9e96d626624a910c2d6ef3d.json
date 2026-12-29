@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_rUgsa7zUCI7h0_gPgdnN2A4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_8899231463436805546",
+        "name": "search_village",
+        "input": {
+          "window": "weekday evenings",
+          "subject": "swim classes"
+        },
+        "_gemini_signature": "ErgGCrUGAVjVB3tFlUFBzkyFo2LafyZhMhjJwAQvsPdVImc3PwkSPvRW4ZYUN8oVykwsfcWaFI5swVpgip9jcdenWwoZjDUthdfL0d/hm/Ltnv7jydeXpdWb/s+7lysn+hzOKApqFzBfGYwDRug33gZkkzUcBGKGqPzen0dKs+6NHwU0VPXfwu8jcFvXT2N/x5bcYVGk2ttk5UmRRN5OkUPxrHKSP1bL8G1l1yP0K2MU/tpGjrSEdGq1uym66DxO9yFtWvlWN7vW0G3ETUcUyOuxyXVITVQbJaCwmOG7nQ+pwEIyBsHbzR91SJJ2KyzmRiBa1mzkY6SoEDLU+bnRUFXaOYW2S8RSFHUiqKDR79NsHawoR74GukE3nNtSiAYRAAJ9IE/GMBVniQhc3ZpHqvAA8HNOlvcMl39HQEHoXyWexCed/7dBTxOlWwi7Rrhx8On6OYokb99wAiJXEZXAtKhPZtYA60ZGQ6pzK2+JhiNztxm1LRJ+Kp1wRvysc1Rjy41nQvhLHKqSgs/K0IkVmPNduB1qYc186CsTMp3eOS1qxxSToWkAXEbE0mGIDT/Gbl3YypnLLID47rqqhF4AJKHTApcPL1D0IeDY5zh3jlW06E6h12fEHuPgJhtROgeapm4lziobmXn0HD37pLheJ2e3Do+kKxc82i/TWFK+veDIbszC0+U2KvEEBrm0otqjpR49nvb9RgGzPRGqrlM1FhN1C7hAYbrLAkdED+GkaL40FiJdcXOlNxbvRmxEMmGeKNzX+Tp6nZjLtzQbeFmvIuJ6X/yLSMxAOx10oXiNH3WcdGmp1gWcXVoREclA5ugPzrgbUWQgW1v/iUcctbYhuyxf9cDfInCbjImh0ZC7eIgbArqN5lHksjLQPEOSGAiBlF/R+5oY3ln52u1pAo7Iw/g+eIcDsk+TMSGMXAUl98Ue8eV0HpBDNQ9I4IvuRqRhmrwJ9CyLbzfzBgRCGNiNlutA1L7/RrIwy2xGnJ8nInwFmjfxkQf2fHGIdy4gIgBEp6TTxOaYku4iPTqqWehzMJbtPCewzshcSxKFkBWF6dsXfYAfSO84CGddv1dlYUltIUsIRB+mwHTcinQ="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2323,
+      "output_tokens": 206,
+      "candidate_tokens": 27,
+      "cache_read_input_tokens": 16808,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2095
+}

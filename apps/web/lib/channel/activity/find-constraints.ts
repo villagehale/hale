@@ -1,0 +1,131 @@
+import type { FindDay, FindTimeOfDay } from '~/lib/channel/activity/catalog-keyword';
+import type { ActivityPick } from '~/lib/channel/activity/lane';
+import { fitsHouseholdAges } from '~/lib/channel/intake/pick-fit';
+
+/** Why a catalog row is not a fit for the structured find. */
+export type FindConstraintMiss = 'day' | 'time' | 'price' | 'age';
+
+export interface FindConstraintInput {
+  day?: FindDay | null;
+  time?: FindTimeOfDay | null;
+  maxPrice?: number | null;
+  ageMonths?: readonly number[] | null;
+}
+
+const DAY_TOKEN: Record<FindDay, string> = {
+  monday: 'mon',
+  tuesday: 'tue',
+  wednesday: 'wed',
+  thursday: 'thu',
+  friday: 'fri',
+  saturday: 'sat',
+  sunday: 'sun',
+};
+
+const AFTER_SCHOOL_HOUR = 15;
+
+/** Catalog day text, such as Sat or Saturdays. Not a parent's message. */
+export function catalogDayFits(
+  raw: string | null | undefined,
+  day: FindDay | null | undefined,
+): boolean {
+  if (!day) return true;
+  return (raw ?? '').toLowerCase().includes(DAY_TOKEN[day]);
+}
+
+/** Catalog fee text. Not a parent's message. Unknown fees are not a confirmed over-budget miss. */
+export function catalogFeeAmount(label: string | null | undefined): number | null {
+  const match = /\$?\s*(\d+(?:\.\d+)?)/.exec(label ?? '');
+  if (!match?.[1]) return null;
+  const value = Number(match[1]);
+  return Number.isFinite(value) ? value : null;
+}
+
+export function catalogFeeFitsMax(
+  label: string | null | undefined,
+  maxPrice: number | null | undefined,
+): boolean {
+  if (maxPrice == null) return true;
+  const amount = catalogFeeAmount(label);
+  if (amount == null) return true;
+  return amount <= maxPrice;
+}
+
+function startHour(timeRange: string | null | undefined): number | null {
+  const match = /(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/i.exec((timeRange ?? '').trim());
+  if (!match) return null;
+  let hour = Number(match[1]);
+  const suffix = (match[3] ?? '').toUpperCase();
+  if (suffix === 'PM' && hour < 12) hour += 12;
+  if (suffix === 'AM' && hour === 12) hour = 0;
+  return hour;
+}
+
+function hourFitsTime(hour: number | null, time: FindTimeOfDay | null | undefined): boolean {
+  if (!time) return true;
+  if (hour === null) return true;
+  if (time === 'morning') return hour < 12;
+  if (time === 'midday') return hour >= 11 && hour < 15;
+  if (time === 'afternoon') return hour >= 12 && hour < 17;
+  if (time === 'late_afternoon') return hour >= 15 && hour < 18;
+  if (time === 'after_school') return hour >= AFTER_SCHOOL_HOUR;
+  if (time === 'evening') return hour >= 17;
+  return true;
+}
+
+function pickFitsAge(pick: ActivityPick, ageMonths: readonly number[] | null | undefined): boolean {
+  if (!ageMonths || ageMonths.length === 0) return true;
+  return fitsHouseholdAges(
+    pick,
+    ageMonths.map((months) => ({ ageMonths: months, dobPrecision: 'exact' as const })),
+  );
+}
+
+/** Misses on a catalog pick. Empty means the pick is a fit. */
+export function pickConstraintMisses(
+  pick: ActivityPick,
+  constraints: FindConstraintInput,
+): FindConstraintMiss[] {
+  const misses: FindConstraintMiss[] = [];
+  if (constraints.day && !catalogDayFits(pick.when, constraints.day)) misses.push('day');
+  if (constraints.time && !hourFitsTime(startHour(pick.when), constraints.time))
+    misses.push('time');
+  if (!catalogFeeFitsMax(pick.price, constraints.maxPrice)) misses.push('price');
+  if (!pickFitsAge(pick, constraints.ageMonths)) misses.push('age');
+  return misses;
+}
+
+export function hasFindConstraints(constraints: FindConstraintInput): boolean {
+  return Boolean(
+    constraints.day ||
+      constraints.time ||
+      constraints.maxPrice != null ||
+      (constraints.ageMonths && constraints.ageMonths.length > 0),
+  );
+}
+
+/**
+ * Fits stay unmarked. When none fit, the closest rows keep their miss keys so
+ * the model can say what is closest. A miss is never returned as an unmarked fit.
+ */
+export function rankPicksByConstraints(
+  picks: readonly ActivityPick[],
+  constraints: FindConstraintInput,
+): ActivityPick[] {
+  if (!hasFindConstraints(constraints)) return [...picks];
+  const scored = picks.map((pick, index) => ({
+    pick,
+    index,
+    misses: pickConstraintMisses(pick, constraints),
+  }));
+  const fits = scored.filter((entry) => entry.misses.length === 0);
+  if (fits.length > 0) return fits.map((entry) => entry.pick);
+  return scored
+    .sort((left, right) => {
+      if (left.misses.length !== right.misses.length)
+        return left.misses.length - right.misses.length;
+      return left.index - right.index;
+    })
+    .slice(0, 3)
+    .map((entry) => ({ ...entry.pick, misses: entry.misses }));
+}

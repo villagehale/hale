@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_UEIsa-ubBd2lo_UP246KiQk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Little Movers drop-in at Riverbend Community Centre runs Mondays 9:30 to 11:30 a.m. for ages 1 to 4, free, their program page says. [link-c6988f]\n\nToddler story time at Willow Branch Library is Mondays at 10:30 a.m. for 18 months to 3 years, also free per their events page. [link-ce743d]",
+        "citations": null,
+        "_gemini_signature": "EpwJCpkJAVjVB3vwsxQTWJscDkUezFH3aWZiRRl9nCFRTxYKyCS0iV9kIeh+Iwbxv0K9VXeKBgmlDsq+/N5Tcx5LyAZlWwRMRXDSrstG3HyuAI83iA5gZbPhEPRgZtZf1pxDx34Joe2NaxcGIcSdLtBJwioP9b7ygQOjKwF+1jHnlKqAFLs4JltwOMaGONd/lLe726zqD8xFACEC2XSor62O3G8/Pu8Po1MtSXvGnAD5vJsivQ4UGaM6is3bTbCCcme5DCCbGaIxt2BXz6Q6ofcIPFLXqkikpztz1+b7EBfi35mhHR+ZxDQ6HUFLcpm4O3t66eLVdJBjxNubzlliqidKYmxd8GZekentnaWSiekxjcBKsJCTwm1YluMOH5HxhRR1k6SLKC9KfdG0yfKIDBN2I9hwNGFw2TrQywmfUf307/koy59yCrcd4jxcurVnp/XWXbIvTY8+2ReLJ7RLhboQRhNz6eK2+FtZM/Ckhtndku4BYIfJZxBXsbkl8KX5gtjyIp7r4r2mqqpG8atSbZZUk0+SyPCGKqBFsHJKL+BB2PNcFaz4N3dvjX2l/R3gAScb4Q2oMWO/K4sRiwi0gQqwQhw01cy9nx+B8Txa4NqYdIUWCXlzvuG4zLPaDOoSwCiAn09kxMgyNamOYxPMqv/Tgvo6V8p3AShpvGJt7MU2zOC8UOt8LVIcyeMRkoM8sKfiF17cTZE+sK1FxznXgCAWJvD9n6jDYN2xPFVnkvK5KHyT0U5Tf9O605HoNQBPuGF2bakqCe4FVdWB0v+0RSnmmashrWBEkTYDkQ2/BQ1BLxQJ+777RXNuLNKpX0eylqyYESN508KZHDSv74AbGncIhGdP2xTOuTt0zbVpJPBreVGuum06OqXX6JzqJQ9927C/g9MU1KOZ+It+eVnDELyoFc4A1qJyteZi0xr/w36tGT3nMey5+4Z2rEPzLC9svcpPXduQlTk9tRDLigs+87tUIcNeM6FvAQdlGWASVN2/7gW9U35JPLYUVMrwBmPNhHQNzJ6et/E0dRL54Z2ZUWlVVzU2j+I13PYCnA/Rwu2ZvbF/l0CkaQ4Dl5FrTdLA4L0etWFfev1Y38HIju8phJ/rD5+IgUSHt/SwE+VE8y+qzP73F4RoVKr7FxSIjnvoZ+cWrymIS3ZfqTAIpA7wjHosYdFLLJWq1fFWFE85U6RXfmwfREUazPKPFcRfNuDRM75hRv3mBPJPvRjw+atDNy6SS0LdB0iTDUluT6YGb3VJLElVAr2RJrSBQ/tCeoDpI8Vqddmvecnl/CpX2h+jguFrTg7Tr3mazkM6T37Hr5ylzLCMn/LXuDRkrNVZzJtQizfxOK2ukOcrxgfLNECxr6zia8IBKhHN6iVuLBseVT7V9xGA+XX32DL+tJhkcvkJW48DGdXPKAe9SIjlOxzEUSznkbS8p7ujSW61Z65qexekCqDkXTmdnu9AId1ljvUk6cSSyfOPFzmZqWZSMmp7JzfMOhY3YE2U/6gxMMg9GNrfnc2ktOZD1HttBs/LGRcW2xNKrT7wkwuydmL+PrX3v5Q4Jky6i1Zw5ZJrv5MU3g=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2315,
+      "output_tokens": 417,
+      "candidate_tokens": 103,
+      "cache_read_input_tokens": 16151,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

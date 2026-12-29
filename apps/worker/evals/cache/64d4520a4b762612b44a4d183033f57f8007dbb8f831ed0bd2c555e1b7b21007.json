@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_Egwsa7TeAtrFxdIP4qWjuAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_16345719742017461333",
+        "name": "propose_calendar_move",
+        "input": {
+          "weekday": "fri",
+          "time": "17:15",
+          "eventId": "evt-swim-thu",
+          "date": "2026-08-07"
+        },
+        "_gemini_signature": "EoUCCoICAVjVB3v595VWvZIU3jmK9OQdwkPwCeTH7DEU+hazZdpbETt5z8juggA12DAGXDCso5ekkJnPMKQq6NIj6TJtUBKS5hjpBEpnBVQGw3nPguwuwVlpT2keznk4+Mwg4pDjsaYyCxVYn4uUP3PtRlwhWmN6lTZMiFeWixhBl5aJxvPTXUYdkv46chG+1trRnlZ7UkxerxRrVjOeqD73opGfoW/RBJY7yCFgp4APUTzLSbrtVGSD7R5v3ISx1QKCFQPPaOCpqJJivNl9NRRQls3awMw8XwTOpLPsIgWPI40CO+RW/BtJVMxpCeyPagwxxsPyCQfc4hb34MSrUh+ofU5RFJlF"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2304,
+      "output_tokens": 79,
+      "candidate_tokens": 58,
+      "cache_read_input_tokens": 17034,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1048
+}

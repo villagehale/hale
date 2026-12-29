@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_Sj0sa8aHA9WvwbUPvdbtyAw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_11617521606599001190",
+        "name": "add_to_group_list",
+        "input": {
+          "items": [
+            "couches",
+            "lait d'avoine"
+          ],
+          "listName": "Épicerie"
+        },
+        "_gemini_signature": "Eu0FCuoFAVjVB3vPsl1ncN1mcoe1JECH8IukMdtqlKmf+L0gOyW8vti9eq6R5ZGs/cOmnopvIa8gOgIBqPQGXMxLBEefhWszr7Ufsom7DOkw3bZwbIReQoo/yXTM4X3x6YQy7WVeCN3Uy6O76I6Ba2Ww+iilVJ8uBdn023XrZfnJHho/jxz8Sb3hJWU84+honnBcTl10y0vCmopjPtmLLTiPcIC1pFsv4rt9QWhVhyHyOuDFoUn/8KbERS+h1J7TIsRL0PpjNkQL+m1Ti79Sap+ohqJ/vd9ML6O/CQlZY6ktuFDq7kLuLJXfSX9EIY8YY6FeCBnGn9u305ftk1Xr1fD2cmp06hG5A6U3C44LRRdWfW9xsmSeUV5vOrkPJmjmdYbrzCqLL2Hj6723wcusua6sW+18Gyx72kg+lN0nWcuTMUPIDwSWk3x6pN9gcrsb4XjHpCpI42gLKhniOWrbH8rnNVVOXrYCmxUEDK5dAgs+REHSaYByyJ4XkwRtBQXPR5djCQ9qbSs37IsZFOp+TGG1xJovzOMm6TVBK/WmceVuW3eYPB0oD9TI3EIlVQPDuGyE8FRje0hWroX/rwR+xp0xeTQFYvQ70fwCh0XCIAfuI6ZX4L6Zu6tzQa6nP9/cMa1uludctNWqTkf3UPOSQYsh46qiwvlOEf36BaXuCwdjuf5dzHResIJarlvKpFXW7FOB/2KCs0BBQa06GVCdSa0lCGKl4e1JrAGN/I/vK6n4sJSYAQM92dOeulI/MHC3tKY6G8GNJltxjp/Z5nS3CHgsscZ3PKjTxckZLm/fI8M3Sx2A681L62WUjA5dtI32N0Dum5WlYPO6vv0MlcJPskr8wJ0j5b4ItDNp6oELXsRtrWntfMEQbJZvgjszPFq09mww+Fjug5kLb0wfTY8g8Wfd/SVSvpbNbzSK+QaWoCM+Q73CtWXyLdrSSAqTpYQe0519ZZYdBui3K5uh07ua69ZFxI6wmMUvTFeeIsjBo+k="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2507,
+      "output_tokens": 210,
+      "candidate_tokens": 41,
+      "cache_read_input_tokens": 13882,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Accurately confirms in the parent's language that both sending and replying to emails will now require asking first, matching turnedOffThisTurn without exposing internal machinery, greeting, sign-off, or padding.",
+    "score": 5
+  }
+}

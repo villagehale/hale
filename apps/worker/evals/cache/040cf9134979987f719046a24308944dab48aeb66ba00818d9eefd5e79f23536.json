@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_8xMsa-fqOeOGytMP9IbOmQ4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You're already at Cedarvale Park on Saturday at 10:00am for soccer practice. If you're looking for another outdoor spot, Riverdale Farm is a free outdoor farm, Sun, Aug 9. [link-b8b9f6]",
+        "citations": null,
+        "_gemini_signature": "EpQICpEIAVjVB3u7sQ1MkYBSs/KhVtlnpYBxHeBIqQ5L54cBzJwERrBY8iahyS7SBxMY9//ZSSrl3fdI0dv+nSAQ6VpygeyBS3wadgUv6kKtoz++OecSIAWKmGLMmkIx0g0dQNDFkccEhlzvutpIW2J31j31fATpiaLyCJ1SiFRL7me5U2t1JNev1xBqdDcRBTkSeVcwyHA0KXrS6dHKhBGPDBlLqUmZ7m0j+IF0ANb2QNPjZ+HdXe1Iv+ruXxHoNmXJZgOLcRsaCtd7aH+PC+pGEKLRuWZkbIdMRXlQI5/rnvVqwmS5U9rwj5UFU6Gwe69u2eXQFxftdQKB3ncaYZ+JQEb5RY5WwbQUAu7u05vDt+EKLkoRpJiaZvJIm44mKOZiCL6JR7X3viPA0eBQYO+qpzV+sSHAut1sf9P8HBFlNMcDfCFy9GvmlJDFXeHmyHkcJx3ntn9aDGk5RjqjciudIG0nXgkTfLISsj/vsIK2PazCe/PxwtAolKJZQcNUp+0WrNIBveM8Lanu8rOaFGUQn8lkKaz5Q2rGFDwCz6jY6MzHWzgoEHW8mtRX4tU9xTsWF8e7/RXCmrhd+invm6Zyl3iBOQadj/kdRVG5gFCzfFYyenja+BbQSigatuRiQ3iuCWMqY7asq+Yn0beK+93NrhP3UXfr6GhdaDePGCxXwtUdjmsayUHYmPEiHMSexetFpMb8nCWgdDozBx7yZt5EPVtFHcJcWZzMHTtg3Nbcg2J8nL50oVDf32Njmv5EEwa1FwcJ5m6aJQOh7fE/aCsD4dohmbeVjNEAn2Fe+56rdAVLBsLOtir546/ChvXCAdppWZp1oYLE34ji4v4I0jrIk6R213phiNwHcSxGX+FWc6NHJicQa3uJ/oQmUpvC8CPY4SvC06Xr4JwQ2+E3AzrVLyNSKsq6hUpAt24VAArMXZyZJI2h+nGW+VBKkaPJ4ciJBDupEEnYu/oPkLsrL/7e56H6A1caj58Og/UqOQ9IijKQwrKMNR+IKOQLQr8iSwbYvdzPQW4J6i3vhjZB/2tmIvsH+POxukkrhou6fHO8asONCoD0kTyqMxms9H31DrPY/iQKx7N1g6droNuaVMGcOwzSyhB0RGw3gTE186cZdIwnmyGFcA0nz4GPcMQVC6wCVrkRKITZh9NQG7aO/NK5G9XjvS9sXTOzJF9PMx1MMzK7g6J2cTYcSmSfiPDSa8rJh3KfzimUQcTLhgqP9EIz+DPYHC3slDzZmH1rLdHIhTNHX1PTWR7shb9lSHXwrNA9R5hx8FngQxazhw3TbnrgZKUosJ+g48QXDJ5Yg0qBhPRbZHyF0lWZhMUomoDYKbUvDvhWKOL7XWWqDepuWxS+AZGGzChJU4sm33NXbCytFMN5i8YG"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2381,
+      "output_tokens": 305,
+      "candidate_tokens": 58,
+      "cache_read_input_tokens": 17441,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2158
+}

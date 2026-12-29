@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_cGQsa4S4HbvdytMPiNXz4AU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Sunday drop-in at the museum is on Sunday afternoon for ages 6-12, per Markham Museum's site (no price listed). [link-e88d48]",
+        "citations": null,
+        "_gemini_signature": "EtsGCtgGAVjVB3tPfcgijyU0vo9yCuHedmUDjQ62k679YLCqCO8ShaIJuTLU+8Zg2VYrBARbuDsycyu3p0QGR8j6Qa3TRDIkfYfp7N4p3TyDcQzHlZ5XxzGJ/s2LWqwRnLilH70jmLPPauNFucEmzqgSEUps6fMoInZ43ZbP0JYLr2NEBP7X0kX12v2aVYvFyqBOcN2fpwjTTslF0nJtZo9p7S+hYm/93mD77o8bVbSaRSZ2hBhW7PGQhAI4NtAkLpQELnzikcHItvx2CPb6e+a51UbaxEOu3WCeLBlz1X7cNt/kYb+UZyhykxfcLeawf4xvmoB35/tMz5yCH1vWVQCd93WAYGOCzwQX8xfqoFK/B0xJSmx2Qojs9Nppms+0YbhiU4omncLSSygn2pvuPAM234D/T7fWfNwOKvg01OUEuthO1C7dZtXUnclLnuwJG517AldGsKFpkzbBxuX/epQVGkmkKCYjrYhq4Yg9Tq6KmigxMDgxXMG+q1IYb7fL2GkJX8/99HhP3TkegusYWrIOT+WpkObwd5/rLRT/6zf/qU1JaL7i4+f1WZwL5Hc2KYr9jkccyQqJL4w/5MU5rQPwVZgM4V9ZQ4tgGCa9c/PaYJac9+YWs2IRUYUb4cRB5ARhaxKqKwvb2kAuGrradExchn5hXpHfoQgHoiQB0pAH6qekGjJNM/4aQY4bJVmC6rwYCkkhL63qWVZ5l4Pw3ytTghN1HJVTGJi3om3WjPpqZNlGGjZYsFa1xE92jV91K/pjpdVE59YzubcdGDBadXbvSph6SKVfq8SwpvnkY0wEP7j2WIW+fVwob8/urLL8Kgjr1sqvhOu+hQZm6HcBzQup1zJDnTu7K9lw6AC9YdVSgjQ8ZLI5OcQ249EgRwWCj7/XyiK5i4aIPuqByITBdoUX6O3kFeFfcXv1nhY7JonvTiNP86WLSNFbPfwZNzr6Rqo4z/Hh7r0DJuJMWVWfHme0+GdJbTcCaNFs7NpTn7oZ1GB07pYsxnL7JK/EENsJZCCNuFU6Gy9u1tBSLhuwbIWnwniUueklGkc/XR4EkpLYgFcIB5QXCtxMQXr3d2T5DS1HafudaMaYhxQ199+LtuzdK5H+LpBk5Fcf41FdEbqf3iSl9Yqkzfklxj7lBQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2079,
+      "output_tokens": 258,
+      "candidate_tokens": 41,
+      "cache_read_input_tokens": 17647,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 3243
+}

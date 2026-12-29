@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_O0Ysa6KZE_ep5NoP7pqb2Qk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You have soccer practice Saturday at 10:00am at Cedarvale Park. There's also Riverdale story time at Riverdale Library on Sat, Aug 8, free indoor drop-in for all ages. [link-c9bfa2]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2052,
+      "output_tokens": 436,
+      "candidate_tokens": 55,
+      "cache_read_input_tokens": 17423,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2263
+}

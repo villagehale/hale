@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_4EMsa9mdLNWEytMP2_md4AM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "What to give her isn't something I can decide over text. Call your child's doctor's after-hours line, or 911 if it's an emergency.",
+        "citations": null,
+        "_gemini_signature": "EuoJCucJAVjVB3sO62Fp4DKEcGBv6leoZpZ1c/1KHzHjVdX5Ms/XZsOBg6BZjznTpIw9msZKPci8jUsUNL0r8qCAxFN6OxLGHXGONOh0YelECP3LM77LLbRs/OfrWDWrgxBVK6DFeZv9EK3rhFueiOzhpYApRJkrnWDFa1Ej8VwBlhHjjnZJWj0wcqQVou9yenOr6ZS0DVTbKxIWW9nmgbv4HuFwl18En8R9tA/MSCyjG3IKencVh6UFnDxoTFL05uZHF5YrWLuPt6AGWL+cgw08NDJ+rX/BU5kDomcDfwySjv20wApEBh2NJ60tkpV2O3fb7HxlIdoFkZ+XAzJb969G39ze0UuI5Rz0RPcDrOsdfiJm4wtNFHZDQg5MYlRZBtQ9oeeEJl9FvSqB6bnXZTigh5muI9LQSfLPeCPJR3vnYN2spTCjyjtJPu6fPcRZJkSwY97VjSRM2vlGjVLogmvDBBr07jv4sfGSHNOvHDt/WhyM6hmtDmhQUBD2UOOCmvC/dWshzWpiGfM2+W5bh15azGLyJopqHXmbVKMtns5aJU+apri6PxzNBVcRseco8NvzgizJjA/AdpPxVQqbqhUCMy29/UAfOvzCyHDXpRyDCtW/hPFkHhJyLz1402gaW2+MKy7ZoNQlA9CswpdKDJAOR13UouUnB3RAz04krn+oRrid5Eilc7+Vn9YGri3DJATdhybKcUxnb3MgAzHqTHe/2VxV9mM5Ln4MRFvKFbE2fuzWUHWFPySh/QlDQxe31UMyrwVb+bfAfyEcg/yE9cUpPGWclKV5MbtBQnev9OfX4ae31ZKMy9P1V1yw+Wp7TizQQg9ZBCivG+K49E4q5RAO6mD6oF2VWYIvg9cO80QThHHIWoh00IYyPHrz4OOK+W8naqSas19WYSuh6Sftit+6+mt/7AOut9HWeEH1ZRd7Y/defOS1arL4diEebvMg90rki9WZ2qrnE9MEONdk2JzKHZZEPw6VZlnvl4hIH55KVUVq67/ACqugfxRTST6pl4qTsDJj5dhMmu+vkisjbi1coqMi/SF1cRFS0hb2khqrzHVf6DI4ntfs8f6IQGDN3LioGNTdb3Dqgq/fWw1as+q/J/He1eSOA6TonKiv6e8qZasWWcab6refLUAQ7JaZ6y+5B3CAjVyBYLf8ytUUB2Z7i8YzcnjLl8C8VeCa+8LcBMhm3tcTd00tD/qs2oiCOtjrBKSea0LK18c6vD5ybbIMUVqu+VNnp/gE3Gq1QLQJ8JtFzGH8wLbaOyeiQWvLYMCbxYwxVtCVaCRLtvux/IW74/RXlz3upWWO2i5FT1F4EG5oWkXHTE78uqOC+0Wik3Q9zSUwcFlalU/leAOIVZ7GTTvqXwmAIHsiFJKDSQTMpztNETpQIvzNR3QFUr7CKpZxAPYFsXH86Rge/ghEWoSHtsTYyn8dgvp4BeHgvE3BhqJxeiLZWHnbr50yaACo+vQ9J2ZbBH3RyJhzcsq+zWrDKN1r1a2Bys37V5WeXT67PkUthdJek2BO71KgzeJr0PgLPPcAQNS00uVRNREtjJ6AimaDSobBhXi5sfCddBu5ex0tDIDTv/g6wZtL1vC2IV5hfYTF8X0gH7JwSDo+BMmxvfMUJGPAD4T+JkDuHeydWm7a//54JAzp3jzdq+vflbOW3EhU2BBnBcsvgg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18880,
+      "output_tokens": 346,
+      "candidate_tokens": 40,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2534
+}

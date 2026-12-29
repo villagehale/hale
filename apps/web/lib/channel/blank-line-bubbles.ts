@@ -65,11 +65,14 @@ export function fitSentencesToBubbles(text: string, max: number, cap: number): s
 function clausesUnder(sentence: string, max: number, depth = 0): string[] {
   if (sentence.length <= max) return [sentence];
   if (depth > 8) return [sentence];
-  const marks = [', ', '; ', ': '];
-  let best: { left: string; right: string; gap: number } | null = null;
+  // A semicolon or colon is the clause break. A comma is used only when neither
+  // of those lands every piece under the limit, so a bubble does not end on a comma
+  // while a stronger pause is already in the sentence.
+  const marks = ['; ', ': ', ', '];
   for (const mark of marks) {
     const word = mark.startsWith(' ');
     let from = 0;
+    let markBest: { left: string; right: string; gap: number } | null = null;
     while (from < sentence.length) {
       const at = sentence.indexOf(mark, from);
       if (at < 0) break;
@@ -82,18 +85,18 @@ function clausesUnder(sentence: string, max: number, depth = 0): string[] {
       }
       if (left.length > 0 && right.length > 0) {
         const gap = Math.abs(left.length - right.length);
-        if (!best || gap < best.gap) best = { left, right, gap };
+        if (!markBest || gap < markBest.gap) markBest = { left, right, gap };
       }
       from = at + mark.length;
     }
+    if (!markBest) continue;
+    const parts = [
+      ...clausesUnder(markBest.left, max, depth + 1),
+      ...clausesUnder(markBest.right, max, depth + 1),
+    ];
+    if (parts.every((part) => part.length <= max)) return parts;
   }
-  if (!best) return [sentence];
-  const parts = [
-    ...clausesUnder(best.left, max, depth + 1),
-    ...clausesUnder(best.right, max, depth + 1),
-  ];
-  if (parts.some((part) => part.length > max)) return [sentence];
-  return parts;
+  return [sentence];
 }
 
 /**
@@ -195,6 +198,42 @@ export function prefixSentencesToBubbles(
     );
   }
   return bubbles.join('\n\n');
+}
+
+/**
+ * Keep each sentence whole through `holdTo`. A sentence past that breaks at a
+ * space, and a piece does not end on a hyphen. Commas stay inside the sentence:
+ * a break there is the mid-sentence bubble the parent reads as a cut-off text.
+ * Nothing is added or dropped. Null only when the text is empty.
+ */
+export function packSentencesWhole(text: string, holdTo: number): string | null {
+  const sentences = sentencePieces(text.replace(/\n+/gu, ' '));
+  if (sentences.length === 0 || holdTo < 1) return null;
+  const pieces: string[] = [];
+  for (const sentence of sentences) {
+    if (sentence.length <= holdTo) {
+      pieces.push(sentence);
+      continue;
+    }
+    let rest = sentence.trim();
+    while (rest.length > holdTo) {
+      let cut = rest.lastIndexOf(' ', holdTo);
+      while (cut > 0 && /[-–—]$/u.test(rest.slice(0, cut).trim())) {
+        cut = rest.lastIndexOf(' ', cut - 1);
+      }
+      if (cut <= 0) {
+        pieces.push(rest);
+        rest = '';
+        break;
+      }
+      const piece = rest.slice(0, cut).trim();
+      if (piece.length > 0) pieces.push(piece);
+      rest = rest.slice(cut + 1).trim();
+    }
+    if (rest.length > 0) pieces.push(rest);
+  }
+  if (pieces.length === 0) return null;
+  return pieces.join('\n\n');
 }
 
 /**

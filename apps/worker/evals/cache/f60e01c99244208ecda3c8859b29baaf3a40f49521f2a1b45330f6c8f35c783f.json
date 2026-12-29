@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_YBMsa5aVLNTSytMP7vfYqQU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Halton Hills fall registration opens Sep 1, 7:00 a.m. for residents and I'm on it. Tiny Tumblers parent & tot is listed for Saturday mornings this fall for Remy's age, per the venue's own program page. [link-7ad114]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2099,
+      "output_tokens": 501,
+      "candidate_tokens": 66,
+      "cache_read_input_tokens": 17272,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 3263
+}

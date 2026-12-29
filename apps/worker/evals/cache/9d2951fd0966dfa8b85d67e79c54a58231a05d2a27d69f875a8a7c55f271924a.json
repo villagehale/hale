@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_yTgsa6vlBuGLiLMPgYq6uQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You're welcome.",
+        "citations": null,
+        "_gemini_signature": "EvEBCu4BAVjVB3s2mmwQenaEe2TA+3rtPkEVK6iO1032gbiQGKPnwaDq/X91juEU+NqErkhFU0cv+mpEmtTCgMy/4qFVZV8GvPWUaC0lG39mUjuQY8ZWoOoPtIKP3MfiWHNUzLf87H3jMsziqRYcKFVsVXQCDidApuu/PbOIKvPRmvacPSoALxEWlBXpVmD195l14ghzsI4heYNgRqo1TUE4SD8dYpZHLpR3q6XzmV4W4zW3xNhtRdFdocy9/Xb58kKWyCP+Ipa/a4g6v5zuVLq6VKFSDfomvPyRsG8BCca0B1FMbcgxAQHA3jq3zuPfam/h0w=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2483,
+      "output_tokens": 16,
+      "candidate_tokens": 6,
+      "cache_read_input_tokens": 13478,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}
