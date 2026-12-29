@@ -222,6 +222,7 @@ import {
   type FriendVoiceResult,
   type SpeakOptions,
   connectorJustClosed,
+  connectorParentAsked,
   openEscapedNewlines,
   openingAttemptTimeoutMs,
   pageOncePerDay,
@@ -5884,9 +5885,9 @@ async function friendColdTurn(
   const askCard = heldNow
     ? null
     : spoken.step === 'email' && next === 'gmail' && !progress.emailOffered
-      ? 'gmail'
+      ? cardForConnectorAsk(spoken, inbound.body, progress, 'gmail')
       : spoken.step === 'calendar' && next === 'calendar' && !progress.calendarOffered
-        ? 'gcal'
+        ? cardForConnectorAsk(spoken, inbound.body, progress, 'gcal')
         : spoken.step === 'google' && next === 'google' && !progress.googleOffered
           ? 'google'
           : null;
@@ -6126,6 +6127,20 @@ async function friendColdTurn(
     now,
   );
   return { status: 'first_touch', step: 'find_sent' };
+}
+
+/** The card for this ask. When they named the other connector, the card follows that ask. */
+function cardForConnectorAsk(
+  spoken: FriendVoiceResult,
+  parentWords: string,
+  progress: Pick<ColdStartProgress, 'emailOffered' | 'calendarOffered'>,
+  stepCard: 'gmail' | 'gcal',
+): 'gmail' | 'gcal' | null {
+  const asked = connectorParentAsked({ step: spoken.step, parentWords });
+  if (!asked) return stepCard;
+  if (!(spoken.connectorsOffered ?? []).includes(asked)) return null;
+  if (asked === 'gmail') return progress.emailOffered ? null : 'gmail';
+  return progress.calendarOffered ? null : 'gcal';
 }
 
 /**
@@ -6901,6 +6916,7 @@ async function provision(
   let registrationTranscript: TranscriptEntry[] | null = null;
   let friendCold: ColdStartProgress | null = null;
   let connectorSent = false;
+  let providerSent: 'gmail' | 'gcal' | null = null;
   // VIL-721. The one Google card reached the parent with its link (or already had).
   let googleCardOut = false;
   let mapOwed: 'unsent' | 'send_failed' | null = null;
@@ -7121,22 +7137,30 @@ async function provision(
       googleCardOut =
         google === 'sent' || google === 'already_sent' || google === 'link_unconfirmed';
     } else if ((cardStep === 'calendar' || cardStep === 'email') && outboundBody) {
-      const provider = cardStep === 'calendar' ? 'gcal' : 'gmail';
-      await sendYearConnectorCards(
-        database,
-        {
-          familyId,
-          parentUserId: userId,
-          phoneE164: dialableOrUnaddressed(inbound.from),
-          language,
-          now,
-          ridesReply: true,
-          only: provider,
-          voice: { [provider]: spoken.prose },
-        },
-        { transport: deps.transport, threadMessage: deps.threadMessage },
+      const provider = cardForConnectorAsk(
+        spoken,
+        inbound.body,
+        { emailOffered: false, calendarOffered: false },
+        cardStep === 'calendar' ? 'gcal' : 'gmail',
       );
-      connectorSent = true;
+      if (provider) {
+        await sendYearConnectorCards(
+          database,
+          {
+            familyId,
+            parentUserId: userId,
+            phoneE164: dialableOrUnaddressed(inbound.from),
+            language,
+            now,
+            ridesReply: true,
+            only: provider,
+            voice: { [provider]: spoken.prose },
+          },
+          { transport: deps.transport, threadMessage: deps.threadMessage },
+        );
+        connectorSent = true;
+        providerSent = provider;
+      }
     }
     if (discoveryOn || cityAges) {
       friendCold = {
@@ -7164,8 +7188,8 @@ async function provision(
         signupAsked: false,
         calendarAsked: calendarAnswered(given),
         emailAsked: gmailAnswered(given),
-        ...(connectorSent && cardStep === 'calendar' ? { calendarOffered: true } : {}),
-        ...(connectorSent && cardStep === 'email' ? { emailOffered: true } : {}),
+        ...(connectorSent && providerSent === 'gcal' ? { calendarOffered: true } : {}),
+        ...(connectorSent && providerSent === 'gmail' ? { emailOffered: true } : {}),
         ...(googleCardOut ? { googleOffered: true } : {}),
         schoolMentioned: false,
       };

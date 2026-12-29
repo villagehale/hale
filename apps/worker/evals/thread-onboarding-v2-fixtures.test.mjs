@@ -47,10 +47,7 @@ describe('google answer grading', () => {
       ),
     ).toEqual([]);
     expect(
-      threadV2Misses(
-        { findKeywordsKeepArt: true },
-        { findAsk: 'art', findKeywords: ['art'] },
-      ),
+      threadV2Misses({ findKeywordsKeepArt: true }, { findAsk: 'art', findKeywords: ['art'] }),
     ).toEqual([]);
     expect(threadV2Misses({ findKeywordsKeepArt: true }, { findKeywords: ['swim'] })).toEqual([
       'findKeywords:dropped:art',
@@ -153,7 +150,9 @@ describe('google answer grading', () => {
         expect(parsed.name).toBeTruthy();
       }
     }
-    const saturday = THREAD_V2_FIXTURES.find((fixture) => fixture.id === 'saturday-morning-after-art');
+    const saturday = THREAD_V2_FIXTURES.find(
+      (fixture) => fixture.id === 'saturday-morning-after-art',
+    );
     expect(saturday?.over?.recentTurns?.at(-1)?.body).toBe(
       'Nope, no app needed — everything happens right here over text.',
     );
@@ -169,11 +168,43 @@ describe('google answer grading', () => {
       false,
     );
     expect(
+      promiseOnlyFindReply(
+        ['{"name":"Gymnastics Level 1"}'],
+        'No worries, nothing is booked or paid for. For indoor weekend ideas in Toronto, is Maya into swim, skate, or arts?',
+        ['Gymnastics Level 1'],
+      ),
+    ).toBe(false);
+    expect(
       threadV2Misses(
         { expectFind: { findDay: 'saturday', findTimeOfDay: 'morning', findMaxPrice: 20 } },
         { findDay: 'saturday', findTimeOfDay: 'morning', findMaxPrice: 20 },
       ),
     ).toEqual([]);
+  });
+
+  it('accepts a closest alternative that names the already shown class again', () => {
+    const shown = THREAD_V2_FIXTURES.find((row) => row.id === 'shown-alternative');
+    expect(
+      threadV2Misses(
+        shown,
+        {
+          reply:
+            'Nothing Saturday is under $1.\n\nClosest is Light Circuit again, $5.52 at Jimmie Simpson.\n\nWould another day or a slightly higher budget work?',
+          saysNothing: true,
+        },
+        { judged: { ok: true } },
+      ),
+    ).toEqual([]);
+    expect(
+      threadV2Misses(
+        shown,
+        {
+          reply: 'Nothing Saturday is under $1. Would another day work?',
+          saysNothing: true,
+        },
+        { judged: { ok: true } },
+      ),
+    ).toContain('reply:shown_before_unsaid');
   });
 
   it('grades a closest alternative that names the area outside the stated one', () => {

@@ -27,6 +27,7 @@ import {
   friendReadProblem,
   friendReplySchemaForTurn,
   friendVoiceContext,
+  friendVoiceContextFreeRefusal,
   friendVoiceSystem,
   friendWeekAction,
   judgeFriendReply,
@@ -1161,6 +1162,69 @@ describe('friend-voice judge', () => {
         schedule,
       ),
     ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply(
+        'No worries, nothing is booked or paid for. Any indoor ideas for the weekend?',
+        schedule,
+      ),
+    ).toEqual({ ok: true });
+    expect(friendVoiceContextFreeRefusal('nothing is booked or paid for')).toBeNull();
+    expect(friendVoiceContextFreeRefusal("You're booked for swim Saturday.")).toBe(
+      'registration_claim',
+    );
+  });
+
+  it('lets a find with no price say the fee is not listed, and still refuses a free claim', () => {
+    const unpriced = blank({
+      step: 'activities',
+      parentWords: 'Saturday morning class for Ada',
+      children: [{ name: 'Ada', ageMonths: 84 }],
+      ageMonths: [84],
+      placeLabel: 'Toronto',
+      findLines: [
+        '{"name":"Young Artist","when":"Saturdays 9:30 AM - 10:30 AM","venue":"Jenner Jean-Marie Community Centre","openings":7,"ref":"link-3a0041"}',
+      ],
+    });
+    expect(
+      judgeFriendReply(
+        'Found a Saturday morning fit for Ada: Young Artist. Ages 6-12, 7 spots open, and no fee is listed. Does that one work for her?',
+        unpriced,
+      ),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply(
+        'Found a Saturday morning fit for Ada: Young Artist. There is no fee. Does that one work for her?',
+        unpriced,
+      ),
+    ).toMatchObject({ ok: false, reason: 'invented', kinds: ['price_talk'] });
+    expect(
+      judgeFriendReply(
+        'Found a Saturday morning fit for Ada: Young Artist. It is free. Does that one work for her?',
+        unpriced,
+      ),
+    ).toMatchObject({ ok: false, reason: 'invented', kinds: ['price_talk'] });
+  });
+
+  it('lets a preference question list swim, and still refuses an invented swim class', () => {
+    const indoor = blank({
+      step: 'activities',
+      parentWords: 'any fun indoor ideas for Maya this weekend?',
+      children: [{ name: 'Maya', ageMonths: 72 }],
+      ageMonths: [72],
+      placeLabel: 'Toronto',
+      findLines: [
+        '{"name":"Gymnastics Level 1","when":"Saturdays 10:00 AM - 11:00 AM","venue":"East York Cmty Centre","price":"$42.00","openings":4,"ref":"link-b2c3d4"}',
+      ],
+    });
+    expect(
+      judgeFriendReply(
+        'No worries, nothing is booked or paid for. For indoor weekend ideas in Toronto, is Maya into swim, skate, or arts?',
+        indoor,
+      ),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply('I found a swim class on Saturday. Want that one?', indoor),
+    ).toMatchObject({ ok: false, reason: 'invented', kinds: ['activity'] });
   });
 
   it('answers who-is-this in the model voice, but only when the company is named', () => {
@@ -2278,6 +2342,50 @@ describe('model fields, not text matches', () => {
       { page: async () => undefined, linkFollows: true },
     );
     expect(ownOnly.source).toBe('composed');
+  });
+
+  it('sends a Gmail offer when they asked for Gmail on the calendar step, and still refuses an unasked other connector', async () => {
+    const asked = blank({
+      step: 'calendar',
+      parentWords: 'can we do my gmail first instead',
+      parentName: 'Dana',
+    });
+    const gmailOffer = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: 'Sure. Want to connect Gmail first? The link is below.',
+            asks: true,
+            parentQuestion: true,
+            connectorsOffered: ['gmail'],
+            joinPointer: null,
+            claimsSaved: false,
+          };
+        },
+      },
+      asked,
+      { page: async () => undefined, linkFollows: true },
+    );
+    expect(gmailOffer.source).toBe('composed');
+    expect(gmailOffer.connectorsOffered).toEqual(['gmail']);
+
+    const calendarInstead = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: 'Want to connect your calendar now? The link is below.',
+            asks: true,
+            parentQuestion: true,
+            connectorsOffered: ['calendar'],
+            joinPointer: null,
+            claimsSaved: false,
+          };
+        },
+      },
+      asked,
+      { page: async () => undefined, linkFollows: true },
+    );
+    expect(calendarInstead.source).toBe('unsent');
   });
 
   it('a co-parent yes points at the number only when joinPointer says so', async () => {
@@ -3584,6 +3692,14 @@ describe('first text friend read (VIL-948)', () => {
         asked,
         draft('True. What should I call you?', { children: [{ name: 'True', ageMonths: null }] }),
       ),
+    ).toBe('reasked');
+    expect(
+      friendReadProblem(
+        asked,
+        draft('True, got it. Has the baby arrived?', {
+          children: [{ name: 'True', ageMonths: null }],
+        }),
+      ),
     ).toBeNull();
     expect(
       friendReadProblem(
@@ -3605,6 +3721,20 @@ describe('first text friend read (VIL-948)', () => {
     expect(
       friendReadProblem(zip, draft("32712 is Apopka, Florida. What are the kids' names?")),
     ).toBeNull();
+    const namedAgain = blank({
+      step: 'place',
+      parentWords: '32712',
+      checklist: { ...openChecklist, kids: true, ages: true, postal: true },
+      zipTown: { city: 'Apopka', region: 'Florida' },
+      recentTurns: [
+        { role: 'hale', body: 'Got it, True! What should I call you?' },
+        { role: 'parent', body: "Hasn't come yet" },
+        { role: 'hale', body: 'Oh, congrats! When is True due?' },
+      ],
+    });
+    expect(friendReadProblem(namedAgain, draft('Apopka—got it! What should I call you?'))).toBe(
+      'reasked',
+    );
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 

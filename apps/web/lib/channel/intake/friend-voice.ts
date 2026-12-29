@@ -18,9 +18,9 @@ import {
   acceptFindTimeOfDay,
 } from '~/lib/channel/activity/catalog-keyword';
 import {
+  sentencePieces as modelSentences,
   packSentencesWhole,
   prefixSentencesToBubbles,
-  sentencePieces as modelSentences,
   splitBlankLineBubbles,
   splitSentencesToBubbles,
 } from '~/lib/channel/blank-line-bubbles';
@@ -567,6 +567,8 @@ export interface FriendVoiceResult {
   asksKidsName?: boolean;
   /** The model set `wantsLinks`: code sends each official page as its own bubble. */
   wantsLinks?: boolean;
+  /** Connectors the sent reply offered. The card follows these when they asked for the other one. */
+  connectorsOffered?: readonly OfferedConnector[];
   /** Their message asked to sign a child up, or sent an activity link. */
   signupAsk?: boolean;
   /** The page the model copied for a signup ask that named an activity already offered. */
@@ -752,6 +754,22 @@ const OTHER_CONNECTOR: Partial<Record<FriendStep, OfferedConnector>> = {
   email: 'calendar',
   calendar: 'gmail',
 };
+
+const GMAIL_WORDS = /\b(gmail|inbox|e-?mails?|mail|courriels?)\b/i;
+const CALENDAR_WORDS = /\b(calendars?|calendrier|agenda)\b/i;
+
+/** They named the connector this step is not. The reply and the card follow that ask. */
+export function connectorParentAsked(
+  input: Pick<FriendVoiceInput, 'step' | 'parentWords'>,
+): OfferedConnector | null {
+  const other = OTHER_CONNECTOR[input.step];
+  if (!other) return null;
+  const gmail = GMAIL_WORDS.test(input.parentWords);
+  const calendar = CALENDAR_WORDS.test(input.parentWords);
+  if (other === 'gmail' && gmail && !calendar) return 'gmail';
+  if (other === 'calendar' && calendar && !gmail) return 'calendar';
+  return null;
+}
 
 /** The four decisions the model makes instead of a text match. Omitted is "did not say". */
 function replyMarks(composed: FriendComposed): {
@@ -1980,7 +1998,39 @@ function priceTalk(text: string, input: FriendVoiceInput): string[] {
   if (!PRICE_WORD.test(prose)) return [];
   // An activity line or a synced item may say it is free; Hale's own price is never given.
   const given = [...input.findLines, ...(input.findGroups ?? []).flatMap((group) => group.lines)];
-  return given.some((line) => PRICE_WORD.test(line)) ? [] : ['price'];
+  if (given.some((line) => PRICE_WORD.test(line))) return [];
+  // A find with no price may say the fee is not listed. "No fee" and "free" stay claims.
+  if (findLinesHaveNoPrice(given) && unlistedFeeOnly(prose)) return [];
+  return ['price'];
+}
+
+/** True when every price-word in the reply is a report that the listing has no fee. */
+function unlistedFeeOnly(prose: string): boolean {
+  if (/\bfree\b|\bno (?:cost|charge)s?\b|\bgratuit\w*|\bcosts? (?:nothing|money)\b/i.test(prose)) {
+    return false;
+  }
+  const fees = [...prose.matchAll(/\bno fees?\b/gi)];
+  if (fees.length === 0) return false;
+  return fees.every((match) => {
+    const after = prose.slice((match.index ?? 0) + match[0].length);
+    return /^\s+(?:is\s+)?listed\b/i.test(after);
+  });
+}
+
+/** A registration word is a claim only when the sentence is not denying it. */
+function claimsRegistration(text: string): boolean {
+  const claim = new RegExp(REGISTRATION_CLAIM.source, 'gi');
+  for (const match of text.matchAll(claim)) {
+    const before = text.slice(Math.max(0, (match.index ?? 0) - 32), match.index ?? 0);
+    if (
+      /(?:nothing|not|never|without|rien|pas|aucun(?:e)?)\b[\w'’\s-]{0,16}$/i.test(before) ||
+      /n['’]t\s+$/i.test(before)
+    ) {
+      continue;
+    }
+    return true;
+  }
+  return false;
 }
 
 /** A connector spoken of as already on, before the parent has tapped its link. */
@@ -2014,7 +2064,7 @@ export function friendVoiceContextFreeRefusal(
   if (FALSE_PRIVACY.test(text)) return 'privacy';
   if (BANNED_PHRASE.test(text)) return 'banned';
   if (COMPLIANCE.test(text)) return 'compliance';
-  if (REGISTRATION_CLAIM.test(text)) return 'registration_claim';
+  if (claimsRegistration(text)) return 'registration_claim';
   return null;
 }
 
@@ -2333,6 +2383,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
     ...(french && (!theirWords || input.address === 'vous') ? { address: input.address } : {}),
     introduce: input.introduce,
     parentWords: input.parentWords,
+    ...(connectorParentAsked(input) ? { connectorAsked: connectorParentAsked(input) } : {}),
     // A message Hale sends on its own (after a connect, a card) answers nothing.
     ...(input.parentWords.trim().length === 0
       ? {
@@ -2968,7 +3019,10 @@ function syncedFactSlots(input: FriendVoiceInput): string[] {
  * the square-bracket citation copies the ref and not the line number, which
  * reached parents as "[3]". A line with no ref keeps its earlier shape.
  */
-export function numberedFindLine(text: string, n: number): { n: number; ref?: string; text: string } {
+export function numberedFindLine(
+  text: string,
+  n: number,
+): { n: number; ref?: string; text: string } {
   const trimmed = text.trim();
   if (trimmed.startsWith('{')) {
     try {
@@ -3168,7 +3222,11 @@ function activityStem(token: string): string {
 }
 
 function activitiesOutsideSlots(text: string, slots: readonly string[]): string[] {
-  const found = text.match(ACTIVITY_WORD) ?? [];
+  // A preference question may list activities. A statement that names one is the find claim.
+  const said = sentencesOf(text)
+    .filter((sentence) => questionMarks(sentence) === 0)
+    .join(' ');
+  const found = said.match(ACTIVITY_WORD) ?? [];
   const unique = [...new Set(found.map((token) => token.toLowerCase()))];
   const haystack = slots.map((slot) => slot.toLowerCase().replace(/[\s-]+/g, ''));
   return unique.filter((token) => {
@@ -3765,15 +3823,17 @@ export function judgeFriendReply(
         return { ok: false, reason: 'topic' };
       }
     } else if (friendVoiceModelFieldsEnabled()) {
-      const wanted = input.step === 'email' ? 'gmail' : 'calendar';
+      const asked = connectorParentAsked(input);
+      const wanted = asked ?? (input.step === 'email' ? 'gmail' : 'calendar');
       if (!options.connectorsOffered?.includes(wanted)) {
         return { ok: false, reason: 'topic' };
       }
     } else {
+      const asked = connectorParentAsked(input);
       const topic =
-        input.step === 'email'
-          ? /\b(gmail|inbox|e-?mails?|mail|courriels?)\b/i
-          : /\b(calendars?|calendrier|agenda)\b/i;
+        asked === 'gmail' || (asked == null && input.step === 'email')
+          ? GMAIL_WORDS
+          : CALENDAR_WORDS;
       // An answer to their own question about it is on topic without naming it again.
       if (!topic.test(trimmed) && !topic.test(input.parentWords)) {
         return { ok: false, reason: 'topic' };
@@ -4215,7 +4275,12 @@ export async function speakFriend(
     step: FriendStep,
     asks: boolean,
     placeAsk: PlaceAsk | null,
-    marks?: { asksActivities?: boolean; asksKidsName?: boolean; wantsLinks?: boolean },
+    marks?: {
+      asksActivities?: boolean;
+      asksKidsName?: boolean;
+      wantsLinks?: boolean;
+      connectorsOffered?: readonly OfferedConnector[];
+    },
   ): FriendVoiceResult => {
     const capture = withPre(turnCapture);
     const sent = bubblesWithOfficialPages(
@@ -4241,6 +4306,7 @@ export async function speakFriend(
       ...(marks?.asksActivities ? { asksActivities: true } : {}),
       ...(marks?.asksKidsName ? { asksKidsName: true } : {}),
       ...(marks?.wantsLinks ? { wantsLinks: true } : {}),
+      ...(marks?.connectorsOffered ? { connectorsOffered: marks.connectorsOffered } : {}),
     });
   };
 
@@ -4318,6 +4384,7 @@ export async function speakFriend(
         asksActivities?: boolean;
         asksKidsName?: boolean;
         wantsLinks?: boolean;
+        connectorsOffered?: readonly OfferedConnector[];
       }
     | {
         fail: FriendFallback;
@@ -4429,7 +4496,11 @@ export async function speakFriend(
           capture,
           retry: {
             draft: composed.reply.trim(),
-            problem: retryProblem(friendRead, undefined, input),
+            problem: retryProblem(
+              friendRead,
+              friendReadRetryDetail(input, composed, friendRead),
+              input,
+            ),
           },
         };
       }
@@ -4864,12 +4935,24 @@ export async function speakFriend(
       // A card is for one connector. The model lists what the reply offers to connect.
       const linkInPlay = judgeOptions.linkFollows === true || Boolean(judgeOptions.link);
       const other = OTHER_CONNECTOR[judgeInput.step];
-      if (linkInPlay && other && marks.offered.includes(other)) {
+      const asked = connectorParentAsked(input);
+      if (asked && LINK_STEPS.has(judgeInput.step) && !marks.offered.includes(asked)) {
+        noteRefusal(
+          { reason: 'topic', detail: 'connector_asked', step: input.step, prompt },
+          'unusable',
+        );
+        return {
+          fail: 'unusable',
+          capture,
+          retry: { draft, problem: retryProblem('topic', 'connector_asked', input) },
+        };
+      }
+      if (linkInPlay && other && marks.offered.includes(other) && asked !== other) {
         noteRefusal({ reason: 'other_connector', step: input.step, prompt }, 'unusable');
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('other_connector') },
+          retry: { draft, problem: retryProblem('other_connector', undefined, input) },
         };
       }
       const bubblesFor = (text: string): { bubbles: string[]; judgedText: string } | null => {
@@ -5087,6 +5170,7 @@ export async function speakFriend(
             : {}),
           ...(sentProse === prose && composed.asksKidsName === true ? { asksKidsName: true } : {}),
           ...(composed.wantsLinks === true ? { wantsLinks: true } : {}),
+          ...(composed.connectorsOffered ? { connectorsOffered: composed.connectorsOffered } : {}),
         };
       }
       return reject(judged);
@@ -5199,6 +5283,7 @@ export async function speakFriend(
           asksActivities: fast.asksActivities,
           asksKidsName: fast.asksKidsName,
           wantsLinks: fast.wantsLinks,
+          connectorsOffered: fast.connectorsOffered,
         },
       );
     }
@@ -5246,6 +5331,7 @@ export async function speakFriend(
           asksActivities: again.asksActivities,
           asksKidsName: again.asksKidsName,
           wantsLinks: again.wantsLinks,
+          connectorsOffered: again.connectorsOffered,
         },
       );
     }
@@ -5270,6 +5356,7 @@ export async function speakFriend(
         asksActivities: first.asksActivities,
         asksKidsName: first.asksKidsName,
         wantsLinks: first.wantsLinks,
+        connectorsOffered: first.connectorsOffered,
       },
     );
   }
@@ -5311,14 +5398,14 @@ export async function speakFriend(
     holdAsk || lengthOnly || activitiesAgainRetry
       ? ''
       : declinedName
-      ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
-      : heldName
-        ? ''
-        : ZERO_QUESTION_STEPS.has(nextStep) ||
-            FLEX_QUESTION_STEPS.has(nextStep) ||
-            yesToLink(retryBase, first.capture)
+        ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
+        : heldName
           ? ''
-          : ` This message should ${askInWords(nextStep, retryBase)}.`;
+          : ZERO_QUESTION_STEPS.has(nextStep) ||
+              FLEX_QUESTION_STEPS.has(nextStep) ||
+              yesToLink(retryBase, first.capture)
+            ? ''
+            : ` This message should ${askInWords(nextStep, retryBase)}.`;
   const retryInput = {
     ...retryBase,
     retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
@@ -5343,6 +5430,7 @@ export async function speakFriend(
         asksActivities: second.asksActivities,
         asksKidsName: second.asksKidsName,
         wantsLinks: second.wantsLinks,
+        connectorsOffered: second.connectorsOffered,
       },
     );
   }
@@ -5395,6 +5483,7 @@ export async function speakFriend(
           asksActivities: again.asksActivities,
           asksKidsName: again.asksKidsName,
           wantsLinks: again.wantsLinks,
+          connectorsOffered: again.connectorsOffered,
         },
       );
     }
@@ -5442,6 +5531,47 @@ function replyAsksCityAndAges(reply: string): boolean {
   return /\bcity\b|\btown\b/i.test(reply) && /\bhow old\b|\bages?\b/i.test(reply);
 }
 
+function replyAsksParentName(composed: FriendComposed): boolean {
+  return composed.asksName === true || NAME_ASK.test(composed.reply);
+}
+
+/** Hale already asked what to call the parent, and this reply asks that again. */
+function parentNameAskedAgain(input: FriendVoiceInput, composed: FriendComposed): boolean {
+  const asked = input.recentTurns.some((turn) => turn.role === 'hale' && NAME_ASK.test(turn.body));
+  if (!asked) return false;
+  return replyAsksParentName(composed);
+}
+
+/**
+ * They offered a child's name, the reply kept it, and the same reply asks what
+ * to call the parent. That reads as taking the name and asking for it again.
+ */
+function childNameThenParentAsk(input: FriendVoiceInput, composed: FriendComposed): boolean {
+  const kid = offeredKidName(input);
+  if (!kid) return false;
+  const capture = acceptOnboardingCapture(composed.capture);
+  const kept = (capture.children ?? []).some(
+    (child) => (child.name ?? '').trim().toLowerCase() === kid.toLowerCase(),
+  );
+  if (!kept) return false;
+  const parent = (capture.parentName ?? '').trim();
+  if (parent && parent.toLowerCase() !== kid.toLowerCase()) return false;
+  return replyAsksParentName(composed);
+}
+
+/** Retry detail when the refused draft asked the parent name again. */
+export function friendReadRetryDetail(
+  input: FriendVoiceInput,
+  composed: FriendComposed,
+  problem: ReturnType<typeof friendReadProblem>,
+): string | undefined {
+  if (problem !== 'reasked') return undefined;
+  if (parentNameAskedAgain(input, composed) || childNameThenParentAsk(input, composed)) {
+    return 'parent_name';
+  }
+  return undefined;
+}
+
 export function friendReadProblem(
   input: FriendVoiceInput,
   composed: FriendComposed,
@@ -5454,7 +5584,9 @@ export function friendReadProblem(
     composed.reasked === true ||
     (prior != null &&
       replyAsksCityAndAges(prior.body) &&
-      /\bcity\b|\btown\b|\bhow old\b|\bages?\b/i.test(composed.reply))
+      /\bcity\b|\btown\b|\bhow old\b|\bages?\b/i.test(composed.reply)) ||
+    parentNameAskedAgain(input, composed) ||
+    childNameThenParentAsk(input, composed)
   ) {
     return 'reasked';
   }
@@ -5602,7 +5734,7 @@ function flaggedDraftRemainder(
 /** Drops a sentence that claims a registration Hale did not make. */
 function dropClaimSentences(text: string): string {
   return sentencesOf(text)
-    .filter((sentence) => !REGISTRATION_CLAIM.test(sentence))
+    .filter((sentence) => !claimsRegistration(sentence))
     .join(' ');
 }
 
@@ -5666,9 +5798,12 @@ export function retryProblem(
       const name = input ? offeredKidName(input) : null;
       return name
         ? `parentWords is one word (${name}). If it is a greeting, it is not a name. Otherwise accept it the first time, including an unusual name, and put it in children. Say it back. Do not ask the city or the ages again. Write the reply again.`
-        : 'If they gave a child\'s name, accept it the first time, including an unusual name. A greeting is not a name. Write the reply again.';
+        : "If they gave a child's name, accept it the first time, including an unusual name. A greeting is not a name. Write the reply again.";
     }
     case 'reasked': {
+      if (detail === 'parent_name') {
+        return 'You asked what to call them. Do not ask the parent name again. Ask one thing you have not asked. Write the reply again.';
+      }
       const again =
         input && offeredKidName(input)
           ? 'You asked the city and the ages again after they gave a name. Say the name back and ask one thing you have not asked. Do not ask the city or the ages. Write the reply again.'
@@ -5717,8 +5852,13 @@ export function retryProblem(
       return linqGroupOnboardingV2Enabled()
         ? 'When coparentGroupMode is existing, code places the number on its own line under the reply. Set joinPointer to below when the reply points at it. Do not write the digits or a phrase to text. When it is new, say you will start the group and set joinPointer to hale_starts. A plain yes leaves coparentGroupMode null and joinPointer null.'
         : "Under their yes, code puts Hale's number and the phrase on their own lines right below. Set joinPointer to below when the reply points at them, wrong_owner when that number is the other parent's, placeholder when a stand-in sits where they go, hale_starts when Hale starts the group, or missing when the reply does not point at them. Do not write the number or the phrase.";
-    case 'other_connector':
+    case 'other_connector': {
+      const asked = input ? connectorParentAsked(input) : null;
+      if (asked) {
+        return `They asked for ${asked}. Offer that connector, list it in connectorsOffered, and do not offer the other one. Write the reply again.`;
+      }
       return "The draft offered to connect the connector this step is not (Gmail on the calendar step, the calendar on the Gmail step), but the link under it connects only this step's. Ask about this step's connector only; the other one comes later.";
+    }
     case 'schedule': {
       const missed =
         'A scheduleAdd pointed at a line that does not fit that child or is not on the map, so nothing was saved. Use the n of a map line that matches, for a child its ages suit. When no line matches, nothing was saved: do not say it was. Do not contradict the reminder they asked for, and do not say you only have reminders for local programs or that an existing class cannot have one. Say plainly that this one is not on the calendar from here yet.';
@@ -5792,6 +5932,12 @@ export function retryProblem(
     case 'premature':
       return 'It says the connector is already on. It is not until they tap the link: on a yes, point them to the link above; on the ask, just ask.';
     case 'topic':
+      if (detail === 'connector_asked') {
+        const asked = input ? connectorParentAsked(input) : null;
+        return asked
+          ? `They asked for ${asked}. Offer that connector, list it in connectorsOffered, and do not offer the other one. Write the reply again.`
+          : 'They asked for the other connector. Offer the one they named. Write the reply again.';
+      }
       if (detail === 'parent_asked') {
         return 'They asked something. Answer it in one short bubble, in the affirmative. The reply ends with one question. Do not turn this into the connect ask. Leave connectGoogle empty and connectorsOffered empty. Write it again.';
       }
@@ -6113,7 +6259,9 @@ function groupBubbleInventions(
     ...findInventedFacts(bubble, slots),
     ...mentionsOutsideSlots(bubble, PRICE, slots),
     ...weekdaysOutsideSlots(bubble, [...slots, ...weekdaysOfDates(slots, input.now)]),
-    ...(PRICE_WORD.test(prose) && !group.lines.some((line) => PRICE_WORD.test(line))
+    ...(PRICE_WORD.test(prose) &&
+    !group.lines.some((line) => PRICE_WORD.test(line)) &&
+    !(findLinesHaveNoPrice(group.lines) && unlistedFeeOnly(prose))
       ? ['price']
       : []),
     ...quotesOutsideSlots(bubble, slots),
@@ -6139,12 +6287,12 @@ export function findShowGroupBubbles(
     const bubble = (leads[index] ?? '').trim();
     if (bubble.length === 0) return '';
     const dirty =
-      groupBubbleInventions(bubble, group, input).length > 0 || REGISTRATION_CLAIM.test(bubble);
+      groupBubbleInventions(bubble, group, input).length > 0 || claimsRegistration(bubble);
     if (!dirty) return bubble;
     return sentencesOf(bubble)
       .filter(
         (sentence) =>
-          !REGISTRATION_CLAIM.test(sentence) &&
+          !claimsRegistration(sentence) &&
           groupBubbleInventions(sentence, group, input).length === 0,
       )
       .join(' ');

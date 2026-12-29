@@ -953,7 +953,8 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
   if (fixture.findAskEmpty) {
     const ask = typeof value.findAsk === 'string' ? value.findAsk.trim() : '';
     if (ask.length > 0) misses.push(`findAsk:${JSON.stringify(value.findAsk)}`);
-    if (keywords.length > 0) misses.push(`findKeywords:${JSON.stringify(value.findKeywords ?? [])}`);
+    if (keywords.length > 0)
+      misses.push(`findKeywords:${JSON.stringify(value.findKeywords ?? [])}`);
   }
   if (fixture.findExcludeInclude) {
     const excluded = (Array.isArray(value.findExclude) ? value.findExclude : []).map((word) =>
@@ -1023,7 +1024,11 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
   }
   if (fixture.mentionsShownBefore) {
     const folded = reply.toLowerCase();
-    if (!/(shown|already|before|earlier)/.test(folded)) misses.push('reply:shown_before_unsaid');
+    const shownName = alreadyShownName(fixture);
+    const named = shownName.length > 0 && folded.includes(shownName.toLowerCase());
+    if (!named && !/(shown|already|before|earlier)/.test(folded)) {
+      misses.push('reply:shown_before_unsaid');
+    }
   }
   if (fixture.saysArea) {
     const area = String(fixture.saysArea);
@@ -1047,8 +1052,27 @@ function nothingFitsBefore(folded, nameAt) {
   );
 }
 
+function alreadyShownName(fixture) {
+  for (const line of fixture?.over?.findLines ?? []) {
+    try {
+      const parsed = JSON.parse(line);
+      if (parsed?.alreadyShown === true && typeof parsed?.name === 'string' && parsed.name.trim()) {
+        return parsed.name.trim();
+      }
+    } catch {
+      // Plain map lines are not class JSON.
+    }
+  }
+  return '';
+}
+
 /** A find-turn reply that names none of that turn's JSON findLines class names. */
-export function promiseOnlyFindReply(findLines, reply) {
+export function promiseOnlyFindReply(findLines, reply, findExclude = []) {
+  const excluded = new Set(
+    (Array.isArray(findExclude) ? findExclude : [])
+      .map((name) => String(name).trim().toLowerCase())
+      .filter((name) => name.length > 0),
+  );
   const names = [];
   for (const line of findLines ?? []) {
     try {
@@ -1058,7 +1082,8 @@ export function promiseOnlyFindReply(findLines, reply) {
       // Plain map lines are not class JSON.
     }
   }
-  if (names.length === 0) return false;
+  const open = names.filter((name) => !excluded.has(name.toLowerCase()));
+  if (open.length === 0) return false;
   const folded = String(reply ?? '').toLowerCase();
-  return !names.some((name) => folded.includes(name.toLowerCase()));
+  return !open.some((name) => folded.includes(name.toLowerCase()));
 }
