@@ -5,12 +5,14 @@ import { parentSeasonClock } from '~/lib/channel/family-tz';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { pageOps } from '~/lib/monitoring/failure-page';
+import type { RegistrationPageFetch } from '~/lib/registration/page';
 import {
   type AskPlace,
   PICK_ASK_BACK_QUESTION,
   PLAN_ASK_BACK_QUESTION,
   stoppedTurn,
 } from '../asks';
+import type { writeFieldAsk } from '../auto-registration/parent-ask';
 import {
   browserUseSignupHardeningEnabled,
   browserUseSignupPaymentEnabled,
@@ -46,6 +48,7 @@ import {
 } from '../terms/store';
 import type { SignupTermsShown } from '../terms/types';
 import type { SignupSession } from '../types';
+import { fieldAskAfterPlanYes } from './fill-ask';
 import { type MismatchReader, createMismatchReader } from './mismatch-reader';
 import { noticeOpensAt } from './open-clock';
 import { hasPlanNotice } from './prep';
@@ -120,6 +123,9 @@ export interface PlanTurnDeps {
   declineSeat?: () => Promise<boolean>;
   /** VIL-715 · reads a date of birth from a reply to Hale's ask for it. */
   dobReader?: DobReader;
+  /** Registration page read when a yes may still need a field. */
+  fetchRegistrationPage?: (url: string) => Promise<RegistrationPageFetch>;
+  fieldAskWrite?: typeof writeFieldAsk;
 }
 
 /**
@@ -294,6 +300,8 @@ export async function runPlanAsk(
       readAudit: planReadAuditOf(reading),
     });
   }
+  const parked = await fieldAskAfterPlanYes(database, input, plan, deps);
+  if (parked) return parked;
   return reply(database, input, deps, plan, 'approved', {
     choiceIds: reading.choiceIds,
     maxPriceCents: reading.maxPriceCents,
@@ -717,6 +725,8 @@ async function approveOnTerms(
       readAudit,
     });
   }
+  const parked = await fieldAskAfterPlanYes(database, input, plan, deps);
+  if (parked) return parked;
   return reply(database, input, deps, plan, 'approved', {
     choiceIds: reading.choiceIds,
     maxPriceCents: boundPriceCents(approved),

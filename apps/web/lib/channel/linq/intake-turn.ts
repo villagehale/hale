@@ -75,6 +75,7 @@ async function inboundWasAnswered(
   const [inbound] = await database
     .select({
       createdAt: schema.channelMessages.createdAt,
+      signupConsumedAt: schema.channelMessages.signupConsumedAt,
     })
     .from(schema.channelMessages)
     .where(
@@ -86,6 +87,7 @@ async function inboundWasAnswered(
     )
     .limit(1);
   if (!inbound) return false;
+  if (inbound.signupConsumedAt) return true;
   const [later] = await database
     .select({ id: schema.channelMessages.id })
     .from(schema.channelMessages)

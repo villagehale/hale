@@ -255,7 +255,7 @@ function cleanLabel(raw: string): string | null {
   return untrustedPageWords(raw, LABEL_MAX);
 }
 
-function sessionsFromPatterns(
+export function sessionsFromPatterns(
   activityId: string,
   meeting: Record<string, unknown> | null,
   full: boolean,

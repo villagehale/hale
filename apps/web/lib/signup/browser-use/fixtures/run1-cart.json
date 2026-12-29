@@ -1,0 +1,125 @@
+{
+  "source": "Prod run 98e17578-0b89-4451-9904-ea0354dba7bb, dummy family",
+  "checkout_url": "https://anc.ca.apm.activecommunities.com/toronto/newcart/checkout?onlineSiteId=0",
+  "approved": {
+    "session": "205038-tue-1845",
+    "startsAt": "2027-01-05T23:45:00.000Z",
+    "program": "Gymnastics - Beginner",
+    "courseIds": [
+      "205038",
+      "210034"
+    ],
+    "amountCents": 6210,
+    "child": "Ada"
+  },
+  "transaction": {
+    "headers": {
+      "response_code": "0000"
+    },
+    "body": {
+      "pay_on_account": [],
+      "participants": [
+        {
+          "first_name": "Ada",
+          "transactions": [
+            {
+              "item_id": 205038,
+              "item_name": "Gymnastics - Beginner",
+              "description": "Gymnastics - Beginner - 210034",
+              "transaction_qty": 1,
+              "amount": 62.1,
+              "taxes": 0,
+              "waitlist": false,
+              "is_waitlist": false,
+              "is_standard_activity": true,
+              "allow_flexible_class": false,
+              "flexible_dates": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "order_summary_checkout": {
+    "headers": {
+      "response_code": "0000"
+    },
+    "body": {
+      "order_summary": {
+        "total_charges": 62.1,
+        "due_now": 62.1,
+        "taxes": 0,
+        "processing_fee": 0,
+        "cart_count": 1,
+        "activenet_asset_id": [
+          "210034"
+        ],
+        "activenet_asset_qty": [
+          1
+        ],
+        "coupon": 0,
+        "gift_card_amount": 0,
+        "payment_from_account": 0,
+        "subsidy_amount": 0,
+        "is_drop_in_customer_express_reg": false
+      }
+    }
+  },
+  "activity_detail": {
+    "headers": {
+      "response_code": "0000"
+    },
+    "body": {
+      "detail": {
+        "activity_id": 205038,
+        "activity_name": "Gymnastics - Beginner",
+        "activity_number": "210034",
+        "first_date": "2027-01-05",
+        "allow_drop_in_reg": false,
+        "allow_flexible_class": false,
+        "private_lesson": false,
+        "is_package": false
+      }
+    }
+  },
+  "meeting_and_registration_dates": {
+    "headers": {
+      "response_code": "0000"
+    },
+    "body": {
+      "meeting_and_registration_dates": {
+        "activity_id": 205038,
+        "no_meeting_dates": false,
+        "activity_patterns": [
+          {
+            "beginning_date": "2027-01-05",
+            "ending_date": "2027-03-02",
+            "weeks_of_month": "",
+            "exception_dates": [],
+            "pattern_dates": [
+              {
+                "weekdays": "Tue",
+                "starting_time": "18:45:00",
+                "ending_time": "19:45:00"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "configurations_subset": {
+    "google_pay_currency_code": "CAD",
+    "default_country": "CA",
+    "google_pay_country_code": "CA",
+    "conf_customers_emergency1_req": false,
+    "conf_customers_medicalalert_req": false,
+    "conf_customers_lastname_req": true,
+    "conf_customers_birthdate_req": true,
+    "conf_customers_email_req": true,
+    "conf_customers_streetaddress_req": true,
+    "conf_customers_hphone_req": true,
+    "conf_customers_phone_req": true,
+    "conf_customers_firstname_req": true
+  }
+}

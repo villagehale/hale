@@ -61,6 +61,7 @@ import {
 import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { PostgresRateLimiter } from '~/lib/rate-limit/postgres';
+import { inboundSignupConsumed } from '~/lib/signup/consumed';
 import { placeZone } from './sitting-reminder';
 import { recordOnboardingTurnServe } from './turn-serve';
 
@@ -361,11 +362,12 @@ export async function runFirstReplyRecoveryCron(
         continue;
       }
       if (row.state === COLD_START_STATE && row.familyId && coldInbound) {
-        const answered = await familyHasOutboundAfter(
-          database,
-          row.familyId,
-          coldInbound.createdAt,
-        );
+        const answered =
+          (await familyHasOutboundAfter(database, row.familyId, coldInbound.createdAt)) ||
+          (await inboundSignupConsumed(database, {
+            familyId: row.familyId,
+            providerMessageId: coldInbound.providerMessageId,
+          }));
         if (answered) {
           await releaseFirstReplyRecovery(database, row.id);
           result.skipped += 1;
@@ -502,12 +504,14 @@ async function latestUnansweredFamilyInbound(
       channel: schema.channelMessages.channel,
       providerChatId: schema.channelMessages.providerChatId,
       inGroup: schema.channelMessages.inGroup,
+      signupConsumedAt: schema.channelMessages.signupConsumedAt,
     })
     .from(schema.channelMessages)
     .where(eq(schema.channelMessages.familyId, familyId))
     .orderBy(desc(schema.channelMessages.createdAt), desc(schema.channelMessages.sentAt))
     .limit(1);
   if (!latest || latest.direction !== 'in') return null;
+  if (latest.signupConsumedAt) return null;
   if (!latest.body || !latest.providerMessageId) return null;
   const crisis = transcript.some(
     (entry) =>

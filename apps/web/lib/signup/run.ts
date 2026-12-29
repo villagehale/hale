@@ -1,4 +1,3 @@
-import { withSignupRunSend } from '~/lib/channel/parent-text-send-gate';
 import { type Database, schema } from '@hale/db';
 import type { PlanTier } from '@hale/types';
 import { and, eq } from 'drizzle-orm';
@@ -11,6 +10,7 @@ import { familyOutboundTarget } from '~/lib/channel/linq/family-outbound';
 import { isUuid } from '~/lib/channel/mid-activity/claim';
 import { createOutboundTransport } from '~/lib/channel/outbound-transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
+import { withSignupRunSend } from '~/lib/channel/parent-text-send-gate';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import type { Asked } from '~/lib/channel/router/open-questions';
 import { pageOps } from '~/lib/monitoring/failure-page';
@@ -88,11 +88,11 @@ import {
   type SignupConsentReading,
   createSignupConsentReader,
 } from './consent-reader';
+import { markInboundSignupConsumed } from './consumed';
 import { providerAccountCreateEnabled, providerCredentialsEnabled } from './credentials/flag';
 import { readCredentialsForRun } from './credentials/store';
 import { deliverSignupBubbles } from './deliver-bubbles';
 import { type ReportDoor, chooseReportDoor } from './door';
-import { paymentHandoffEnabled } from './payment-handoff/flag';
 import { signupVerifiedConfirmationEnabled } from './flag';
 import { authorizedSignupEnabled } from './flag';
 import { type RushSignal, rushOpensAt } from './forms/rush';
@@ -111,6 +111,7 @@ import {
 } from './outcome-reply';
 import { type InfoPackSlot, signupInfoPack } from './pack';
 import { namesFacts } from './parent-quote';
+import { paymentHandoffEnabled } from './payment-handoff/flag';
 import {
   type PlanTurnDeps,
   childFirstName,
@@ -338,6 +339,22 @@ export async function runAuthorizedSignup(
   input: SignupRunInput,
   deps: SignupRunDeps = {},
 ): Promise<SignupRunResult> {
+  const result = await runAuthorizedSignupTurn(database, input, deps);
+  if (result.claimed && input.inboundChannelMessageId) {
+    await markInboundSignupConsumed(database, {
+      familyId: input.familyId,
+      inboundChannelMessageId: input.inboundChannelMessageId,
+      now: input.now,
+    });
+  }
+  return result;
+}
+
+async function runAuthorizedSignupTurn(
+  database: Database,
+  input: SignupRunInput,
+  deps: SignupRunDeps = {},
+): Promise<SignupRunResult> {
   if (!authorizedSignupEnabled(input.familyId)) return { ...UNCLAIMED, outcome: 'flag_off' };
   const planDeps: PlanTurnDeps = {
     planReader: deps.planReader,
@@ -353,6 +370,8 @@ export async function runAuthorizedSignup(
         const { createGmailEmailSender } = await import('~/lib/integrations/gmail-send-service');
         await createGmailEmailSender(database)(email, who);
       }),
+    fetchRegistrationPage: deps.fetchRegistrationPage,
+    fieldAskWrite: deps.fieldAskWrite,
   };
   // This parent's asks, newest first, plan and one-shot alike: each is read by its own lane,
   // and a message one ask's reader finds unrelated goes on to the next. No ask left:
@@ -399,6 +418,7 @@ export async function runAuthorizedSignup(
     ...(deps.fieldAnswerRead ? { fieldAnswerRead: deps.fieldAnswerRead } : {}),
     ...(deps.parentInRead ? { parentInRead: deps.parentInRead } : {}),
     ...(deps.fieldAskWrite ? { fieldAskWrite: deps.fieldAskWrite } : {}),
+    ...(deps.planWriter ? { planWriter: deps.planWriter } : {}),
   });
   if (parked.kind === 'reply') return parked.reply;
   if (parked.kind === 'walkthrough') {

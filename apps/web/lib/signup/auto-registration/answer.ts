@@ -4,6 +4,8 @@ import { pageOps } from '~/lib/monitoring/failure-page';
 
 import { readableSavedSignupLogin, saveGeneratedSignupAccount } from '../auto-account';
 import { grantAnsweredFields } from '../consent';
+import { sendApprovedAfterLastField } from '../plan/fill-ask';
+import type { PlanReplyWriter } from '../plan/writer';
 import { slotsToGrant } from './fill';
 import { advance } from './flow';
 import { isKnown } from './memory';
@@ -19,8 +21,8 @@ import { type ParkedOffer, loadParkedOffer, savePersistedAuto } from './persist'
 
 export interface ParkedReply {
   claimed: true;
-  outcome: 'awaiting_parent';
-  reply: null;
+  outcome: string;
+  reply: string | null;
   replies?: string[];
   deliverOnThread: boolean;
   unsent?: 'reply_unwritten';
@@ -48,6 +50,7 @@ export async function answerParkedAuto(
     pageAnswerRead?: typeof readPageFieldAnswer;
     parentInRead?: typeof readParentIn;
     fieldAskWrite?: typeof writeFieldAsk;
+    planWriter?: PlanReplyWriter;
   },
 ): Promise<ParkedTurn> {
   const parked = await loadParkedOffer(database, input);
@@ -165,6 +168,7 @@ async function finishAnswered(
     parentUserId: string;
     now: Date;
     fieldAskWrite?: typeof writeFieldAsk;
+    planWriter?: PlanReplyWriter;
   },
   parked: ParkedOffer,
   client: () => ReturnType<typeof defaultAskClient>,
@@ -220,9 +224,16 @@ async function finishAnswered(
   });
   if (next.effect.type === 'walkthrough') return { kind: 'walkthrough', offer: parked };
   if (parked.planOpensAt !== null) {
+    const approved = await sendApprovedAfterLastField(database, input, parked);
     return {
       kind: 'reply',
-      reply: { claimed: true, outcome: 'awaiting_parent', reply: null, deliverOnThread: false },
+      reply: {
+        claimed: true,
+        outcome: approved.outcome,
+        reply: approved.reply,
+        deliverOnThread: approved.deliverOnThread,
+        ...(approved.unsent ? { unsent: approved.unsent } : {}),
+      },
     };
   }
   let resumed = next.state;

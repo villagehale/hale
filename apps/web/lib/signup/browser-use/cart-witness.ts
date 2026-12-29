@@ -1,9 +1,11 @@
 import type { CartRead } from '../terms/types';
+import { cartFromActiveNetDocuments, readActiveNetCartInPage } from './cart-activenet';
 import {
   PAGE_WITNESS_DEADLINE_MS,
   type PageWitness,
   type PageWitnessPorts,
   classifyAddresses,
+  isActiveNetHost,
   isPristineBlank,
   readBrowser,
   reportedElsewhere,
@@ -288,12 +290,21 @@ interface CartPage {
   accessibility?: {
     snapshot(options?: { interestingOnly?: boolean }): Promise<AxNode | null>;
   };
+  evaluate?: <T>(fn: () => T | Promise<T>) => Promise<T>;
   context?: () => {
     newCDPSession(page: CartPage): Promise<{
       send(method: 'Accessibility.getFullAXTree'): Promise<{ nodes: CdpNode[] }>;
       detach(): Promise<void>;
     }>;
   };
+}
+
+function pageIsActiveNet(address: string): boolean {
+  try {
+    return isActiveNetHost(new URL(address).hostname);
+  } catch {
+    return false;
+  }
 }
 
 function axFromCdp(nodes: readonly CdpNode[]): AxNode | null {
@@ -349,6 +360,17 @@ export async function witnessCart(
       );
       if (host !== 'payee_host') return { host, ...EMPTY };
       const page = pages.find((item) => !isPristineBlank(item.url())) as CartPage | undefined;
+      // ActiveNet checkout has no labelled rows the tree reader understands. A page
+      // that can evaluate reads the site's own REST documents and stays on checkout.
+      // A stub with no evaluate keeps the tree reader, so existing tests keep their meaning.
+      if (page?.evaluate && pageIsActiveNet(page.url())) {
+        const docs = await page.evaluate(readActiveNetCartInPage).catch(() => null);
+        return {
+          host,
+          ...cartFromActiveNetDocuments(docs, input.registrationUrl),
+          treeRead: true,
+        };
+      }
       const tree = page ? await snapshot(page).catch(() => null) : null;
       if (tree === 'no_reader') return { host, ...EMPTY };
       return { host, ...cartFromAx(tree), treeRead: true };

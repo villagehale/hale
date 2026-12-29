@@ -168,12 +168,105 @@ export function remember(memory: FamilyMemory, update: MemoryUpdate): FamilyMemo
   return next;
 }
 
+const ACCOUNT_HOLDER_FIELDS: readonly MemoryField[] = [
+  'parent_name',
+  'parent_email',
+  'parent_phone',
+  'street_address',
+];
+
+function jsonObjectAfter(html: string, key: string): Record<string, unknown> | null {
+  const at = html.indexOf(key);
+  if (at < 0) return null;
+  const start = html.indexOf('{', at);
+  if (start < 0) return null;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < html.length; i += 1) {
+    const ch = html[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          const parsed = JSON.parse(html.slice(start, i + 1)) as unknown;
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+          return parsed as Record<string, unknown>;
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/** ActiveNet SPA shells carry `configurations`, including `conf_customers_*_req`. */
+export function activeNetConfigurations(html: string): Record<string, unknown> | null {
+  if (!html.includes('__reduxInitialState') && !html.includes('conf_customers_')) return null;
+  return jsonObjectAfter(html, 'configurations');
+}
+
+function requiredFlag(configurations: Record<string, unknown>, key: string): boolean {
+  return configurations[key] === true;
+}
+
+function requiredFromActiveNet(
+  configurations: Record<string, unknown>,
+  streetRequired: boolean,
+  savedLogin: boolean,
+): MemoryField[] {
+  // Child identity may still be asked when unknown: Hale cannot know in advance
+  // whether the child is already listed on the account.
+  const fields: MemoryField[] = ['child_first_name', 'child_last_name', 'child_dob'];
+  if (!savedLogin) {
+    fields.push('parent_name');
+    if (requiredFlag(configurations, 'conf_customers_email_req')) fields.push('parent_email');
+    if (
+      requiredFlag(configurations, 'conf_customers_phone_req') ||
+      requiredFlag(configurations, 'conf_customers_hphone_req')
+    ) {
+      fields.push('parent_phone');
+    }
+    if (streetRequired || requiredFlag(configurations, 'conf_customers_streetaddress_req')) {
+      fields.push('street_address');
+    }
+  }
+  if (requiredFlag(configurations, 'conf_customers_emergency1_req')) {
+    fields.push('emergency_contact');
+  }
+  if (requiredFlag(configurations, 'conf_customers_medicalalert_req')) {
+    fields.push('medical_notes');
+  }
+  return fields;
+}
+
 /**
  * Fields a registration page is asking for. Child and parent identity are
  * always on a signup form. The rest are included only when the page itself
  * shows them. This reads the page, not the parent's words.
+ *
+ * An ActiveNet shell is a script, not a form: config key names and the footer
+ * are not fields. Those sites are read from `conf_customers_*_req`. A saved
+ * login already holds the account-holder details, so those are not asked.
  */
-export function requiredFromPage(html: string, streetRequired: boolean): MemoryField[] {
+export function requiredFromPage(
+  html: string,
+  streetRequired: boolean,
+  options: { savedLogin?: boolean } = {},
+): MemoryField[] {
+  const configurations = activeNetConfigurations(html);
+  if (configurations) {
+    return requiredFromActiveNet(configurations, streetRequired, options.savedLogin === true);
+  }
   const text = html.toLowerCase();
   const fields: MemoryField[] = [
     'child_first_name',
@@ -188,5 +281,8 @@ export function requiredFromPage(html: string, streetRequired: boolean): MemoryF
   if (/allerg/.test(text)) fields.push('allergy_notes');
   if (/medic/.test(text)) fields.push('medical_notes');
   if (/waiver|release of liability|terms and conditions/.test(text)) fields.push('waiver');
+  if (options.savedLogin) {
+    return fields.filter((field) => !ACCOUNT_HOLDER_FIELDS.includes(field));
+  }
   return fields;
 }
