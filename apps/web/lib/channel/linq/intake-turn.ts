@@ -72,8 +72,11 @@ async function inboundWasAnswered(
 ): Promise<boolean> {
   if (transcriptAnsweredInbound(session.transcript, messageId)) return true;
   if (!session.familyId) return false;
-  const [inbound] = await database
+  const rows = await database
     .select({
+      familyId: schema.channelMessages.familyId,
+      direction: schema.channelMessages.direction,
+      providerMessageId: schema.channelMessages.providerMessageId,
       createdAt: schema.channelMessages.createdAt,
       signupConsumedAt: schema.channelMessages.signupConsumedAt,
     })
@@ -84,8 +87,13 @@ async function inboundWasAnswered(
         eq(schema.channelMessages.direction, 'in'),
         eq(schema.channelMessages.providerMessageId, messageId),
       ),
-    )
-    .limit(1);
+    );
+  const inbound = rows.find(
+    (row) =>
+      row.familyId === session.familyId &&
+      row.direction === 'in' &&
+      row.providerMessageId === messageId,
+  );
   if (!inbound) return false;
   if (inbound.signupConsumedAt) return true;
   const [later] = await database

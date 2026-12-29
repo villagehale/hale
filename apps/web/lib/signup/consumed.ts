@@ -26,22 +26,41 @@ export async function inboundSignupConsumed(
     providerMessageId?: string | null;
   },
 ): Promise<boolean> {
+  // The intake fake returns every ledger row and ignores the where clause.
+  // Match the row here so an ordinary onboarding text is not treated as consumed.
   if (input.inboundChannelMessageId) {
-    const [row] = await database
-      .select({ signupConsumedAt: schema.channelMessages.signupConsumedAt })
+    const rows = await database
+      .select({
+        id: schema.channelMessages.id,
+        familyId: schema.channelMessages.familyId,
+        signupConsumedAt: schema.channelMessages.signupConsumedAt,
+      })
       .from(schema.channelMessages)
       .where(
         and(
           eq(schema.channelMessages.id, input.inboundChannelMessageId),
           eq(schema.channelMessages.familyId, input.familyId),
         ),
+      );
+    if (
+      rows.some(
+        (row) =>
+          row.id === input.inboundChannelMessageId &&
+          row.familyId === input.familyId &&
+          row.signupConsumedAt != null,
       )
-      .limit(1);
-    if (row?.signupConsumedAt) return true;
+    ) {
+      return true;
+    }
   }
   if (!input.providerMessageId) return false;
-  const [row] = await database
-    .select({ id: schema.channelMessages.id })
+  const rows = await database
+    .select({
+      familyId: schema.channelMessages.familyId,
+      direction: schema.channelMessages.direction,
+      providerMessageId: schema.channelMessages.providerMessageId,
+      signupConsumedAt: schema.channelMessages.signupConsumedAt,
+    })
     .from(schema.channelMessages)
     .where(
       and(
@@ -50,7 +69,12 @@ export async function inboundSignupConsumed(
         eq(schema.channelMessages.providerMessageId, input.providerMessageId),
         isNotNull(schema.channelMessages.signupConsumedAt),
       ),
-    )
-    .limit(1);
-  return row != null;
+    );
+  return rows.some(
+    (row) =>
+      row.familyId === input.familyId &&
+      row.direction === 'in' &&
+      row.providerMessageId === input.providerMessageId &&
+      row.signupConsumedAt != null,
+  );
 }
