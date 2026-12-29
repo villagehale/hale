@@ -1,0 +1,39 @@
+{
+  "value": {
+    "dueDate": "",
+    "asks": true,
+    "asksActivities": false,
+    "ageGiven": false,
+    "asksKidsName": false,
+    "findKeywords": [],
+    "findDay": "saturday",
+    "findWindow": "saturday",
+    "wantsLinks": false,
+    "deniesCapability": false,
+    "saysNothing": true,
+    "asksHalePrice": false,
+    "arguedName": false,
+    "expecting": false,
+    "findAsk": null,
+    "joinPointer": null,
+    "signupAsk": false,
+    "parentQuestion": false,
+    "claimsSaved": false,
+    "nameArgument": "",
+    "childName": "",
+    "signupPage": "",
+    "reasked": false,
+    "parentNameMisfiled": false,
+    "reply": "Nothing Saturday is under $1—closest is Light Circuit again, $5.52 at Jimmie Simpson [link-a1b2c3].\n\nWould another day or a slightly higher budget work?",
+    "findMaxPrice": 1,
+    "connectorsOffered": [],
+    "stillAsksAge": false
+  },
+  "latencyMs": 9399,
+  "usage": {
+    "input_tokens": 11376,
+    "output_tokens": 1349,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

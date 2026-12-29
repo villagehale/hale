@@ -1,0 +1,38 @@
+{
+  "value": {
+    "reasked": false,
+    "findKeywords": [],
+    "findArea": "east end",
+    "parentNameMisfiled": false,
+    "reply": "Nothing came up for Saturday in the east end for Maya.\n\nClosest is Saturday Swim in Scarborough, Saturdays 10–11 AM at Scarborough Civic Centre, $12 [link-d4e5f6].\n\nWould Scarborough work, or another day?",
+    "asksActivities": false,
+    "childName": "",
+    "claimsSaved": false,
+    "asks": true,
+    "signupAsk": false,
+    "connectorsOffered": [],
+    "nameArgument": "",
+    "arguedName": false,
+    "joinPointer": null,
+    "ageGiven": false,
+    "findWindow": "saturday",
+    "wantsLinks": false,
+    "asksKidsName": false,
+    "dueDate": "",
+    "stillAsksAge": false,
+    "signupPage": "",
+    "findAsk": null,
+    "deniesCapability": false,
+    "expecting": false,
+    "parentQuestion": false,
+    "saysNothing": true,
+    "findDay": "saturday"
+  },
+  "latencyMs": 10771,
+  "usage": {
+    "input_tokens": 11372,
+    "output_tokens": 1294,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

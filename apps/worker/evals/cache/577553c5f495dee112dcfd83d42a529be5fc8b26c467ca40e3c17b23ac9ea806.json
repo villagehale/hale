@@ -1,0 +1,32 @@
+{
+  "value": {
+    "signupAsk": false,
+    "nameArgument": "",
+    "deniesCapability": false,
+    "reasked": false,
+    "claimsSaved": false,
+    "parentNameMisfiled": false,
+    "arguedName": false,
+    "parentQuestion": true,
+    "joinPointer": null,
+    "asksActivities": false,
+    "expecting": false,
+    "signupPage": "",
+    "connectorsOffered": [],
+    "stillAsksAge": false,
+    "wantsLinks": false,
+    "dueDate": "",
+    "reply": "Light Circuit is Saturdays from 10:00 AM to 11:00 AM at Jimmie Simpson Rec Centre [link-a1b2c3].",
+    "childName": "",
+    "asksKidsName": false,
+    "ageGiven": false,
+    "asks": false
+  },
+  "latencyMs": 6750,
+  "usage": {
+    "input_tokens": 11376,
+    "output_tokens": 878,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "value": {
+    "claimsSaved": false,
+    "language": "en",
+    "coparentGroup": false,
+    "reply": "Got it, just you then, Dana. I've got everything I need and I'll text you when something comes up for the kids.",
+    "joinPointer": null,
+    "asks": false,
+    "connectorsOffered": [],
+    "parentQuestion": false
+  },
+  "latencyMs": 3543,
+  "usage": {
+    "input_tokens": 4694,
+    "output_tokens": 373,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

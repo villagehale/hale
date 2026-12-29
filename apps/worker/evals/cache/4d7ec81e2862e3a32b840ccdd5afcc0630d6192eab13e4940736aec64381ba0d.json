@@ -1,0 +1,22 @@
+{
+  "value": {
+    "questionAnswer": "",
+    "joinPointer": null,
+    "claimsSaved": false,
+    "parentQuestion": false,
+    "connectGoogle": true,
+    "reply": "Tap the link above to connect.",
+    "asks": false,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ]
+  },
+  "latencyMs": 5237,
+  "usage": {
+    "input_tokens": 10296,
+    "output_tokens": 417,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

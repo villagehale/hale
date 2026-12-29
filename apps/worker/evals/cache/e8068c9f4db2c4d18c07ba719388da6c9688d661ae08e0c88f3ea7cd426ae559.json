@@ -1,0 +1,19 @@
+{
+  "value": {
+    "language": "en",
+    "claimsSaved": false,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "asks": false,
+    "reply": "Great, Dana. The number and a short phrase are right below—whenever you're ready, start a group text with the other parent and that number, then send the phrase in it.\n\nYou're all set here, and I'll text when something matters for the kids.",
+    "coparentGroup": true,
+    "joinPointer": "below"
+  },
+  "latencyMs": 6057,
+  "usage": {
+    "input_tokens": 4693,
+    "output_tokens": 536,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "value": {
+    "stillAsksAge": false,
+    "signupAsk": false,
+    "dueDate": null,
+    "wantsLinks": false,
+    "asksKidsName": false,
+    "signupPage": "",
+    "parentNameMisfiled": false,
+    "joinPointer": null,
+    "activities": [],
+    "asksActivities": true,
+    "reasked": false,
+    "reply": "Got it, Ada too — two six-year-olds!\n\nAre Maya and Ada in any classes, lessons, or sports right now?",
+    "deniesCapability": false,
+    "asks": true,
+    "ageGiven": true,
+    "children": [
+      {
+        "theirs": true,
+        "agePrecision": "years",
+        "name": "Ada",
+        "ageMonths": 72
+      }
+    ],
+    "arguedName": false,
+    "parentQuestion": false,
+    "expecting": false,
+    "childName": null,
+    "activitiesNone": false,
+    "nameArgument": null,
+    "claimsSaved": false,
+    "connectorsOffered": []
+  },
+  "latencyMs": 8442,
+  "usage": {
+    "input_tokens": 11245,
+    "output_tokens": 945,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "value": {
+    "reply": "Totally fine. Want to connect Gmail so I can help keep track of school and camp emails?",
+    "reasked": false,
+    "claimsSaved": false,
+    "parentName": null,
+    "joinPointer": null,
+    "arguedName": false,
+    "asks": true,
+    "language": "en",
+    "placeReacted": false,
+    "connectorsOffered": [
+      "gmail"
+    ],
+    "stillAsksAge": false,
+    "parentQuestion": false,
+    "expecting": false,
+    "nameDeclined": true
+  },
+  "latencyMs": 6426,
+  "usage": {
+    "input_tokens": 6437,
+    "output_tokens": 739,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

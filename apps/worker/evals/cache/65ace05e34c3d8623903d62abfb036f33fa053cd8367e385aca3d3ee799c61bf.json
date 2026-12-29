@@ -1,0 +1,36 @@
+{
+  "value": {
+    "activitiesNone": false,
+    "ageGiven": false,
+    "asksKidsName": false,
+    "saysNothing": false,
+    "deniesCapability": false,
+    "parentNameMisfiled": false,
+    "dueDate": "",
+    "expecting": false,
+    "stillAsksAge": false,
+    "nameArgument": "",
+    "parentQuestion": true,
+    "joinPointer": null,
+    "childName": "",
+    "claimsSaved": false,
+    "reply": "Light Circuit is Saturdays, 10 to 11 AM at Jimmie Simpson Rec Centre.\n\nWhat classes or activities is Maya already doing right now?",
+    "asks": true,
+    "activities": [],
+    "connectorsOffered": [],
+    "asksActivities": true,
+    "arguedName": false,
+    "signupPage": "",
+    "wantsLinks": false,
+    "asksHalePrice": false,
+    "signupAsk": false,
+    "reasked": false
+  },
+  "latencyMs": 5812,
+  "usage": {
+    "input_tokens": 9248,
+    "output_tokens": 555,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

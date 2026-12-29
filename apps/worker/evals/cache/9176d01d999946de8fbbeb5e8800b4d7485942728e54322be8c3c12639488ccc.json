@@ -1,0 +1,40 @@
+{
+  "value": {
+    "expecting": false,
+    "nameArgument": null,
+    "stillAsksAge": false,
+    "dueDate": null,
+    "asksActivities": true,
+    "deniesCapability": false,
+    "asksKidsName": false,
+    "signupAsk": false,
+    "reply": "Got it, Ada!\n\nIs Ada in any classes, sports, or clubs right now?",
+    "parentQuestion": false,
+    "arguedName": false,
+    "reasked": false,
+    "joinPointer": null,
+    "signupPage": "",
+    "claimsSaved": false,
+    "connectorsOffered": [],
+    "asks": true,
+    "wantsLinks": false,
+    "parentNameMisfiled": false,
+    "childName": "Ada",
+    "children": [
+      {
+        "corrects": "Maya",
+        "ageMonths": 72,
+        "theirs": true,
+        "name": "Ada"
+      }
+    ],
+    "ageGiven": false
+  },
+  "latencyMs": 6472,
+  "usage": {
+    "input_tokens": 11464,
+    "output_tokens": 693,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "value": {
+    "reply": "I found a Saturday morning option for Ada: Young Artist [link-3a0041].\n\nIt's 9:30–10:30 AM at Jenner Jean-Marie Community Centre, ages 6–12.\n\nThe fee isn't listed, so you'd need to check it directly. Want to take a look?",
+    "dueDate": "",
+    "findWindow": "saturday",
+    "signupAsk": false,
+    "expecting": false,
+    "wantsLinks": false,
+    "asks": true,
+    "asksActivities": false,
+    "arguedName": false,
+    "signupPage": "",
+    "stillAsksAge": false,
+    "deniesCapability": false,
+    "childName": "",
+    "parentQuestion": false,
+    "findAsk": null,
+    "nameArgument": "",
+    "ageGiven": false,
+    "findMaxPrice": 20,
+    "claimsSaved": false,
+    "reasked": false,
+    "findDay": "saturday",
+    "joinPointer": null,
+    "findKeywords": [],
+    "parentNameMisfiled": false,
+    "asksKidsName": false,
+    "findTimeOfDay": "morning",
+    "connectorsOffered": []
+  },
+  "latencyMs": 16458,
+  "usage": {
+    "input_tokens": 11800,
+    "output_tokens": 2315,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "value": {
+    "claimsSaved": false,
+    "joinPointer": null,
+    "reply": "Whole inbox & calendar shared. Kid stuff only, never send or edit, disconnect anytime.\n\nWant me to watch your Gmail and calendar for Maya's stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "parentQuestion": true,
+    "questionAnswer": "Whole inbox & calendar shared. Kid stuff only, never send or edit, disconnect anytime.",
+    "asks": true
+  },
+  "latencyMs": 12604,
+  "usage": {
+    "input_tokens": 7827,
+    "output_tokens": 1643,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "value": {
+    "asks": true,
+    "activities": [],
+    "nameDeclined": false,
+    "saysNothing": false,
+    "googleLater": false,
+    "gmailLater": false,
+    "reply": "Found a fun one for Maya — Light Circuit at Jimmie Simpson Rec Centre, Saturdays 10–11 AM for $5.52 [link-a1b2c3]\n\nWhat activities is Maya already doing right now?",
+    "deniesCapability": false,
+    "asksActivities": true,
+    "parentNameMisfiled": false,
+    "parentQuestion": false,
+    "calendarLater": false,
+    "findPreferCheap": false,
+    "reasked": false,
+    "childName": null,
+    "nameArgument": null,
+    "findPreferTransit": false,
+    "joinPointer": null,
+    "language": "en",
+    "nameTakenBack": false,
+    "connectorsOffered": [],
+    "kidsNamesDeclined": false,
+    "signupAsk": false,
+    "findTooFar": false,
+    "asksHalePrice": false,
+    "arguedName": false,
+    "placeDeclined": false,
+    "activitiesNone": false,
+    "findExclude": [],
+    "findAvoidMidday": false,
+    "ageGiven": true,
+    "claimsSaved": false,
+    "findKeywords": [],
+    "signupPage": "",
+    "asksKidsName": false,
+    "wantsLinks": false,
+    "dueDate": null,
+    "children": [
+      {
+        "ageMonths": 72,
+        "name": "Maya",
+        "agePrecision": "years",
+        "theirs": true
+      }
+    ],
+    "findShortCommitment": false,
+    "scheduleAdds": [],
+    "expecting": false,
+    "stillAsksAge": false,
+    "scheduleDone": false,
+    "stopAsking": false
+  },
+  "latencyMs": 6775,
+  "usage": {
+    "input_tokens": 11536,
+    "output_tokens": 957,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

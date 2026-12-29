@@ -1,0 +1,40 @@
+{
+  "value": {
+    "wantsLinks": false,
+    "signupPage": "",
+    "claimsSaved": false,
+    "children": [
+      {
+        "theirs": true,
+        "agePrecision": "years",
+        "ageMonths": 72,
+        "name": "Maya"
+      }
+    ],
+    "reply": "Fun find: Light Circuit, Sat 10-11 AM at Jimmie Simpson, $5.52 [link-a1b2c3]\n\nWhat activities is Maya doing right now?",
+    "asksKidsName": false,
+    "expecting": false,
+    "deniesCapability": false,
+    "nameArgument": null,
+    "asks": true,
+    "ageGiven": true,
+    "parentNameMisfiled": false,
+    "parentQuestion": false,
+    "joinPointer": null,
+    "connectorsOffered": [],
+    "childName": null,
+    "stillAsksAge": false,
+    "signupAsk": false,
+    "dueDate": null,
+    "asksActivities": true,
+    "reasked": false,
+    "arguedName": false
+  },
+  "latencyMs": 9792,
+  "usage": {
+    "input_tokens": 9069,
+    "output_tokens": 1386,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

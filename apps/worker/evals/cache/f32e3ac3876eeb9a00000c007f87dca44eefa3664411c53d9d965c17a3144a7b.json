@@ -1,0 +1,18 @@
+{
+  "value": {
+    "parentQuestion": false,
+    "claimsSaved": false,
+    "language": "en",
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "asks": true,
+    "reply": "I can't save Mia's carpool during setup, so I haven't saved anything for it — and just a heads-up that today is Sunday, November 1, so you'll want to double-check the day on your end. Would a group chat with the other parent help, where you both see the same kid plans and reminders and nothing private?"
+  },
+  "latencyMs": 8320,
+  "usage": {
+    "input_tokens": 4838,
+    "output_tokens": 1003,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

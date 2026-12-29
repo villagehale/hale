@@ -1,0 +1,39 @@
+{
+  "value": {
+    "arguedName": false,
+    "wantsLinks": false,
+    "reasked": false,
+    "joinPointer": null,
+    "expecting": false,
+    "claimsSaved": false,
+    "reply": "Nothing fits Saturday under $1.\n\nClosest is Light Circuit, shown earlier [link-a1b2c3].\n\nSat 10–11 AM at Jimmie Simpson Rec Centre, $5.52.\n\nWould $5.52 work, or another day?",
+    "findMaxPrice": 1,
+    "asksKidsName": false,
+    "signupAsk": false,
+    "signupPage": "",
+    "findKeywords": [],
+    "asksHalePrice": false,
+    "nameArgument": null,
+    "asks": true,
+    "parentQuestion": true,
+    "childName": null,
+    "findWindow": "saturday",
+    "asksActivities": false,
+    "findAsk": null,
+    "saysNothing": true,
+    "stillAsksAge": false,
+    "connectorsOffered": [],
+    "findDay": "saturday",
+    "ageGiven": false,
+    "dueDate": null,
+    "parentNameMisfiled": false,
+    "deniesCapability": false
+  },
+  "latencyMs": 8596,
+  "usage": {
+    "input_tokens": 9143,
+    "output_tokens": 1125,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

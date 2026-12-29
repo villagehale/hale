@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Warm, concise, and does not claim setup is done or that the group already exists, matching watchFor. However, it misstates coparentJoin.how by telling the parent to send the number and phrase in a group text with the other parent, rather than adding the number below to the group text and sending the phrase in it.",
+    "score": 3
+  }
+}

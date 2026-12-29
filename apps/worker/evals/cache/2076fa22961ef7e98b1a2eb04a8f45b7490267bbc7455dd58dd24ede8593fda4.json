@@ -1,0 +1,19 @@
+{
+  "value": {
+    "asks": true,
+    "placeAsk": "coarse",
+    "joinPointer": null,
+    "connectorsOffered": [],
+    "parentQuestion": false,
+    "placeDeclined": false,
+    "reply": "Pas de souci, je comprends tout à fait. Est-ce que juste les trois premiers caractères de ton code postal te conviendraient pour trouver des activités dans ton coin?",
+    "claimsSaved": false
+  },
+  "latencyMs": 5328,
+  "usage": {
+    "input_tokens": 2575,
+    "output_tokens": 457,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

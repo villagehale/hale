@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reply": "Whole inbox & calendar. I only keep kid stuff, never send/edit, stop anytime.\n\nWant me to watch your Gmail and calendar for Maya's stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "claimsSaved": false,
+    "questionAnswer": "Whole inbox & calendar. I only keep kid stuff, never send/edit, stop anytime.",
+    "joinPointer": null,
+    "asks": true,
+    "parentQuestion": true
+  },
+  "latencyMs": 12877,
+  "usage": {
+    "input_tokens": 7824,
+    "output_tokens": 1756,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
