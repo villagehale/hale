@@ -669,14 +669,16 @@ describe('the addendum for a sign-in stop or a payment-off handoff', () => {
     expect(planReplyUsesHandoffSkill(FACTS)).toBe(false);
   });
 
-  it('loads, and names the page that follows and why Hale did not pay', async () => {
+  it('loads, and points the parent to finish at the link below', async () => {
     const skill = await loadCronSkill(SIGNUP_PLAN_HANDOFF_SKILL);
     expect(skill.meta.task).toBe('draft');
     expect(skill.instructions).toContain('`needs_login`');
-    expect(skill.instructions).toContain('the page that follows');
+    expect(skill.instructions).toContain('finish at the link below');
     expect(skill.instructions).toContain('`payment_off`');
     expect(skill.instructions).toContain('not paying for registrations right now');
-    expect(skill.instructions).toContain('the link that follows');
+    expect(skill.instructions).toContain('`run.cartTotalCents` is 0');
+    expect(skill.instructions).toContain('`terms.free`');
+    expect(skill.instructions).toContain('Do not say they pay');
   });
 
   it('goes to the model after the reply skill on those outcomes, and a security-code stop stays on the reply skill', async () => {

@@ -65,11 +65,15 @@ describe('quotesParentWords: a copied quote is whole words, including scripts wr
     expect(quotesParentWords(zh, '豁免条款可以帮我勾上')).toBe(true);
   });
 
-  it('keeps Latin words whole: a fragment of a word is not a quote', () => {
+  it('keeps the old letter-run split for spaced scripts', () => {
     expect(quotesParentWords('cancel the swim one', 'cancel')).toBe(true);
     expect(quotesParentWords('cancel the swim one', 'anc')).toBe(false);
     expect(quotesParentWords("don't stop", "don't")).toBe(true);
-    expect(quotesParentWords("don't stop", 'don')).toBe(false);
+    expect(quotesParentWords("don't stop", 'don')).toBe(true);
+    expect(quotesParentWords('paid 9.50', '9')).toBe(true);
+    expect(quotesParentWords('paid 9.50', '9.50')).toBe(true);
+    expect(quotesParentWords('ok_go please', 'ok')).toBe(true);
+    expect(quotesParentWords('ok_go please', 'ok_go')).toBe(true);
   });
 });
 

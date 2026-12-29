@@ -124,7 +124,7 @@ function geminiRoutedClient(getAgent, isJudge, suite) {
           'parent_reply',
           'runtime',
           'MODEL_ROUTE_PARENT_REPLY',
-          'gemini:gemini-4-hydrogen',
+          'gemini:gemini-4-neon',
         );
   const messages = {
     countTokens: (request, options) => pick(request).messages.countTokens(request, options),

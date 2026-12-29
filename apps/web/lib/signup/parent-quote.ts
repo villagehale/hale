@@ -15,8 +15,11 @@ export function quotesParent(parentWords: string, quote: string | null): boolean
 const WORD = /[\p{L}\p{N}]+/gu;
 /** A shorter word (`gym`, `art`, `the`, `anc`, `app`) is too common to name a program alone. */
 const MIN_NAME_WORD = 4;
-/** Unicode word boundaries, so a script written without spaces still splits into words. */
+/** Unicode word boundaries, used only on a run of a script written without spaces. */
 const WORD_SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'word' });
+/** Scripts written with no space between words. Other scripts keep the letter-run split. */
+const UNSPACED_SCRIPT =
+  /\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Thai}|\p{Script=Lao}|\p{Script=Khmer}|\p{Script=Myanmar}/u;
 
 /**
  * The whole words of `text`, folded, in order. Used by naming, which treats an unspaced
@@ -27,14 +30,22 @@ function words(text: string): string[] {
 }
 
 /**
- * The whole words of a copied quote, folded, in order. Latin words stay whole (`don't` is
- * one word). Scripts written without spaces are split by Unicode word segmentation, so a
- * copied prefix of an unspaced sentence is still whole words of what the parent wrote.
+ * The whole words of a copied quote, folded, in order. A run with no unspaced-script
+ * letter stays the old letter-and-digit token, so `don't`, `9.50` and `ok_go` split as
+ * they always did. A run of Han, Hiragana, Katakana, Thai, Lao, Khmer or Myanmar is
+ * split by Unicode word segmentation, so a copied prefix of an unspaced sentence is
+ * still whole words of what the parent wrote.
  */
 function quotedWords(text: string): string[] {
   const out: string[] = [];
-  for (const part of WORD_SEGMENTER.segment(foldWords(text))) {
-    if (part.isWordLike) out.push(part.segment);
+  for (const run of foldWords(text).match(WORD) ?? []) {
+    if (!UNSPACED_SCRIPT.test(run)) {
+      out.push(run);
+      continue;
+    }
+    for (const part of WORD_SEGMENTER.segment(run)) {
+      if (part.isWordLike) out.push(part.segment);
+    }
   }
   return out;
 }
