@@ -76,6 +76,11 @@ export interface OnboardingCapture {
     dateOfBirth?: string | null;
     /** Civil due date YYYY-MM-DD. Not a birth date. Absent when they named no day. */
     dueDate?: string | null;
+    /**
+     * The stored name this child corrects. The model sets it only when this
+     * message corrects that child's name. Absent otherwise.
+     */
+    corrects?: string | null;
   }[];
   parentName: string | null;
   /**
@@ -671,6 +676,7 @@ export function acceptOnboardingCapture(
     const name = acceptName(item.name);
     const dateOfBirth = acceptCalendarDate(item.dateOfBirth);
     const dueDate = acceptCalendarDate(item.dueDate);
+    const corrects = acceptName(item.corrects);
     if (ageMonths === null && !name && !dateOfBirth && !dueDate) return [];
     const agePrecision: 'years' | 'months' | null =
       ageMonths === null
@@ -685,6 +691,7 @@ export function acceptOnboardingCapture(
         agePrecision,
         ...(dateOfBirth ? { dateOfBirth } : {}),
         ...(dueDate ? { dueDate } : {}),
+        ...(corrects ? { corrects } : {}),
       },
     ];
   });
@@ -1017,6 +1024,9 @@ export interface StoredOnboarding {
  * A named child updates that child. One unnamed age updates the only child,
  * which is how "actually 5" lands. A name with no age is kept so the age
  * question can come back for that child.
+ * A stored name changes only when the model set `corrects` to that stored name.
+ * A new name at the same age is another child, a nickname, or someone else's
+ * child, and it does not replace the child already stored.
  */
 export function mergeChildFacts(
   prior: readonly ExtractedChild[],
@@ -1026,6 +1036,7 @@ export function mergeChildFacts(
     agePrecision: 'years' | 'months' | null;
     dateOfBirth?: string | null;
     dueDate?: string | null;
+    corrects?: string | null;
   }[],
 ): ExtractedChild[] {
   if (incoming.length === 0) return prior.map((child) => ({ ...child }));
@@ -1042,23 +1053,18 @@ export function mergeChildFacts(
   const used = new Set<number>();
   for (const child of incoming) {
     let index = -1;
-    if (child.name) {
+    // A rename is the model's reading of a correction, named by the stored
+    // child it corrects. Age alone does not say which child a new name is.
+    const corrects = child.corrects?.trim() ?? '';
+    if (corrects && child.name) {
+      index = next.findIndex(
+        (row, i) => !used.has(i) && row.name?.toLowerCase() === corrects.toLowerCase(),
+      );
+    }
+    if (index < 0 && child.name) {
       index = next.findIndex(
         (row, i) => !used.has(i) && row.name?.toLowerCase() === child.name?.toLowerCase(),
       );
-    }
-    // The model puts a name on the kid of that age. A name that already belongs
-    // to a kid of a different age is the other kid: matching that name left the
-    // kid of this age under the old name. Prod d8e6a431: Ada was already the
-    // 6-year-old, the model returned Ada at 7, and the stored 7-year-old stayed Maya.
-    if (child.name && child.ageMonths != null && index >= 0) {
-      const named = next[index];
-      if (named?.ageMonths != null && named.ageMonths !== child.ageMonths) {
-        const sameAge = next.flatMap((row, i) =>
-          !used.has(i) && row.ageMonths === child.ageMonths ? [i] : [],
-        );
-        if (sameAge.length === 1) index = sameAge[0] ?? index;
-      }
     }
     if (index < 0 && !child.name && incoming.length === 1 && next.length === 1) index = 0;
     if (index < 0 && child.name && incoming.length === 1 && next.length === 1 && !next[0]?.name) {
@@ -1090,27 +1096,6 @@ export function mergeChildFacts(
       if (unnamed.length > 0 && unnamed.every((row) => row.ageMonths == null)) {
         index = next.findIndex((row, i) => !used.has(i) && !row.name);
       }
-    }
-    // A corrected name. The model returned a name that is not stored, for the
-    // one unused child of that age. Matching only the old name appended the
-    // new name and left the stored child unchanged.
-    if (index < 0 && child.name && child.ageMonths != null) {
-      const sameAge = next.flatMap((row, i) =>
-        !used.has(i) && row.ageMonths === child.ageMonths ? [i] : [],
-      );
-      if (sameAge.length === 1) index = sameAge[0] ?? -1;
-    }
-    // The same correction, when the model returned the new name and no age,
-    // and this household has one child.
-    if (
-      index < 0 &&
-      child.name &&
-      child.ageMonths == null &&
-      incoming.length === 1 &&
-      next.length === 1 &&
-      !used.has(0)
-    ) {
-      index = 0;
     }
     const row = index >= 0 ? next[index] : undefined;
     if (row) {

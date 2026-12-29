@@ -885,6 +885,7 @@ const childSchema = z.object({
   ageMonths: z.number().nullable().optional().default(null),
   agePrecision: z.enum(['years', 'months']).nullable().optional().default(null),
   dateOfBirth: z.string().nullable().optional().default(null),
+  corrects: z.string().nullable().optional().default(null),
 });
 
 const scheduleAddSchema = z.object({
@@ -1259,6 +1260,11 @@ const replyJsonSchema = {
             enum: ['years', 'months', null],
           },
           dateOfBirth: { type: ['string', 'null'] },
+          corrects: {
+            type: ['string', 'null'],
+            description:
+              'The stored name this child corrects. Set only when this message corrects that child. Empty when they add a child, name a twin, mention another family child, or use a nickname.',
+          },
         },
       },
     },
