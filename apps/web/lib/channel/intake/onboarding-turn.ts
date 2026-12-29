@@ -81,6 +81,11 @@ export interface OnboardingCapture {
      * message corrects that child's name. Absent otherwise.
      */
     corrects?: string | null;
+    /**
+     * True when the model read this child as one of this parent's own children.
+     * A new named child is stored only when this is true.
+     */
+    theirs?: boolean;
   }[];
   parentName: string | null;
   /**
@@ -677,6 +682,7 @@ export function acceptOnboardingCapture(
     const dateOfBirth = acceptCalendarDate(item.dateOfBirth);
     const dueDate = acceptCalendarDate(item.dueDate);
     const corrects = acceptName(item.corrects);
+    const theirs = item.theirs === true ? true : item.theirs === false ? false : undefined;
     if (ageMonths === null && !name && !dateOfBirth && !dueDate) return [];
     const agePrecision: 'years' | 'months' | null =
       ageMonths === null
@@ -692,6 +698,7 @@ export function acceptOnboardingCapture(
         ...(dateOfBirth ? { dateOfBirth } : {}),
         ...(dueDate ? { dueDate } : {}),
         ...(corrects ? { corrects } : {}),
+        ...(theirs === undefined ? {} : { theirs }),
       },
     ];
   });
@@ -1027,6 +1034,7 @@ export interface StoredOnboarding {
  * A stored name changes only when the model set `corrects` to that stored name.
  * A new name at the same age is another child, a nickname, or someone else's
  * child, and it does not replace the child already stored.
+ * A new named child is kept only when the model set `theirs` true.
  */
 export function mergeChildFacts(
   prior: readonly ExtractedChild[],
@@ -1037,17 +1045,21 @@ export function mergeChildFacts(
     dateOfBirth?: string | null;
     dueDate?: string | null;
     corrects?: string | null;
+    theirs?: boolean;
   }[],
 ): ExtractedChild[] {
   if (incoming.length === 0) return prior.map((child) => ({ ...child }));
   if (prior.length === 0) {
-    return incoming.map((child) => ({
-      name: child.name,
-      ageMonths: child.ageMonths,
-      agePrecision: child.ageMonths == null ? null : (child.agePrecision ?? 'months'),
-      ...(child.dateOfBirth ? { dateOfBirth: child.dateOfBirth } : {}),
-      ...(child.dueDate ? { dueDate: child.dueDate } : {}),
-    }));
+    return incoming
+      .filter((child) => child.theirs !== false)
+      .map((child) => ({
+        name: child.name,
+        ageMonths: child.ageMonths,
+        agePrecision: child.ageMonths == null ? null : (child.agePrecision ?? 'months'),
+        ...(child.dateOfBirth ? { dateOfBirth: child.dateOfBirth } : {}),
+        ...(child.dueDate ? { dueDate: child.dueDate } : {}),
+        ...(child.theirs === true ? { theirs: true } : {}),
+      }));
   }
   const next = prior.map((child) => ({ ...child }));
   const used = new Set<number>();
@@ -1108,12 +1120,16 @@ export function mergeChildFacts(
       if (child.dateOfBirth) row.dateOfBirth = child.dateOfBirth;
       if (child.dueDate) row.dueDate = child.dueDate;
     } else if (child.name || child.ageMonths != null || child.dateOfBirth || child.dueDate) {
+      // A new named child is this family's only when the model said so. A
+      // friend's child, a cousin's child, or a nickname stays out.
+      if (child.name && child.theirs !== true) continue;
       next.push({
         name: child.name,
         ageMonths: child.ageMonths,
         agePrecision: child.ageMonths == null ? null : (child.agePrecision ?? 'months'),
         ...(child.dateOfBirth ? { dateOfBirth: child.dateOfBirth } : {}),
         ...(child.dueDate ? { dueDate: child.dueDate } : {}),
+        ...(child.theirs === true ? { theirs: true } : {}),
       });
     }
   }

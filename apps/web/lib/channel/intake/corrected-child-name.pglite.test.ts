@@ -114,7 +114,9 @@ async function walk(options: { sibling: boolean }) {
             asks: true,
             capture: {
               ...EMPTY_ONBOARDING_CAPTURE,
-              children: [{ name: 'Ada', ageMonths: 72, agePrecision: 'years' as const }],
+              children: [
+                { name: 'Ada', ageMonths: 72, agePrecision: 'years' as const, theirs: true },
+              ],
               language: 'en' as const,
             },
           });
@@ -214,10 +216,13 @@ it('stores the correction when the new name already belongs to the other child',
 /**
  * A same-age name that is not a correction must leave the stored child alone.
  * The fixture is the model's reading: a new name at Maya's age, and no `corrects`.
+ * A sibling or a twin is this family's child. A friend, a cousin, or a nickname
+ * is listed without that reading.
  */
 async function storedNameAfter(reading: {
   words: string;
   name: string;
+  theirs?: boolean;
 }): Promise<(string | null)[]> {
   const finder: ActivityFinder = {
     async find() {
@@ -274,7 +279,14 @@ async function storedNameAfter(reading: {
             asks: true,
             capture: {
               ...EMPTY_ONBOARDING_CAPTURE,
-              children: [{ name: reading.name, ageMonths: 84, agePrecision: 'years' as const }],
+              children: [
+                {
+                  name: reading.name,
+                  ageMonths: 84,
+                  agePrecision: 'years' as const,
+                  ...(reading.theirs === true ? { theirs: true } : {}),
+                },
+              ],
               language: 'en' as const,
             },
           });
@@ -313,32 +325,32 @@ async function storedNameAfter(reading: {
 
 it('keeps the stored child when a same-age sibling is named', async () => {
   expect(
-    await storedNameAfter({ words: 'I also have a 7-year-old daughter Ada.', name: 'Ada' }),
+    await storedNameAfter({
+      words: 'I also have a 7-year-old daughter Ada.',
+      name: 'Ada',
+      theirs: true,
+    }),
   ).toEqual(['Maya', 'Ada']);
 });
 
 it('keeps the stored child when a same-age twin is named', async () => {
-  expect(await storedNameAfter({ words: 'Maya has a twin named Zoe, also 7.', name: 'Zoe' })).toEqual(
-    ['Maya', 'Zoe'],
-  );
+  expect(
+    await storedNameAfter({ words: 'Maya has a twin named Zoe, also 7.', name: 'Zoe', theirs: true }),
+  ).toEqual(['Maya', 'Zoe']);
 });
 
 it("keeps the stored child when a friend's same-age child is named", async () => {
-  const stored = await storedNameAfter({ words: "Maya's friend Leo is 7 too.", name: 'Leo' });
-  expect(stored[0]).toBe('Maya');
-  expect(stored).toContain('Maya');
+  expect(await storedNameAfter({ words: "Maya's friend Leo is 7 too.", name: 'Leo' })).toEqual([
+    'Maya',
+  ]);
 });
 
 it("keeps the stored child when a cousin's same-age child is named", async () => {
-  const stored = await storedNameAfter({ words: 'My cousin Nora is 7.', name: 'Nora' });
-  expect(stored[0]).toBe('Maya');
-  expect(stored).toContain('Maya');
+  expect(await storedNameAfter({ words: 'My cousin Nora is 7.', name: 'Nora' })).toEqual(['Maya']);
 });
 
 it('keeps the stored child when the same child is named by a nickname', async () => {
-  const stored = await storedNameAfter({ words: 'We call Maya May.', name: 'May' });
-  expect(stored[0]).toBe('Maya');
-  expect(stored).toContain('Maya');
+  expect(await storedNameAfter({ words: 'We call Maya May.', name: 'May' })).toEqual(['Maya']);
 });
 
 /**
@@ -402,7 +414,9 @@ async function siblingWalk(mentions: number): Promise<(string | null)[]> {
             asks: true,
             capture: {
               ...EMPTY_ONBOARDING_CAPTURE,
-              children: [{ name: 'Ada', ageMonths: 72, agePrecision: 'years' as const }],
+              children: [
+                { name: 'Ada', ageMonths: 72, agePrecision: 'years' as const, theirs: true },
+              ],
               language: 'en' as const,
             },
           });

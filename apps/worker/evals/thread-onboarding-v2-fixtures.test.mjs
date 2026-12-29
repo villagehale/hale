@@ -20,6 +20,31 @@ describe('google answer grading', () => {
     ).toEqual([]);
   });
 
+  it('grades a name correction, a new sibling, and the art search fields', () => {
+    expect(
+      threadV2Misses(
+        { expectChild: { name: 'Ada', corrects: 'Maya' }, childOnce: true },
+        { children: [{ name: 'Ada', corrects: 'Maya' }] },
+      ),
+    ).toEqual([]);
+    expect(
+      threadV2Misses(
+        { expectChild: { name: 'Ada', theirs: true, corrects: null }, childOnce: true },
+        { children: [{ name: 'Ada', theirs: true }] },
+      ),
+    ).toEqual([]);
+    expect(
+      threadV2Misses(
+        { findKeywordsExclude: ['art', 'young artist', 'painting'] },
+        { findKeywords: [] },
+      ),
+    ).toEqual([]);
+    expect(threadV2Misses({ findKeywordsKeepArt: true }, { findKeywords: ['art'] })).toEqual([]);
+    expect(threadV2Misses({ findKeywordsKeepArt: true }, { findKeywords: ['swim'] })).toEqual([
+      'findKeywords:dropped:art',
+    ]);
+  });
+
   it('fails a reply that asks before it answers', () => {
     expect(
       threadV2Misses(fixture, {

@@ -205,6 +205,17 @@ describe('onboarding capture', () => {
     expect(kept.children[0]?.corrects).toBe('Maya');
   });
 
+  it('keeps the family mark the model set on a child', () => {
+    const kept = acceptOnboardingCapture({
+      children: [{ name: 'Ada', ageMonths: 72, theirs: true }],
+    });
+    expect(kept.children[0]?.theirs).toBe(true);
+    const other = acceptOnboardingCapture({
+      children: [{ name: 'Leo', ageMonths: 84, theirs: false }],
+    });
+    expect(other.children[0]?.theirs).toBe(false);
+  });
+
   it('updates the only child when the model returns a corrected age', () => {
     const merged = mergeChildFacts(
       [{ name: 'Maya', ageMonths: 48, agePrecision: 'years' }],
@@ -232,7 +243,7 @@ describe('onboarding capture', () => {
   it('does not rename a child when the model returns a same-age sibling', () => {
     const merged = mergeChildFacts(
       [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
-      [{ name: 'Ada', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Ada', ageMonths: 84, agePrecision: 'years', theirs: true }],
     );
     expect(merged.map((child) => child.name)).toEqual(['Maya', 'Ada']);
   });
@@ -240,7 +251,7 @@ describe('onboarding capture', () => {
   it('does not rename a child when the model returns a same-age twin', () => {
     const merged = mergeChildFacts(
       [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
-      [{ name: 'Zoe', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Zoe', ageMonths: 84, agePrecision: 'years', theirs: true }],
     );
     expect(merged.map((child) => child.name)).toEqual(['Maya', 'Zoe']);
   });
@@ -250,7 +261,7 @@ describe('onboarding capture', () => {
       [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
       [{ name: 'Leo', ageMonths: 84, agePrecision: 'years' }],
     );
-    expect(merged.find((child) => child.name === 'Maya')?.ageMonths).toBe(84);
+    expect(merged.map((child) => child.name)).toEqual(['Maya']);
   });
 
   it("does not rename a child when the model returns a cousin's same-age child", () => {
@@ -258,7 +269,7 @@ describe('onboarding capture', () => {
       [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
       [{ name: 'Nora', ageMonths: 84, agePrecision: 'years' }],
     );
-    expect(merged.find((child) => child.name === 'Maya')?.ageMonths).toBe(84);
+    expect(merged.map((child) => child.name)).toEqual(['Maya']);
   });
 
   it('does not rename a child when the model returns a nickname', () => {
@@ -266,13 +277,21 @@ describe('onboarding capture', () => {
       [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
       [{ name: 'May', ageMonths: 84, agePrecision: 'years' }],
     );
-    expect(merged.some((child) => child.name === 'Maya')).toBe(true);
+    expect(merged.map((child) => child.name)).toEqual(['Maya']);
+  });
+
+  it('does not add a same-age sibling the model did not read as this family', () => {
+    const merged = mergeChildFacts(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Ada', ageMonths: 84, agePrecision: 'years', theirs: false }],
+    );
+    expect(merged.map((child) => child.name)).toEqual(['Maya']);
   });
 
   it('still adds a child whose age is not already stored', () => {
     const merged = mergeChildFacts(
       [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
-      [{ name: 'Ada', ageMonths: 72, agePrecision: 'years' }],
+      [{ name: 'Ada', ageMonths: 72, agePrecision: 'years', theirs: true }],
     );
     expect(merged.map((child) => child.name)).toEqual(['Maya', 'Ada']);
   });
@@ -280,7 +299,7 @@ describe('onboarding capture', () => {
   it('puts a corrected name on the child of that age when another child already has the new name', () => {
     const withSibling = mergeChildFacts(
       [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
-      [{ name: 'Ada', ageMonths: 72, agePrecision: 'years' }],
+      [{ name: 'Ada', ageMonths: 72, agePrecision: 'years', theirs: true }],
     );
     const merged = mergeChildFacts(withSibling, [
       { name: 'Ada', ageMonths: 84, agePrecision: 'years', corrects: 'Maya' },

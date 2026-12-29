@@ -293,6 +293,17 @@ describe('lit: the in-thread walk', () => {
     expect(addendum).toMatch(/another of their children/i);
     expect(addendum).toMatch(/put that child in `children`/i);
     expect(addendum).toMatch(/later mention of that same child/i);
+    expect(addendum).toMatch(/only this family's own children/i);
+    expect(addendum).toMatch(/once each/i);
+    expect(addendum).toMatch(/`theirs` true/i);
+    const schema = onboardingReplyToolSchema({ step: 'activities' }) as unknown as {
+      properties: {
+        children: { items: { properties: { theirs?: { description?: string } } } };
+      };
+    };
+    expect(schema.properties.children.items.properties.theirs?.description).toMatch(
+      /this family's own children/i,
+    );
   });
 
   it('tells the model to restate the earlier activity on a cheaper or Sunday refinement', async () => {

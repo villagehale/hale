@@ -4293,6 +4293,7 @@ async function syncOnboardingChildren(
     ageMonths: number | null;
     agePrecision: 'years' | 'months' | null;
     dateOfBirth?: string | null;
+    theirs?: boolean;
   }[],
   now: Date,
 ): Promise<void> {
@@ -4320,6 +4321,9 @@ async function syncOnboardingChildren(
       );
     }
     if (!row) {
+      // A family that already has a child gets a new row only when the model
+      // read this named child as one of theirs.
+      if (mine.length > 0 && kidFirstName(child.name) && child.theirs !== true) continue;
       const exact = child.dateOfBirth ? acceptCalendarDate(child.dateOfBirth) : null;
       if (!exact && child.ageMonths == null) continue;
       const [inserted] = await database
