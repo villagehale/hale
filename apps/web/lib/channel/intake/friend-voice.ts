@@ -15,6 +15,7 @@ import {
 } from '~/lib/channel/activity/catalog-keyword';
 import {
   packSentencesWhole,
+  prefixSentencesToBubbles,
   sentencePieces as modelSentences,
   splitBlankLineBubbles,
   splitSentencesToBubbles,
@@ -5911,7 +5912,13 @@ export function settleLitWalkReply(reply: string): { text: string; settled: bool
   if (!threadOnboardingV2Enabled()) return { text: reply, settled: false };
   const over = splitBlankLineBubbles(reply).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
   if (!over) return { text: reply, settled: false };
-  return { text: packSentencesWhole(reply, KAT_BUBBLE_HOLD) ?? reply, settled: true };
+  // A sentence past about 80 breaks at a pause the model already wrote. A
+  // sentence with no such pause stays whole through 120, then breaks at a space.
+  return {
+    text:
+      prefixSentencesToBubbles(reply, LIT_WALK_BUBBLE_MAX, 8, KAT_BUBBLE_HOLD) ?? reply,
+    settled: true,
+  };
 }
 
 /**

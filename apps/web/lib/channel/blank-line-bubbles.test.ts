@@ -30,6 +30,19 @@ describe('pausesOf', () => {
     expect(pausesOf(sentence, 80)).toEqual([sentence]);
   });
 
+  it('breaks a long sentence at a semicolon before a comma', () => {
+    const sentence =
+      'Google shares it all; I only keep kid stuff, never send or edit, disconnect anytime.';
+    expect(sentence.length).toBeGreaterThan(80);
+    const parts = pausesOf(sentence, 80);
+    expect(parts).toEqual([
+      'Google shares it all;',
+      'I only keep kid stuff, never send or edit, disconnect anytime.',
+    ]);
+    expect(parts.every((part) => part.length <= 80)).toBe(true);
+    expect(parts.every((part) => !part.endsWith(','))).toBe(true);
+  });
+
   it('does not start the next bubble with so when a comma sits in front of it', () => {
     const sentence =
       "It shares your inbox and calendar, so I can spot Theo's things in the mail and on the calendar too.";

@@ -415,6 +415,13 @@ describe('lit: the judge on the one-link ask', () => {
     expect(first.length).toBeLessThanOrEqual(80);
     expect(second.length).toBeLessThanOrEqual(80);
     expect(settleLitWalkReply(`${first} ${second}`).text.split('\n\n')).toEqual([first, second]);
+    const paused =
+      'Google shares it all; I only keep kid stuff, never send or edit, disconnect anytime.';
+    expect(paused.length).toBeGreaterThan(80);
+    const pausedBubbles = settleLitWalkReply(paused).text.split('\n\n');
+    expect(pausedBubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(pausedBubbles.every((bubble) => !bubble.endsWith(','))).toBe(true);
+    expect(pausedBubbles.join(' ')).toBe(paused);
     const venue =
       'Adapted Making Music is at Agincourt Cmty Rec Centre on Saturday, and the page says it is for ages three to five.';
     expect(venue.length).toBeGreaterThan(80);
