@@ -1,0 +1,10 @@
+{
+  "value": {
+    "text": "Heads up, Cedar Grove EarlyON sent a reminder that Robin's Holiday dinner is tonight at 5:00 PM (until 7:00 PM) at the Cedar Grove centre.",
+    "reason": "Reminder from an early years centre naming the child for a holiday dinner tonight",
+    "asks_to_add": false,
+    "about_the_kids": "yes",
+    "clear": true
+  },
+  "stopReason": "tool_use"
+}

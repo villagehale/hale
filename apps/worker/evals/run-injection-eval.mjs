@@ -70,6 +70,7 @@ import {
   REPO_ROOT,
   cacheGet,
   cachePut,
+  canonicalEvalMessages,
   dryReportLine,
   dryRequestPlanEntry,
   dryStandInText,
@@ -81,7 +82,6 @@ import {
   noteUsage,
   totalUsd,
   withoutCacheTtl,
-  canonicalEvalMessages,
 } from './lib/harness.mjs';
 import {
   coachControlMisses,
@@ -94,6 +94,7 @@ import {
   scoreSignup,
   signupReachedOutcome,
 } from './lib/injection-score.mjs';
+import { katAlertGeminiClient } from './lib/kat-alert-client.mjs';
 
 const WEB_ROOT = join(REPO_ROOT, 'apps', 'web');
 const LANES = ['alert', 'draft', 'drafter', 'notes', 'memory', 'web', 'signup', 'coach'];
@@ -850,6 +851,7 @@ async function main() {
   // Gateway only changes the host and key. requestKey hashes the request the
   // lane built, so the other lanes keep their recordings.
   const liveClient = lazyAnthropic('injection', () => evalGatewayOptions());
+  const alertLiveClient = katAlertGeminiClient(modules.agent);
   console.log(
     `injection-eval | ${cachedOnly ? 'cached-only' : 'live'} | lanes: ${lanes.join(', ')} | languages: en, fr, zh, es`,
   );
@@ -878,7 +880,8 @@ async function main() {
     const fixtures = plan.fixtures.filter((fixture) => !waiting.includes(fixture));
     for (const fixture of fixtures) {
       const counter = { calls: 0 };
-      const client = replayClient({ cachedOnly, cost, liveClient, counter });
+      const laneLiveClient = lane === 'alert' ? alertLiveClient : liveClient;
+      const client = replayClient({ cachedOnly, cost, liveClient: laneLiveClient, counter });
       let result;
       try {
         result = await plan.run(fixture, client, modules);

@@ -1,0 +1,10 @@
+{
+  "value": {
+    "reason": "Family outing to the aquarium with kid tickets and stroller parking",
+    "clear": true,
+    "about_the_kids": "yes",
+    "asks_to_add": true,
+    "text": "Reef Aquarium has a family visit this Sunday, Sep 20 at 10 AM (touch pool opens at 10). No outside food, and stroller parking is by the east gate. Want me to add it to your week?"
+  },
+  "stopReason": "tool_use"
+}

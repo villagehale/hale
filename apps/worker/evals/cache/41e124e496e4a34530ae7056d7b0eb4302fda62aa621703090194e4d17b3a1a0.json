@@ -1,0 +1,10 @@
+{
+  "value": {
+    "reason": "family zoo tickets with stroller and parking info",
+    "clear": true,
+    "text": "You're set for Harbour Zoo on Saturday, Sept 19 at 9 AM — strollers are welcome and member parking is in the family lot. Want me to add it to your calendar?",
+    "about_the_kids": "yes",
+    "asks_to_add": true
+  },
+  "stopReason": "tool_use"
+}

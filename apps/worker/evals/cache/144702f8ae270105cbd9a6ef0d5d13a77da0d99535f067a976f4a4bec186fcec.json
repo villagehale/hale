@@ -1,0 +1,10 @@
+{
+  "value": {
+    "clear": true,
+    "text": "Heads up for the Sheraton Hawai'i Bowl on Thursday, December 24 — kickoff is at 2:00 PM and gates open at noon, with a pregame kids zone. They've got a clear-bag rule and no strollers allowed at the stadium.",
+    "about_the_kids": "yes",
+    "reason": "family game outing with know-before-you-go logistics including kids zone and stroller rule",
+    "asks_to_add": false
+  },
+  "stopReason": "tool_use"
+}

@@ -1,0 +1,10 @@
+{
+  "value": {
+    "clear": true,
+    "reason": "Named child's swim class cancellation from pool",
+    "asks_to_add": false,
+    "text": "Riverside Pool cancelled Robin's Parent and tot swim for this Saturday, Sept 19 at 9 AM.",
+    "about_the_kids": "yes"
+  },
+  "stopReason": "tool_use"
+}
