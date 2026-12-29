@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { offerAskDelivered, presentSignupOfferLinks, signupAskBubbleAnchors } from './ask-anchors';
+import {
+  offerAskDelivered,
+  offerAskTextSurvived,
+  presentCoachSignupOffer,
+  signupAskBubbleAnchors,
+} from './ask-anchors';
 
 const OFFER = {
   offerId: 'offer-pip',
@@ -68,6 +73,22 @@ describe('signup ask bubble anchors', () => {
     ).toEqual([null, { mode: 'replace', offerIds: ['offer-ada'] }, null]);
   });
 
+  it('anchors the ask bubble of the writer offer the parent is shown', () => {
+    const offer = {
+      offerId: 'offer-ada',
+      text: "Want me to sign Ada up? I'll fill it in and stop at payment for you to tap.\nhttps://register.example/ada",
+    };
+    expect(
+      signupAskBubbleAnchors(
+        [
+          "Want me to sign Ada up? I'll fill it in and stop at payment for you to tap.",
+          'https://register.example/ada',
+        ],
+        [offer],
+      ),
+    ).toEqual([{ mode: 'replace', offerIds: ['offer-ada'] }, null]);
+  });
+
   it('anchors an offer whose words were split across bubbles', () => {
     expect(
       signupAskBubbleAnchors(
@@ -134,25 +155,28 @@ describe('signup ask bubble anchors', () => {
     expect(offerAskDelivered('Want me to sign Ada up?', offerText)).toBe(false);
   });
 
-  it('appends the recorded offer when the delivered reply dropped its registration link', () => {
+  it('does not treat a leftover registration link as the offer text surviving a cut', () => {
+    const offerText = 'Want me to sign Ada up?\nhttps://register.example/ada';
+    expect(offerAskTextSurvived('https://register.example/ada', offerText)).toBe(false);
+    expect(offerAskTextSurvived(offerText, offerText)).toBe(true);
+  });
+
+  it('sends the writer offer once, in place of a coach rewrite', () => {
     const offer = {
       offerId: 'offer-ada',
       text: 'Want me to sign Ada up?\nhttps://register.example/ada',
     };
     expect(
-      presentSignupOfferLinks(
-        [
+      presentCoachSignupOffer({
+        reply: [
           'Ada fits the age range, and withdrawals are prorated less an administration fee.',
           'Want me to sign Ada up?',
-        ],
-        [offer],
-        true,
-      ),
-    ).toEqual([
-      'Ada fits the age range, and withdrawals are prorated less an administration fee.',
-      'Want me to sign Ada up?',
-      'Want me to sign Ada up?',
-      'https://register.example/ada',
-    ]);
+        ].join('\n'),
+        signupOffers: [offer],
+      }),
+    ).toEqual({
+      reply: offer.text,
+      signupOffers: [offer],
+    });
   });
 });

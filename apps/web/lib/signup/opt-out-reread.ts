@@ -11,7 +11,7 @@ import {
  */
 export const SIGNUP_OPT_OUT_REREAD_BUDGET_MS = 8_000;
 
-export type OptOutRereadFail = 'slow' | 'malformed';
+export type OptOutRereadFail = 'slow' | 'malformed' | 'threw';
 
 export interface OptOutRereadResult {
   reading: OptOutReading | null;
@@ -24,6 +24,24 @@ export function optOutReadingClearsStop(reading: OptOutReading | null): boolean 
   return (
     reading?.intent === 'none' || reading?.intent === 'start' || reading?.intent === 'identity'
   );
+}
+
+/**
+ * Which texts the signup re-read must see. `mergeBurstContext` joins every
+ * non-empty burst member into the turn body, but a joined read is a different
+ * text from the unread member the door failed to read. Each unread member is
+ * re-read on its own. An unread member with no words cannot be cleared, so the
+ * turn stays fail-closed.
+ */
+export function unreadOptOutRereadTexts(
+  body: string,
+  unreadBodies: readonly string[] | undefined,
+): readonly string[] | null {
+  const members =
+    unreadBodies && unreadBodies.length > 0 ? unreadBodies : body.trim().length > 0 ? [body] : [];
+  if (members.length === 0) return null;
+  if (members.some((text) => text.trim().length === 0)) return null;
+  return members;
 }
 
 async function readWithinBudget(
@@ -42,6 +60,8 @@ async function readWithinBudget(
     const reading = await Promise.race([work, timeout]);
     if (reading) return { reading, fail: null };
     return { reading: null, fail: timedOut ? 'slow' : 'malformed' };
+  } catch {
+    return { reading: null, fail: 'threw' };
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -50,6 +70,7 @@ async function readWithinBudget(
 /**
  * One re-read of this inbound with the shared opt-out reader, outside the door's
  * burst budget. A timeout is `slow`. A reader that returns null is `malformed`.
+ * A reader that throws is `threw`. Every failure stays unread.
  */
 export async function rereadUnreadOptOut(
   text: string,
@@ -60,6 +81,13 @@ export async function rereadUnreadOptOut(
   if (text.trim().length === 0) {
     return { reading: null, fail: 'malformed', ms: Date.now() - started };
   }
-  const result = await readWithinBudget(readReplyOnce(reader, { text, language: null }), budgetMs);
-  return { ...result, ms: Date.now() - started };
+  try {
+    const result = await readWithinBudget(
+      readReplyOnce(reader, { text, language: null }),
+      budgetMs,
+    );
+    return { ...result, ms: Date.now() - started };
+  } catch {
+    return { reading: null, fail: 'threw', ms: Date.now() - started };
+  }
 }

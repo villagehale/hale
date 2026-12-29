@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OptOutReader } from '~/lib/channel/intake/opt-out-reader';
-import { optOutReadingClearsStop, rereadUnreadOptOut } from './opt-out-reread';
+import {
+  optOutReadingClearsStop,
+  rereadUnreadOptOut,
+  unreadOptOutRereadTexts,
+} from './opt-out-reread';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -43,5 +47,33 @@ describe('signup opt-out re-read', () => {
     const result = await pending;
     expect(result.reading).toBeNull();
     expect(result.fail).toBe('slow');
+  });
+
+  it('stays unread when the re-read throws', async () => {
+    const reader: OptOutReader = {
+      read: async () => {
+        throw new Error('reader down');
+      },
+    };
+    const result = await rereadUnreadOptOut(`threw ${Math.random()}`, reader, 50);
+    expect(result.reading).toBeNull();
+    expect(result.fail).toBe('threw');
+  });
+
+  it('re-reads each unread burst member, even when the joined body carries them', () => {
+    expect(
+      unreadOptOutRereadTexts('yes, sign Ada up\nplease', ['yes, sign Ada up', 'please']),
+    ).toEqual(['yes, sign Ada up', 'please']);
+  });
+
+  it('re-reads each unread member when the turn body left one out', () => {
+    expect(unreadOptOutRereadTexts('yes, sign Ada up', ['yes, sign Ada up', 'stop'])).toEqual([
+      'yes, sign Ada up',
+      'stop',
+    ]);
+  });
+
+  it('stays fail-closed when an unread member has no words', () => {
+    expect(unreadOptOutRereadTexts('yes, sign Ada up', ['yes, sign Ada up', ''])).toBeNull();
   });
 });

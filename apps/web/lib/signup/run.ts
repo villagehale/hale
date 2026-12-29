@@ -108,7 +108,11 @@ import { LINK_SPEND_CEILING_CENTS } from './link/client';
 import { mintFreshLoginLink } from './login-link/store';
 import { answerPendingLoginSave } from './login-save';
 import type { SignupLoginSaveReader } from './login-save-reader';
-import { optOutReadingClearsStop, rereadUnreadOptOut } from './opt-out-reread';
+import {
+  optOutReadingClearsStop,
+  rereadUnreadOptOut,
+  unreadOptOutRereadTexts,
+} from './opt-out-reread';
 import {
   type SignupHelpSeasonFacts,
   type SignupOutcomeFacts,
@@ -179,6 +183,11 @@ export interface SignupRunInput {
   now: Date;
   /** The door's opt-out read could not read this text (`ChannelTurn.optOutUnread`). */
   optOutUnread?: boolean;
+  /**
+   * The unread texts this turn carries. A burst lists each unread member. Absent
+   * means this turn's `body` is the one unread text.
+   */
+  optOutUnreadBodies?: readonly string[];
   /**
    * The parent's open questions on the router's list (`HandlerContext.openQuestions`). One
    * asked after Hale's last text about their sign-up asks takes a bare yes or no instead
@@ -508,22 +517,43 @@ async function runAuthorizedSignupTurn(
     return { ...UNCLAIMED, outcome: 'opt_out_unread' };
   }
   if (asks.length > 0 && input.optOutUnread === true) {
-    const reread = await rereadUnreadOptOut(input.body, deps.optOutReader);
-    console.info(
-      {
-        optOutRereadMs: reread.ms,
-        intent: reread.reading?.intent ?? null,
-        ...(reread.fail ? { fail: reread.fail } : {}),
-      },
-      'signup: opt-out re-read',
-    );
-    if (!optOutReadingClearsStop(reread.reading)) {
+    const texts = unreadOptOutRereadTexts(input.body, input.optOutUnreadBodies);
+    let cleared = texts !== null;
+    let fail: string | null = texts === null ? 'uncovered' : null;
+    let intent: string | null = null;
+    if (texts) {
+      for (const text of texts) {
+        let reread: Awaited<ReturnType<typeof rereadUnreadOptOut>>;
+        try {
+          reread = await rereadUnreadOptOut(text, deps.optOutReader);
+        } catch {
+          cleared = false;
+          fail = 'threw';
+          break;
+        }
+        console.info(
+          {
+            optOutRereadMs: reread.ms,
+            intent: reread.reading?.intent ?? null,
+            ...(reread.fail ? { fail: reread.fail } : {}),
+          },
+          'signup: opt-out re-read',
+        );
+        intent = reread.reading?.intent ?? null;
+        if (!optOutReadingClearsStop(reread.reading)) {
+          cleared = false;
+          fail = reread.fail;
+          break;
+        }
+      }
+    }
+    if (!cleared) {
       console.warn(
         {
           outcome: 'signup_opt_out_unread',
           asks: asks.length,
           thisText: true,
-          ...(reread.fail ? { fail: reread.fail } : { intent: reread.reading?.intent ?? null }),
+          ...(fail ? { fail } : { intent }),
         },
         'signup asks: a text of theirs may be an unread stop - no ask moves',
       );

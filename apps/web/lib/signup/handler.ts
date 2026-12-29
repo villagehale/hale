@@ -113,6 +113,7 @@ export function authorizedSignupHandler(
           existingThread: true,
           now: ctx.now,
           optOutUnread: ctx.optOutUnread === true,
+          ...(ctx.optOutUnreadBodies ? { optOutUnreadBodies: ctx.optOutUnreadBodies } : {}),
           openQuestions: await ctx.openQuestions(),
         },
         {

@@ -3081,6 +3081,11 @@ describe('back-to-back texts read as one turn', () => {
       job({ opt_out_unread: false }),
     );
     expect(folded.turns[0]?.optOutUnread).toBe(true);
+    expect(folded.turns[0]?.body).toContain('$900');
+    expect(
+      (folded.turns[0] as { optOutUnreadBodies?: readonly string[] } | undefined)
+        ?.optOutUnreadBodies,
+    ).toEqual(['$900']);
 
     // Positive control: every text read, nothing marked.
     const read = capturingCoach();
@@ -11197,7 +11202,12 @@ describe('several bubbles through the production ledger and database', () => {
 
     async function offerTurn(
       onBubble: (index: number, ids: { swim: string; gym: string }) => Promise<void>,
-      options: { reply?: string; voiceMemo?: true } = {},
+      options: {
+        reply?: string;
+        voiceMemo?: true;
+        offers?: false;
+        beforeSend?: (ids: { swim: string; gym: string; kickers: string }) => Promise<void>;
+      } = {},
     ) {
       vi.stubEnv('COACH_BUBBLES_ENABLED', 'true');
       const parent = await seedFamily(db.database);
@@ -11236,7 +11246,7 @@ describe('several bubbles through the production ledger and database', () => {
             planOffer: null,
             activityPromise: null,
             spotWatch: null,
-            signupOffers: [{ offerId: ids.kickers, text: OFFER }],
+            signupOffers: options.offers === false ? [] : [{ offerId: ids.kickers, text: OFFER }],
             ...(options.voiceMemo ? { voiceMemo: true } : {}),
           };
         },
@@ -11266,6 +11276,7 @@ describe('several bubbles through the production ledger and database', () => {
           body: 'and kickers?',
         })
         .returning({ id: schema.channelMessages.id });
+      if (options.beforeSend) await options.beforeSend(ids);
       const result = await routeChannelMessage(
         h.deps,
         job({
@@ -11291,14 +11302,21 @@ describe('several bubbles through the production ledger and database', () => {
       );
 
     it('ranks it by the start of the bubble that carries its text', async () => {
-      const turn = await offerTurn(async (index, ids) => {
-        // Swim's send starts while the first bubble is on the wire, Gym's while the
-        // bubble carrying the offer is.
-        await otherSendStarts(index === 0 ? ids.swim : ids.gym);
-      });
+      const turn = await offerTurn(
+        async (index, ids) => {
+          // The stamp draws before the transport call. Gym starts while that bubble
+          // is on the wire, so its number is later than the offer's.
+          if (index === 0) await otherSendStarts(ids.gym);
+        },
+        {
+          beforeSend: async (ids) => {
+            await otherSendStarts(ids.swim);
+          },
+        },
+      );
 
       expect(turn.result.status).toBe('agent_replied');
-      expect(turn.said).toEqual(['Kickers opens Dec 8 at 7.', OFFER]);
+      expect(turn.said).toEqual([OFFER]);
       const swim = (await turn.seq(turn.ids.swim)) as number;
       const kickers = (await turn.seq(turn.ids.kickers)) as number;
       const gym = (await turn.seq(turn.ids.gym)) as number;
@@ -11316,7 +11334,7 @@ describe('several bubbles through the production ledger and database', () => {
     it('sends a set of bubbles that carries it as texts, never as a voice memo the model chose', async () => {
       const turn = await offerTurn(async () => {}, { voiceMemo: true });
       expect(turn.voiced).toEqual([]);
-      expect(turn.said).toEqual(['Kickers opens Dec 8 at 7.', OFFER]);
+      expect(turn.said).toEqual([OFFER]);
       expect(await turn.seq(turn.ids.kickers)).not.toBeNull();
     });
 
@@ -11356,7 +11374,10 @@ describe('several bubbles through the production ledger and database', () => {
       stickerDecide.mockReset().mockResolvedValue({ sticker: null, sendReply: true });
       vi.stubGlobal('fetch', async () => Response.json({}, { status: 201 }));
       try {
-        const turn = await offerTurn(async () => {}, { reply: 'Kickers opens Dec 8 at 7.' });
+        const turn = await offerTurn(async () => {}, {
+          reply: 'Kickers opens Dec 8 at 7.',
+          offers: false,
+        });
         expect(stickerDecide).toHaveBeenCalledTimes(1);
         expect(turn.said).toEqual(['Kickers opens Dec 8 at 7.']);
       } finally {
@@ -11368,9 +11389,9 @@ describe('several bubbles through the production ledger and database', () => {
     it('leaves it unstamped when the set stops before the bubble that carries its text', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       const turn = await offerTurn(async (index) => {
-        if (index === 1) throw new Error('carrier refused');
+        if (index === 0) throw new Error('carrier refused');
       });
-      expect(turn.said).toEqual(['Kickers opens Dec 8 at 7.']);
+      expect(turn.said).toEqual([]);
       expect(await turn.seq(turn.ids.kickers)).toBeNull();
       vi.restoreAllMocks();
     });

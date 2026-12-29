@@ -296,12 +296,8 @@ describe('a signup ask that went out as iMessage bubbles', () => {
       },
     });
 
-    expect(asked.transport.bodies()).toEqual([
-      'Gymnastics - Beginner is already open.',
-      'Ada fits the ages on the page.',
-      ASK,
-      PAGE,
-    ]);
+    expect(asked.transport.bodies()).toEqual([ASK, PAGE]);
+    expect(asked.transport.bodies().join('\n').split(ASK)).toHaveLength(2);
     const stamped = await offerRow(offerId);
     expect(stamped.lastAskedAt).not.toBeNull();
     expect(stamped.lastAskedSeq).not.toBeNull();
@@ -439,7 +435,7 @@ describe('a signup ask that went out as iMessage bubbles', () => {
         return offerId;
       },
     });
-    expect(asked.transport.bodies().at(-1)).toBe(PAGE);
+    expect(asked.transport.bodies()).toEqual([ASK, PAGE]);
     const stamped = await offerRow(offerId);
     expect(stamped.lastAskedSeq).not.toBeNull();
     const [terms] = await db.database
@@ -480,7 +476,9 @@ describe('a signup ask that went out as iMessage bubbles', () => {
         return offerId;
       },
     });
-    expect(asked.transport.bodies().join('\n')).toContain(PAGE);
+    expect(asked.transport.bodies()).toEqual([ASK, PAGE]);
+    expect(asked.transport.bodies().join('\n').split(ASK)).toHaveLength(2);
+    expect(asked.transport.bodies().join('\n')).not.toContain('Ada fits the age range');
     const stamped = await offerRow(offerId);
     expect(stamped.lastAskedSeq).not.toBeNull();
     expect(stamped.lastAskedMessageId).not.toBeNull();
@@ -505,8 +503,8 @@ describe('a signup ask that went out as iMessage bubbles', () => {
         return offerId;
       },
     });
-    expect(asked.transport.bodies().join('\n')).toContain(PAGE);
-    expect(asked.transport.bodies().join('\n')).toContain(ASK);
+    expect(asked.transport.bodies()).toEqual([ASK, PAGE]);
+    expect(asked.transport.bodies().join('\n')).not.toContain('Sure thing.');
     const stamped = await offerRow(offerId);
     expect(stamped.lastAskedSeq).not.toBeNull();
   });

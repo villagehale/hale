@@ -467,10 +467,15 @@ export function readReplyOnce(
   if (hit) return hit.read;
   const read = reader.read(input);
   rememberTextRead(key, { at: Date.now(), textKey: sha256(input.text), read });
-  // A failed read is not remembered: the next ask reads again.
-  void read.then((reading) => {
-    if (reading === null && textReads.get(key)?.read === read) textReads.delete(key);
-  });
+  // A failed read is not remembered: the next ask reads again. A throw is the same.
+  void read.then(
+    (reading) => {
+      if (reading === null && textReads.get(key)?.read === read) textReads.delete(key);
+    },
+    () => {
+      if (textReads.get(key)?.read === read) textReads.delete(key);
+    },
+  );
   return read;
 }
 

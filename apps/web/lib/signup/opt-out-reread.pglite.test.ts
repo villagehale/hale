@@ -225,6 +225,71 @@ describe('a signup yes whose door opt-out read was unread', () => {
     expect(await offerStatus(f.offerId)).toBe('pending');
   });
 
+  it('drops the yes when the re-read throws', async () => {
+    const f = await household();
+    const body = 'yes, sign Ada up, reread-threw';
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        body,
+        inboundChannelMessageId: await inbound(f, body),
+        existingThread: true,
+        now: NOW,
+        optOutUnread: true,
+      },
+      {
+        planReader: reader(),
+        planWriter,
+        optOutReader: {
+          read: async () => {
+            throw new Error('reader down');
+          },
+        },
+      },
+    );
+    expect(result).toMatchObject({ claimed: false, outcome: 'opt_out_unread' });
+    expect(await offerStatus(f.offerId)).toBe('pending');
+  });
+
+  it('re-reads each unread burst member when the turn body left one out', async () => {
+    const f = await household();
+    const yes = 'yes, sign Ada up, reread-burst-yes';
+    const stop = 'please stop texting, reread-burst-stop';
+    const seen: string[] = [];
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        body: yes,
+        inboundChannelMessageId: await inbound(f, yes),
+        existingThread: true,
+        now: NOW,
+        optOutUnread: true,
+        optOutUnreadBodies: [yes, stop],
+      },
+      {
+        planReader: reader(),
+        planWriter,
+        optOutReader: {
+          read: async (input) => {
+            seen.push(input.text);
+            return {
+              intent: input.text === stop ? 'stop' : 'none',
+              confirmation: '',
+              language: null,
+            };
+          },
+        },
+      },
+    );
+    expect(seen).toEqual([yes, stop]);
+    expect(result).toMatchObject({ claimed: false, outcome: 'opt_out_unread' });
+    expect(await offerStatus(f.offerId)).toBe('pending');
+  });
+
   it('keeps a held parent blocked even when a re-read would clear the text', async () => {
     const f = await household();
     await db.database.insert(schema.optOutHeldMessages).values({

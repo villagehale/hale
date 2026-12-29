@@ -192,7 +192,11 @@ import {
 import { interestPassportEnabled } from '~/lib/passport/flag';
 import { foldPassportIntoOutbound } from '~/lib/passport/fold';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
-import { presentSignupOfferLinks, signupAskBubbleAnchors } from '~/lib/signup/ask-anchors';
+import {
+  offerAskTextSurvived,
+  presentCoachSignupOffer,
+  signupAskBubbleAnchors,
+} from '~/lib/signup/ask-anchors';
 import {
   SIGNUP_ASK_UNMOVED_REJECTION,
   claimsSignupStarted,
@@ -409,6 +413,12 @@ export interface HandlerContext extends Omit<ChannelTurn, 'standingQuestions' | 
    * write a receipt with no provenance. The call door that produced those turns is retired.
    */
   inboundChannelMessageId: string | null;
+  /**
+   * The unread texts this turn must re-read before a sign-up yes can move an ask.
+   * A burst lists each unread member. A lone turn lists this message. Absent when
+   * the door read every text.
+   */
+  optOutUnreadBodies?: readonly string[];
 }
 
 /** What the resolver decided, in the form the owning handler needs: which question, and
@@ -1658,9 +1668,18 @@ async function routeChannelMessageInner(
     ...(context.media && context.media.length > 0 ? { inboundMedia: context.media } : {}),
     ...(burst.kind === 'anchor' ? { burstSize: burst.members.length } : {}),
     // The job says it for its own text; a folded text's row says it for that text.
+    // The unread members' own words ride with the flag so signup re-reads each one.
+    // `mergeBurstContext` joins every non-empty member into `body`; a joined read is
+    // not the unread member's own text.
     ...(job.opt_out_unread === true ||
     (burst.kind === 'anchor' && burst.members.some((member) => member.optOutUnread))
-      ? { optOutUnread: true as const }
+      ? {
+          optOutUnread: true as const,
+          optOutUnreadBodies:
+            burst.kind === 'anchor'
+              ? burst.members.filter((member) => member.optOutUnread).map((member) => member.body)
+              : [context.body],
+        }
       : {}),
     // A handler that answers for itself sends on the SAME route this turn resolved, and
     // has no way to reach any other one. stopTyping clears whatever the wait put up. On a
@@ -3109,14 +3128,7 @@ async function runAgentTurn(
     const text = card ? card.text : reply;
     // A line break is a bubble boundary only on a turn lit for bubbles. Anywhere else it
     // is part of the one text (a venue page, a passport line), and is never split.
-    const split = args.replyBubbles && !singleBubble ? splitReplyBubbles(text) : [text];
-    // The turn that recorded an offer presents that offer's registration link. A rewrite
-    // that dropped the link gets the recorded offer text appended before the stamp.
-    const bubbles = presentSignupOfferLinks(
-      split,
-      signupOffers ?? [],
-      Boolean(args.replyBubbles && !singleBubble),
-    );
+    const bubbles = args.replyBubbles && !singleBubble ? splitReplyBubbles(text) : [text];
     if (bubbles.length > 1) {
       deps.log.info({ bubbles: bubbles.length }, 'channel router: the answer goes as bubbles');
     }
@@ -3911,6 +3923,9 @@ async function composeReconciledReply(
       }
       throw err;
     }
+    // Intake sends the writer's offer as the reply. The coach path does the same
+    // once this turn recorded an offer, so a rewrite is not sent beside it.
+    result = presentCoachSignupOffer(result);
     if (args.signupAskStopped && claimsSignupStarted(result.reply)) {
       deps.log.error(
         { outcome: 'signup_start_unbacked' },
@@ -4127,9 +4142,10 @@ async function composeReconciledReply(
     regexKinds.has('activity_followup');
   const offerSurvived =
     !enforced || composed.planOffer === null || reply.includes(composed.planOffer.sentence.trim());
-  // A cut may drop the coach's rewrite. The send path still presents each recorded
-  // offer's registration link, so the stamp follows that link, not the cut prose.
-  const signupOffers = composed.signupOffers ?? [];
+  // A sign-up offer is stamped as asked only while the text it was sent with survived the cut.
+  const signupOffers = (composed.signupOffers ?? []).filter((offer) =>
+    offerAskTextSurvived(reply, offer.text),
+  );
   // VIL-303: a cut reply may have lost the sentence a note rides on, and nothing names
   // which sentence that was, so neither note is written. A no left unrecorded owes no
   // correction; a correction left unrecorded is offered again on a later text.
@@ -4137,6 +4153,9 @@ async function composeReconciledReply(
     ackSurvived ? null : ('ack_cut' as const),
     promiseSurvived ? null : ('promise_cut' as const),
     offerSurvived ? null : ('offer_cut' as const),
+    signupOffers.length === (composed.signupOffers ?? []).length
+      ? null
+      : ('signup_offer_cut' as const),
     composed.capabilityNotes ? ('capability_notes_cut' as const) : null,
   ].filter((drop) => drop !== null);
   for (const reason of drops) {

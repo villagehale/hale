@@ -77,4 +77,24 @@ describe('#868 opt-out reader: one retry, then null', () => {
     });
     expect(calls).toBe(2);
   });
+
+  it('does not remember a thrown read: the next ask reads again', async () => {
+    let calls = 0;
+    const reader = {
+      read: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error('reader down');
+        return { intent: 'none' as const, confirmation: '', language: null };
+      },
+    };
+    const text = `retry-throw ${Math.random()}`;
+    await expect(readReplyOnce(reader, { text, language: null })).rejects.toThrow('reader down');
+    await Promise.resolve();
+    expect(await readReplyOnce(reader, { text, language: null })).toEqual({
+      intent: 'none',
+      confirmation: '',
+      language: null,
+    });
+    expect(calls).toBe(2);
+  });
 });

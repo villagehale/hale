@@ -189,9 +189,9 @@ export interface ChannelTurnResult {
   capabilityNotes?: CapabilityNotes | null;
   /**
    * The sign-up offers this turn's `offer_signup` recorded, each with the text the coach was
-   * handed to send. The router presents each offer's registration link if the reply dropped
-   * it, then stamps that offer by id once the link went out, so an offer the parent was
-   * never shown never takes their bare yes. Absent means none.
+   * handed to send. The router sends that text as the reply, then stamps the offer by id
+   * once it went out, so an offer the parent was never shown never takes their bare yes.
+   * Absent means none.
    */
   signupOffers?: readonly RecordedSignupOffer[];
   /**
