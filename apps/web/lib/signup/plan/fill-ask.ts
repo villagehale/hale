@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { pageOps } from '~/lib/monitoring/failure-page';
@@ -29,7 +29,10 @@ import { type PlanReplyWriter, createPlanReplyWriter, withActivityLabel } from '
 export async function fieldAskAfterPlanYes(
   database: Database,
   input: SignupRunInput,
-  plan: ConversablePlan,
+  plan: Pick<
+    ConversablePlan,
+    'offerId' | 'childId' | 'activityKey' | 'providerHost' | 'registrationUrl'
+  >,
   deps: {
     fetchRegistrationPage?: (url: string) => Promise<RegistrationPageFetch>;
     fieldAskWrite?: typeof writeFieldAsk;
@@ -79,6 +82,22 @@ export async function fieldAskAfterPlanYes(
     language,
     ...(prepared.label ? { label: prepared.label } : {}),
   });
+  if (!bubble) {
+    await pageOps(database, {
+      site: 'registration_walkthrough_unwritten',
+      facts: { reason: 'field_unwritten' },
+      ref: plan.offerId,
+    });
+    // The hold stays. Parking with no question sent would leave the plan waiting
+    // on an answer the parent was never asked for.
+    return {
+      claimed: true,
+      outcome: 'awaiting_parent',
+      reply: null,
+      deliverOnThread: false,
+      unsent: 'reply_unwritten',
+    };
+  }
   await savePersistedAuto(database, {
     offerId: plan.offerId,
     familyId: input.familyId,
@@ -88,26 +107,52 @@ export async function fieldAskAfterPlanYes(
     now: input.now,
     releaseClaim: true,
   });
-  if (!bubble) {
-    await pageOps(database, {
-      site: 'registration_walkthrough_unwritten',
-      facts: { reason: 'field_unwritten' },
-      ref: plan.offerId,
-    });
-    return {
-      claimed: true,
-      outcome: 'awaiting_parent',
-      reply: null,
-      deliverOnThread: false,
-      unsent: 'reply_unwritten',
-    };
-  }
   return {
     claimed: true,
     outcome: 'awaiting_parent',
     reply: bubble,
     deliverOnThread: true,
   };
+}
+
+async function claimApprovedMoment(
+  database: Database,
+  familyId: string,
+  offerId: string,
+  now: Date,
+): Promise<boolean> {
+  const offers = schema.authorizedSignupOffers;
+  const rows = await database
+    .update(offers)
+    .set({
+      autoRegistration: sql`coalesce(${offers.autoRegistration}, '{}'::jsonb) || '{"approvedMomentSent": true}'::jsonb`,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(offers.id, offerId),
+        eq(offers.familyId, familyId),
+        sql`coalesce(${offers.autoRegistration}->>'approvedMomentSent', '') <> 'true'`,
+      ),
+    )
+    .returning({ id: offers.id });
+  return rows.length > 0;
+}
+
+async function releaseApprovedMoment(
+  database: Database,
+  familyId: string,
+  offerId: string,
+  now: Date,
+): Promise<void> {
+  const offers = schema.authorizedSignupOffers;
+  await database
+    .update(offers)
+    .set({
+      autoRegistration: sql`${offers.autoRegistration} - 'approvedMomentSent'`,
+      updatedAt: now,
+    })
+    .where(and(eq(offers.id, offerId), eq(offers.familyId, familyId)));
 }
 
 async function approvedAlreadySent(
@@ -148,6 +193,14 @@ export async function sendApprovedAfterLastField(
   parked: ParkedOffer,
 ): Promise<SignupRunResult> {
   if (await approvedAlreadySent(database, input.familyId, parked.offerId)) {
+    return {
+      claimed: true,
+      outcome: 'awaiting_parent',
+      reply: null,
+      deliverOnThread: false,
+    };
+  }
+  if (!(await claimApprovedMoment(database, input.familyId, parked.offerId, input.now))) {
     return {
       claimed: true,
       outcome: 'awaiting_parent',
@@ -215,6 +268,7 @@ export async function sendApprovedAfterLastField(
     },
   });
   if (text === null) {
+    await releaseApprovedMoment(database, input.familyId, parked.offerId, input.now);
     return {
       claimed: true,
       outcome: 'awaiting_parent',

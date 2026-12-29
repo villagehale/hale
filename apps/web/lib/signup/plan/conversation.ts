@@ -12,7 +12,9 @@ import {
   PLAN_ASK_BACK_QUESTION,
   stoppedTurn,
 } from '../asks';
+import { autoRegistrationEnabled } from '../auto-registration/flag';
 import type { writeFieldAsk } from '../auto-registration/parent-ask';
+import { clearFieldDecisionHold } from '../auto-registration/persist';
 import {
   browserUseSignupHardeningEnabled,
   browserUseSignupPaymentEnabled,
@@ -281,6 +283,7 @@ export async function runPlanAsk(
       planReadAuditOf(reading),
     );
   }
+  const holdFieldDecision = autoRegistrationEnabled();
   const approved = await approveSignupPlan(database, {
     offerId: plan.offerId,
     familyId: input.familyId,
@@ -291,6 +294,7 @@ export async function runPlanAsk(
     opensAt: plan.opensAt,
     waiverAccepted: reading.waiverAccepted,
     alreadyOpen: plan.alreadyOpen,
+    holdFieldDecision,
     now: input.now,
   });
   if (!approved.ok) {
@@ -302,6 +306,13 @@ export async function runPlanAsk(
   }
   const parked = await fieldAskAfterPlanYes(database, input, plan, deps);
   if (parked) return parked;
+  if (holdFieldDecision) {
+    await clearFieldDecisionHold(database, {
+      offerId: plan.offerId,
+      familyId: input.familyId,
+      now: input.now,
+    });
+  }
   return reply(database, input, deps, plan, 'approved', {
     choiceIds: reading.choiceIds,
     maxPriceCents: reading.maxPriceCents,
@@ -698,6 +709,7 @@ async function approveOnTerms(
   }
   const approved = { ...bound.approved, seasonKey };
   const alreadyOpen = opensNow;
+  const holdFieldDecision = autoRegistrationEnabled();
   const stored = await approveSignupPlan(database, {
     offerId: plan.offerId,
     familyId: input.familyId,
@@ -709,6 +721,7 @@ async function approveOnTerms(
     waiverAccepted: reading.waiverAccepted,
     alreadyOpen,
     terms: { approved },
+    holdFieldDecision,
     now: input.now,
   });
   if (!stored.ok) {
@@ -727,6 +740,13 @@ async function approveOnTerms(
   }
   const parked = await fieldAskAfterPlanYes(database, input, plan, deps);
   if (parked) return parked;
+  if (holdFieldDecision) {
+    await clearFieldDecisionHold(database, {
+      offerId: plan.offerId,
+      familyId: input.familyId,
+      now: input.now,
+    });
+  }
   return reply(database, input, deps, plan, 'approved', {
     choiceIds: reading.choiceIds,
     maxPriceCents: boundPriceCents(approved),

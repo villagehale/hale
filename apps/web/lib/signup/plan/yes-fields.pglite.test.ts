@@ -1,5 +1,5 @@
 import { schema } from '@hale/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
@@ -17,6 +17,7 @@ import { runAuthorizedSignup } from '../run';
 import { askStamp, recordSignupOffer } from '../store';
 import { REGISTRATION_PLAN_RUN_ENABLED_ENV } from './flag';
 import type { PlanReader, PlanReading } from './reader';
+import { claimDuePlan } from './store';
 import type { PlanReplyFacts, PlanReplyWriter } from './writer';
 
 const KEY = Buffer.alloc(32, 4).toString('base64');
@@ -197,6 +198,119 @@ describe('a plan yes that still needs a field', () => {
       .from(schema.authorizedSignupOffers)
       .where(eq(schema.authorizedSignupOffers.id, f.offerId));
     expect(offer?.autoRegistration).toMatchObject({
+      phase: 'awaiting_field',
+      pendingField: 'child_last_name',
+    });
+    const [inboundRow] = await db.database
+      .select({ signupConsumedAt: schema.channelMessages.signupConsumedAt })
+      .from(schema.channelMessages)
+      .where(
+        and(
+          eq(schema.channelMessages.familyId, f.familyId),
+          eq(schema.channelMessages.direction, 'in'),
+        ),
+      );
+    expect(inboundRow?.signupConsumedAt).toEqual(NOW);
+  });
+
+  it('does not let the sweep claim the plan while the yes is still deciding fields', async () => {
+    const f = await family();
+    const models = fakes();
+    let claimedDuringFetch: unknown = 'not-run';
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        body: 'yes',
+        inboundChannelMessageId: await inbound(f, 'yes'),
+        existingThread: true,
+        now: NOW,
+      },
+      {
+        ...models,
+        fetchRegistrationPage: async () => {
+          claimedDuringFetch = await claimDuePlan(db.database, {
+            now: NOW,
+            leadMs: 0,
+            leaseMs: 60_000,
+          });
+          return { outcome: 'fetched' as const, body: Buffer.from(HTML) };
+        },
+      },
+    );
+    expect(claimedDuringFetch).toBeNull();
+    expect(result.reply).toBe('ask for child_last_name');
+    const [offer] = await db.database
+      .select({
+        status: schema.authorizedSignupOffers.status,
+        autoRegistration: schema.authorizedSignupOffers.autoRegistration,
+      })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+    expect(offer?.status).toBe('planned');
+    expect(offer?.autoRegistration).toMatchObject({ phase: 'awaiting_field' });
+    expect(await claimDuePlan(db.database, { now: NOW, leadMs: 0, leaseMs: 60_000 })).toBeNull();
+  });
+
+  it('leaves an unwritten field question retryable and does not park the plan', async () => {
+    const f = await family();
+    const models = fakes();
+    const messageId = await inbound(f, 'yes');
+    const failed = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        body: 'yes',
+        inboundChannelMessageId: messageId,
+        existingThread: true,
+        now: NOW,
+      },
+      {
+        ...models,
+        fieldAskWrite: async () => null,
+      },
+    );
+    expect(failed).toMatchObject({
+      claimed: true,
+      reply: null,
+      unsent: 'reply_unwritten',
+    });
+    const [afterFail] = await db.database
+      .select({
+        status: schema.authorizedSignupOffers.status,
+        autoRegistration: schema.authorizedSignupOffers.autoRegistration,
+      })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+    expect(afterFail?.autoRegistration).not.toMatchObject({ phase: 'awaiting_field' });
+    expect(await claimDuePlan(db.database, { now: NOW, leadMs: 0, leaseMs: 60_000 })).toBeNull();
+    const [inboundRow] = await db.database
+      .select({ signupConsumedAt: schema.channelMessages.signupConsumedAt })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.id, messageId));
+    expect(inboundRow?.signupConsumedAt).toBeNull();
+
+    const retried = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        body: 'yes',
+        inboundChannelMessageId: messageId,
+        existingThread: true,
+        now: new Date(NOW.getTime() + 1000),
+      },
+      models,
+    );
+    expect(retried.reply).toBe('ask for child_last_name');
+    expect(models.asked).toEqual(['child_last_name']);
+    const [afterRetry] = await db.database
+      .select({ autoRegistration: schema.authorizedSignupOffers.autoRegistration })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+    expect(afterRetry?.autoRegistration).toMatchObject({
       phase: 'awaiting_field',
       pendingField: 'child_last_name',
     });

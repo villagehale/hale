@@ -1246,6 +1246,7 @@ async function runOnePlan(
             required: prior?.required ?? [],
             now,
             releaseClaim: true,
+            holdingClaim: true,
           });
           const released = await letBrowserGo(result);
           await recordBrowserUseCost(database, {
@@ -1356,6 +1357,7 @@ async function runOnePlan(
           required: prior?.required ?? [],
           now,
           releaseClaim: true,
+          holdingClaim: true,
         });
         const released = await letBrowserGo(result);
         await recordBrowserUseCost(database, {
@@ -1765,6 +1767,7 @@ async function runOnePlan(
         required: prepared.required,
         now,
         releaseClaim: true,
+        holdingClaim: true,
       });
       if (!bubble || !deps.transport) {
         if (!deps.transport) {
@@ -1800,6 +1803,7 @@ async function runOnePlan(
         required: prepared.required,
         now,
         releaseClaim: true,
+        holdingClaim: true,
       });
       return {
         offerId: plan.offerId,

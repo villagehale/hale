@@ -310,6 +310,7 @@ export async function parkPendingApproval(
     required: prior?.required ?? [],
     now: input.now,
     releaseClaim: true,
+    holdingClaim: true,
   });
   if (notice === 'unwritten') await pageUnwritten(database, input.offerId, deps.page ?? pageOps);
   return delivery;
@@ -355,6 +356,7 @@ export async function holdApprovedSignIn(
     required: prior?.required ?? [],
     now: input.now,
     releaseClaim: true,
+    holdingClaim: true,
   });
 }
 
@@ -620,6 +622,7 @@ async function advanceOne(
       required: persisted?.required ?? [],
       now,
       releaseClaim: true,
+      holdingClaim: true,
     });
     if (!plan && deps.resumeOneShot) {
       await deps.resumeOneShot({

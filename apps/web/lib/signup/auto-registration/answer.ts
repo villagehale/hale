@@ -185,6 +185,14 @@ async function finishAnswered(
         ? { field: next.effect.field.key, label: next.effect.field.label, language }
         : { field: next.effect.field, language };
     const bubble = await (input.fieldAskWrite ?? writeFieldAsk)(client, ask);
+    if (!bubble) {
+      await pageOps(database, {
+        site: 'registration_walkthrough_unwritten',
+        facts: { reason: 'field_unwritten' },
+        ref: parked.offerId,
+      });
+      return { kind: 'reply', reply: quiet() };
+    }
     await savePersistedAuto(database, {
       offerId: parked.offerId,
       familyId: input.familyId,
@@ -194,14 +202,6 @@ async function finishAnswered(
       now: input.now,
       releaseClaim: parked.planOpensAt !== null,
     });
-    if (!bubble) {
-      await pageOps(database, {
-        site: 'registration_walkthrough_unwritten',
-        facts: { reason: 'field_unwritten' },
-        ref: parked.offerId,
-      });
-      return { kind: 'reply', reply: quiet() };
-    }
     return {
       kind: 'reply',
       reply: {
@@ -213,18 +213,41 @@ async function finishAnswered(
       },
     };
   }
-  await savePersistedAuto(database, {
-    offerId: parked.offerId,
-    familyId: input.familyId,
-    parentUserId: input.parentUserId,
-    state: next.state.phase === 'walkthrough' ? next.state : { ...next.state, phase: 'ready' },
-    required: parked.persisted.required,
-    now: input.now,
-    releaseClaim: parked.planOpensAt !== null && next.effect.type !== 'walkthrough',
-  });
-  if (next.effect.type === 'walkthrough') return { kind: 'walkthrough', offer: parked };
+  if (next.effect.type === 'walkthrough') {
+    await savePersistedAuto(database, {
+      offerId: parked.offerId,
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      state: next.state,
+      required: parked.persisted.required,
+      now: input.now,
+      releaseClaim: false,
+    });
+    return { kind: 'walkthrough', offer: parked };
+  }
   if (parked.planOpensAt !== null) {
     const approved = await sendApprovedAfterLastField(database, input, parked);
+    if (approved.unsent) {
+      return {
+        kind: 'reply',
+        reply: {
+          claimed: true,
+          outcome: approved.outcome,
+          reply: approved.reply,
+          deliverOnThread: approved.deliverOnThread,
+          unsent: approved.unsent,
+        },
+      };
+    }
+    await savePersistedAuto(database, {
+      offerId: parked.offerId,
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      state: { ...next.state, phase: 'ready' },
+      required: parked.persisted.required,
+      now: input.now,
+      releaseClaim: true,
+    });
     return {
       kind: 'reply',
       reply: {
@@ -232,10 +255,18 @@ async function finishAnswered(
         outcome: approved.outcome,
         reply: approved.reply,
         deliverOnThread: approved.deliverOnThread,
-        ...(approved.unsent ? { unsent: approved.unsent } : {}),
       },
     };
   }
+  await savePersistedAuto(database, {
+    offerId: parked.offerId,
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    state: { ...next.state, phase: 'ready' },
+    required: parked.persisted.required,
+    now: input.now,
+    releaseClaim: false,
+  });
   let resumed = next.state;
   if (next.effect.type === 'create_account') {
     if (

@@ -1,10 +1,16 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import { writePlanAudit } from '../plan/store';
 import type { SignupSession } from '../types';
 
 import { pendingApprovalEnabled } from './flag';
-import { type AutoRunState, PARKED_PHASES, type ParkedPhase, autoActionAudit } from './flow';
+import {
+  type AutoRunState,
+  FIELD_DECISION_PHASE,
+  PARKED_PHASES,
+  type ParkedPhase,
+  autoActionAudit,
+} from './flow';
 import { MEMORY_FIELDS, type MemoryField } from './memory';
 import type { PageFieldAsk } from './page-fit';
 
@@ -20,6 +26,7 @@ const PHASES = new Set<string>([
   'pay_link',
   'walkthrough',
   'pending_approval',
+  FIELD_DECISION_PHASE,
   ...PARKED_PHASES,
 ]);
 
@@ -182,19 +189,40 @@ export async function savePersistedAuto(
     now: Date;
     /** A plan goes back to planned with no resume token, so a sweep does not restart it. */
     releaseClaim: boolean;
+    /**
+     * The caller holds this plan's sweep claim. A parent turn leaves this unset, so a
+     * release cannot reset a plan the sweep already claimed or a run that has started.
+     */
+    holdingClaim?: boolean;
   },
 ): Promise<void> {
   const offers = schema.authorizedSignupOffers;
+  // A one-shot park still moves a row that is not claimed. A submitting row is an
+  // active claim: only the sweep that holds it may put it back to planned.
+  const unclaimed = sql`${offers.status} <> 'submitting'`;
+  const releaseHeld = and(
+    eq(offers.status, 'submitting'),
+    sql`coalesce(${offers.planResume}->>'phase', 'signup') <> 'paying'`,
+  );
+  const mayRelease = input.holdingClaim === true ? or(unclaimed, releaseHeld) : unclaimed;
   await database
     .update(offers)
     .set({
       autoRegistration: persistedRecord(input.state, input.required),
-      ...(input.releaseClaim
-        ? { status: 'planned' as const, planResume: null, planLeaseUntil: null }
-        : {}),
       updatedAt: input.now,
     })
     .where(and(eq(offers.id, input.offerId), eq(offers.familyId, input.familyId)));
+  if (input.releaseClaim) {
+    await database
+      .update(offers)
+      .set({
+        status: 'planned',
+        planResume: null,
+        planLeaseUntil: null,
+        updatedAt: input.now,
+      })
+      .where(and(eq(offers.id, input.offerId), eq(offers.familyId, input.familyId), mayRelease));
+  }
   await writePlanAudit(database, {
     familyId: input.familyId,
     actor: input.parentUserId,
@@ -271,6 +299,82 @@ export async function loadParkedOffer(
     sessions: row.sessions,
     persisted,
   };
+}
+
+/** One offer, including a sign-in resume that is not a parent-reply park. */
+export interface FieldDecisionHold {
+  offerId: string;
+  childId: string;
+  parentUserId: string;
+  registrationUrl: string;
+  providerHost: string;
+  activityKey: string;
+  activityLabel: string | null;
+  planOpensAt: Date | null;
+  approvedPriceCents: number | null;
+  sessions: SignupSession[];
+}
+
+/** The yes is stored, and the field decision has not finished. */
+export async function loadFieldDecisionHold(
+  database: Database,
+  input: { familyId: string; parentUserId: string },
+): Promise<FieldDecisionHold | null> {
+  const offers = schema.authorizedSignupOffers;
+  const [row] = await database
+    .select({
+      id: offers.id,
+      childId: offers.childId,
+      parentUserId: offers.parentUserId,
+      registrationUrl: offers.registrationUrl,
+      providerHost: offers.providerHost,
+      activityKey: offers.activityKey,
+      activityLabel: offers.activityLabel,
+      planOpensAt: offers.planOpensAt,
+      approvedPriceCents: offers.approvedPriceCents,
+      sessions: offers.sessions,
+    })
+    .from(offers)
+    .where(
+      and(
+        eq(offers.familyId, input.familyId),
+        eq(offers.parentUserId, input.parentUserId),
+        eq(offers.status, 'planned'),
+        sql`${offers.autoRegistration}->>'phase' = ${FIELD_DECISION_PHASE}`,
+      ),
+    )
+    .limit(1);
+  if (!row || row.parentUserId !== input.parentUserId) return null;
+  return {
+    offerId: row.id,
+    childId: row.childId,
+    parentUserId: row.parentUserId,
+    registrationUrl: row.registrationUrl,
+    providerHost: row.providerHost,
+    activityKey: row.activityKey,
+    activityLabel: row.activityLabel,
+    planOpensAt: row.planOpensAt,
+    approvedPriceCents: row.approvedPriceCents,
+    sessions: row.sessions,
+  };
+}
+
+/** Clears the hold only while the field decision is still open, so a later park stays. */
+export async function clearFieldDecisionHold(
+  database: Database,
+  input: { offerId: string; familyId: string; now: Date },
+): Promise<void> {
+  const offers = schema.authorizedSignupOffers;
+  await database
+    .update(offers)
+    .set({ autoRegistration: null, updatedAt: input.now })
+    .where(
+      and(
+        eq(offers.id, input.offerId),
+        eq(offers.familyId, input.familyId),
+        sql`${offers.autoRegistration}->>'phase' = ${FIELD_DECISION_PHASE}`,
+      ),
+    );
 }
 
 /** One offer, including a sign-in resume that is not a parent-reply park. */

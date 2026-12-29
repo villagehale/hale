@@ -30,7 +30,7 @@ import { authorizeSignup, consentForProposed } from './authorize';
 import { answerParkedAuto } from './auto-registration/answer';
 import { prepareAutoFill } from './auto-registration/fill';
 import { autoRegistrationEngineInput } from './auto-registration/flag';
-import { freshAutoRun } from './auto-registration/flow';
+import { fieldDecisionHoldState, freshAutoRun } from './auto-registration/flow';
 import {
   probeFamilyActivationLink,
   readFamilyGmailVerification,
@@ -43,7 +43,10 @@ import {
   signInResumeEngineFlags,
 } from './auto-registration/pending-approval';
 import {
+  type FieldDecisionHold,
   type ParkedOffer,
+  clearFieldDecisionHold,
+  loadFieldDecisionHold,
   loadPersistedAuto,
   loadSignupOffer,
   savePersistedAuto,
@@ -118,6 +121,7 @@ import {
   runPlanAsk,
   runPlanTakeBack,
 } from './plan/conversation';
+import { fieldAskAfterPlanYes, sendApprovedAfterLastField } from './plan/fill-ask';
 import type { PlanPrepWriter } from './plan/prep';
 import { bindProviderEmailSender } from './plan/provider-email';
 import { untrustedActivityLabel } from './plan/reader';
@@ -340,7 +344,7 @@ export async function runAuthorizedSignup(
   deps: SignupRunDeps = {},
 ): Promise<SignupRunResult> {
   const result = await runAuthorizedSignupTurn(database, input, deps);
-  if (result.claimed && input.inboundChannelMessageId) {
+  if (result.claimed && input.inboundChannelMessageId && signupTurnHandled(result)) {
     await markInboundSignupConsumed(database, {
       familyId: input.familyId,
       inboundChannelMessageId: input.inboundChannelMessageId,
@@ -348,6 +352,68 @@ export async function runAuthorizedSignup(
     });
   }
   return result;
+}
+
+/** A reply went out, or the turn meant to send nothing. An unwritten reply stays retryable. */
+function signupTurnHandled(result: SignupRunResult): boolean {
+  return result.unsent !== 'reply_unwritten';
+}
+
+/**
+ * A yes already stored the plan and left the field decision unfinished. A retry
+ * finishes that decision. A yes on a planned plan reads as unrelated, so this
+ * cannot wait for the plan reader.
+ */
+async function resumeFieldDecision(
+  database: Database,
+  input: SignupRunInput,
+  deps: SignupRunDeps,
+): Promise<SignupRunResult | null> {
+  const hold = await loadFieldDecisionHold(database, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+  });
+  if (!hold) return null;
+  const asked = await fieldAskAfterPlanYes(database, input, hold, {
+    ...(deps.fetchRegistrationPage ? { fetchRegistrationPage: deps.fetchRegistrationPage } : {}),
+    ...(deps.fieldAskWrite ? { fieldAskWrite: deps.fieldAskWrite } : {}),
+  });
+  if (asked) return asked;
+  const approved = await sendApprovedAfterLastField(
+    database,
+    {
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      now: input.now,
+      ...(deps.planWriter ? { planWriter: deps.planWriter } : {}),
+    },
+    parkedFromHold(hold),
+  );
+  if (approved.unsent) return approved;
+  await clearFieldDecisionHold(database, {
+    offerId: hold.offerId,
+    familyId: input.familyId,
+    now: input.now,
+  });
+  return approved;
+}
+
+function parkedFromHold(hold: FieldDecisionHold): ParkedOffer {
+  return {
+    offerId: hold.offerId,
+    childId: hold.childId,
+    parentUserId: hold.parentUserId,
+    registrationUrl: hold.registrationUrl,
+    providerHost: hold.providerHost,
+    activityKey: hold.activityKey,
+    activityLabel: hold.activityLabel,
+    authorizingMessageId: null,
+    authorizedSessionId: null,
+    planOpensAt: hold.planOpensAt,
+    approvedPriceCents: hold.approvedPriceCents,
+    sessions: hold.sessions,
+    persisted: { state: fieldDecisionHoldState(), required: [] },
+  };
 }
 
 async function runAuthorizedSignupTurn(
@@ -449,6 +515,8 @@ async function runAuthorizedSignupTurn(
     }
     return startParkedBrowser(database, input, deps, parked.offer);
   }
+  const heldDecision = await resumeFieldDecision(database, input, deps);
+  if (heldDecision) return heldDecision;
   // VIL-715: a registration's terms are the asker's alone, so a yes counts only in their own
   // thread. Elsewhere only a take-back moves an ask (VIL-760); the coach takes any other turn.
   // That holds for every ask, whatever the pre-flight flag says (VIL-682).
