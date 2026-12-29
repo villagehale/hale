@@ -261,7 +261,10 @@ function logInferenceCounts(processed: number, remaining: number, failed: number
  * Families are stamped after the attempt, including a failed attempt, so a family
  * the clock never reached keeps its older mark and sorts first on the next run.
  * A few families run in parallel, and the loop stops starting new ones before
- * maxDuration so the handler returns instead of being killed.
+ * maxDuration so the handler returns instead of being killed. The clock starts
+ * at the top of the run, so synthesis and the provider pre-flight count against
+ * the start budget. A stamp failure is logged and the worker continues, so the
+ * other in-flight family still finishes before the handler returns.
  *
  * The 06:00Z half of the 2026-08-01 incident: eight infer-memory runs failed against an
  * exhausted credit balance. One provider pre-flight (VIL-255) now stops the window
@@ -272,6 +275,14 @@ export async function runInferenceCron(
   deps: InferenceCronDeps = defaultInferenceCronDeps(),
   now: Date = new Date(),
 ): Promise<InferenceCronResult> {
+  const nowMs = deps.nowMs ?? Date.now;
+  const maxDurationMs = deps.maxDurationMs ?? INFERENCE_MAX_DURATION_MS;
+  const stopMarginMs = deps.stopMarginMs ?? INFERENCE_STOP_MARGIN_MS;
+  const startBudgetMs = Math.max(0, maxDurationMs - stopMarginMs);
+  // Count synthesis and the provider pre-flight against the wall, not only the
+  // per-family loop.
+  const startedMs = nowMs();
+
   const familyIds = await selectFamiliesForRun(
     database,
     'inference',
@@ -305,12 +316,7 @@ export async function runInferenceCron(
   }
 
   const runFamily = deps.runFamily ?? runInferenceForFamily;
-  const nowMs = deps.nowMs ?? Date.now;
   const concurrency = deps.concurrency ?? INFERENCE_FAMILY_CONCURRENCY;
-  const maxDurationMs = deps.maxDurationMs ?? INFERENCE_MAX_DURATION_MS;
-  const stopMarginMs = deps.stopMarginMs ?? INFERENCE_STOP_MARGIN_MS;
-  const startBudgetMs = Math.max(0, maxDurationMs - stopMarginMs);
-  const startedMs = nowMs();
 
   const slots: Array<InferenceCronResult['results'][number] | undefined> = [];
   let nextIndex = 0;
@@ -334,8 +340,15 @@ export async function runInferenceCron(
         slots[index] = { familyId, error: err instanceof Error ? err.message : String(err) };
       }
       // Stamp after the attempt, success or failure, so a failed family still
-      // moves to the back and an unreached family keeps its older mark.
-      await stampFamilySweep(database, 'inference', familyId, now);
+      // moves to the back and an unreached family keeps its older mark. A stamp
+      // miss is logged and this worker continues, so the other in-flight family
+      // still finishes before the handler returns.
+      try {
+        await stampFamilySweep(database, 'inference', familyId, now);
+      } catch (err) {
+        const error = err instanceof Error ? err.name : 'unknown';
+        console.error({ familyId, error }, 'memory inference cron stamp failed');
+      }
     }
   };
 

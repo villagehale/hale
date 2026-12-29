@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { AgentClient } from '@hale/agent';
 import { schema } from '@hale/db';
 import { eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import {
   INFERENCE_FAMILY_CONCURRENCY,
@@ -37,6 +37,13 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.exec('truncate table families cascade');
   vi.spyOn(console, 'info').mockImplementation(() => {});
+});
+
+afterEach(async () => {
+  await db.database.execute(
+    sql`drop trigger if exists inference_test_fail_stamp on family_sweep_marks`,
+  );
+  vi.restoreAllMocks();
 });
 
 async function seedFamilies(n: number): Promise<string[]> {
@@ -243,6 +250,162 @@ describe('runInferenceCron capacity and sweep marks (VIL-992)', () => {
     expect(second.processed).toBe(5);
     expect(second.remaining).toBe(0);
     expect(secondStarted.slice(0, unreached.length).sort()).toEqual([...unreached].sort());
+  });
+
+  it('counts synthesis against the start budget', async () => {
+    const ids = await seedFamilies(3);
+    await markAll(ids, YESTERDAY);
+    let t = 0;
+    const started: string[] = [];
+
+    const result = await runInferenceCron(
+      db.database,
+      cronDeps({
+        concurrency: 1,
+        maxDurationMs: 100,
+        stopMarginMs: 30,
+        nowMs: () => t,
+        synthesize: async () => {
+          t += 50;
+          return { applied: false, families: 0, results: [] };
+        },
+        runFamily: async (familyId) => {
+          started.push(familyId);
+          t += 40;
+          return OK;
+        },
+      }),
+      NOW,
+    );
+
+    // Start budget is 70ms and begins before synthesis. Synthesis uses 50ms, so
+    // only the first family starts; a clock that began after synthesis would
+    // still have started the second.
+    expect(started).toHaveLength(1);
+    expect(result.processed).toBe(1);
+    expect(result.remaining).toBe(2);
+    expect(console.info).toHaveBeenCalledWith(
+      { processed: 1, remaining: 2, failed: 0 },
+      'memory inference cron',
+    );
+  });
+
+  it('counts the provider pre-flight against the start budget', async () => {
+    const ids = await seedFamilies(3);
+    await markAll(ids, YESTERDAY);
+    let t = 0;
+    const started: string[] = [];
+
+    const result = await runInferenceCron(
+      db.database,
+      cronDeps({
+        concurrency: 1,
+        maxDurationMs: 100,
+        stopMarginMs: 30,
+        nowMs: () => t,
+        client: {
+          messages: {
+            create: vi.fn(async () => {
+              t += 50;
+              return {
+                content: [{ type: 'text', text: 'ok' }],
+                usage: { input_tokens: 1, output_tokens: 1 },
+              };
+            }),
+          },
+        } as unknown as AgentClient,
+        runFamily: async (familyId) => {
+          started.push(familyId);
+          t += 40;
+          return OK;
+        },
+      }),
+      NOW,
+    );
+
+    // Start budget is 70ms and begins before pre-flight. The probe uses 50ms, so
+    // only the first family starts; a clock that began after pre-flight would
+    // still have started the second.
+    expect(started).toHaveLength(1);
+    expect(result.processed).toBe(1);
+    expect(result.remaining).toBe(2);
+    expect(console.info).toHaveBeenCalledWith(
+      { processed: 1, remaining: 2, failed: 0 },
+      'memory inference cron',
+    );
+  });
+
+  it('logs a stamp failure and lets the other worker finish before returning', async () => {
+    const ids = await seedFamilies(3);
+    await markAll(ids, YESTERDAY);
+    const created = await db.database
+      .select({ id: schema.families.id, createdAt: schema.families.createdAt })
+      .from(schema.families);
+    const ordered = created
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
+      .map((row) => row.id);
+    const failId = ordered[0] as string;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await db.database.execute(sql`create or replace function inference_test_fail_stamp() returns trigger as $$
+      begin
+        if new.family_id::text = current_setting('inference_test.fail_family', true)
+           and new.sweep = 'inference' then
+          raise exception 'inference-cron.pglite.test: the stamp fails';
+        end if;
+        return new;
+      end $$ language plpgsql`);
+    await db.database.execute(
+      sql`select set_config('inference_test.fail_family', ${failId}, false)`,
+    );
+    await db.database.execute(
+      sql`create trigger inference_test_fail_stamp before insert or update on family_sweep_marks for each row execute function inference_test_fail_stamp()`,
+    );
+
+    let unblock: () => void = () => {};
+    const blocked = new Promise<void>((resolve) => {
+      unblock = resolve;
+    });
+    const started: string[] = [];
+    let slowFinished = false;
+    let returned = false;
+
+    const run = runInferenceCron(
+      db.database,
+      cronDeps({
+        concurrency: 2,
+        runFamily: async (familyId) => {
+          started.push(familyId);
+          if (familyId === failId) return OK;
+          await blocked;
+          slowFinished = true;
+          return OK;
+        },
+      }),
+      NOW,
+    ).then((result) => {
+      returned = true;
+      return result;
+    });
+
+    await vi.waitFor(() => {
+      expect(console.error).toHaveBeenCalledWith(
+        { familyId: failId, error: expect.any(String) },
+        'memory inference cron stamp failed',
+      );
+      expect(started).toContain(ordered[2]);
+    });
+    expect(slowFinished).toBe(false);
+    expect(returned).toBe(false);
+    unblock();
+    const result = await run;
+
+    expect(slowFinished).toBe(true);
+    expect(result.processed).toBe(3);
+    expect(result.remaining).toBe(0);
+    const marks = await marksByFamily();
+    expect(marks.get(failId)?.toISOString()).toBe(YESTERDAY.toISOString());
+    expect(marks.get(ordered[1] as string)?.toISOString()).toBe(NOW.toISOString());
+    expect(marks.get(ordered[2] as string)?.toISOString()).toBe(NOW.toISOString());
   });
 
   it('does not process a family twice on the same UTC night', async () => {
