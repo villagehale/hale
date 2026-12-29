@@ -55,4 +55,12 @@ describe('intake recording route', () => {
       expect(source, file).not.toContain('claude-haiku');
     }
   });
+
+  it('prices neon judge cache reads at the full gemini-4-neon input rate', () => {
+    const harness = readFileSync(join(DIR, 'lib/harness.mjs'), 'utf8');
+    expect(harness).toContain('billedNeonClient');
+    expect(harness).toContain('flatInput: true');
+    const helper = readFileSync(join(DIR, 'lib/parent-reply-gemini.mjs'), 'utf8');
+    expect(helper).toContain('flatInput: true');
+  });
 });

@@ -353,7 +353,10 @@ describe('ci.yml wiring', () => {
     ]) {
       expect(evals, command).toContain(command);
     }
-    const scripts = readFileSync(new URL('../../apps/worker/package.json', import.meta.url), 'utf8');
+    const scripts = readFileSync(
+      new URL('../../apps/worker/package.json', import.meta.url),
+      'utf8',
+    );
     for (const command of [
       'eval:thread-onboarding-v2',
       'eval:friend-marks',
@@ -361,11 +364,13 @@ describe('ci.yml wiring', () => {
       'eval:household-group',
     ]) {
       const line = scripts.split('\n').find((row) => row.includes(`"${command}"`));
-      expect(line, command).toContain('--append-on');
-      expect(line, command).toContain('--append-off');
+      expect(line, command).toContain('replay-append-modes.sh');
+      expect(line, command).not.toContain('--append-on &&');
     }
+    const broken = scripts.split('\n').find((row) => row.includes('"eval:household-group:broken"'));
+    expect(broken).toContain('replay-append-modes.sh');
+    expect(broken).toContain('--broken');
   });
-
 });
 
 describe('the outputs the workflow reads', () => {

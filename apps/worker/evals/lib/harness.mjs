@@ -379,6 +379,41 @@ export function priceRates(model) {
   return p;
 }
 
+/** Bill every prompt token at the neon input rate, including a cache read. */
+export function billedNeonMessage(message) {
+  const usage = message?.usage;
+  if (!usage) return message;
+  const cached = usage.cache_read_input_tokens ?? 0;
+  if (!cached) return message;
+  return {
+    ...message,
+    usage: {
+      ...usage,
+      input_tokens: (usage.input_tokens ?? 0) + cached,
+      cache_read_input_tokens: 0,
+    },
+  };
+}
+
+export function billedNeonClient(client) {
+  const messages = client.messages;
+  return {
+    ...client,
+    messages: {
+      countTokens: (request) => messages.countTokens(request),
+      create: async (request, options) =>
+        billedNeonMessage(await messages.create(request, options)),
+      stream: (request, options) => {
+        const stream = messages.stream(request, options);
+        return {
+          ...stream,
+          finalMessage: async () => billedNeonMessage(await stream.finalMessage()),
+        };
+      },
+    },
+  };
+}
+
 export function totalUsd(cost) {
   let usd = 0;
   for (const [model, b] of Object.entries(cost.byModel)) {
@@ -1558,12 +1593,15 @@ export function makeJudge(
         log: options?.log,
         ...(options?.failover === false ? { failover: false } : {}),
       });
+      const neon = model === 'gemini-4-neon';
+      const priced = neon ? billedNeonClient(built) : built;
       routedGrader = capEnabled()
-        ? capSdkClient(built, {
-            rates: model === 'gemini-4-neon' ? () => priceRates('gemini-4-neon') : priceRates,
+        ? capSdkClient(priced, {
+            rates: neon ? () => priceRates('gemini-4-neon') : priceRates,
             tag: `${tagPrefix}:grader`,
+            ...(neon ? { flatInput: true } : {}),
           })
-        : built;
+        : priced;
     }
     return routedGrader;
   };
