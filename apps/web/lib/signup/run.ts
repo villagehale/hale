@@ -49,6 +49,7 @@ import {
   clearFieldDecisionHold,
   fieldDecisionStillHeld,
   loadFieldDecisionHold,
+  loadParkedOffer,
   loadPersistedAuto,
   loadSignupOffer,
   releaseFieldDecisionClaim,
@@ -123,6 +124,7 @@ import {
 import { type InfoPackSlot, signupInfoPack } from './pack';
 import { namesFacts } from './parent-quote';
 import { paymentHandoffEnabled } from './payment-handoff/flag';
+import type { PaymentReplyPorts } from './payment-handoff/reply';
 import {
   type PlanTurnDeps,
   childFirstName,
@@ -292,6 +294,11 @@ export interface SignupRunDeps {
    * reader. Tests inject a reader; production does not stub the model's judgment.
    */
   optOutReader?: OptOutReader;
+  /**
+   * Payment-handoff reply ports. Undefined uses the reply model. Tests inject the
+   * reading; production does not stub the model's judgment.
+   */
+  paymentHandoff?: PaymentReplyPorts;
 }
 
 export interface SignupRunResult {
@@ -569,13 +576,29 @@ async function runAuthorizedSignupTurn(
     }
   }
   if (paymentHandoffEnabled(input.familyId)) {
-    const { answerPaymentHandoffFromEnv } = await import('./payment-handoff/from-env');
-    const handoff = await answerPaymentHandoffFromEnv(database, {
+    // A live ask or a parked offer is this parent's. An unclear handoff reading
+    // must not take that text, and must not mark the old handoff engaged (VIL-993).
+    const parkedForHandoff = await loadParkedOffer(database, {
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+    });
+    const handoffInput = {
       familyId: input.familyId,
       parentUserId: input.parentUserId,
       body: input.body,
       now: input.now,
-    });
+      yieldUnclear: asks.length > 0 || parkedForHandoff !== null,
+    };
+    const handoff = deps.paymentHandoff
+      ? await (await import('./payment-handoff/reply')).answerPaymentHandoff(
+          database,
+          handoffInput,
+          deps.paymentHandoff,
+        )
+      : await (await import('./payment-handoff/from-env')).answerPaymentHandoffFromEnv(
+          database,
+          handoffInput,
+        );
     if (handoff) return handoff;
   }
   const parked = await answerParkedAuto(database, {

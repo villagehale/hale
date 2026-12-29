@@ -60,7 +60,13 @@ export async function pollPaymentHandoffsFromEnv(
 
 export async function answerPaymentHandoffFromEnv(
   database: Database,
-  input: { familyId: string; parentUserId: string; body: string; now: Date },
+  input: {
+    familyId: string;
+    parentUserId: string;
+    body: string;
+    now: Date;
+    yieldUnclear?: boolean;
+  },
 ): Promise<PaymentReplyTurn | null> {
   if (!paymentHandoffEnabled(input.familyId)) return null;
   const wired = browserUseSignupRunnerFromEnv();
