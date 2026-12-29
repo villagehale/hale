@@ -1,8 +1,9 @@
 /**
- * The first bubble on a find turn.
+ * One reply burst on a find turn.
  *
- * The live search is the slow part. This waits for a real finder line, then
- * sends one reply. A later drop-in is not stitched after an onboarding reply.
+ * The live search is the slow part. Wait for it, then send one reply. A slow
+ * search does not send the known reply first and the results as a second
+ * burst, and a later drop-in is not stitched after an onboarding reply.
  * Nothing here is a holding line. A find bubble is sent only when the finder
  * returned a line, or when an empty search has finished and the model wrote
  * that.
@@ -51,12 +52,11 @@ function hasQuestion(bubbles: readonly string[]): boolean {
 }
 
 /**
- * `known` is called only when the early reply has to go out. A fast find never
- * asks for it, so the caller's own send of that reply is the one that lands.
+ * `known` is the reply already written from the parent's message. It goes out
+ * in the same burst as the find, after the search has finished.
  *
- * `deferFastPath`: a find that finishes inside the budget is not sent here.
- * The caller already has a send order for that case. A find that misses the
- * budget is sent here, known reply first.
+ * `deferFastPath`: this helper does not send. The caller already has a send
+ * order, including when the search was slow.
  */
 export async function runFindLead<T>(input: {
   find: Promise<T>;
@@ -75,57 +75,8 @@ export async function runFindLead<T>(input: {
   const started = clock.now();
   input.keepTyping?.();
   let findMs: number | null = null;
-  const timedFind = input.find.then((value) => {
-    findMs = clock.now() - started;
-    return value;
-  });
-  const budget = arm(clock, input.budgetMs);
-  const raced = await Promise.race([
-    timedFind.then((value) => ({ kind: 'find' as const, value })),
-    budget.promise.then(() => ({ kind: 'budget' as const })),
-  ]);
-  budget.cancel();
-
   let knownSent = false;
   let resultsSent = false;
-  const sendKnown = async (): Promise<boolean> => {
-    const bubbles = clean(await input.known());
-    if (bubbles.length === 0) return false;
-    await input.deliver(bubbles);
-    input.keepTyping?.();
-    return true;
-  };
-  const compose = async (
-    value: T,
-    kind: 'results' | 'empty',
-  ): Promise<{ kind: 'results' | 'empty'; bubbles: string[] }> => {
-    input.keepTyping?.();
-    try {
-      const bubbles = clean(
-        kind === 'results' ? await input.composeResults(value) : await input.composeEmpty(value),
-      );
-      return { kind, bubbles };
-    } catch (err) {
-      console.error(
-        { err: err instanceof Error ? err.name : 'unknown' },
-        'intake: find lead compose failed',
-      );
-      return { kind, bubbles: [] };
-    }
-  };
-  const sendComposed = async (ready: {
-    kind: 'results' | 'empty';
-    bubbles: string[];
-  }): Promise<boolean> => {
-    let bubbles = ready.bubbles;
-    if (bubbles.length === 0) return false;
-    if (ready.kind === 'results' && !knownSent && !hasQuestion(bubbles)) {
-      const ask = clean(await input.known());
-      if (ask.length > 0) bubbles = [...bubbles, ...ask];
-    }
-    await input.deliver(bubbles);
-    return true;
-  };
 
   const finish = (decision: FindLeadDecision, value: T | null): FindLeadOutcome<T> => {
     console.info(
@@ -141,51 +92,74 @@ export async function runFindLead<T>(input: {
     return { decision, value, knownSent, resultsSent };
   };
 
-  const deliver = async (value: T, withinBudget: boolean): Promise<FindLeadOutcome<T>> => {
-    const lined = input.hasLine(value);
-    const empty = !lined && input.isEmpty(value);
-    if (withinBudget && input.deferFastPath) {
-      return finish(lined ? 'results_first' : empty ? 'empty' : 'known_only', value);
-    }
-    if (!lined && !empty) {
-      if (!knownSent) knownSent = await sendKnown();
-      return finish('known_only', value);
-    }
-    const kind = lined ? ('results' as const) : ('empty' as const);
-    const remaining = input.budgetMs - (clock.now() - started);
-    if (!withinBudget || remaining <= 0) {
-      resultsSent = await sendComposed(await compose(value, kind));
-      if (!resultsSent && !knownSent) knownSent = await sendKnown();
-      return finish(resultsSent ? (lined ? 'results_first' : 'empty') : 'known_only', value);
-    }
-    const pending = compose(value, kind);
-    const gate = arm(clock, remaining);
-    const composed = await Promise.race([
-      pending.then((ready) => ({ kind: 'ready' as const, ready })),
-      gate.promise.then(() => ({ kind: 'budget' as const })),
-    ]);
-    gate.cancel();
-    const ready = composed.kind === 'ready' ? composed.ready : await pending;
-    resultsSent = await sendComposed(ready);
-    if (!resultsSent && !knownSent) knownSent = await sendKnown();
-    return finish(
-      resultsSent ? (lined ? 'results_first' : 'empty') : knownSent ? 'known_first' : 'known_only',
-      value,
-    );
+  const sendKnown = async (): Promise<boolean> => {
+    const bubbles = clean(await input.known());
+    if (bubbles.length === 0) return false;
+    await input.deliver(bubbles);
+    input.keepTyping?.();
+    return true;
   };
 
-  if (raced.kind === 'find') return deliver(raced.value, true);
+  const timedFind = input.find.then((value) => {
+    findMs = clock.now() - started;
+    return value;
+  });
+  const budget = arm(clock, input.budgetMs);
+  const raced = await Promise.race([
+    timedFind.then((value) => ({ kind: 'find' as const, value })),
+    budget.promise.then(() => ({ kind: 'budget' as const })),
+  ]);
+  budget.cancel();
+  if (raced.kind === 'budget') input.keepTyping?.();
 
-  input.keepTyping?.();
+  let value: T;
   try {
-    const value = await timedFind;
-    return deliver(value, false);
+    value = raced.kind === 'find' ? raced.value : await timedFind;
   } catch (err) {
     console.error(
       { err: err instanceof Error ? err.name : 'unknown' },
       'intake: find lead search failed',
     );
-    if (!knownSent) knownSent = await sendKnown();
+    if (input.deferFastPath) return finish('known_only', null);
+    knownSent = await sendKnown();
     return finish('known_only', null);
   }
+
+  const lined = input.hasLine(value);
+  const empty = !lined && input.isEmpty(value);
+  if (input.deferFastPath) {
+    return finish(lined ? 'results_first' : empty ? 'empty' : 'known_only', value);
+  }
+  if (!lined && !empty) {
+    knownSent = await sendKnown();
+    return finish('known_only', value);
+  }
+
+  const kind = lined ? ('results' as const) : ('empty' as const);
+  input.keepTyping?.();
+  let bubbles: string[] = [];
+  try {
+    bubbles = clean(
+      kind === 'results' ? await input.composeResults(value) : await input.composeEmpty(value),
+    );
+  } catch (err) {
+    console.error(
+      { err: err instanceof Error ? err.name : 'unknown' },
+      'intake: find lead compose failed',
+    );
+  }
+  if (bubbles.length > 0 && kind === 'results' && !hasQuestion(bubbles)) {
+    const ask = clean(await input.known());
+    if (ask.length > 0) {
+      bubbles = [...bubbles, ...ask];
+      knownSent = true;
+    }
+  }
+  if (bubbles.length > 0) {
+    await input.deliver(bubbles);
+    resultsSent = true;
+    return finish(lined ? 'results_first' : 'empty', value);
+  }
+  knownSent = await sendKnown();
+  return finish('known_only', value);
 }
