@@ -19,8 +19,10 @@ import {
 
 /**
  * A parent text about an open handoff. The model classifies it. Unrelated returns null
- * so the rest of the signup lane can read the same text. This module does not import
- * the signup runner.
+ * so the rest of the signup lane can read the same text. Unclear does not mark the
+ * handoff engaged. When `yieldUnclear` is set, unclear also returns null so a live
+ * signup offer can read the same text. Only a clear handoff verdict engages or
+ * reruns. This module does not import the signup runner.
  */
 export interface PaymentReplyTurn {
   claimed: true;
@@ -64,7 +66,17 @@ export interface PaymentReplyPorts {
 
 export async function answerPaymentHandoff(
   database: Database,
-  input: { familyId: string; parentUserId: string; body: string; now: Date },
+  input: {
+    familyId: string;
+    parentUserId: string;
+    body: string;
+    now: Date;
+    /**
+     * A live signup ask or parked offer is waiting on this parent. An unclear
+     * handoff reading then leaves the text for that offer, and does not claim it.
+     */
+    yieldUnclear?: boolean;
+  },
   ports: PaymentReplyPorts,
 ): Promise<PaymentReplyTurn | null> {
   if (!paymentHandoffEnabled(input.familyId)) return null;
@@ -77,9 +89,11 @@ export async function answerPaymentHandoff(
     providerHost: attempt.providerHost,
   });
   if (!reading || reading.verdict === 'unrelated') return null;
-  await markEngaged(database, { id: attempt.id, now: input.now });
 
   if (reading.verdict === 'unclear') {
+    // Unclear is not a reply about this handoff. Engaging it would let a later
+    // expiry requeue the old signup (VIL-993).
+    if (input.yieldUnclear) return null;
     return {
       claimed: true,
       outcome: 'payment_unclear',
@@ -88,6 +102,8 @@ export async function answerPaymentHandoff(
       deliverOnThread: true,
     };
   }
+
+  await markEngaged(database, { id: attempt.id, now: input.now });
 
   if (reading.verdict === 'start') {
     await markOpened(database, { id: attempt.id, now: input.now });

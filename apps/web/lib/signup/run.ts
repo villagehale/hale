@@ -49,6 +49,7 @@ import {
   clearFieldDecisionHold,
   fieldDecisionStillHeld,
   loadFieldDecisionHold,
+  loadParkedOffer,
   loadPersistedAuto,
   loadSignupOffer,
   releaseFieldDecisionClaim,
@@ -122,7 +123,10 @@ import {
 } from './outcome-reply';
 import { type InfoPackSlot, signupInfoPack } from './pack';
 import { namesFacts } from './parent-quote';
+import { differentOfferAskedAfterHandoff } from './payment-handoff/asked-after';
 import { paymentHandoffEnabled } from './payment-handoff/flag';
+import type { PaymentReplyPorts } from './payment-handoff/reply';
+import { openReplyAttempt } from './payment-handoff/store';
 import {
   type PlanTurnDeps,
   childFirstName,
@@ -292,6 +296,11 @@ export interface SignupRunDeps {
    * reader. Tests inject a reader; production does not stub the model's judgment.
    */
   optOutReader?: OptOutReader;
+  /**
+   * Payment-handoff reply ports. Undefined uses the reply model. Tests inject the
+   * reading; production does not stub the model's judgment.
+   */
+  paymentHandoff?: PaymentReplyPorts;
 }
 
 export interface SignupRunResult {
@@ -568,16 +577,64 @@ async function runAuthorizedSignupTurn(
       return { ...UNCLAIMED, outcome: 'opt_out_unread' };
     }
   }
-  if (paymentHandoffEnabled(input.familyId)) {
-    const { answerPaymentHandoffFromEnv } = await import('./payment-handoff/from-env');
-    const handoff = await answerPaymentHandoffFromEnv(database, {
+  // A live ask or a parked offer is this parent's. An unclear handoff reading
+  // must not take that text, and must not mark the old handoff engaged (VIL-993).
+  // The handoff reader sees only this text and the handoff's program, so a plain
+  // yes or no can come back as start, try_again, or never_mind. When a different
+  // live offer was shown after the handoff's last message, the signup reader
+  // takes the text first. The handoff reads it only if that offer finds it unrelated.
+  const parkedForHandoff = paymentHandoffEnabled(input.familyId)
+    ? await loadParkedOffer(database, {
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+      })
+    : null;
+  const yieldUnclear = asks.length > 0 || parkedForHandoff !== null;
+  const claimPaymentHandoff = async () => {
+    if (!paymentHandoffEnabled(input.familyId)) return null;
+    const handoffInput = {
       familyId: input.familyId,
       parentUserId: input.parentUserId,
       body: input.body,
       now: input.now,
+      yieldUnclear,
+    };
+    return deps.paymentHandoff
+      ? await (await import('./payment-handoff/reply')).answerPaymentHandoff(
+          database,
+          handoffInput,
+          deps.paymentHandoff,
+        )
+      : await (await import('./payment-handoff/from-env')).answerPaymentHandoffFromEnv(
+          database,
+          handoffInput,
+        );
+  };
+  let deferHandoff = false;
+  if (paymentHandoffEnabled(input.familyId)) {
+    const attempt = await openReplyAttempt(database, {
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      now: input.now,
     });
-    if (handoff) return handoff;
+    deferHandoff = attempt
+      ? await differentOfferAskedAfterHandoff(database, {
+          attempt,
+          offerIds: [
+            ...asks.map((ask) => ask.offerId),
+            ...(parkedForHandoff ? [parkedForHandoff.offerId] : []),
+          ],
+        })
+      : false;
+    if (!deferHandoff) {
+      const handoff = await claimPaymentHandoff();
+      if (handoff) return handoff;
+    }
   }
+  const handoffAfterOffer = async (turn: SignupRunResult): Promise<SignupRunResult> => {
+    if (!deferHandoff || turn.claimed) return turn;
+    return (await claimPaymentHandoff()) ?? turn;
+  };
   const parked = await answerParkedAuto(database, {
     familyId: input.familyId,
     parentUserId: input.parentUserId,
@@ -641,7 +698,9 @@ async function runAuthorizedSignupTurn(
             )
           : [];
       if (inGroup.length === 0) {
-        return runTakeBackOnly(database, input, deps, planDeps, asks, thread);
+        return handoffAfterOffer(
+          await runTakeBackOnly(database, input, deps, planDeps, asks, thread),
+        );
       }
       for (const ask of inGroup) {
         const turn = await runOneShotAsk(
@@ -654,7 +713,9 @@ async function runAuthorizedSignupTurn(
         );
         if (turn !== 'unrelated') return turn;
       }
-      return runTakeBackOnly(database, input, deps, planDeps, asks, thread);
+      return handoffAfterOffer(
+        await runTakeBackOnly(database, input, deps, planDeps, asks, thread),
+      );
     }
   }
   if (structured && input.offerId && !asks.some((ask) => ask.offerId === input.offerId)) {
@@ -696,7 +757,7 @@ async function runAuthorizedSignupTurn(
     }
   }
   const saved = await pendingLoginSaveTurn(database, input, deps, structured);
-  return saved ?? UNCLAIMED;
+  return handoffAfterOffer(saved ?? UNCLAIMED);
 }
 
 /**
