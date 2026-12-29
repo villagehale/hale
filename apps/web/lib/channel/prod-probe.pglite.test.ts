@@ -24,6 +24,7 @@ import {
   editLinqMessage,
   reactToLinqMessage,
   sendLinqChatMessage,
+  sendLinqExperience,
   sendLinqParts,
 } from '~/lib/channel/linq/transport';
 import { createOutboundTransport } from '~/lib/channel/outbound-transport';
@@ -522,6 +523,73 @@ describe('prod probe door', () => {
     expect(sent.providerMessageId).toMatch(/^prod-probe-capture-/);
     const rows = await readProdProbeCaptured(db.database, FAKE);
     expect(rows.map((row) => row.body)).toContain('from the inbound');
+  });
+
+  it('a link-part send to a probe family is persisted with its full URL, and a non-probe family is never captured', async () => {
+    const connectUrl = 'https://app.villagehale.com/connect?t=probe-link-token&to=gmail';
+    const probe = await seedFamily(db.database, 'Probe link');
+    await addPhone(probe.familyId, probe.parentUserId, FAKE);
+    await db.database
+      .update(schema.families)
+      .set({ linqGroupChatId: 'chat-probe-link' })
+      .where(eq(schema.families.id, probe.familyId));
+    vi.stubEnv('PROD_PROBE_FAMILIES', probe.familyId);
+    const blocked = vi.fn(async () => {
+      throw new Error('provider');
+    });
+    const sent = await sendLinqParts({
+      chatId: 'chat-probe-link',
+      parts: [{ type: 'link', value: connectUrl }],
+      fetch: blocked as unknown as typeof fetch,
+    });
+    expect(blocked).not.toHaveBeenCalled();
+    expect(sent.providerMessageId).toMatch(/^prod-probe-capture-/);
+    const probeRows = await readProdProbeCaptured(db.database, FAKE);
+    expect(probeRows.map((row) => row.body)).toContain(connectUrl);
+
+    const card = await sendLinqExperience({
+      chatId: 'chat-probe-link',
+      experience: {
+        name: 'link',
+        action: 'open',
+        params: { url: connectUrl, title: 'Connect Gmail' },
+      },
+      fetch: blocked as unknown as typeof fetch,
+    });
+    expect(blocked).not.toHaveBeenCalled();
+    expect(card.providerMessageId).toMatch(/^prod-probe-capture-/);
+    const afterCard = await readProdProbeCaptured(db.database, FAKE);
+    expect(afterCard.map((row) => row.body).filter((body) => body === connectUrl)).toHaveLength(2);
+
+    const real = await seedFamily(db.database, 'Real link');
+    const parent = await addUser('Real link parent');
+    await addPhone(real.familyId, parent, REAL);
+    await db.database
+      .update(schema.families)
+      .set({ linqGroupChatId: 'chat-real-link' })
+      .where(eq(schema.families.id, real.familyId));
+    const fetchSpy = vi.fn(async () => Response.json({ message: { id: 'msg-real-link' } }));
+    const realSent = await sendLinqParts({
+      chatId: 'chat-real-link',
+      parts: [{ type: 'link', value: connectUrl }],
+      fetch: fetchSpy as unknown as typeof fetch,
+    });
+    expect(realSent.providerMessageId).toBe('msg-real-link');
+    expect(fetchSpy).toHaveBeenCalled();
+    expect(await readProdProbeCaptured(db.database, REAL)).toEqual([]);
+    await expect(
+      persistProdProbeSend(
+        {
+          to: REAL,
+          body: connectUrl,
+          providerMessageId: 'prod-probe-capture-should-refuse',
+          capturedAt: new Date().toISOString(),
+        },
+        db.database,
+      ),
+    ).rejects.toMatchObject({ reason: 'recipient_not_synthetic' });
+    expect(await readProdProbeCaptured(db.database, REAL)).toEqual([]);
+    expect(providerFetches()).toEqual([]);
   });
 
   it('records a media-only chat send', async () => {
