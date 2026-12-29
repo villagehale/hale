@@ -1,0 +1,42 @@
+{
+  "value": {
+    "deniesCapability": false,
+    "asksActivities": true,
+    "reply": "Lovely, Ada too!\n\nWhat are Maya and Ada already doing these days — any classes or sports?",
+    "signupAsk": false,
+    "wantsLinks": false,
+    "asksKidsName": false,
+    "reasked": false,
+    "children": [
+      {
+        "theirs": true,
+        "agePrecision": "years",
+        "ageMonths": 72,
+        "corrects": null,
+        "name": "Ada"
+      }
+    ],
+    "stillAsksAge": false,
+    "dueDate": null,
+    "connectorsOffered": [],
+    "claimsSaved": false,
+    "signupPage": "",
+    "expecting": false,
+    "arguedName": false,
+    "nameArgument": null,
+    "parentNameMisfiled": false,
+    "childName": "Ada",
+    "ageGiven": true,
+    "parentQuestion": false,
+    "asks": true,
+    "joinPointer": null,
+    "language": "en"
+  },
+  "latencyMs": 9790,
+  "usage": {
+    "input_tokens": 11061,
+    "output_tokens": 1057,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

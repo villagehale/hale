@@ -1,0 +1,20 @@
+{
+  "value": {
+    "reply": "No problem.\n\nWant reminders for Saturday swim for Maya, or anything else?",
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "asks": true,
+    "joinPointer": null,
+    "googleLater": true,
+    "stopAsking": false,
+    "claimsSaved": false,
+    "questionAnswer": ""
+  },
+  "latencyMs": 6474,
+  "usage": {
+    "input_tokens": 10145,
+    "output_tokens": 640,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

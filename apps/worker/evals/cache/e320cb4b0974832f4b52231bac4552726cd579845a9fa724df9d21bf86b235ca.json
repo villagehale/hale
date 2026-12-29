@@ -1,0 +1,31 @@
+{
+  "value": {
+    "claimsSaved": false,
+    "asks": true,
+    "activities": [
+      {
+        "child": "Maya",
+        "when": "Saturdays",
+        "activity": "swim lessons"
+      },
+      {
+        "when": null,
+        "child": "Leo",
+        "activity": "soccer"
+      }
+    ],
+    "connectorsOffered": [],
+    "language": "en",
+    "reply": "Sounds like a fun mix with Maya in swim and Leo starting soccer.\n\nWhat should I call you?",
+    "activitiesNone": false,
+    "parentQuestion": false,
+    "joinPointer": null
+  },
+  "latencyMs": 5639,
+  "usage": {
+    "input_tokens": 9933,
+    "output_tokens": 497,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

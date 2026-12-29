@@ -1,0 +1,42 @@
+{
+  "value": {
+    "arguedName": false,
+    "signupPage": "",
+    "claimsSaved": false,
+    "nameArgument": null,
+    "children": [
+      {
+        "theirs": true,
+        "agePrecision": "years",
+        "ageMonths": 72,
+        "corrects": "Maya",
+        "name": "Ada"
+      }
+    ],
+    "language": "en",
+    "asksActivities": true,
+    "childName": null,
+    "joinPointer": null,
+    "expecting": false,
+    "wantsLinks": false,
+    "stillAsksAge": false,
+    "parentNameMisfiled": false,
+    "connectorsOffered": [],
+    "parentQuestion": false,
+    "asks": true,
+    "asksKidsName": false,
+    "dueDate": null,
+    "reply": "Got it, Ada! What classes, sports, or lessons is she doing right now?",
+    "reasked": false,
+    "signupAsk": false,
+    "ageGiven": false,
+    "deniesCapability": false
+  },
+  "latencyMs": 7905,
+  "usage": {
+    "input_tokens": 11058,
+    "output_tokens": 682,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
