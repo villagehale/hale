@@ -4382,7 +4382,7 @@ function statedFindFacts(
 ): {
   findAsk?: string;
   findKeywords?: string[];
-  findWindow?: 'weekend';
+  findWindow?: string;
   findArea?: string;
   findExclude?: string[];
   findPreferCheap?: boolean;

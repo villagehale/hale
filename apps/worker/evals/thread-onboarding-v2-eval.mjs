@@ -336,7 +336,8 @@ async function record() {
         continue;
       }
       // The production judge, on the text the sender would actually send. A bubble
-      // past about 80 characters is split at the model's own sentences first.
+      // past about 80 characters is asked once, then each sentence is held whole
+      // through 120.
       const settled = voice.settleLitWalkReply(String(result.value?.reply ?? ''));
       const judged = fixture.sendable
         ? voice.judgeFriendReply(
@@ -451,7 +452,11 @@ async function record() {
       const sent = voice.settleLitWalkReply(String(result.value?.reply ?? ''));
       for (const bubble of sent.text.split(/\n\n+/)) {
         const trimmed = bubble.trim();
-        if (trimmed.length > 80 && trimmed.includes(' ')) misses.push('bubble:over');
+        // Production asks once past about 80, then sends the rewrite with each
+        // sentence held whole through KAT_BUBBLE_HOLD. Grade what would be sent.
+        if (trimmed.length > voice.KAT_BUBBLE_HOLD && trimmed.includes(' ')) {
+          misses.push('bubble:over');
+        }
       }
       if (misses.length > 0) failed += 1;
       console.info(

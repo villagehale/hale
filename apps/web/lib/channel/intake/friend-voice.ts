@@ -508,8 +508,7 @@ export interface FriendVoiceInput {
   /** The activity they asked to find. Absent when none is stored. */
   findAsk?: string;
   findKeywords?: readonly string[];
-  findWindow?: 'weekend';
-  findArea?: string;
+  findWindow?: string;
   findExclude?: readonly string[];
   findPreferCheap?: boolean;
   findShortCommitment?: boolean;
