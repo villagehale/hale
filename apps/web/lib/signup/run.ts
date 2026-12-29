@@ -46,6 +46,7 @@ import {
   type FieldDecisionHold,
   type ParkedOffer,
   clearFieldDecisionHold,
+  fieldDecisionStillHeld,
   loadFieldDecisionHold,
   loadPersistedAuto,
   loadSignupOffer,
@@ -396,6 +397,16 @@ async function resumeFieldDecision(
     };
   }
   if (asked !== 'no_field') return asked;
+  if (
+    !(await fieldDecisionStillHeld(database, { offerId: hold.offerId, familyId: input.familyId }))
+  ) {
+    return {
+      claimed: true,
+      outcome: 'plan_cancelled',
+      reply: null,
+      deliverOnThread: false,
+    };
+  }
   const approved = await sendApprovedAfterLastField(
     database,
     {

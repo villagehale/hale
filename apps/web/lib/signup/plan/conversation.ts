@@ -14,7 +14,11 @@ import {
 } from '../asks';
 import { autoRegistrationEnabled } from '../auto-registration/flag';
 import type { writeFieldAsk } from '../auto-registration/parent-ask';
-import { clearFieldDecisionHold, releaseFieldDecisionClaim } from '../auto-registration/persist';
+import {
+  clearFieldDecisionHold,
+  fieldDecisionStillHeld,
+  releaseFieldDecisionClaim,
+} from '../auto-registration/persist';
 import {
   browserUseSignupHardeningEnabled,
   browserUseSignupPaymentEnabled,
@@ -317,6 +321,17 @@ export async function runPlanAsk(
     };
   }
   if (parked && parked !== 'no_field') return parked;
+  if (
+    holdFieldDecision &&
+    !(await fieldDecisionStillHeld(database, { offerId: plan.offerId, familyId: input.familyId }))
+  ) {
+    return {
+      claimed: true,
+      outcome: 'plan_cancelled',
+      reply: null,
+      deliverOnThread: false,
+    };
+  }
   const approvedReply = await reply(database, input, deps, plan, 'approved', {
     choiceIds: reading.choiceIds,
     maxPriceCents: reading.maxPriceCents,
@@ -771,6 +786,17 @@ async function approveOnTerms(
     };
   }
   if (parked && parked !== 'no_field') return parked;
+  if (
+    holdFieldDecision &&
+    !(await fieldDecisionStillHeld(database, { offerId: plan.offerId, familyId: input.familyId }))
+  ) {
+    return {
+      claimed: true,
+      outcome: 'plan_cancelled',
+      reply: null,
+      deliverOnThread: false,
+    };
+  }
   const approvedReply = await reply(database, input, deps, plan, 'approved', {
     choiceIds: reading.choiceIds,
     maxPriceCents: boundPriceCents(approved),

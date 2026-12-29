@@ -323,6 +323,27 @@ export const FIELD_DECISION_LEASE_MS = 120_000;
 /** A hold with no live claim is finished by the sweep once it is this old. */
 export const FIELD_DECISION_FALLBACK_MS = 60_000;
 
+/** Sweep retries of a field decision that could not be told to the parent. */
+export const FIELD_DECISION_SWEEP_ATTEMPTS = 3;
+
+/** Wait after a failed sweep attempt. The first failure waits two fallback windows. */
+export function fieldDecisionBackoffMs(failedAttempts: number): number {
+  return FIELD_DECISION_FALLBACK_MS * 2 ** Math.max(1, failedAttempts);
+}
+
+/** How many sweep attempts have already failed on this hold. */
+export function fieldDecisionAttempts(value: unknown): number {
+  if (!value || typeof value !== 'object') return 0;
+  const raw = (value as { fieldDecisionAttempts?: unknown }).fieldDecisionAttempts;
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+}
+
+/** True once this hold has already paged ops. */
+export function fieldDecisionPaged(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  return (value as { fieldDecisionPaged?: unknown }).fieldDecisionPaged === true;
+}
+
 /** The yes is stored, and the field decision has not finished. */
 export async function loadFieldDecisionHold(
   database: Database,

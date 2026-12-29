@@ -16,8 +16,12 @@ import type { ParkedOffer } from '../auto-registration/persist';
 import {
   FIELD_DECISION_FALLBACK_MS,
   FIELD_DECISION_LEASE_MS,
+  FIELD_DECISION_SWEEP_ATTEMPTS,
   claimFieldDecision,
   clearFieldDecisionHold,
+  fieldDecisionAttempts,
+  fieldDecisionBackoffMs,
+  fieldDecisionPaged,
   fieldDecisionStillHeld,
   releaseFieldDecisionClaim,
   savePersistedAuto,
@@ -26,6 +30,7 @@ import { readParentAddress } from '../auto-registration/profile';
 import { browserUseSignupPaymentEnabled } from '../browser-use/flag';
 import { deliverSignupBubbles } from '../deliver-bubbles';
 import type { SignupRunInput, SignupRunResult } from '../run';
+import { markOffer } from '../store';
 import { noticeOpensAt } from './open-clock';
 import type { ConversablePlan } from './store';
 import { writePlanAudit } from './store';
@@ -104,10 +109,11 @@ export async function fieldAskAfterPlanYes(
     ...(prepared.label ? { label: prepared.label } : {}),
   });
   if (!bubble) {
-    await pageOps(database, {
-      site: 'registration_walkthrough_unwritten',
-      facts: { reason: 'field_unwritten' },
-      ref: plan.offerId,
+    await pageFieldDecisionOnce(database, {
+      offerId: plan.offerId,
+      familyId: input.familyId,
+      now: input.now,
+      reason: 'field_unwritten',
     });
     // The hold stays. Parking with no question sent would leave the plan waiting
     // on an answer the parent was never asked for.
@@ -291,6 +297,7 @@ export async function finishStaleFieldDecisions(
       approvedPriceCents: offers.approvedPriceCents,
       sessions: offers.sessions,
       authorizingMessageId: offers.authorizingMessageId,
+      autoRegistration: offers.autoRegistration,
     })
     .from(offers)
     .where(
@@ -298,16 +305,37 @@ export async function finishStaleFieldDecisions(
         eq(offers.status, 'planned'),
         sql`${offers.autoRegistration}->>'phase' = ${FIELD_DECISION_PHASE}`,
         sql`(
-          (
-            ${offers.autoRegistration}->>'fieldDecisionClaimedAt' is null
-            and ${offers.planApprovedAt} <= ${fallbackBefore.toISOString()}::timestamptz
+          coalesce((${offers.autoRegistration}->>'fieldDecisionAttempts')::int, 0)
+            >= ${FIELD_DECISION_SWEEP_ATTEMPTS}
+          or (
+            (
+              ${offers.autoRegistration}->>'fieldDecisionRetryAt' is null
+              or ${offers.autoRegistration}->>'fieldDecisionRetryAt' <= ${input.now.toISOString()}
+            )
+            and (
+              (
+                ${offers.autoRegistration}->>'fieldDecisionClaimedAt' is null
+                and ${offers.planApprovedAt} <= ${fallbackBefore.toISOString()}::timestamptz
+              )
+              or ${offers.autoRegistration}->>'fieldDecisionClaimedAt' < ${staleClaimBefore}
+            )
           )
-          or ${offers.autoRegistration}->>'fieldDecisionClaimedAt' < ${staleClaimBefore}
         )`,
       ),
     );
   let finished = 0;
   for (const row of rows) {
+    const attempts = fieldDecisionAttempts(row.autoRegistration);
+    if (attempts >= FIELD_DECISION_SWEEP_ATTEMPTS) {
+      await handBackFieldDecision(database, {
+        offerId: row.id,
+        familyId: row.familyId,
+        parentUserId: row.parentUserId,
+        now: input.now,
+        attempts,
+      });
+      continue;
+    }
     const turn: SignupRunInput = {
       familyId: row.familyId,
       parentUserId: row.parentUserId,
@@ -330,6 +358,12 @@ export async function finishStaleFieldDecisions(
     );
     if (decided === 'busy') continue;
     if (decided !== 'no_field' && decided.outcome === 'plan_cancelled') continue;
+    if (
+      decided === 'no_field' &&
+      !(await fieldDecisionStillHeld(database, { offerId: row.id, familyId: row.familyId }))
+    ) {
+      continue;
+    }
     const reply =
       decided === 'no_field'
         ? await sendApprovedAfterLastField(
@@ -365,8 +399,21 @@ export async function finishStaleFieldDecisions(
           now: input.now,
         });
       } else {
-        await reopenFieldDecisionHold(database, row.id, row.familyId, input.now);
+        await noteFieldDecisionSweepFailure(database, {
+          offerId: row.id,
+          familyId: row.familyId,
+          parentUserId: row.parentUserId,
+          now: input.now,
+          attempts,
+          reason: reply.unsent ? 'field_unwritten' : 'send_failed',
+        });
       }
+      continue;
+    }
+    if (
+      decided === 'no_field' &&
+      !(await fieldDecisionStillHeld(database, { offerId: row.id, familyId: row.familyId }))
+    ) {
       continue;
     }
     if (!deps.transport) {
@@ -374,7 +421,14 @@ export async function finishStaleFieldDecisions(
         { absent: 'transport', offerId: row.id },
         'signup plans: field decision finished with no door to tell the parent',
       );
-      await reopenFieldDecisionHold(database, row.id, row.familyId, input.now);
+      await noteFieldDecisionSweepFailure(database, {
+        offerId: row.id,
+        familyId: row.familyId,
+        parentUserId: row.parentUserId,
+        now: input.now,
+        attempts,
+        reason: 'transport_absent',
+      });
       continue;
     }
     const sent = await deliverSignupBubbles(database, deps.transport, {
@@ -385,7 +439,14 @@ export async function finishStaleFieldDecisions(
       now: input.now,
     });
     if (sent !== 'sent') {
-      await reopenFieldDecisionHold(database, row.id, row.familyId, input.now);
+      await noteFieldDecisionSweepFailure(database, {
+        offerId: row.id,
+        familyId: row.familyId,
+        parentUserId: row.parentUserId,
+        now: input.now,
+        attempts,
+        reason: 'send_failed',
+      });
       continue;
     }
     if (decided === 'no_field') {
@@ -400,22 +461,148 @@ export async function finishStaleFieldDecisions(
   return finished;
 }
 
-/** Puts a decision back on hold when the parent was not told. */
-async function reopenFieldDecisionHold(
+/** Pages ops once for this hold. Later retries do not page again. */
+async function pageFieldDecisionOnce(
   database: Database,
-  offerId: string,
-  familyId: string,
-  now: Date,
+  input: {
+    offerId: string;
+    familyId: string;
+    now: Date;
+    reason: 'field_unwritten' | 'send_failed' | 'transport_absent';
+  },
 ): Promise<void> {
   const offers = schema.authorizedSignupOffers;
+  const [row] = await database
+    .select({ autoRegistration: offers.autoRegistration })
+    .from(offers)
+    .where(and(eq(offers.id, input.offerId), eq(offers.familyId, input.familyId)))
+    .limit(1);
+  if (fieldDecisionPaged(row?.autoRegistration)) return;
+  await pageOps(database, {
+    site: 'registration_walkthrough_unwritten',
+    facts: { reason: input.reason },
+    ref: input.offerId,
+  });
   await database
     .update(offers)
     .set({
-      autoRegistration: sql`(jsonb_set(coalesce(${offers.autoRegistration}, '{}'::jsonb), '{phase}', ${JSON.stringify(FIELD_DECISION_PHASE)}::jsonb, true)) - 'fieldDecisionClaimedAt'`,
-      updatedAt: now,
+      autoRegistration: sql`jsonb_set(coalesce(${offers.autoRegistration}, '{}'::jsonb), '{fieldDecisionPaged}', 'true'::jsonb, true)`,
+      updatedAt: input.now,
+    })
+    .where(and(eq(offers.id, input.offerId), eq(offers.familyId, input.familyId)));
+}
+
+/**
+ * Records a failed sweep attempt. Under the cap the hold waits out the backoff.
+ * At the cap the plan is handed back and no run starts.
+ */
+async function noteFieldDecisionSweepFailure(
+  database: Database,
+  input: {
+    offerId: string;
+    familyId: string;
+    parentUserId: string;
+    now: Date;
+    attempts: number;
+    reason: 'field_unwritten' | 'send_failed' | 'transport_absent';
+  },
+): Promise<void> {
+  const next = input.attempts + 1;
+  await pageFieldDecisionOnce(database, {
+    offerId: input.offerId,
+    familyId: input.familyId,
+    now: input.now,
+    reason: input.reason,
+  });
+  if (next >= FIELD_DECISION_SWEEP_ATTEMPTS) {
+    await handBackFieldDecision(database, {
+      offerId: input.offerId,
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      now: input.now,
+      attempts: next,
+    });
+    return;
+  }
+  await reopenFieldDecisionHold(database, {
+    offerId: input.offerId,
+    familyId: input.familyId,
+    now: input.now,
+    attempts: next,
+  });
+}
+
+/**
+ * The sweep could not finish the field decision. Hand the planned offer back
+ * so ops sees it, and leave the browser closed.
+ */
+async function handBackFieldDecision(
+  database: Database,
+  input: {
+    offerId: string;
+    familyId: string;
+    parentUserId: string;
+    now: Date;
+    attempts: number;
+  },
+): Promise<void> {
+  const handed = await markOffer(database, {
+    offerId: input.offerId,
+    familyId: input.familyId,
+    from: 'planned',
+    status: 'handed_back',
+    now: input.now,
+  });
+  if (!handed) return;
+  await writePlanAudit(database, {
+    familyId: input.familyId,
+    actor: input.parentUserId,
+    offerId: input.offerId,
+    after: {
+      step: 'field_decision_exhausted',
+      outcome: 'needs_human',
+      attempts: input.attempts,
+    },
+  });
+  await pageFieldDecisionOnce(database, {
+    offerId: input.offerId,
+    familyId: input.familyId,
+    now: input.now,
+    reason: 'field_unwritten',
+  });
+}
+
+/** Puts a decision back on hold when the parent was not told, and waits out the backoff. */
+async function reopenFieldDecisionHold(
+  database: Database,
+  input: { offerId: string; familyId: string; now: Date; attempts: number },
+): Promise<void> {
+  const offers = schema.authorizedSignupOffers;
+  const retryAt = new Date(
+    input.now.getTime() + fieldDecisionBackoffMs(input.attempts),
+  ).toISOString();
+  await database
+    .update(offers)
+    .set({
+      autoRegistration: sql`jsonb_set(
+        jsonb_set(
+          (jsonb_set(coalesce(${offers.autoRegistration}, '{}'::jsonb), '{phase}', ${JSON.stringify(FIELD_DECISION_PHASE)}::jsonb, true)) - 'fieldDecisionClaimedAt',
+          '{fieldDecisionAttempts}',
+          to_jsonb(${input.attempts}::int),
+          true
+        ),
+        '{fieldDecisionRetryAt}',
+        to_jsonb(${retryAt}::text),
+        true
+      )`,
+      updatedAt: input.now,
     })
     .where(
-      and(eq(offers.id, offerId), eq(offers.familyId, familyId), eq(offers.status, 'planned')),
+      and(
+        eq(offers.id, input.offerId),
+        eq(offers.familyId, input.familyId),
+        eq(offers.status, 'planned'),
+      ),
     );
 }
 

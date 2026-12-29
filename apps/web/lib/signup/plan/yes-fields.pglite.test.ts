@@ -589,6 +589,115 @@ describe('a plan yes that still needs a field', () => {
     expect(models.asked).toEqual(['child_last_name']);
   });
 
+  it('stops field-decision sweep retries at the cap and does not start a run', async () => {
+    const f = await family();
+    await leaveFieldDecisionHold(f);
+    let writes = 0;
+    let pages = 0;
+    const error = vi.spyOn(console, 'error').mockImplementation((payload, message) => {
+      const site =
+        payload && typeof payload === 'object' && 'page' in payload
+          ? String((payload as { page: unknown }).page)
+          : '';
+      if (
+        site === 'registration_walkthrough_unwritten' ||
+        (typeof message === 'string' && message.includes('registration_walkthrough_unwritten'))
+      ) {
+        pages += 1;
+      }
+    });
+    const transport = {
+      send: async () => ({
+        providerMessageId: 'msg-field',
+        transport: 'imessage' as const,
+        chatId: 'chat-1',
+      }),
+    };
+    const sweep = (now: Date) =>
+      finishStaleFieldDecisions(
+        db.database,
+        { now },
+        {
+          fetchRegistrationPage: async () => ({
+            outcome: 'fetched' as const,
+            body: Buffer.from(HTML),
+          }),
+          fieldAskWrite: async () => {
+            writes += 1;
+            return null;
+          },
+          transport,
+        },
+      );
+
+    try {
+      await sweep(new Date(NOW.getTime() + 61_000));
+      const [afterFirst] = await db.database
+        .select({
+          status: schema.authorizedSignupOffers.status,
+          autoRegistration: schema.authorizedSignupOffers.autoRegistration,
+        })
+        .from(schema.authorizedSignupOffers)
+        .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+      expect(afterFirst?.status).toBe('planned');
+      expect(afterFirst?.autoRegistration).toMatchObject({
+        phase: 'awaiting_field_decision',
+        fieldDecisionAttempts: 1,
+      });
+      const writesAfterFirst = writes;
+      const pagesAfterFirst = pages;
+      expect(writesAfterFirst).toBeGreaterThanOrEqual(1);
+      expect(pagesAfterFirst).toBeGreaterThanOrEqual(1);
+
+      await sweep(new Date(NOW.getTime() + 71_000));
+      expect(writes).toBe(writesAfterFirst);
+
+      await sweep(new Date(NOW.getTime() + 10 * 60_000));
+      await sweep(new Date(NOW.getTime() + 20 * 60_000));
+      await sweep(new Date(NOW.getTime() + 30 * 60_000));
+      const writesAtCap = writes;
+      const pagesAtCap = pages;
+      await sweep(new Date(NOW.getTime() + 40 * 60_000));
+      await sweep(new Date(NOW.getTime() + 50 * 60_000));
+      expect(writes).toBe(writesAtCap);
+      expect(pages).toBe(pagesAtCap);
+
+      const [offer] = await db.database
+        .select({
+          status: schema.authorizedSignupOffers.status,
+          autoRegistration: schema.authorizedSignupOffers.autoRegistration,
+        })
+        .from(schema.authorizedSignupOffers)
+        .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+      expect(offer?.status).toBe('handed_back');
+      expect(offer?.autoRegistration).not.toMatchObject({ phase: 'awaiting_field' });
+      const audits = await db.database
+        .select({ after: schema.auditLog.after })
+        .from(schema.auditLog)
+        .where(
+          and(eq(schema.auditLog.familyId, f.familyId), eq(schema.auditLog.targetId, f.offerId)),
+        );
+      expect(audits.map((row) => row.after)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            step: 'field_decision_exhausted',
+            outcome: 'needs_human',
+          }),
+        ]),
+      );
+      const claimed = await claimDuePlan(db.database, {
+        now: new Date(NOW.getTime() + 50 * 60_000),
+        leadMs: 0,
+        leaseMs: 60_000,
+      });
+      expect(claimed === null || claimed === 'contended' || claimed.offerId !== f.offerId).toBe(
+        true,
+      );
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   it('keeps auto-registration state the plan already had when the hold is written', async () => {
     const f = await family();
     await db.database
