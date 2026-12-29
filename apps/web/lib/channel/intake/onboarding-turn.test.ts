@@ -206,6 +206,56 @@ describe('onboarding capture', () => {
     expect(merged).toEqual([{ name: 'Maya', ageMonths: 60, agePrecision: 'years' }]);
   });
 
+  it('puts a corrected name on the stored child of that age', () => {
+    const merged = mergeChildFacts(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Ada', ageMonths: 84, agePrecision: 'years' }],
+    );
+    expect(merged).toEqual([{ name: 'Ada', ageMonths: 84, agePrecision: 'years' }]);
+  });
+
+  it('puts a corrected name on the only child when the model returned no age', () => {
+    const merged = mergeChildFacts(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Ada', ageMonths: null, agePrecision: null }],
+    );
+    expect(merged).toEqual([{ name: 'Ada', ageMonths: 84, agePrecision: 'years' }]);
+  });
+
+  it('still adds a child whose age is not already stored', () => {
+    const merged = mergeChildFacts(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Ada', ageMonths: 72, agePrecision: 'years' }],
+    );
+    expect(merged.map((child) => child.name)).toEqual(['Maya', 'Ada']);
+  });
+
+  it('puts a corrected name on the child of that age when another child already has the new name', () => {
+    const withSibling = mergeChildFacts(
+      [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],
+      [{ name: 'Ada', ageMonths: 72, agePrecision: 'years' }],
+    );
+    const merged = mergeChildFacts(withSibling, [
+      { name: 'Ada', ageMonths: 84, agePrecision: 'years' },
+    ]);
+    expect(merged.find((child) => child.ageMonths === 84)?.name).toBe('Ada');
+    expect(merged.some((child) => child.name === 'Maya')).toBe(false);
+  });
+
+  it('still moves a named child to a new age when no other child has that age', () => {
+    const merged = mergeChildFacts(
+      [
+        { name: 'Maya', ageMonths: 84, agePrecision: 'years' },
+        { name: 'Ada', ageMonths: 72, agePrecision: 'years' },
+      ],
+      [{ name: 'Ada', ageMonths: 96, agePrecision: 'years' }],
+    );
+    expect(merged).toEqual([
+      { name: 'Maya', ageMonths: 84, agePrecision: 'years' },
+      { name: 'Ada', ageMonths: 96, agePrecision: 'years' },
+    ]);
+  });
+
   it("puts kids' names that come with their ages on the unnamed kids already stored", () => {
     const merged = mergeChildFacts(
       [

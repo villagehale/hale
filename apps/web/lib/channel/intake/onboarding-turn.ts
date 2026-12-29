@@ -1047,6 +1047,19 @@ export function mergeChildFacts(
         (row, i) => !used.has(i) && row.name?.toLowerCase() === child.name?.toLowerCase(),
       );
     }
+    // The model puts a name on the kid of that age. A name that already belongs
+    // to a kid of a different age is the other kid: matching that name left the
+    // kid of this age under the old name. Prod d8e6a431: Ada was already the
+    // 6-year-old, the model returned Ada at 7, and the stored 7-year-old stayed Maya.
+    if (child.name && child.ageMonths != null && index >= 0) {
+      const named = next[index];
+      if (named?.ageMonths != null && named.ageMonths !== child.ageMonths) {
+        const sameAge = next.flatMap((row, i) =>
+          !used.has(i) && row.ageMonths === child.ageMonths ? [i] : [],
+        );
+        if (sameAge.length === 1) index = sameAge[0] ?? index;
+      }
+    }
     if (index < 0 && !child.name && incoming.length === 1 && next.length === 1) index = 0;
     if (index < 0 && child.name && incoming.length === 1 && next.length === 1 && !next[0]?.name) {
       index = 0;
@@ -1077,6 +1090,27 @@ export function mergeChildFacts(
       if (unnamed.length > 0 && unnamed.every((row) => row.ageMonths == null)) {
         index = next.findIndex((row, i) => !used.has(i) && !row.name);
       }
+    }
+    // A corrected name. The model returned a name that is not stored, for the
+    // one unused child of that age. Matching only the old name appended the
+    // new name and left the stored child unchanged.
+    if (index < 0 && child.name && child.ageMonths != null) {
+      const sameAge = next.flatMap((row, i) =>
+        !used.has(i) && row.ageMonths === child.ageMonths ? [i] : [],
+      );
+      if (sameAge.length === 1) index = sameAge[0] ?? -1;
+    }
+    // The same correction, when the model returned the new name and no age,
+    // and this household has one child.
+    if (
+      index < 0 &&
+      child.name &&
+      child.ageMonths == null &&
+      incoming.length === 1 &&
+      next.length === 1 &&
+      !used.has(0)
+    ) {
+      index = 0;
     }
     const row = index >= 0 ? next[index] : undefined;
     if (row) {

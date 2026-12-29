@@ -1,0 +1,198 @@
+import { schema } from '@hale/db';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { ActivityFinder } from '~/lib/channel/activity/lane';
+import { FakeRateLimiter } from '~/lib/rate-limit/fake';
+import { type TestDb, createTestDb } from '~/lib/testing/pglite';
+import type { IntakeCollected } from './extract';
+import {
+  FakeExtractor,
+  FakeIdentityAsk,
+  FakeIntentReader,
+  fakeNoOpenQuestions,
+  fakeSilentAnswerComposer,
+} from './fakes';
+import type { FriendVoiceInput } from './friend-voice';
+import { type IntakeDeps, handleInboundSms } from './machine';
+import { EMPTY_ONBOARDING_CAPTURE } from './onboarding-turn';
+import { withModelFields } from './scripted-friend-voice.fixture';
+import { FakeTransport, type InboundMessage } from './transport';
+
+/**
+ * Prod dummy d8e6a431, 4:21:19 PM HST. The parent had already named Maya, then
+ * said they also had a 6-year-old Ada, then corrected the daughter to Ada.
+ * The reply acknowledged Ada. The stored child, and the next turn, must use Ada.
+ *
+ * Postgres, because adding the second age writes a memory fact the intake fake
+ * cannot evaluate.
+ */
+
+const KEY = Buffer.alloc(32, 7).toString('base64');
+const PHONE = '+14165550993';
+const NOW = new Date('2026-12-29T02:21:19.000Z');
+const EMPTY: IntakeCollected = { children: [], postalCode: null };
+const SIBLING = 'I also have a 6-year-old daughter Ada.';
+const CORRECTION = "Quick correction: my daughter's name is Ada, not Maya.";
+const NEXT = 'We can keep talking over text';
+
+let db: TestDb;
+
+beforeEach(async () => {
+  process.env.APP_ENCRYPTION_KEY = KEY;
+  db = await createTestDb();
+  vi.stubEnv('FIRST_TOUCH_LADDER_ENABLED', 'on');
+  vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+  vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+  vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+  vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', 'false');
+});
+
+afterEach(async () => {
+  process.env.APP_ENCRYPTION_KEY = '';
+  vi.unstubAllEnvs();
+  await db.close();
+});
+
+async function walk(options: { sibling: boolean }) {
+  const seen: { words: string; names: (string | null)[] }[] = [];
+  const finder: ActivityFinder = {
+    async find() {
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const transport = new FakeTransport();
+  const deps: IntakeDeps = {
+    transport,
+    threadMessage: async () => 'conv-1',
+    openQuestions: fakeNoOpenQuestions,
+    extractor: new FakeExtractor([EMPTY]),
+    intentReader: new FakeIntentReader([
+      { intent: 'assent', verbatim: 'yes', interpretation: 'plain yes' },
+    ]),
+    radar: {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    },
+    answerComposer: fakeSilentAnswerComposer,
+    identityAsk: new FakeIdentityAsk(),
+    limiter: new FakeRateLimiter(() => NOW.getTime()),
+    weekFinder: finder,
+    friendVoice: {
+      async compose(input: FriendVoiceInput) {
+        const words = input.parentWords.trim();
+        seen.push({
+          words,
+          names: (input.children ?? []).map((child) => child.name),
+        });
+        if (words === 'Toronto, Maya is 7') {
+          return withModelFields(input, {
+            reply: 'Maya is 7, in Toronto.\n\nWant me to keep going?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              city: 'Toronto',
+              children: [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' as const }],
+              language: 'en' as const,
+            },
+          });
+        }
+        if (words === 'Alex') {
+          return withModelFields(input, {
+            reply: 'Thanks, Alex.\n\nWant me to keep going?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              parentName: 'Alex',
+              language: 'en' as const,
+            },
+          });
+        }
+        if (words === SIBLING) {
+          return withModelFields(input, {
+            reply: 'Ada is 6, and Maya is 7.\n\nWant me to keep going?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              children: [{ name: 'Ada', ageMonths: 72, agePrecision: 'years' as const }],
+              language: 'en' as const,
+            },
+          });
+        }
+        if (words === CORRECTION) {
+          return withModelFields(input, {
+            reply: 'Got it, Ada.\n\nWant me to keep going?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              children: [{ name: 'Ada', ageMonths: 84, agePrecision: 'years' as const }],
+              language: 'en' as const,
+            },
+          });
+        }
+        if (words === NEXT) {
+          const stored = input.children?.[0]?.name ?? 'your child';
+          return withModelFields(input, {
+            reply: `Yes. We can keep talking over text, and I'll use ${stored}.\n\nWant me to keep going?`,
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              language: 'en' as const,
+            },
+          });
+        }
+        return withModelFields(input, {
+          reply: 'Hey. What city are you in, and how old are the kids?',
+          asks: true,
+          capture: {
+            ...EMPTY_ONBOARDING_CAPTURE,
+            language: 'en' as const,
+          },
+        });
+      },
+    },
+    now: NOW,
+  };
+  let sequence = 0;
+  const say = (body: string) => {
+    sequence += 1;
+    const inbound: InboundMessage = transport.inbound(PHONE, body, {
+      providerId: `rename-${sequence}`,
+      receivedAt: new Date(NOW.getTime() + sequence * 60_000),
+    });
+    return handleInboundSms(db.database, inbound, { ...deps, now: new Date(NOW) });
+  };
+
+  await say('Hey Hale');
+  await say('Toronto, Maya is 7');
+  await say('Alex');
+  const named = await db.database.select({ name: schema.children.name }).from(schema.children);
+  expect(named.map((row) => row.name)).toEqual(['Maya']);
+  if (options.sibling) {
+    await say(SIBLING);
+    const still = await db.database.select({ name: schema.children.name }).from(schema.children);
+    expect(still.map((row) => row.name)).toEqual(['Maya']);
+  }
+
+  const beforeCorrection = transport.bodies().length;
+  await say(CORRECTION);
+  const correctionReply = transport.bodies().slice(beforeCorrection).join('\n');
+  expect(correctionReply).toContain('Ada');
+  const stored = await db.database.select({ name: schema.children.name }).from(schema.children);
+  expect(stored.map((row) => row.name)).toEqual(['Ada']);
+
+  const beforeNext = transport.bodies().length;
+  await say(NEXT);
+  const nextTurn = seen.find((turn) => turn.words === NEXT);
+  expect(nextTurn?.names.includes('Maya')).toBe(false);
+  expect(nextTurn?.names.includes('Ada')).toBe(true);
+  expect(transport.bodies().slice(beforeNext).join('\n')).toContain('Ada');
+  expect(transport.bodies().slice(beforeNext).join('\n')).not.toContain('Maya');
+}
+
+it('stores a corrected child name and uses it on the next turn', async () => {
+  await walk({ sibling: false });
+});
+
+it('stores the correction when the new name already belongs to the other child', async () => {
+  await walk({ sibling: true });
+});
