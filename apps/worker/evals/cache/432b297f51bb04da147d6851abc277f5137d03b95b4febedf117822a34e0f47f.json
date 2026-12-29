@@ -1,0 +1,21 @@
+{
+  "value": {
+    "parentQuestion": true,
+    "joinPointer": null,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "claimsSaved": false,
+    "reply": "Shares your inbox and calendar. I keep only kids' stuff, never send or edit, disconnect anytime.\n\nWant me to watch your Gmail and calendar for the kids' stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "questionAnswer": "Shares your inbox and calendar. I keep only kids' stuff, never send or edit, disconnect anytime.",
+    "asks": true
+  },
+  "latencyMs": 7918,
+  "usage": {
+    "input_tokens": 7153,
+    "output_tokens": 940,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

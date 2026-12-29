@@ -1,0 +1,21 @@
+{
+  "value": {
+    "stopAsking": false,
+    "claimsSaved": false,
+    "asks": true,
+    "joinPointer": null,
+    "parentQuestion": false,
+    "reply": "Got it. Which activities would you like reminders for, like swim at the rec centre for Maya?",
+    "connectGoogle": false,
+    "googleLater": true,
+    "questionAnswer": "",
+    "connectorsOffered": []
+  },
+  "latencyMs": 3076,
+  "usage": {
+    "input_tokens": 9653,
+    "output_tokens": 662,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
