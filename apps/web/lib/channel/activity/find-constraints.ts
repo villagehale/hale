@@ -10,6 +10,8 @@ export interface FindConstraintInput {
   time?: FindTimeOfDay | null;
   maxPrice?: number | null;
   ageMonths?: readonly number[] | null;
+  /** When set, a full class is not a fit. A later alternative still prefers an open spot. */
+  openSpots?: boolean | null;
 }
 
 const DAY_TOKEN: Record<FindDay, string> = {
@@ -120,28 +122,48 @@ export function hasFindConstraints(constraints: FindConstraintInput): boolean {
   );
 }
 
+function pickIsOpen(pick: ActivityPick): boolean {
+  return pick.openings !== 0;
+}
+
+function requireOpenSpots(constraints: FindConstraintInput): boolean {
+  return (
+    constraints.openSpots === true ||
+    Boolean(constraints.day || constraints.time || constraints.maxPrice != null)
+  );
+}
+
 /**
- * Fits stay unmarked. When none fit, the closest rows keep their miss keys so
- * the model can say what is closest. A miss is never returned as an unmarked fit.
+ * Fits stay unmarked. When none fit, one closest open alternative keeps its
+ * miss keys so the model can say what is closest. A miss is never returned as
+ * an unmarked fit. A full or out-of-age row is not the alternative when an
+ * open age-fit row is there.
  */
 export function rankPicksByConstraints(
   picks: readonly ActivityPick[],
   constraints: FindConstraintInput,
 ): ActivityPick[] {
   if (!hasFindConstraints(constraints)) return [...picks];
+  const openRequired = requireOpenSpots(constraints);
   const scored = picks.map((pick, index) => ({
     pick,
     index,
     misses: pickConstraintMisses(pick, constraints),
+    open: pickIsOpen(pick),
+    ageFit: !pickConstraintMisses(pick, { ageMonths: constraints.ageMonths }).includes('age'),
   }));
-  const fits = scored.filter((entry) => entry.misses.length === 0);
+  const fits = scored.filter(
+    (entry) => entry.misses.length === 0 && (!openRequired || entry.open),
+  );
   if (fits.length > 0) return fits.map((entry) => entry.pick);
-  return scored
-    .sort((left, right) => {
-      if (left.misses.length !== right.misses.length)
-        return left.misses.length - right.misses.length;
-      return left.index - right.index;
-    })
-    .slice(0, 3)
-    .map((entry) => ({ ...entry.pick, misses: entry.misses }));
+  const open = scored.filter((entry) => entry.open);
+  const pool = open.length > 0 ? open : scored;
+  const ranked = [...pool].sort((left, right) => {
+    if (left.ageFit !== right.ageFit) return left.ageFit ? -1 : 1;
+    if (left.misses.length !== right.misses.length) return left.misses.length - right.misses.length;
+    return left.index - right.index;
+  });
+  const best = ranked[0];
+  if (!best) return [];
+  return [{ ...best.pick, misses: best.misses }];
 }

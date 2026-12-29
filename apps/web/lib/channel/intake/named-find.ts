@@ -356,7 +356,11 @@ export async function runNamedFind(input: {
       catalogOutside: null,
     };
   }
-  const unnamed = keywords.length === 0 && !windowIsWeekendDropIn(input.window);
+  const classLimits = Boolean(
+    input.day || input.timeOfDay || typeof input.maxPrice === 'number',
+  );
+  const unnamed =
+    keywords.length === 0 && !windowIsWeekendDropIn(input.window) && !classLimits;
   const subjectSeed =
     choice.keywords[0] ??
     (choice.program === 'weekend'
@@ -417,7 +421,8 @@ export async function runNamedFind(input: {
       ...(toronto && !unnamed
         ? {
             toronto: {
-              catalog: choice.program,
+              catalog:
+                keywords.length === 0 && classLimits ? 'keyword' : choice.program,
               keyword: choice.keywords[0] ?? null,
               ...(choice.keywords.length > 0 ? { keywords: choice.keywords } : {}),
               ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
@@ -515,6 +520,7 @@ export async function runNamedFind(input: {
     time: input.timeOfDay,
     maxPrice: input.maxPrice,
     ageMonths: input.ageMonths,
+    openSpots: Boolean(day || input.timeOfDay || typeof input.maxPrice === 'number'),
   });
   return fromPicks(ranked, query.query.subject, keywords[0] ?? null);
 }

@@ -60,3 +60,33 @@ it('returns an unknown-fee row as a miss when nothing confirmed fits the max', (
   expect(ranked).toHaveLength(1);
   expect(ranked[0]?.misses).toEqual(['price']);
 });
+
+it('offers one open age-fit alternative instead of a full wrong-age class', () => {
+  const texture: ActivityPick = {
+    name: 'Workshop: Winter Texture Art with Caregiver',
+    ageFit: 'Age at least 3 yrs but less than 5 yrs',
+    when: 'Saturdays 11:00 AM - Noon',
+    price: '$7.36',
+    openings: 0,
+    sourceName: 'City of Toronto',
+    source: 'web',
+  };
+  const youngArtist: ActivityPick = {
+    name: 'Young Artist',
+    ageFit: 'Age at least 6 yrs but less than 13 yrs',
+    when: 'Saturdays 9:30 AM - 10:30 AM',
+    price: '$63.72',
+    openings: 7,
+    sourceName: 'City of Toronto',
+    source: 'web',
+  };
+  const ranked = rankPicksByConstraints([texture, youngArtist], {
+    day: 'saturday',
+    time: 'morning',
+    maxPrice: 20,
+    ageMonths: [84],
+  });
+  expect(ranked).toHaveLength(1);
+  expect(ranked[0]?.name).toBe('Young Artist');
+  expect(ranked[0]?.misses).toEqual(['price']);
+});

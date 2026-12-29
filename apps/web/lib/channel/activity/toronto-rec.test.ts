@@ -77,6 +77,96 @@ function danceItem(input: {
     total_open: 8,
   };
 }
+function catalogRow(input: {
+  id: number;
+  name: string;
+  day: string;
+  time: string;
+  age: string;
+  fee: string;
+  open: number;
+  enrolled: number;
+  venue?: string;
+}): ActiveNetItem {
+  return {
+    id: input.id,
+    name: input.name,
+    age_description: input.age,
+    days_of_week: input.day,
+    time_range: input.time,
+    date_range: 'January 9, 2027 to March 6, 2027',
+    date_range_end: '2027-03-06',
+    detail_url: `https://ca.apm.activecommunities.com/toronto/Activity_Search/class/${input.id}?locale=en-US`,
+    fee: { label: input.fee },
+    location: { label: input.venue ?? 'East York Cmty Centre' },
+    total_open: input.open + input.enrolled,
+    already_enrolled: input.enrolled,
+  };
+}
+
+function textureArt(): ActiveNetItem {
+  return catalogRow({
+    id: 223435,
+    name: 'Workshop: Winter Texture Art with Caregiver',
+    day: 'Sat',
+    time: '11:00 AM - Noon',
+    age: 'Age at least 3 yrs but less than 5 yrs,',
+    fee: '$7.36',
+    open: 0,
+    enrolled: 12,
+    venue: 'Edithvale Cmty Centre',
+  });
+}
+
+function lightCircuit(): ActiveNetItem {
+  return catalogRow({
+    id: 205724,
+    name: 'Workshop: Light Circuit (Lewis Latimer)',
+    day: 'Sat',
+    time: '10:30 AM - 11:15 AM',
+    age: 'Age at least 6 yrs but less than 9 yrs,',
+    fee: '$5.52',
+    open: 6,
+    enrolled: 2,
+    venue: 'Toronto Pan Am Sports Centre',
+  });
+}
+
+function youngArtistOverBudget(): ActiveNetItem {
+  return catalogRow({
+    id: 204604,
+    name: 'Young Artist',
+    day: 'Sat',
+    time: '9:30 AM - 10:30 AM',
+    age: 'Age at least 6 yrs but less than 13 yrs,',
+    fee: '$63.72',
+    open: 7,
+    enrolled: 3,
+    venue: 'Gord and Irene Risk Cmty Rec Centre',
+  });
+}
+
+/** Pages of 20. A Saturday mask returns only Saturday rows, matching ActiveNet. */
+function pagedCatalogClient(rows: readonly ActiveNetItem[]): TorontoRecClient {
+  return {
+    async activeNet(input) {
+      const days = (input as { daysOfWeek?: string | null }).daysOfWeek;
+      const source =
+        days === '0000001'
+          ? rows.filter((row) => (row.days_of_week ?? '').toLowerCase().includes('sat'))
+          : [...rows];
+      const page = input.page ?? 1;
+      return source.slice((page - 1) * 20, page * 20);
+    },
+    async dropIn() {
+      return [];
+    },
+    async location() {
+      return null;
+    },
+  };
+}
+
 const QUERY = {
   subject: 'kids swimming lessons',
   window: null,
@@ -1685,6 +1775,91 @@ describe('City of Toronto recreation catalogs', () => {
         },
       }),
     ).toBe('$63.72');
+  });
+
+  it('picks an open Saturday morning class under $20 for a seven-year-old before a full wrong-age near miss', async () => {
+    const client = pagedCatalogClient([
+      textureArt(),
+      lightCircuit(),
+      youngArtistOverBudget(),
+    ]);
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'class', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'class',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.name)).toEqual([
+      'Workshop: Light Circuit (Lewis Latimer)',
+    ]);
+    expect(read.picks[0]?.openings).toBe(6);
+    expect(read.picks[0]?.misses).toBeUndefined();
+    expect(read.picks[0]?.price).toBe('$5.52');
+    expect(read.picks.some((pick) => pick.name.includes('Winter Texture Art'))).toBe(false);
+  });
+
+  it('asks ActiveNet for Saturday before the page cap, so a later fitting class is not cut', async () => {
+    const fillers = Array.from({ length: 400 * 20 }, (_, index) =>
+      catalogRow({
+        id: 10_000 + index,
+        name: `Adapted Cooking ${String(index).padStart(4, '0')}`,
+        day: 'Mon',
+        time: '4:00 PM - 5:00 PM',
+        age: 'Age at least 6 yrs but less than 12 yrs,',
+        fee: '$12.00',
+        open: 4,
+        enrolled: 0,
+      }),
+    );
+    const client = pagedCatalogClient([...fillers, textureArt(), lightCircuit()]);
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'class', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'class',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks[0]?.name).toBe('Workshop: Light Circuit (Lewis Latimer)');
+    expect(read.picks[0]?.openings).toBe(6);
+    expect(read.picks.some((pick) => /Winter Texture Art/.test(pick.name))).toBe(false);
+  });
+
+  it('returns one open age-fit alternative when no Saturday morning class fits the budget', async () => {
+    const client = pagedCatalogClient([textureArt(), youngArtistOverBudget()]);
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'art', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'art',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks).toHaveLength(1);
+    expect(read.picks[0]?.name).toBe('Young Artist');
+    expect(read.picks[0]?.openings).toBe(7);
+    expect(read.picks[0]?.misses).toEqual(['price']);
+    expect(read.picks[0]?.price).toBe('$63.72');
   });
 
   it('falls through to web search when the catalog cannot be read', async () => {

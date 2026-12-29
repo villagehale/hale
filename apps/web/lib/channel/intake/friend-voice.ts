@@ -1811,14 +1811,14 @@ const THREAD_V2_FIELDS_JSON = {
   findAsk: {
     type: ['string', 'null'],
     description:
-      'The first catalog keyword when they named an activity or asked you to find one: music, art, dance, soccer, gymnastics, camp, swim, skate. Null when they did not name an activity. Age and a city still run a live class search.',
+      'The first catalog keyword when they named an activity or asked you to find one: music, art, dance, soccer, gymnastics, camp, swim, skate. Null when they did not name an activity. On a later ask, set it again when that earlier activity still holds. Age and a city still run a live class search.',
   },
   findKeywords: {
     type: 'array',
     items: { type: 'string' },
     maxItems: 3,
     description:
-      'Up to 3 catalog keywords or synonyms for that search. art, young artist, painting. music, making music. No age and no name. Empty when they did not name an activity. Age and a city still run a live class search.',
+      'Up to 3 catalog keywords or synonyms for that search. art, young artist, painting. music, making music. No age and no name. Empty when they did not name an activity, including a later ask that does not keep an earlier activity. Set them again when that earlier activity still holds. Age and a city still run a live class search.',
   },
   findWindow: {
     type: ['string', 'null'],

@@ -13,6 +13,7 @@ import {
   catalogDayFits,
   catalogFeeCeiling,
   catalogFeeFitsMax,
+  hasFindConstraints,
   rankPicksByConstraints,
 } from '~/lib/channel/activity/find-constraints';
 import type { ActivityPick } from '~/lib/channel/activity/lane';
@@ -124,6 +125,11 @@ export interface TorontoRecClient {
     dateAfter: string | null;
     /** Page of the ActiveNet read. Absent stays on page 1. */
     page?: number;
+    /**
+     * ActiveNet weekday mask, Sunday first. Set from the model's find day so
+     * the page walk is already narrowed. Absent leaves every day.
+     */
+    daysOfWeek?: string | null;
   }): Promise<ActiveNetItem[]>;
   dropIn(courseTitle: string): Promise<DropInRecord[]>;
   location(id: number): Promise<DropInLocation | null>;
@@ -1045,13 +1051,29 @@ function chooseKeywordPicks(
   return sortKeyword(chosen);
 }
 
+/** ActiveNet `days_of_week` is seven bits, Sunday first. */
+const DAY_MASK: Record<FindDay, string> = {
+  sunday: '1000000',
+  monday: '0100000',
+  tuesday: '0010000',
+  wednesday: '0001000',
+  thursday: '0000100',
+  friday: '0000010',
+  saturday: '0000001',
+};
+
+function daysOfWeekMask(day: FindDay | null | undefined): string | null {
+  return day ? DAY_MASK[day] : null;
+}
+
 async function readActiveNetPage(
   client: TorontoRecClient,
   keyword: string,
   dateAfter: string | null,
   page: number,
+  daysOfWeek?: string | null,
 ): Promise<ActiveNetItem[]> {
-  return client.activeNet({ keyword, dateAfter, page });
+  return client.activeNet({ keyword, dateAfter, page, daysOfWeek: daysOfWeek ?? null });
 }
 
 /** Walk ActiveNet pages of 20 until a short page or the page cap. */
@@ -1060,11 +1082,12 @@ async function readPagedActiveNet(
   keyword: string,
   dateAfter: string | null,
   signal?: AbortSignal,
+  daysOfWeek?: string | null,
 ): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
   const items: ActiveNetItem[] = [];
   if (signal?.aborted) return { items, failed: false };
   try {
-    const first = await readActiveNetPage(client, keyword, dateAfter, 1);
+    const first = await readActiveNetPage(client, keyword, dateAfter, 1, daysOfWeek);
     items.push(...first);
     if (first.length < KEYWORD_PAGE_SIZE) return { items, failed: false };
   } catch (error) {
@@ -1085,7 +1108,9 @@ async function readPagedActiveNet(
       batch.push(page + offset);
     }
     const settled = await Promise.allSettled(
-      batch.map((pageNumber) => readActiveNetPage(client, keyword, dateAfter, pageNumber)),
+      batch.map((pageNumber) =>
+        readActiveNetPage(client, keyword, dateAfter, pageNumber, daysOfWeek),
+      ),
     );
     let stop = false;
     let batchFailed = false;
@@ -1115,7 +1140,13 @@ async function readOneKeyword(
   signal: AbortSignal | undefined,
   _constraints?: TorontoFindConstraints,
 ): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
-  return readPagedActiveNet(client, keyword, today, signal);
+  return readPagedActiveNet(
+    client,
+    keyword,
+    today,
+    signal,
+    daysOfWeekMask(_constraints?.day),
+  );
 }
 
 /**
@@ -1136,9 +1167,10 @@ async function readKeywordCatalog(
   offered?: readonly string[] | null,
 ): Promise<TorontoRecRead> {
   const words = acceptCatalogKeywords([...keywords]);
-  if (words.length === 0) return { status: 'skip' };
+  // An empty word is the city class catalog: age and a city, with no activity named.
+  const searchWords = words.length > 0 ? words : [''];
   const parts = await Promise.all(
-    words.map((keyword) =>
+    searchWords.map((keyword) =>
       readOneKeyword(client, keyword, today, ageMonths, window, signal, constraints),
     ),
   );
@@ -1147,22 +1179,27 @@ async function readKeywordCatalog(
     client,
     constraints,
   );
-  const chosen = chooseKeywordPicks(items, ageMonths, window, constraints);
-  const fitted =
-    chosen.length > 0
-      ? chosen
-      : rankPicksByConstraints(
-          keywordRows(items, {
-            exclude: constraints?.exclude ?? null,
-            level: constraints?.level ?? null,
-          }).map((row) => row.pick),
-          {
-            day: constraints?.day,
-            time: constraints?.time,
-            maxPrice: constraints?.maxPrice,
-            ageMonths,
-          },
-        );
+  const constraintInput = {
+    day: constraints?.day,
+    time: constraints?.time,
+    maxPrice: constraints?.maxPrice,
+    ageMonths,
+    openSpots: Boolean(constraints?.day || constraints?.time || constraints?.maxPrice != null),
+  };
+  const fitted = hasFindConstraints(constraintInput)
+    ? rankPicksByConstraints(
+        keywordRows(items, {
+          ...constraints,
+          // Day, time, and price stay on the ranker so a miss can still be the
+          // one alternative. Window, weekday band, level, and avoid-midday stay
+          // on the candidate set.
+          day: null,
+          time: null,
+          maxPrice: null,
+        }).map((row) => row.pick),
+        constraintInput,
+      )
+    : chooseKeywordPicks(items, ageMonths, window, constraints);
   const picks = await rankPicksByDistance(
     picksAfterOffered(preferKeywordNamePicks(fitted, words), offered),
     near,
@@ -1280,7 +1317,14 @@ export async function readTorontoRec(
     if (words.length === 0) words = ['Learn to Skate'];
   }
   if (intent === 'keyword') {
-    if (words.length === 0) return { status: 'skip' };
+    if (
+      words.length === 0 &&
+      !constraints.day &&
+      !constraints.time &&
+      constraints.maxPrice == null
+    ) {
+      return { status: 'skip' };
+    }
     return readKeywordCatalog(
       client,
       words,
@@ -1345,13 +1389,17 @@ export async function readTorontoRec(
     .map(swimPick)
     .filter((pick): pick is ActivityPick => pick !== null)
     .filter((pick) => !nameIsExcluded(pick.name, constraints.exclude));
+  const openRequired = Boolean(
+    constraints.day || constraints.time || constraints.maxPrice != null,
+  );
   const swimFits = keepLatestSession(
     swimItems.filter((item) => matchesConstraints(item, constraints)),
   )
     .map(swimPick)
     .filter((pick): pick is ActivityPick => pick !== null)
     .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths))
-    .filter((pick) => !nameIsExcluded(pick.name, constraints.exclude));
+    .filter((pick) => !nameIsExcluded(pick.name, constraints.exclude))
+    .filter((pick) => !openRequired || pick.openings !== 0);
   const swimPicks =
     swimFits.length > 0
       ? swimFits
@@ -1360,6 +1408,7 @@ export async function readTorontoRec(
           time: constraints.time,
           maxPrice: constraints.maxPrice,
           ageMonths: options.ageMonths,
+          openSpots: Boolean(constraints.day || constraints.time || constraints.maxPrice != null),
         });
   const skateCandidates = preferCaregiver(skateRead.picks);
   const skateFits = skateCandidates
@@ -1373,6 +1422,7 @@ export async function readTorontoRec(
           time: constraints.time,
           maxPrice: constraints.maxPrice,
           ageMonths: options.ageMonths,
+          openSpots: Boolean(constraints.day || constraints.time || constraints.maxPrice != null),
         });
 
   const picks = await rankPicksByDistance(
@@ -1407,13 +1457,13 @@ export async function readTorontoRec(
 
 function defaultTorontoRecClient(signal?: AbortSignal): TorontoRecClient {
   return {
-    activeNet: async ({ keyword, dateAfter, page: pageNumber }) => {
+    activeNet: async ({ keyword, dateAfter, page: pageNumber, daysOfWeek }) => {
       const body = {
         activity_search_pattern: {
           activity_keyword: keyword,
           activity_select_param: 2,
           center_ids: [],
-          days_of_week: '0000000',
+          days_of_week: daysOfWeek && /^[01]{7}$/.test(daysOfWeek) ? daysOfWeek : '0000000',
           activity_category_ids: [],
           activity_type_ids: [],
           activity_other_category_ids: [],

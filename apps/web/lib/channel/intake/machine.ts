@@ -4436,9 +4436,9 @@ function findRefinedThisTurn(capture: OnboardingCapture): boolean {
 
 /**
  * Catalog words for this turn. The model sets findAsk and findKeywords. A class
- * they already take stays in `activities` and is not a search word. A later
- * cheaper, nearer, or window ask reuses the find they already named. A named
- * find whose last search did not land stays the search on the next turn.
+ * they already take stays in `activities` and is not a search word. Empty words
+ * mean this ask did not keep an earlier activity. A named find whose last
+ * search did not land stays the search on the next turn.
  */
 function keywordsForFind(
   capture: OnboardingCapture,
@@ -4450,7 +4450,7 @@ function keywordsForFind(
     ...(capture.findKeywords ?? []),
   ]);
   if (askedNow.length > 0) return askedNow;
-  if (!findRefinedThisTurn(capture) && !retryStoredFind) return [];
+  if (!retryStoredFind) return [];
   return findKeywordsThisTurnOrKept(capture, given);
 }
 
