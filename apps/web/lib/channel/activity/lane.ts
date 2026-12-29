@@ -224,6 +224,11 @@ export interface ActivityPick {
   area?: string;
   /** Set when this row is not an exact age or day match. The find line carries this key. */
   alternative?: 'nearby_age' | 'other_session';
+  /**
+   * Set when this row misses a structured find constraint. A row with misses is
+   * the closest catalog line, not a fit.
+   */
+  misses?: readonly ('day' | 'time' | 'price' | 'age')[];
 }
 
 /**
@@ -325,12 +330,29 @@ export interface ActivityFindOptions {
     shortCommitment?: boolean;
     /** The model's find window: weekend, a weekday, a month, or a season. */
     window?: string | null;
+    /** Named weekday from the model's findDay field. */
+    day?: 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday' | null;
+    /** Max class price in dollars, from the model's findMaxPrice field. */
+    maxPrice?: number | null;
   };
   /** Class names or styles the model said to leave out. Applied on the catalog read. */
   exclude?: readonly string[];
   preferCheap?: boolean;
   shortCommitment?: boolean;
   days?: 'weekday' | 'weekend' | null;
+  /** Named weekday from the model's findDay, including an unnamed city-and-age search. */
+  day?: 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday' | null;
+  /** Time of day from the model's findTimeOfDay, including an unnamed search. */
+  timeOfDay?:
+    | 'after_school'
+    | 'morning'
+    | 'midday'
+    | 'afternoon'
+    | 'late_afternoon'
+    | 'evening'
+    | null;
+  /** Max class price in dollars, including an unnamed search. */
+  maxPrice?: number | null;
 }
 
 /**
@@ -1279,6 +1301,12 @@ export function createActivityFinder(
             ...(options.toronto.window || query.window
               ? { window: options.toronto.window ?? query.window }
               : {}),
+            ...(options.toronto.day || options.day
+              ? { day: options.toronto.day ?? options.day }
+              : {}),
+            ...(typeof options.toronto.maxPrice === 'number' || typeof options.maxPrice === 'number'
+              ? { maxPrice: options.toronto.maxPrice ?? options.maxPrice }
+              : {}),
             ...(options.signal ? { signal: options.signal } : {}),
             ...(options.near ? { near: options.near } : {}),
             ...(options.locate ? { locate: options.locate } : {}),
@@ -1331,12 +1359,15 @@ export function createActivityFinder(
                   ...(options?.days || days ? { days: options?.days ?? days } : {}),
                   ...(level ? { level } : {}),
                   ...(access ? { access } : {}),
-                  ...(time ? { time } : {}),
+                  ...(options?.timeOfDay ? { time: options.timeOfDay } : time ? { time } : {}),
                   ...(options?.exclude && options.exclude.length > 0
                     ? { exclude: options.exclude }
                     : {}),
                   ...(options?.preferCheap === true ? { preferCheap: true } : {}),
                   ...(options?.shortCommitment === true ? { shortCommitment: true } : {}),
+                  ...(query.window ? { window: query.window } : {}),
+                  ...(options?.day ? { day: options.day } : {}),
+                  ...(typeof options?.maxPrice === 'number' ? { maxPrice: options.maxPrice } : {}),
                   ...(options?.signal ? { signal: options.signal } : {}),
                   ...(options?.near ? { near: options.near } : {}),
                   ...(options?.locate ? { locate: options.locate } : {}),

@@ -9,8 +9,12 @@ import {
 } from '@hale/agent';
 import { z } from 'zod';
 import {
+  FIND_DAY,
   FIND_TIME_OF_DAY,
+  type FindDay,
   type FindTimeOfDay,
+  acceptFindDay,
+  acceptFindMaxPrice,
   acceptFindTimeOfDay,
 } from '~/lib/channel/activity/catalog-keyword';
 import {
@@ -515,6 +519,8 @@ export interface FriendVoiceInput {
   findShortCommitment?: boolean;
   findPreferTransit?: boolean;
   findTimeOfDay?: FindTimeOfDay;
+  findDay?: FindDay;
+  findMaxPrice?: number;
   findAvoidMidday?: boolean;
   /** This turn, the model read that the offered class is too far. */
   findTooFar?: boolean;
@@ -1189,6 +1195,8 @@ const replyFields = z.object({
   findShortCommitment: z.boolean().optional().catch(undefined),
   findPreferTransit: z.boolean().optional().catch(undefined),
   findTimeOfDay: z.enum(FIND_TIME_OF_DAY).nullable().optional().catch(undefined),
+  findDay: z.enum(FIND_DAY).nullable().optional().catch(undefined),
+  findMaxPrice: z.number().nullable().optional().catch(undefined),
   findAvoidMidday: z.boolean().optional().catch(undefined),
   findTooFar: z.boolean().optional().catch(undefined),
   saysNothing: z.boolean().optional().catch(undefined),
@@ -1684,6 +1692,21 @@ function withLiveTurnSchema<
         enum: [...FIND_TIME_OF_DAY, null],
         description:
           'morning, midday, afternoon, late_afternoon, evening, or after_school when they named a time of day. Null otherwise.',
+      };
+    }
+    if (!('findDay' in properties)) {
+      properties.findDay = {
+        type: ['string', 'null'],
+        enum: [...FIND_DAY, null],
+        description:
+          'monday, tuesday, wednesday, thursday, friday, saturday, or sunday when they named a weekday. Saturday is saturday, not weekend. Null when they named no weekday.',
+      };
+    }
+    if (!('findMaxPrice' in properties)) {
+      properties.findMaxPrice = {
+        type: ['number', 'null'],
+        description:
+          'The most they want to pay for one class, as a number of dollars, when they named a maximum. Null when they named no maximum. Not too expensive without a number stays findPreferCheap.',
       };
     }
     if (!('findAvoidMidday' in properties)) {
@@ -2390,6 +2413,8 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       ...(input.findShortCommitment === true ? { findShortCommitment: true } : {}),
       ...(input.findPreferTransit === true ? { findPreferTransit: true } : {}),
       ...(input.findTimeOfDay ? { findTimeOfDay: input.findTimeOfDay } : {}),
+      ...(input.findDay ? { findDay: input.findDay } : {}),
+      ...(typeof input.findMaxPrice === 'number' ? { findMaxPrice: input.findMaxPrice } : {}),
       ...(input.findAvoidMidday === true ? { findAvoidMidday: true } : {}),
     },
     ...(input.retry ? { retry: input.retry } : {}),
@@ -5878,6 +5903,8 @@ function factsOnly(capture: OnboardingCapture): OnboardingCapture {
     ...(capture.findShortCommitment === true ? { findShortCommitment: true } : {}),
     ...(capture.findPreferTransit === true ? { findPreferTransit: true } : {}),
     ...(capture.findTimeOfDay ? { findTimeOfDay: capture.findTimeOfDay } : {}),
+    ...(capture.findDay ? { findDay: capture.findDay } : {}),
+    ...(typeof capture.findMaxPrice === 'number' ? { findMaxPrice: capture.findMaxPrice } : {}),
     ...(capture.findAvoidMidday === true ? { findAvoidMidday: true } : {}),
     ...(capture.findTooFar === true ? { findTooFar: true } : {}),
     ...googleDeclineKept(capture),
@@ -6306,6 +6333,14 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       ...(() => {
         const findTimeOfDay = acceptFindTimeOfDay(value.findTimeOfDay);
         return findTimeOfDay ? { findTimeOfDay } : {};
+      })(),
+      ...(() => {
+        const findDay = acceptFindDay(value.findDay);
+        return findDay ? { findDay } : {};
+      })(),
+      ...(() => {
+        const findMaxPrice = acceptFindMaxPrice(value.findMaxPrice);
+        return findMaxPrice != null ? { findMaxPrice } : {};
       })(),
       ...(value.findAvoidMidday === true ? { findAvoidMidday: true } : {}),
       ...(value.findTooFar === true ? { findTooFar: true } : {}),

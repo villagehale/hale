@@ -10,11 +10,15 @@ import { noteMessage } from '~/lib/analytics/product-hooks';
 import { captureServerEvent, captureWebEvent, hashFamilyId } from '~/lib/analytics/server-capture';
 import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
 import {
+  type FindDay,
   type FindTimeOfDay,
   acceptCatalogKeywords,
   acceptCatalogWindow,
+  acceptFindDay,
   acceptFindExcludes,
+  acceptFindMaxPrice,
   acceptFindTimeOfDay,
+  windowWeekdayName,
 } from '~/lib/channel/activity/catalog-keyword';
 import {
   defaultActivityPromisePorts,
@@ -3193,6 +3197,8 @@ function givenFromStored(
     findShortCommitment?: boolean;
     findPreferTransit?: boolean;
     findTimeOfDay?: FindTimeOfDay;
+    findDay?: FindDay;
+    findMaxPrice?: number;
     findAvoidMidday?: boolean;
   },
   extra: {
@@ -3253,6 +3259,8 @@ function givenFromStored(
     capture.findShortCommitment === true || prior?.findShortCommitment === true;
   const findPreferTransit = capture.findPreferTransit === true || prior?.findPreferTransit === true;
   const findTimeOfDay = capture.findTimeOfDay ?? prior?.findTimeOfDay;
+  const findDay = capture.findDay ?? prior?.findDay;
+  const findMaxPrice = capture.findMaxPrice ?? prior?.findMaxPrice;
   const findAvoidMidday = capture.findAvoidMidday === true || prior?.findAvoidMidday === true;
   const kidsNameAsked = prior?.kidsNameAsked === true || extra.kidsNameAsked === true;
   if (findAsk) {
@@ -3266,6 +3274,8 @@ function givenFromStored(
   if (findShortCommitment) given.findShortCommitment = true;
   if (findPreferTransit) given.findPreferTransit = true;
   if (findTimeOfDay) given.findTimeOfDay = findTimeOfDay;
+  if (findDay) given.findDay = findDay;
+  if (findMaxPrice != null) given.findMaxPrice = findMaxPrice;
   if (findAvoidMidday) given.findAvoidMidday = true;
   if (kidsNameAsked) given.kidsNameAsked = true;
   if (
@@ -3298,6 +3308,8 @@ function givenFromStored(
     given.findShortCommitment !== true &&
     given.findPreferTransit !== true &&
     !given.findTimeOfDay &&
+    !given.findDay &&
+    given.findMaxPrice == null &&
     given.findAvoidMidday !== true &&
     given.kidsNameAsked !== true
   ) {
@@ -4449,6 +4461,26 @@ function findTimeOfDayFor(
   return acceptFindTimeOfDay(capture.findTimeOfDay) ?? given?.findTimeOfDay ?? null;
 }
 
+function findDayFor(
+  capture: OnboardingCapture,
+  given?: FirstTouchGiven | null,
+  window?: string | null,
+): FindDay | null {
+  return (
+    acceptFindDay(capture.findDay) ??
+    given?.findDay ??
+    acceptFindDay(windowWeekdayName(window ?? capture.findWindow ?? given?.findWindow)) ??
+    null
+  );
+}
+
+function findMaxPriceFor(
+  capture: OnboardingCapture,
+  given?: FirstTouchGiven | null,
+): number | null {
+  return acceptFindMaxPrice(capture.findMaxPrice) ?? given?.findMaxPrice ?? null;
+}
+
 function statedFindFacts(
   given: FirstTouchGiven | null | undefined,
   capture?: OnboardingCapture | null,
@@ -4462,6 +4494,8 @@ function statedFindFacts(
   findShortCommitment?: boolean;
   findPreferTransit?: boolean;
   findTimeOfDay?: FindTimeOfDay;
+  findDay?: FindDay;
+  findMaxPrice?: number;
   findAvoidMidday?: boolean;
   kidsNameAsked?: boolean;
   activitiesAsked?: boolean;
@@ -4475,6 +4509,8 @@ function statedFindFacts(
     ...(given?.findExclude ?? []),
   ]);
   const findTimeOfDay = capture?.findTimeOfDay ?? given?.findTimeOfDay;
+  const findDay = capture?.findDay ?? given?.findDay;
+  const findMaxPrice = capture?.findMaxPrice ?? given?.findMaxPrice;
   return {
     ...(findAsk ? { findAsk } : {}),
     ...(findKeywords.length > 0 ? { findKeywords } : {}),
@@ -4491,6 +4527,8 @@ function statedFindFacts(
       ? { findPreferTransit: true }
       : {}),
     ...(findTimeOfDay ? { findTimeOfDay } : {}),
+    ...(findDay ? { findDay } : {}),
+    ...(findMaxPrice != null ? { findMaxPrice } : {}),
     ...(capture?.findAvoidMidday === true || given?.findAvoidMidday === true
       ? { findAvoidMidday: true }
       : {}),
@@ -5092,6 +5130,8 @@ async function friendColdTurn(
     findRefinedThisTurn(spoken.capture) ||
     spoken.capture.findPreferTransit === true ||
     Boolean(spoken.capture.findTimeOfDay) ||
+    Boolean(spoken.capture.findDay) ||
+    spoken.capture.findMaxPrice != null ||
     spoken.capture.findAvoidMidday === true ||
     spoken.capture.findTooFar === true;
   const askedThisTurn =
@@ -5126,6 +5166,8 @@ async function friendColdTurn(
         spoken.capture.findShortCommitment === true || given?.findShortCommitment === true,
       preferTransit: spoken.capture.findPreferTransit === true || given?.findPreferTransit === true,
       timeOfDay: findTimeOfDayFor(spoken.capture, given),
+      day: findDayFor(spoken.capture, given, findWindow),
+      maxPrice: findMaxPriceFor(spoken.capture, given),
       avoidMidday: spoken.capture.findAvoidMidday === true || given?.findAvoidMidday === true,
       offered: progress.offeredFinds ?? [],
       tooFar: spoken.capture.findTooFar === true,
@@ -6431,6 +6473,12 @@ async function provision(
           shortCommitment: session.firstTouch?.given?.findShortCommitment === true,
           preferTransit: session.firstTouch?.given?.findPreferTransit === true,
           timeOfDay: session.firstTouch?.given?.findTimeOfDay ?? null,
+          day:
+            session.firstTouch?.given?.findDay ??
+            acceptFindDay(
+              windowWeekdayName(acceptCatalogWindow(session.firstTouch?.given?.findWindow)),
+            ),
+          maxPrice: session.firstTouch?.given?.findMaxPrice ?? null,
           avoidMidday: session.firstTouch?.given?.findAvoidMidday === true,
           offered: session.firstTouch?.coldStart?.offeredFinds ?? [],
           priorFindLines: linesOfFind(session.firstTouch?.coldStart?.findBody ?? ''),

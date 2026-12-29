@@ -167,6 +167,8 @@ describe('friend voice brief', () => {
     expect(recorded.properties).not.toHaveProperty('asksKidsName');
     expect(recorded.properties).not.toHaveProperty('findPreferTransit');
     expect(recorded.properties).not.toHaveProperty('findTimeOfDay');
+    expect(recorded.properties).not.toHaveProperty('findDay');
+    expect(recorded.properties).not.toHaveProperty('findMaxPrice');
     expect(recorded.properties).not.toHaveProperty('findTooFar');
   });
 
@@ -220,6 +222,8 @@ describe('friend voice brief', () => {
     const live = await friendReplySchemaForTurn();
     expect(live.properties).toHaveProperty('findPreferTransit');
     expect(live.properties).toHaveProperty('findTimeOfDay');
+    expect(live.properties).toHaveProperty('findDay');
+    expect(live.properties).toHaveProperty('findMaxPrice');
     expect(live.properties).toHaveProperty('findAvoidMidday');
     expect(live.properties).toHaveProperty('findTooFar');
     const recorded = await onboardingReplySchemaForTurn();
