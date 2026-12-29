@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reason": "Parent attached a maximum price limit to a session with a stated price.",
+    "said": null,
+    "named": null,
+    "verdict": "unclear",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": "Is $84.88 okay for Hale to fill the registration and stop at payment?",
+    "taxAccepted": false
+  },
+  "latencyMs": 6414,
+  "usage": {
+    "input_tokens": 2793,
+    "output_tokens": 785,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "The city still needs to approve the account.\n\nI'll finish signing Ada up as soon as they do."
+  },
+  "latencyMs": 2915,
+  "usage": {
+    "input_tokens": 2782,
+    "output_tokens": 384,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

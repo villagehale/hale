@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reason": "Plain approval of the offered session and stated price.",
+    "said": "yes please",
+    "named": null,
+    "verdict": "approve",
+    "choiceIds": [
+      "s-1"
+    ],
+    "maxPriceCents": 8488,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null,
+    "taxAccepted": true
+  },
+  "latencyMs": 4539,
+  "usage": {
+    "input_tokens": 2783,
+    "output_tokens": 419,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

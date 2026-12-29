@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "我没能登录上你的市政账号，所以还没帮 Ada 报上名，也没有扣款。你可以在下面的链接自己完成报名。"
+  },
+  "latencyMs": 5332,
+  "usage": {
+    "input_tokens": 2845,
+    "output_tokens": 476,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

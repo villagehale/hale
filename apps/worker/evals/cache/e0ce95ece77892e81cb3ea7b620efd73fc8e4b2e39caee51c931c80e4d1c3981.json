@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_vNAza-rvHJGio_UPnJnvqQw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Little Kickers (Saturday 9:30 class) for Ada opens Tue Dec 1 at 7:00 AM. Want me to sign Ada up? When it opens, I'll fill it in and stop at payment for you to tap. If you also queue on your own phone or computer, you'll hold two places in line.\nhttps://kickers.example-sport.test/register/little-kickers-sat-0930",
+        "citations": null,
+        "_gemini_signature": "Er8ECrwEAVjVB3sSlkaBE10bcUY8KAmxNBdh4UajueJSRoFh/PvcO2aeubgJLhbjOL2jlvGMWIka4PX3BvwkTCIXXhpaxsRcM8U1Tg1BfAncrJxJ9NnP9eLbinWkMNKbNGOP9MYS+fVPS2K3JcOnKe8QlvIW+5IHR0okYKLUr85yPXd4iRk8d5jVrhKOAriOZVMliuwN0jV7iG/LUjj8PyNmg38g3cncmP/x7D7HN4HZsXcKttwCTaGT9vKlz45wXODbFvRLO/w3korvG88FphbMTuvtlxEYRkzYVjtsLyMiAih5F+MG6Ka7AoQgA41VniaxO6ADKTA68KGMRsFw9NomkkblsBI0dSRZzz2MNOtjNAS2muZMfllDY5J3o9c+LcSsv2PJdGjg1RwqupWRwIADzGIflpXHmAmdnNHMASOB5AKlzxADiRxMfgTqem9d8icd8CxZDmnEJcyerkt1YQcZU6d1NsdSASMO2JWIQcGBFTll2EYNWOMU/RgMpRpQfF/qf9bwnl4RTpNozZoH+K9nh8KLKFVj8BsjM8Bu11NiZ+eiEKRR00bq3agiR7zBLWhBTIBNI+0hEm5i+GLiUcRFE7KzOsDJovM3x89cIv3leLoWliYn695GX+vaYdnZT+wAAI+mTkmHgZDyD3CZRfcScSWgyObRIje30uwAiZCxm1i3DJDH/c+OUtdEjfkpareea4lMUBvvyJ5sLK0ZLh/avCu6JzX9hN03AM2WteBYEyGVmOruCbT6CyZHyTaTXus="
+      }
+    ],
+    "usage": {
+      "input_tokens": 17950,
+      "output_tokens": 193,
+      "candidate_tokens": 99,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

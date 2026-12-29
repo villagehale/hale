@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reason": "Parent mentioned a credit on a priced session.",
+    "said": null,
+    "named": null,
+    "verdict": "unclear",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": "Is the stated price of $84.88 okay for Hale to fill the registration and stop at payment?",
+    "taxAccepted": false
+  },
+  "latencyMs": 7354,
+  "usage": {
+    "input_tokens": 2794,
+    "output_tokens": 797,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

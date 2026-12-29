@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reason": "Parent declined the plan because the child has not met the prerequisite.",
+    "said": "no she hasn't done it",
+    "named": null,
+    "verdict": "take_back",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null,
+    "taxAccepted": false
+  },
+  "latencyMs": 5165,
+  "usage": {
+    "input_tokens": 2788,
+    "output_tokens": 493,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

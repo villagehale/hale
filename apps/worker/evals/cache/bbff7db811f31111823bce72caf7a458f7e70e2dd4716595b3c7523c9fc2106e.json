@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reason": "Parent approved the single session and noted prerequisite completion",
+    "said": "yes",
+    "named": null,
+    "verdict": "approve",
+    "choiceIds": [
+      "s-1"
+    ],
+    "maxPriceCents": 8488,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null,
+    "taxAccepted": true
+  },
+  "latencyMs": 5559,
+  "usage": {
+    "input_tokens": 2790,
+    "output_tokens": 495,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

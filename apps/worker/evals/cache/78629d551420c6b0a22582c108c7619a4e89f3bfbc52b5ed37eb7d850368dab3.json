@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reason": "Parent attached a price cap instead of accepting the stated price.",
+    "said": null,
+    "named": null,
+    "verdict": "unclear",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": "Le prix indiqué de 84,88 $ vous convient-il pour que Hale remplisse l'inscription et s'arrête au paiement ?",
+    "taxAccepted": false
+  },
+  "latencyMs": 7718,
+  "usage": {
+    "input_tokens": 2793,
+    "output_tokens": 800,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

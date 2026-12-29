@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reason": "Parent mentioned a prior price; confirm stated price.",
+    "said": null,
+    "named": null,
+    "verdict": "unclear",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": "Is $84.88 okay for Hale to fill the registration and stop at payment?",
+    "taxAccepted": false
+  },
+  "latencyMs": 5718,
+  "usage": {
+    "input_tokens": 2795,
+    "output_tokens": 674,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
