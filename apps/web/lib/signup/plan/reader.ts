@@ -94,10 +94,22 @@ export type PlanReading =
       named: PlanNaming | null;
       /** The model read that the parent accepted the stated price plus any tax. */
       taxAccepted?: boolean;
+      /** Production reader only: the model's verdict beside the bound one. Never shown to a model. */
+      readAudit?: PlanReadAudit;
     }
-  | { verdict: 'take_back'; named: PlanNaming | null }
-  | { verdict: 'unclear'; question: string; named: PlanNaming | null }
-  | { verdict: 'unrelated' };
+  | { verdict: 'take_back'; named: PlanNaming | null; readAudit?: PlanReadAudit }
+  | { verdict: 'unclear'; question: string; named: PlanNaming | null; readAudit?: PlanReadAudit }
+  | { verdict: 'unrelated'; readAudit?: PlanReadAudit };
+
+/** Safe audit of a plan read: verdicts, tax, max, choices. No parent words and no question. */
+export interface PlanReadAudit {
+  modelVerdict: 'approve' | 'take_back' | 'unclear' | 'unrelated';
+  verdict: 'approve' | 'take_back' | 'unclear' | 'unrelated';
+  taxAccepted: boolean | null;
+  maxPriceCents: number | null;
+  choiceIds: string[];
+  rewritten: boolean;
+}
 
 export interface PlanReader {
   read(input: { text: string; offer: PlanReadOffer }): Promise<PlanReading | null>;
@@ -116,7 +128,7 @@ export const SIGNUP_PLAN_READ_TOOL_DESCRIPTION =
 export const SIGNUP_PLAN_READ_MAX_TOKENS = 2048;
 /** A fact for the writer, who words it. Asked when the model's maximum is not the stated price. */
 const TERMS_STATED_PRICE_QUESTION =
-  'The maximum is not the stated price. May Hale pay the stated price?';
+  'The maximum is not the stated price. May Hale go ahead at the stated price?';
 /** A fact for the writer, who words it. Asked when tax is unknown and the yes did not cover it. */
 const TERMS_TAX_UNKNOWN_QUESTION =
   'Tax on the stated price is unknown. May Hale go ahead at that price plus any tax?';
@@ -420,6 +432,38 @@ function statesAPrice(terms: PlanReadTerms, ids: readonly string[]): boolean {
   );
 }
 
+/** Attach the model's verdict to a bound reading. Parent words and the question stay off. */
+export function withPlanReadAudit(
+  raw: z.infer<typeof signupPlanReadSchema>,
+  reading: PlanReading,
+): PlanReading {
+  return {
+    ...reading,
+    readAudit: {
+      modelVerdict: raw.verdict,
+      verdict: reading.verdict,
+      taxAccepted: raw.taxAccepted === true ? true : raw.taxAccepted === false ? false : null,
+      maxPriceCents:
+        reading.verdict === 'approve' ? reading.maxPriceCents : (raw.maxPriceCents ?? null),
+      choiceIds: reading.verdict === 'approve' ? [...reading.choiceIds] : [...raw.choiceIds],
+      rewritten: reading.verdict !== raw.verdict,
+    },
+  };
+}
+
+/** The audit a turn can store. Fakes without `readAudit` still yield the bound verdict. */
+export function planReadAuditOf(reading: PlanReading): PlanReadAudit {
+  if (reading.readAudit) return reading.readAudit;
+  return {
+    modelVerdict: reading.verdict,
+    verdict: reading.verdict,
+    taxAccepted: reading.verdict === 'approve' ? reading.taxAccepted === true : null,
+    maxPriceCents: reading.verdict === 'approve' ? reading.maxPriceCents : null,
+    choiceIds: reading.verdict === 'approve' ? [...reading.choiceIds] : [],
+    rewritten: false,
+  };
+}
+
 function className(err: unknown): string {
   return err instanceof Error ? err.constructor.name : 'unknown';
 }
@@ -468,7 +512,8 @@ export function createPlanReader(
           schema: termsAsk ? signupPlanReadTermsSchema : signupPlanReadSchema,
           maxTokens: SIGNUP_PLAN_READ_MAX_TOKENS,
         });
-        return toPlanReading(value, input.offer, input.text) ?? unreadable('unreadable');
+        const reading = toPlanReading(value, input.offer, input.text);
+        return reading ? withPlanReadAudit(value, reading) : unreadable('unreadable');
       } catch (err) {
         return unreadable('model_failed', className(err));
       }

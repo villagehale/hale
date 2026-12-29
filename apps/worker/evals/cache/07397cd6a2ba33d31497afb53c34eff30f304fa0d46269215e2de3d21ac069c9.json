@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The French text contains garbled encoding characters throughout (e.g., payĂ©, Ă©tĂ©, dĂ©bitĂ©, restĂ©, peut-ĂŞtre, dĂ©jĂ , expirĂ©) instead of proper accents, and it also omits mentioning that a link to the open browser follows.",
+    "score": 1
+  }
+}

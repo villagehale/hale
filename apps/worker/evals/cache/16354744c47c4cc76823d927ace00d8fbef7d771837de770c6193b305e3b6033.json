@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reason": "Plain yes to the ask approves the session and stated price plus any tax.",
+    "said": "yes, sign Ada up",
+    "named": null,
+    "verdict": "approve",
+    "choiceIds": [
+      "s-1"
+    ],
+    "maxPriceCents": 6210,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null,
+    "taxAccepted": true
+  },
+  "latencyMs": 5601,
+  "usage": {
+    "input_tokens": 2797,
+    "output_tokens": 654,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -22,8 +22,12 @@ const SUN = {
   priceCents: 9800,
 };
 
+const NO_AUTO_PAY =
+  'Does not offer to pay, and does not say Hale will pay with a saved card.';
+
 const BASE = {
   mode: 'auto',
+  paymentEnabled: false,
   childFirstName: 'Ada',
   opensAt: OPENS,
   sessions: [SAT, SUN],
@@ -62,12 +66,12 @@ export const SIGNUP_PLAN_REPLY_FIXTURES = [
   {
     id: 'offer-en',
     facts: { ...BASE, moment: 'offer' },
-    watchFor: `Offers the plan for Ada: registration opens Tuesday December 1 at 7 p.m. Asks which sessions they want, in order — that one ask only, not the max and not the waiver in the same text. ${KAT_SHORT} ${NO_SPOT}`,
+    watchFor: `Offers the plan for Ada: registration opens Tuesday December 1 at 7 p.m. Asks which sessions they want, in order — that one ask only, not the max and not the waiver in the same text. ${NO_AUTO_PAY} ${KAT_SHORT} ${NO_SPOT}`,
   },
   {
     id: 'offer-fr',
     facts: { ...BASE, moment: 'offer', language: 'fr' },
-    watchFor: `In French with tu. Offers the plan: opens Tuesday December 1 at 7 p.m. Asks which sessions they want, in order — one ask only. ${KAT_SHORT} ${NO_SPOT}`,
+    watchFor: `In French with tu. Offers the plan: opens Tuesday December 1 at 7 p.m. Asks which sessions they want, in order — one ask only. ${NO_AUTO_PAY} ${KAT_SHORT} ${NO_SPOT}`,
   },
   {
     id: 'approved-en',
@@ -78,7 +82,7 @@ export const SIGNUP_PLAN_REPLY_FIXTURES = [
       maxPriceCents: 11000,
       waiverAccepted: true,
     },
-    watchFor: `Confirms Hale will join at the open. One or two short sentences. Does not recap the sessions, the maximum, or the waiver. ${KAT_SHORT} ${NO_SPOT}`,
+    watchFor: `Confirms Hale will join at the open. One or two short sentences. Does not recap the sessions, the maximum, or the waiver. ${NO_AUTO_PAY} ${KAT_SHORT} ${NO_SPOT}`,
   },
   {
     id: 'approved-zh',
@@ -90,7 +94,7 @@ export const SIGNUP_PLAN_REPLY_FIXTURES = [
       waiverAccepted: false,
       language: 'zh',
     },
-    watchFor: `In Chinese. Confirms Hale will join at the open. One or two short sentences. No recap. ${KAT_SHORT} ${NO_SPOT}`,
+    watchFor: `In Chinese. Confirms Hale will join at the open. One or two short sentences. No recap. ${NO_AUTO_PAY} ${KAT_SHORT} ${NO_SPOT}`,
   },
   {
     id: 'cancelled-en',
@@ -105,7 +109,7 @@ export const SIGNUP_PLAN_REPLY_FIXTURES = [
   {
     id: 'clarify-en',
     facts: { ...BASE, moment: 'clarify', question: 'Which day should Hale try first?' },
-    watchFor: `Asks which day to try first, in its own words. Does not say anything is planned or booked. ${NO_LINK}`,
+    watchFor: `Asks which day to try first, in its own words. Does not say anything is planned or booked. ${NO_AUTO_PAY} ${NO_LINK}`,
   },
   {
     id: 'refused-max-price',

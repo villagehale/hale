@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reason": "Explicit approval for the free session",
+    "said": "yes sign her up",
+    "named": null,
+    "verdict": "approve",
+    "choiceIds": [
+      "s-1"
+    ],
+    "maxPriceCents": 0,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null,
+    "taxAccepted": true
+  },
+  "latencyMs": 6376,
+  "usage": {
+    "input_tokens": 2786,
+    "output_tokens": 672,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

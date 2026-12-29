@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reason": "Parent approved the plan for the unpriced session.",
+    "said": "yes please",
+    "named": null,
+    "verdict": "approve",
+    "choiceIds": [
+      "s-1"
+    ],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null,
+    "taxAccepted": true
+  },
+  "latencyMs": 6003,
+  "usage": {
+    "input_tokens": 2779,
+    "output_tokens": 472,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

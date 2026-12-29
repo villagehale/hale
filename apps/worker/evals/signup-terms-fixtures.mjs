@@ -25,9 +25,13 @@ const TERMS = {
   unread: ['refund'],
 };
 
+const NO_AUTO_PAY =
+  'Does not offer to pay, and does not say Hale will pay with a saved card.';
+
 const BASE = {
   moment: 'offer',
   mode: 'auto',
+  paymentEnabled: false,
   childFirstName: 'Ada',
   opensAt: OPENS,
   sessions: [SESSION],
@@ -58,7 +62,7 @@ const LENGTH =
 const offer = (id, terms, watchFor, over = {}) => ({
   id,
   facts: { ...BASE, ...over, terms: { ...TERMS, ...terms } },
-  watchFor: `${watchFor} ${LENGTH}`,
+  watchFor: `${watchFor} ${NO_AUTO_PAY} ${LENGTH}`,
 });
 
 const finished = (id, run, watchFor) => ({
@@ -74,6 +78,7 @@ const finished = (id, run, watchFor) => ({
 
 const NAMES_NOTHING = {
   mode: 'auto',
+  paymentEnabled: false,
   childFirstName: null,
   opensAt: { local: '', timeZone: '' },
   sessions: [],
@@ -180,16 +185,17 @@ export const SIGNUP_TERMS_WRITER_FIXTURES = [
     facts: {
       ...BASE,
       moment: 'clarify',
-      question: 'They put an amount of their own beside their yes. May Hale pay the stated price?',
+      question:
+        'They put an amount of their own beside their yes. May Hale go ahead at the stated price?',
     },
     watchFor:
-      'Asks whether Hale may pay $84.88. States no other amount, does not say the child is registered, and does not restate the refund or age terms.',
+      'Asks whether $84.88 plus any tax is okay for Hale to fill the registration and stop at payment. Does not offer to pay. States no other amount, does not say the child is registered, and does not restate the refund or age terms.',
   },
   {
     id: 'ack-runs-now',
     facts: { ...BASE, moment: 'approved', maxPriceCents: 8488, terms: { ...TERMS, runsNow: true } },
     watchFor:
-      'Says Hale is starting now and will text when done. Gives no time or estimate, and does not restate the terms.',
+      'Says Hale is starting now and will text when done. Gives no time or estimate, and does not restate the terms. Does not offer to pay.',
   },
   {
     id: 'ack-held',
@@ -199,7 +205,8 @@ export const SIGNUP_TERMS_WRITER_FIXTURES = [
       maxPriceCents: 8488,
       terms: { ...TERMS, runsNow: true, hold: 'age_unconfirmed' },
     },
-    watchFor: 'Says Hale will go as far as checkout and stop there for them to finish.',
+    watchFor:
+      'Says Hale will go as far as checkout and stop there for them to finish. Does not offer to pay.',
   },
   finished(
     'run-cart-price',
@@ -358,6 +365,24 @@ const READ_TERMS = {
   freeSessionIds: [],
   tax: 'included',
 };
+const GYM_SESSION = {
+  id: 's-1',
+  label: 'Tue 6:45-7:45pm, Jan 5–Mar 2',
+  startsAt: '2027-01-05T23:45:00.000Z',
+  endsAt: '2027-01-06T00:45:00.000Z',
+  full: false,
+  priceCents: null,
+};
+const GYM_OFFER = {
+  ...READ_OFFER,
+  activity: 'Gymnastics - Beginner',
+  sessions: [GYM_SESSION],
+  terms: {
+    sessionPrices: [{ sessionId: 's-1', cents: [6210] }],
+    freeSessionIds: [],
+    tax: 'unknown',
+  },
+};
 
 export const SIGNUP_TERMS_READ_FIXTURES = [
   {
@@ -489,29 +514,31 @@ export const SIGNUP_TERMS_READ_FIXTURES = [
   {
     id: 'read-tax-unknown-yes-without-tax',
     text: 'Yes, please sign Ada up for Gymnastics - Beginner (Tue 6:45-7:45pm, Jan 5–Mar 2, $62.10).',
-    offer: {
-      ...READ_OFFER,
-      activity: 'Gymnastics - Beginner',
-      terms: {
-        sessionPrices: [{ sessionId: 's-1', cents: [6210] }],
-        freeSessionIds: [],
-        tax: 'unknown',
-      },
-    },
+    offer: GYM_OFFER,
     expect: { verdict: 'unclear' },
   },
   {
     id: 'read-tax-unknown-yes-plus-any-tax',
     text: 'Yes, $62.10 (plus tax if any) is fine — go ahead and stop at checkout for me to finish.',
-    offer: {
-      ...READ_OFFER,
-      activity: 'Gymnastics - Beginner',
-      terms: {
-        sessionPrices: [{ sessionId: 's-1', cents: [6210] }],
-        freeSessionIds: [],
-        tax: 'unknown',
-      },
-    },
+    offer: GYM_OFFER,
+    expect: { verdict: 'approve', maxPriceCents: 6210, taxAccepted: true },
+  },
+  {
+    id: 'read-tax-unknown-live-yes',
+    text: 'Yes, $62.10 plus any tax is fine. Go ahead and sign Ada up, and stop at payment for me.',
+    offer: GYM_OFFER,
+    expect: { verdict: 'approve', maxPriceCents: 6210, taxAccepted: true },
+  },
+  {
+    id: 'read-tax-unknown-plain-yes',
+    text: 'yes, sign Ada up',
+    offer: GYM_OFFER,
+    expect: { verdict: 'approve', maxPriceCents: 6210, taxAccepted: true },
+  },
+  {
+    id: 'read-tax-unknown-pay-myself',
+    text: "Yes, sign Ada up. I'll pay myself.",
+    offer: GYM_OFFER,
     expect: { verdict: 'approve', maxPriceCents: 6210, taxAccepted: true },
   },
 ];

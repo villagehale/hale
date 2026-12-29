@@ -84,10 +84,16 @@ export interface PlanReplyTerms {
 export interface PlanReplyFacts {
   moment: PlanReplyMoment;
   /**
-   * `auto`: Hale registers and pays with the card saved on the city account. `assisted`
-   * (ActiveNet): Hale fills the registration and the parent submits and pays on the live browser.
+   * `auto`: Hale fills the registration. When `paymentEnabled` is true, Hale also pays with
+   * the card saved on the city account. `assisted` (ActiveNet): Hale fills the registration
+   * and the parent submits and pays on the live browser.
    */
   mode: 'auto' | 'assisted';
+  /**
+   * True only when Hale may pay. False or absent: the parent pays at the handoff, and a
+   * yes means Hale fills the registration and stops at payment.
+   */
+  paymentEnabled?: boolean;
   childFirstName: string | null;
   opensAt: { local: string; timeZone: string };
   sessions: readonly PlanReplySession[];
@@ -132,13 +138,20 @@ export const SIGNUP_PLAN_REPLY_SKILL = 'signup-plan-reply';
 export const SIGNUP_PLAN_TERMS_SKILL = 'signup-plan-terms';
 /** VIL-825 · the addendum for a run stopped off the payee's site. Loaded only on that detail. */
 export const SIGNUP_PLAN_HARDENING_SKILL = 'signup-plan-hardening';
+/**
+ * The addendum for an auto run that stopped at sign-in, or a run that stopped because
+ * Hale is not paying. Loaded only on those outcomes: every other request is unchanged.
+ * Hale adds the page after the text, and the writer is told that page follows.
+ */
+export const SIGNUP_PLAN_HANDOFF_SKILL = 'signup-plan-handoff';
 /** Staff-approval wait and its follow-up. Loaded only for those two moments. */
 export const SIGNUP_PENDING_APPROVAL_REPLY_SKILL = 'signup-pending-approval-reply';
 /**
  * Loaded last, and only for a turn the cached plan-reply and terms recordings do not
- * send. Those evals build their system from the base skills, so a fixture's request
- * stays byte-identical. This file is where this turn's language, the yes-or-no offer,
- * and the first-person stops live.
+ * send. The plan-reply eval builds the same system the runtime builds, and these
+ * fixtures still do not select this addendum, so those requests stay byte-identical.
+ * This file is where this turn's language, the yes-or-no offer, and the first-person
+ * stops live.
  */
 export const SIGNUP_PLAN_THIS_TURN_SKILL = 'signup-plan-this-turn';
 export const SIGNUP_PLAN_REPLY_TOOL = 'signup_plan_reply';
@@ -445,6 +458,17 @@ export function planReplyUsesHardeningSkill(facts: PlanReplyFacts): boolean {
   return facts.run?.detail === 'payee_mismatch';
 }
 
+/**
+ * An auto sign-in stop, or a stop because Hale is not paying, brings the handoff
+ * addendum. An assisted sign-in stop stays on the recorded reply. Every other request
+ * is unchanged.
+ */
+export function planReplyUsesHandoffSkill(facts: PlanReplyFacts): boolean {
+  if (facts.moment !== 'run_finished' || facts.run === null) return false;
+  if (facts.run.detail === 'payment_off') return true;
+  return facts.run.outcome === 'needs_login' && facts.mode === 'auto';
+}
+
 /** The staff-approval moments bring their own addendum. Every other request is unchanged. */
 export function planReplyUsesPendingSkill(facts: PlanReplyFacts): boolean {
   return facts.moment === 'pending_approval' || facts.moment === 'pending_approval_closed';
@@ -485,6 +509,9 @@ export async function planReplySystem(
   }
   if (planReplyUsesHardeningSkill(facts)) {
     system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_HARDENING_SKILL)).instructions}`;
+  }
+  if (planReplyUsesHandoffSkill(facts)) {
+    system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_HANDOFF_SKILL)).instructions}`;
   }
   if (planReplyUsesPendingSkill(facts)) {
     system = `${system}\n\n${(await loadCronSkill(SIGNUP_PENDING_APPROVAL_REPLY_SKILL)).instructions}`;

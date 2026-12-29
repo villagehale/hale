@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_ACTIVITY_LABEL_CHARS,
   type PlanReadOffer,
+  planReadAuditOf,
   planReadUsesTermsSkill,
   signupPlanReadUserMessage,
   toPlanReading,
+  withPlanReadAudit,
 } from './reader';
 
 const OFFER: PlanReadOffer = {
@@ -58,6 +60,30 @@ describe('toPlanReading', () => {
       choiceIds: ['sun-1000', 'sat-0900'],
       maxPriceCents: 10000,
       waiverAccepted: false,
+      named: null,
+    });
+  });
+
+  it('binds a Chinese approval whose copied go-ahead is a prefix of an unspaced sentence', () => {
+    const text =
+      '好的，帮我报周日那个，周六的作为备选，最多120块，豁免条款可以帮我勾上';
+    expect(
+      toPlanReading(
+        raw({
+          said: '好的，帮我报',
+          choiceIds: ['sun-1000', 'sat-0900'],
+          maxPriceCents: 12_000,
+          waiverSaid: '豁免条款可以帮我勾上',
+          waiverAccepted: true,
+        }),
+        OFFER,
+        text,
+      ),
+    ).toEqual({
+      verdict: 'approve',
+      choiceIds: ['sun-1000', 'sat-0900'],
+      maxPriceCents: 12_000,
+      waiverAccepted: true,
       named: null,
     });
   });
@@ -578,6 +604,50 @@ describe('what an approval may rest on', () => {
       expect(toPlanReading(yes({ said: text, taxAccepted: false }), offer, text)).toMatchObject({
         verdict: 'unclear',
       });
+    });
+
+    it('tax unknown: a model approve of the live yes binds at the stated maximum', () => {
+      const text =
+        'Yes, $62.10 plus any tax is fine. Go ahead and sign Ada up, and stop at payment for me.';
+      const offer: PlanReadOffer = {
+        ...OFFER_T,
+        terms: {
+          sessionPrices: [{ sessionId: 'sat-0900', cents: [6210] }],
+          freeSessionIds: [],
+          tax: 'unknown',
+        },
+      };
+      const rawYes = yes({
+        said: text,
+        choiceIds: ['sat-0900'],
+        maxPriceCents: 6210,
+        taxAccepted: true,
+      });
+      expect(toPlanReading(rawYes, offer, text)).toMatchObject({
+        verdict: 'approve',
+        maxPriceCents: 6210,
+        taxAccepted: true,
+      });
+    });
+
+    it('the stored read audit keeps the model verdict and drops the question', () => {
+      const text = 'Yes, please sign her up, $84.88';
+      const offer: PlanReadOffer = { ...OFFER_T, terms: { ...TERMS, tax: 'unknown' } };
+      const rawYes = yes({ said: text, taxAccepted: false, question: 'May Hale go ahead?' });
+      const bound = toPlanReading(rawYes, offer, text);
+      expect(bound?.verdict).toBe('unclear');
+      if (!bound) throw new Error('expected a reading');
+      const audited = withPlanReadAudit(rawYes, bound);
+      expect(planReadAuditOf(audited)).toEqual({
+        modelVerdict: 'approve',
+        verdict: 'unclear',
+        taxAccepted: false,
+        maxPriceCents: 8488,
+        choiceIds: ['sat-0900'],
+        rewritten: true,
+      });
+      expect(JSON.stringify(planReadAuditOf(audited))).not.toContain('May Hale');
+      expect(JSON.stringify(planReadAuditOf(audited))).not.toContain(text);
     });
   });
 });

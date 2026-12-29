@@ -6,6 +6,7 @@ import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { redactSignupAudit } from './audit';
 import { pickBestSession } from './auto-registration/page-fit';
+import { browserUseSignupPaymentEnabled } from './browser-use/flag';
 import {
   type SignupOfferFacts,
   type SignupOfferWriter,
@@ -371,6 +372,7 @@ async function writePlanOffer(
       {
         moment: 'offer',
         mode: known.mode,
+        paymentEnabled: browserUseSignupPaymentEnabled(input.familyId),
         childFirstName: known.childName,
         opensAt: noticeOpensAt(
           known.opensAt,

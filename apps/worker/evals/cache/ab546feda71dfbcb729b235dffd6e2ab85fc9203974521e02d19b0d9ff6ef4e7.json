@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "The city didn't approve the account in time for Ada's Preschool Swim.\n\nI'm stopping this sign-up now."
+  },
+  "latencyMs": 3132,
+  "usage": {
+    "input_tokens": 2784,
+    "output_tokens": 517,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

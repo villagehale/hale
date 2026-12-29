@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Preschool Swim Sat 9:00 est à 98 $, ce qui dépasse ton maximum de 90 $, donc je n'ai rien payé. Le navigateur est ouvert si tu veux finir toi-même, mais le délai est peut-être déjà écoulé."
+  },
+  "latencyMs": 3227,
+  "usage": {
+    "input_tokens": 2695,
+    "output_tokens": 525,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

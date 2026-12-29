@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Les inscriptions pour Preschool Swim (Ada) ouvrent mardi 1er décembre à 7:00 p.m. : samedi 9:00 ou dimanche 10:00, 98 $ chacun. Lesquels veux-tu, dans l'ordre ? Si tu fais aussi la file de ton côté, vous aurez deux places dans la file."
+  },
+  "latencyMs": 3944,
+  "usage": {
+    "input_tokens": 2715,
+    "output_tokens": 794,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

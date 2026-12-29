@@ -1,0 +1,20 @@
+{
+  "value": {
+    "reason": "No price limit or session price",
+    "said": null,
+    "named": null,
+    "verdict": "unclear",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": "What is the most you are willing to pay for the Saturday session?"
+  },
+  "latencyMs": 3463,
+  "usage": {
+    "input_tokens": 1961,
+    "output_tokens": 509,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

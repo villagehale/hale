@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reason": "Parent approved the single session at the stated price.",
+    "said": "oui, vas-y",
+    "named": null,
+    "verdict": "approve",
+    "choiceIds": [
+      "s-1"
+    ],
+    "maxPriceCents": 8488,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null,
+    "taxAccepted": true
+  },
+  "latencyMs": 4625,
+  "usage": {
+    "input_tokens": 2786,
+    "output_tokens": 387,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

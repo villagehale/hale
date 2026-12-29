@@ -1,10 +1,10 @@
 // The registration plan reply eval (VIL-558 step 2, hard rule #8: no LLM mocking).
 //
 // SUBJECT: packages/agent/skills/signup-plan-reply.md, called the way the runtime calls it
-// (apps/web/lib/signup/plan/writer.ts): the REAL user message (`planReplyUserMessage`),
-// the schema on the skill's lane, the REAL code gate (`planReplyViolations`: no link) and
-// the writer's one retry with the violation note. A draft still violating after the retry
-// is what the runtime does not send, and fails here.
+// (apps/web/lib/signup/plan/writer.ts): the REAL system (`planReplySystem`), the REAL user
+// message (`planReplyUserMessage`), the schema on the skill's lane, the REAL code gate
+// (`planReplyViolations`: no link) and the writer's one retry with the violation note. A
+// draft still violating after the retry is what the runtime does not send, and fails here.
 //
 // Two checks, and nothing matches words:
 //   - THE GATE, in code: the model never writes a link; code appends the one link.
@@ -17,6 +17,8 @@
 //   node evals/run-signup-plan-reply-eval.mjs --dry              # price, no client
 
 import { join } from 'node:path';
+import { capSdkClient } from '../../web/lib/testing/spend-cap.mjs';
+import { wrapEvalAnthropic } from './lib/eval-llm-trace.mjs';
 import { pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
 import {
@@ -27,6 +29,8 @@ import {
   installEvalSpendCap,
   isDryRun,
   lazyAnthropic,
+  requireSpendGuard,
+  priceRates,
   makeCost,
   makeJudge,
   readJudgeModel,
@@ -73,6 +77,63 @@ function judgeInput(writer, fixture, text) {
   };
 }
 
+
+/**
+ * EVAL_SUBJECT_ROUTE=gemini. A live cache miss is answered on GCP Gemini.
+ * The request, and so the cache key, keeps the lane's own Claude id.
+ * MODEL_ROUTE_EVAL_GRADER is set only on this client's private env.
+ * failover is off, so a Gemini miss cannot fall over to Bedrock Claude.
+ */
+function geminiRoutedClient(getAgent, isJudge, suite) {
+  const built = new Map();
+  const lazy = (stage, taskClass, scope, routeName, routeValue) => {
+    const existing = built.get(stage);
+    if (existing) return existing;
+    requireSpendGuard(`${suite}:${stage}`);
+    const apiKey =
+      (process.env.GEMINI_API_KEY ?? '').trim() ||
+      (process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? '').trim();
+    if (!apiKey) throw new Error(`${suite}: GEMINI_API_KEY is not set`);
+    const client = capSdkClient(
+      wrapEvalAnthropic(
+        getAgent().createRoutedClient({
+          taskClass,
+          scope,
+          fetch: globalThis.fetch,
+          failover: false,
+          env: { ...process.env, GEMINI_API_KEY: apiKey, [routeName]: routeValue },
+        }),
+        { suite, stage },
+      ),
+      { rates: priceRates, tag: `${suite}:${stage}` },
+    );
+    built.set(stage, client);
+    return client;
+  };
+  const pick = (request) =>
+    isJudge(request?.model)
+      ? lazy(
+          'gemini-judge',
+          'eval_grader',
+          'eval',
+          'MODEL_ROUTE_EVAL_GRADER',
+          'gemini:gemini-4-neon',
+        )
+      : lazy(
+          'gemini-reply',
+          'parent_reply',
+          'runtime',
+          'MODEL_ROUTE_PARENT_REPLY',
+          'gemini:gemini-4-neon',
+        );
+  const messages = {
+    countTokens: (request, options) => pick(request).messages.countTokens(request, options),
+    create: (request, options) => pick(request).messages.create(request, options),
+    stream: (request, options) => pick(request).messages.stream(request, options),
+  };
+  return () => ({ messages });
+}
+
 async function main() {
   const broken = process.argv.includes('--broken');
   const cachedOnly = process.argv.includes('--cached-only');
@@ -84,7 +145,14 @@ async function main() {
   const judgeModel = await readJudgeModel();
 
   installEvalSpendCap();
-  const getClient = lazyAnthropic('signup-plan-reply');
+  const getClient =
+    process.env.EVAL_SUBJECT_ROUTE === 'gemini'
+      ? geminiRoutedClient(
+          () => agent,
+          (model) => model === judgeModel,
+          'signup-plan-reply',
+        )
+      : lazyAnthropic('signup-plan-reply');
   const cost = makeCost();
   const judge = makeJudge(
     judgeModel,
@@ -133,13 +201,14 @@ async function main() {
 
   const results = [];
   for (const fixture of SIGNUP_PLAN_REPLY_FIXTURES) {
+    const system = await writer.planReplySystem(skill.instructions, fixture.facts);
     let violation = null;
     let text = null;
     for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
       const call = await cachedToolCall({
         tag: `signup-plan-reply:${fixture.id}${violation ? ':retry' : ''}`,
         lane,
-        system: skill.instructions,
+        system,
         userMessage: writer.planReplyUserMessage(fixture.facts, violation),
         toolName: writer.SIGNUP_PLAN_REPLY_TOOL,
         toolDescription: writer.SIGNUP_PLAN_REPLY_TOOL_DESCRIPTION,

@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reason": "Parent approved registration and will handle payment.",
+    "said": "Yes, sign Ada up.",
+    "named": null,
+    "verdict": "approve",
+    "choiceIds": [
+      "s-1"
+    ],
+    "maxPriceCents": 6210,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null,
+    "taxAccepted": true
+  },
+  "latencyMs": 6427,
+  "usage": {
+    "input_tokens": 2803,
+    "output_tokens": 949,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

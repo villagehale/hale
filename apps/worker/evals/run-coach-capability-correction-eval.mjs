@@ -343,6 +343,7 @@ function geminiRoutedClient(getAgent, isJudge) {
           taskClass,
           scope,
           fetch: globalThis.fetch,
+          failover: false,
           env: { ...process.env, GEMINI_API_KEY: apiKey, [routeName]: routeValue },
         }),
         { suite: 'coach-capability-correction', stage },

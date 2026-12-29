@@ -11,7 +11,10 @@ import {
   PLAN_ASK_BACK_QUESTION,
   stoppedTurn,
 } from '../asks';
-import { browserUseSignupHardeningEnabled } from '../browser-use/flag';
+import {
+  browserUseSignupHardeningEnabled,
+  browserUseSignupPaymentEnabled,
+} from '../browser-use/flag';
 import { signupProviderEmailEnabled } from '../flag';
 import { namesFacts } from '../parent-quote';
 import type { SignupRunInput, SignupRunResult } from '../run';
@@ -62,10 +65,12 @@ import {
 } from './provider-email';
 import {
   type PlanNaming,
+  type PlanReadAudit,
   type PlanReadOffer,
   type PlanReader,
   type PlanReading,
   createPlanReader,
+  planReadAuditOf,
   untrustedActivityLabel,
 } from './reader';
 import {
@@ -219,12 +224,13 @@ export async function runPlanAsk(
     // next bare yes to the newest ask: it passes on instead.
     const boundBy = binding(place.newest, reading.named);
     if (!boundBy) return 'unrelated';
-    // The question may be whether Hale can pay the stated price, so the writer needs it. A
+    // The question may be whether the stated price is okay, so the writer needs it. A
     // seat that may not authorize this sign-up is not told a price.
     const statesPrice = terms && !(await seatDeclined());
     return reply(database, input, deps, plan, 'clarify', {
       question: reading.question,
       boundBy,
+      readAudit: planReadAuditOf(reading),
       ...(statesPrice ? { terms: writerTerms(terms.shown) } : {}),
     });
   }
@@ -236,21 +242,38 @@ export async function runPlanAsk(
     return reply(database, input, deps, plan, 'clarify', {
       question: PLAN_ASK_BACK_QUESTION,
       boundBy,
+      readAudit: planReadAuditOf(reading),
     });
   }
 
   if (reading.verdict === 'take_back') {
-    return applyTakeBack(database, input, deps, plan, { boundBy });
+    return applyTakeBack(database, input, deps, plan, {
+      boundBy,
+      readAudit: planReadAuditOf(reading),
+    });
   }
 
   if (!input.inboundChannelMessageId) {
-    return reply(database, input, deps, plan, 'refused', { refusal: 'not_stored', boundBy });
+    return reply(database, input, deps, plan, 'refused', {
+      refusal: 'not_stored',
+      boundBy,
+      readAudit: planReadAuditOf(reading),
+    });
   }
   if (
     termsRead !== null &&
     (termsRead.status !== 'none' || registrationPreflightEnabled(input.familyId))
   ) {
-    return approveOnTerms(database, input, deps, plan, termsRead, reading, boundBy);
+    return approveOnTerms(
+      database,
+      input,
+      deps,
+      plan,
+      termsRead,
+      reading,
+      boundBy,
+      planReadAuditOf(reading),
+    );
   }
   const approved = await approveSignupPlan(database, {
     offerId: plan.offerId,
@@ -265,13 +288,18 @@ export async function runPlanAsk(
     now: input.now,
   });
   if (!approved.ok) {
-    return reply(database, input, deps, plan, 'refused', { refusal: approved.reason, boundBy });
+    return reply(database, input, deps, plan, 'refused', {
+      refusal: approved.reason,
+      boundBy,
+      readAudit: planReadAuditOf(reading),
+    });
   }
   return reply(database, input, deps, plan, 'approved', {
     choiceIds: reading.choiceIds,
     maxPriceCents: reading.maxPriceCents,
     waiverAccepted: reading.waiverAccepted,
     boundBy,
+    readAudit: planReadAuditOf(reading),
   });
 }
 
@@ -310,7 +338,7 @@ async function applyTakeBack(
   input: SignupRunInput,
   deps: PlanTurnDeps,
   plan: ConversablePlan,
-  extra: { boundBy: PlanBinding; namesNothing?: boolean },
+  extra: { boundBy: PlanBinding; namesNothing?: boolean; readAudit?: PlanReadAudit },
 ): Promise<SignupRunResult> {
   if (plan.status === 'pending') {
     await markOffer(database, {
@@ -371,7 +399,11 @@ export async function runPlanTakeBack(
   // No question back can go here, so words that name this ask are enough to take it back.
   const boundBy = binding(place.newest, reading.named);
   if (!boundBy) return 'held';
-  return applyTakeBack(database, input, deps, plan, { boundBy, namesNothing: true });
+  return applyTakeBack(database, input, deps, plan, {
+    boundBy,
+    namesNothing: true,
+    readAudit: planReadAuditOf(reading),
+  });
 }
 
 /** Asked once a date of birth is in: a date is not a yes. */
@@ -562,6 +594,7 @@ async function approveOnTerms(
   termsRead: SignupTermsRead,
   reading: Extract<PlanReading, { verdict: 'approve' }>,
   boundBy: PlanBinding,
+  readAudit: PlanReadAudit,
 ): Promise<SignupRunResult> {
   const messageId = input.inboundChannelMessageId as string;
   if (termsRead.status !== 'read') {
@@ -573,7 +606,11 @@ async function approveOnTerms(
       messageId,
       now: input.now,
     });
-    return reply(database, input, deps, plan, 'refused', { refusal: 'no_terms', boundBy });
+    return reply(database, input, deps, plan, 'refused', {
+      refusal: 'no_terms',
+      boundBy,
+      readAudit,
+    });
   }
   const { askedMessageId } = termsRead.row;
   // An earlier run may have ended with an unknown charge since the ask was made.
@@ -589,7 +626,11 @@ async function approveOnTerms(
   };
   const child = await childAgeRow(database, input.familyId, plan.childId);
   if (!child) {
-    return reply(database, input, deps, plan, 'refused', { refusal: 'missing_detail', boundBy });
+    return reply(database, input, deps, plan, 'refused', {
+      refusal: 'missing_detail',
+      boundBy,
+      readAudit,
+    });
   }
   const timeZone = await termsZone(database, plan, input.parentUserId);
   const bound = bindApproval({
@@ -614,6 +655,7 @@ async function approveOnTerms(
     return reply(database, input, deps, plan, 'offer', {
       terms: writerTerms(shown, { runsNow: opensNow }),
       boundBy,
+      readAudit,
     });
   }
   if (bound.kind === 'outside_band') {
@@ -630,6 +672,7 @@ async function approveOnTerms(
       terms: writerTerms(shown),
       noLink: true,
       boundBy,
+      readAudit,
     });
   }
   let seasonKey: string | null = null;
@@ -640,6 +683,7 @@ async function approveOnTerms(
         refusal: 'season_cap',
         terms: writerTerms(shown),
         boundBy,
+        readAudit,
       });
     }
     seasonKey = slot.seasonKey;
@@ -667,7 +711,11 @@ async function approveOnTerms(
         now: input.now,
       });
     }
-    return reply(database, input, deps, plan, 'refused', { refusal: stored.reason, boundBy });
+    return reply(database, input, deps, plan, 'refused', {
+      refusal: stored.reason,
+      boundBy,
+      readAudit,
+    });
   }
   return reply(database, input, deps, plan, 'approved', {
     choiceIds: reading.choiceIds,
@@ -675,6 +723,7 @@ async function approveOnTerms(
     waiverAccepted: reading.waiverAccepted,
     terms: writerTerms(shown, { runsNow: alreadyOpen, hold: approved.hold }),
     boundBy,
+    readAudit,
   });
 }
 
@@ -1117,10 +1166,16 @@ function offerHasTerms(
 }
 
 /** Only what happened and the language: no child, class, time or price to repeat. */
-function factsNamingNothing({ moment, mode, language }: PlanReplyFacts): PlanReplyFacts {
+function factsNamingNothing({
+  moment,
+  mode,
+  language,
+  paymentEnabled,
+}: PlanReplyFacts): PlanReplyFacts {
   return {
     moment,
     mode,
+    ...(paymentEnabled !== undefined ? { paymentEnabled } : {}),
     childFirstName: null,
     opensAt: { local: '', timeZone: '' },
     sessions: [],
@@ -1159,6 +1214,8 @@ async function reply(
     providerEmail?: string;
     /** Others may read this text: its facts hold no child, class, time or price. */
     namesNothing?: boolean;
+    /** The plan-read verdict, stored on this reply's audit row. No parent words. */
+    readAudit?: PlanReadAudit;
   },
 ): Promise<SignupRunResult> {
   const choices = extra.choiceIds
@@ -1172,6 +1229,7 @@ async function reply(
     {
       moment,
       mode: planReplyMode(plan.registrationUrl),
+      paymentEnabled: browserUseSignupPaymentEnabled(input.familyId),
       childFirstName: await childFirstName(database, {
         familyId: input.familyId,
         childId: plan.childId,
@@ -1220,6 +1278,16 @@ async function reply(
       refusal: extra.refusal ?? null,
       replied: text !== null,
       boundBy: extra.boundBy ?? null,
+      ...(extra.readAudit
+        ? {
+            modelVerdict: extra.readAudit.modelVerdict,
+            verdict: extra.readAudit.verdict,
+            taxAccepted: extra.readAudit.taxAccepted,
+            maxPriceCents: extra.readAudit.maxPriceCents,
+            choiceIds: extra.readAudit.choiceIds,
+            rewritten: extra.readAudit.rewritten,
+          }
+        : {}),
     },
   });
   if (text === null) {

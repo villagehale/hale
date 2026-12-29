@@ -3,6 +3,7 @@ import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { pageOps } from '~/lib/monitoring/failure-page';
+import { browserUseSignupPaymentEnabled } from '../browser-use/flag';
 import { deliverSignupBubbles } from '../deliver-bubbles';
 import { parentTimeZone } from '../plan/conversation';
 import { writePlanAudit } from '../plan/store';
@@ -164,6 +165,7 @@ export function defaultPendingApprovalWriter(): PlanReplyWriter {
 
 function pendingReplyFacts(input: {
   moment: 'pending_approval' | 'pending_approval_closed';
+  familyId: string;
   childFirstName: string | null;
   activityLabel: string | null;
   language: string | null;
@@ -172,6 +174,7 @@ function pendingReplyFacts(input: {
   return {
     moment: input.moment,
     mode: 'auto',
+    paymentEnabled: browserUseSignupPaymentEnabled(input.familyId),
     childFirstName: input.childFirstName,
     opensAt: { local: '', timeZone: 'UTC' },
     sessions: [{ label: name || 'Class', startsAt: '', endsAt: '', priceCents: null }],
@@ -268,6 +271,7 @@ export async function parkPendingApproval(
   const text = await writer.write(
     pendingReplyFacts({
       moment: 'pending_approval',
+      familyId: input.familyId,
       childFirstName: input.childFirstName,
       activityLabel: input.activityLabel,
       language,
@@ -664,6 +668,7 @@ async function retryWaitingNotice(
   const text = await writer.write(
     pendingReplyFacts({
       moment: 'pending_approval',
+      familyId: row.familyId,
       childFirstName: await childName(database, row.familyId, row.childId),
       activityLabel: row.activityLabel,
       language,
@@ -735,6 +740,7 @@ async function closePending(
     const text = await writer.write(
       pendingReplyFacts({
         moment: 'pending_approval_closed',
+        familyId: row.familyId,
         childFirstName: await childName(database, row.familyId, row.childId),
         activityLabel: row.activityLabel,
         language,

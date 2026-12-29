@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I filled Preschool Swim Sun 10:00 for Ada ($98), but the site asked for a security code so I stopped before paying. The browser is open for 9 minutes for you to finish."
+  },
+  "latencyMs": 2884,
+  "usage": {
+    "input_tokens": 2775,
+    "output_tokens": 533,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

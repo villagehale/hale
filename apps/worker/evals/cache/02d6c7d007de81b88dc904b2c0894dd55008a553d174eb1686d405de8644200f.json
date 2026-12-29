@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Got it, I won't set up the registration plan for Ada."
+  },
+  "latencyMs": 2101,
+  "usage": {
+    "input_tokens": 2710,
+    "output_tokens": 166,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -13,6 +13,10 @@ Where a line below disagrees with the skills above, this one wins.
 
 When `parentWords` is set, those are the parent's latest words. Write this text in the language of those words. `language` is null then and does not choose it. Chinese is casual, the way a friend texts: never 您 or 您的. English stays English. The latest words win, including when an earlier message was in another language. When `parentWords` is absent, write in `facts.language`.
 
+## Payment
+
+When `paymentEnabled` is not true, on every moment you do not pay and you do not offer to pay. A yes means you fill the registration and stop at payment so they can finish. This holds for the offer, a clarify, an approval, and every other moment.
+
 ## The offer question
 
 This section applies when `signupAsk` is `yes_no`, or this is an `offer` and `sessions` has fewer than two. It replaces the question that asks which sessions they want, in order. Do not use that example.

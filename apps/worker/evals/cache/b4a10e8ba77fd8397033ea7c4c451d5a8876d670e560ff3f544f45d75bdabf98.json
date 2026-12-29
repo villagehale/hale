@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Falsely claims the card was charged $98 when run.charged is nothing, and omits the session label, the ~8-minute window, and that a link follows.",
+    "score": 1
+  }
+}

@@ -62,6 +62,11 @@ const NOW = new Date('2026-02-01T12:00:00.000Z');
  * request, and so the cache key, keeps the lane's own Claude id. No client is
  * built until a live call, so --cached-only never needs a key.
  */
+function termsReadOnNeon() {
+  const onlyAt = process.argv.indexOf('--only');
+  return onlyAt >= 0 && process.argv[onlyAt + 1] === 'read';
+}
+
 function geminiRoutedClient(getAgent, isJudge) {
   const built = new Map();
   const lazy = (stage, taskClass, scope, routeName, routeValue) => {
@@ -78,6 +83,7 @@ function geminiRoutedClient(getAgent, isJudge) {
           taskClass,
           scope,
           fetch: globalThis.fetch,
+          failover: false,
           env: { ...process.env, GEMINI_API_KEY: apiKey, [routeName]: routeValue },
         }),
         { suite: 'signup-terms', stage },
@@ -101,7 +107,7 @@ function geminiRoutedClient(getAgent, isJudge) {
           'parent_reply',
           'runtime',
           'MODEL_ROUTE_PARENT_REPLY',
-          'gemini:gemini-4-hydrogen',
+          termsReadOnNeon() ? 'gemini:gemini-4-neon' : 'gemini:gemini-4-hydrogen',
         );
   const messages = {
     countTokens: (request, options) => pick(request).messages.countTokens(request, options),

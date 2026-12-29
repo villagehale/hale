@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reason": "Parent approved plan with session order, max price, and waiver",
+    "said": "Yes please!",
+    "named": null,
+    "verdict": "approve",
+    "choiceIds": [
+      "sun-1000",
+      "sat-0900"
+    ],
+    "maxPriceCents": 11000,
+    "waiverSaid": "You can tick the waiver.",
+    "waiverAccepted": true,
+    "question": null
+  },
+  "latencyMs": 2408,
+  "usage": {
+    "input_tokens": 1989,
+    "output_tokens": 327,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

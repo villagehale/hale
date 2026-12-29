@@ -1,0 +1,22 @@
+{
+  "value": {
+    "reason": "Parent approved pending single-session plan",
+    "said": "ok",
+    "named": null,
+    "verdict": "approve",
+    "choiceIds": [
+      "sat-0900"
+    ],
+    "maxPriceCents": 9800,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null
+  },
+  "latencyMs": 2941,
+  "usage": {
+    "input_tokens": 1888,
+    "output_tokens": 426,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

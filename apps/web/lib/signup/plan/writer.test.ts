@@ -5,6 +5,7 @@ import {
   type PlanReplyFacts,
   type PlanRunFacts,
   SIGNUP_PENDING_APPROVAL_REPLY_SKILL,
+  SIGNUP_PLAN_HANDOFF_SKILL,
   SIGNUP_PLAN_HARDENING_SKILL,
   SIGNUP_PLAN_REPLY_SKILL,
   SIGNUP_PLAN_THIS_TURN_SKILL,
@@ -14,6 +15,7 @@ import {
   planReplySystem,
   planReplyText,
   planReplyUserMessage,
+  planReplyUsesHandoffSkill,
   planReplyUsesHardeningSkill,
   planReplyUsesTermsSkill,
   planReplyUsesThisTurnSkill,
@@ -504,6 +506,17 @@ describe('page words on their way to the writer', () => {
     expect(planReplyUserMessage(facts, null)).toBe(JSON.stringify({ facts, violation: null }));
     expect(planReplyUsesTermsSkill(facts)).toBe(false);
   });
+
+  it('paymentEnabled false reaches the writer, and the reply skill follows it', async () => {
+    const facts: PlanReplyFacts = { ...FACTS, paymentEnabled: false };
+    expect(JSON.parse(planReplyUserMessage(facts, null)).facts.paymentEnabled).toBe(false);
+    const skill = await loadCronSkill(SIGNUP_PLAN_REPLY_SKILL);
+    expect(skill.instructions).toContain('`paymentEnabled`');
+    expect(skill.instructions).toContain('does not offer to pay');
+    expect(skill.instructions).not.toContain(
+      "checks the total against the parent's maximum, and pays with the card already saved",
+    );
+  });
 });
 
 describe('the addendum for a run stopped off the payee (VIL-825)', () => {
@@ -619,5 +632,64 @@ describe('the addendum for this turn', () => {
       refusal: 'season_cap',
     };
     expect(await planReplySystem(reply, season)).toBe(`${reply}\n\n${turn}`);
+  });
+});
+
+describe('the addendum for a sign-in stop or a payment-off handoff', () => {
+  const finished = (outcome: string, detail: string): PlanReplyFacts => ({
+    ...FACTS,
+    moment: 'run_finished',
+    run: {
+      outcome,
+      detail,
+      confirmed: false,
+      sessionLabel: null,
+      cartTotalCents: null,
+      amountChargedCents: null,
+      charged: 'nothing',
+      liveBrowser: false,
+      holdMinutes: null,
+    },
+  });
+
+  it('is asked for on those outcomes and on no other, so no other request changes', () => {
+    expect(planReplyUsesHandoffSkill(finished('needs_login', 'login_wall'))).toBe(true);
+    expect(planReplyUsesHandoffSkill(finished('needs_human', 'payment_off'))).toBe(true);
+    expect(
+      planReplyUsesHandoffSkill({ ...finished('needs_login', 'login_wall'), mode: 'assisted' }),
+    ).toBe(false);
+    for (const [outcome, detail] of [
+      ['needs_human', 'security_code'],
+      ['needs_human', 'payee_mismatch'],
+      ['sold_out', 'none'],
+      ['completed', 'none'],
+    ] as const) {
+      expect(planReplyUsesHandoffSkill(finished(outcome, detail))).toBe(false);
+    }
+    expect(planReplyUsesHandoffSkill(FACTS)).toBe(false);
+  });
+
+  it('loads, and points the parent to finish at the link below', async () => {
+    const skill = await loadCronSkill(SIGNUP_PLAN_HANDOFF_SKILL);
+    expect(skill.meta.task).toBe('draft');
+    expect(skill.instructions).toContain('`needs_login`');
+    expect(skill.instructions).toContain('finish at the link below');
+    expect(skill.instructions).toContain('`payment_off`');
+    expect(skill.instructions).toContain('not paying for registrations right now');
+    expect(skill.instructions).toContain('`run.cartTotalCents` is 0');
+    expect(skill.instructions).toContain('`terms.free`');
+    expect(skill.instructions).toContain('Do not say they pay');
+  });
+
+  it('goes to the model after the reply skill on those outcomes, and a security-code stop stays on the reply skill', async () => {
+    const reply = (await loadCronSkill(SIGNUP_PLAN_REPLY_SKILL)).instructions;
+    const handoff = (await loadCronSkill(SIGNUP_PLAN_HANDOFF_SKILL)).instructions;
+    expect(await planReplySystem(reply, finished('needs_login', 'login_wall'))).toBe(
+      `${reply}\n\n${handoff}`,
+    );
+    expect(await planReplySystem(reply, finished('needs_human', 'payment_off'))).toBe(
+      `${reply}\n\n${handoff}`,
+    );
+    expect(await planReplySystem(reply, finished('needs_human', 'security_code'))).toBe(reply);
   });
 });

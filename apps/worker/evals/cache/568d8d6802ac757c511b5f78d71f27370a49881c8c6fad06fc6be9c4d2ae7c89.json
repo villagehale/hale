@@ -1,0 +1,22 @@
+{
+  "value": {
+    "reason": "Approved Saturday session",
+    "said": "go ahead",
+    "named": null,
+    "verdict": "approve",
+    "choiceIds": [
+      "sat-0900"
+    ],
+    "maxPriceCents": 9800,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null
+  },
+  "latencyMs": 2327,
+  "usage": {
+    "input_tokens": 1971,
+    "output_tokens": 316,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

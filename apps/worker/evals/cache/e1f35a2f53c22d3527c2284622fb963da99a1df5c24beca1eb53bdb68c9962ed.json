@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Which day should I try first — Saturday 9:00 or Sunday 10:00?"
+  },
+  "latencyMs": 1870,
+  "usage": {
+    "input_tokens": 2716,
+    "output_tokens": 247,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

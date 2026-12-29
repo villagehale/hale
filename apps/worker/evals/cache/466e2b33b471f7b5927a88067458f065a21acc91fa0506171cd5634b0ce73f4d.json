@@ -1,0 +1,20 @@
+{
+  "value": {
+    "reason": "Parent drops swim for another program",
+    "said": "不要了，换成 Little Kickers 吧",
+    "named": "游泳那个",
+    "verdict": "take_back",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null
+  },
+  "latencyMs": 2122,
+  "usage": {
+    "input_tokens": 1975,
+    "output_tokens": 301,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reason": "Parent approves both sessions in order with max price and declines waiver",
+    "said": "Oui vas-y",
+    "named": null,
+    "verdict": "approve",
+    "choiceIds": [
+      "sat-0900",
+      "sun-1000"
+    ],
+    "maxPriceCents": 10000,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null
+  },
+  "latencyMs": 2919,
+  "usage": {
+    "input_tokens": 1989,
+    "output_tokens": 308,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

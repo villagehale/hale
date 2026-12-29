@@ -315,6 +315,7 @@ describe('the parent notice after a plan run', () => {
     expect(facts[0]).toMatchObject({
       moment: 'run_finished',
       mode: 'auto',
+      paymentEnabled: false,
       run: { outcome: 'ready_for_parent', liveBrowser: true, holdMinutes: 15, confirmed: false },
     });
     expect(JSON.stringify(facts)).not.toContain(TOKEN);

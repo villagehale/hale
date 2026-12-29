@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Got it, I've cancelled that — I won't register Ada."
+  },
+  "latencyMs": 1910,
+  "usage": {
+    "input_tokens": 2712,
+    "output_tokens": 175,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

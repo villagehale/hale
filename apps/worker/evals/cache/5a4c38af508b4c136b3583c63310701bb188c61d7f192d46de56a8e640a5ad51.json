@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I offered this plan to the other parent, so only their yes can set it up. I'm not registering on this yes, and you can register at the link."
+  },
+  "latencyMs": 1859,
+  "usage": {
+    "input_tokens": 2714,
+    "output_tokens": 319,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

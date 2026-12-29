@@ -91,6 +91,7 @@ describe('offerSignupFromFacts (production caller)', () => {
     expect(result.text).toBe(`Plan text from the model.\n${HREF}`);
     expect(planFacts[0]?.moment).toBe('offer');
     expect(planFacts[0]?.mode).toBe('auto');
+    expect(planFacts[0]?.paymentEnabled).toBe(false);
     expect(planFacts[0]?.sessions.map((s) => s.label)).toEqual(['Tue 4:30']);
     expect(planFacts[0]?.activityLabel).toBe('Winter Swim');
     expect(writer.facts).toHaveLength(0);

@@ -1,0 +1,20 @@
+{
+  "value": {
+    "reason": "Parent cancelled the planned swim registration",
+    "said": "取消吧",
+    "named": "游泳那个",
+    "verdict": "take_back",
+    "choiceIds": [],
+    "maxPriceCents": null,
+    "waiverSaid": null,
+    "waiverAccepted": false,
+    "question": null
+  },
+  "latencyMs": 2641,
+  "usage": {
+    "input_tokens": 2000,
+    "output_tokens": 419,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

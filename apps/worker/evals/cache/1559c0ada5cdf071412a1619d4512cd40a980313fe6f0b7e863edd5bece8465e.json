@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I filled out Preschool Swim Sun 10:00 for Ada, but I couldn't read the final total on the last page so I didn't pay. The browser is open for 8 minutes for you to check it and finish."
+  },
+  "latencyMs": 2946,
+  "usage": {
+    "input_tokens": 2775,
+    "output_tokens": 455,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

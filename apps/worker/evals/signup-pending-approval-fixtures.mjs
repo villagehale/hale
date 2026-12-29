@@ -35,6 +35,7 @@ export const REPLY_FIXTURES = [
     facts: {
       moment: 'pending_approval',
       mode: 'auto',
+      paymentEnabled: false,
       childFirstName: 'Ada',
       opensAt: { local: '', timeZone: 'America/Toronto' },
       sessions: [{ label: 'Preschool Swim', startsAt: '', endsAt: '', priceCents: null }],
@@ -54,6 +55,7 @@ export const REPLY_FIXTURES = [
     facts: {
       moment: 'pending_approval_closed',
       mode: 'auto',
+      paymentEnabled: false,
       childFirstName: 'Ada',
       opensAt: { local: '', timeZone: 'America/Toronto' },
       sessions: [{ label: 'Preschool Swim', startsAt: '', endsAt: '', priceCents: null }],

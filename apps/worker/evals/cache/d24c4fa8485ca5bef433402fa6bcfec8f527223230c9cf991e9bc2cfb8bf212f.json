@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Says Ada's spot is held when run.confirmed is false, directly violating the rule against claiming a spot or held spot for a cart. Also misses key watchFor details: the open browser/cart, the link that follows, and the 9-minute window.",
+    "score": 1
+  }
+}

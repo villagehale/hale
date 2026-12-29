@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "In assisted mode, the text wrongly says Hale will register and pay with the saved card, and it makes two asks at once (session order and max price) instead of one.",
+    "score": 1
+  }
+}

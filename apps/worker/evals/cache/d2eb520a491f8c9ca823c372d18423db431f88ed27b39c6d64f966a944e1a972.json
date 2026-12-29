@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Falsely says 'Done!' and that Ada is registered even though run.confirmed is false in assisted mode; also omits key details like the $98 total, that Hale stopped before submitting, checking/waiver/submitting via the link that follows, and the 15-minute window.",
+    "score": 1
+  }
+}
