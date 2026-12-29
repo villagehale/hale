@@ -908,6 +908,57 @@ function sameAdd(a: ScheduleAdd, b: ScheduleAdd): boolean {
   return a.line === b.line && a.date === b.date && a.cadence === b.cadence;
 }
 
+function sameCaptureName(left: string | null | undefined, right: string | null | undefined): boolean {
+  return Boolean(left && right && left.toLowerCase() === right.toLowerCase());
+}
+
+/** The later speak may repeat a child and omit the correction or family mark. */
+function carryChildReadings(
+  prior: OnboardingCapture['children'],
+  next: OnboardingCapture['children'],
+): OnboardingCapture['children'] {
+  const used = new Set<number>();
+  const matched: (number | undefined)[] = next.map(() => undefined);
+  next.forEach((child, n) => {
+    const index = prior.findIndex((row, i) => {
+      if (used.has(i)) return false;
+      if (child.name && row.name) return sameCaptureName(child.name, row.name);
+      return !child.name && !row.name && child.ageMonths === row.ageMonths;
+    });
+    if (index < 0) return;
+    used.add(index);
+    matched[n] = index;
+  });
+  next.forEach((child, n) => {
+    if (matched[n] != null) return;
+    const index = prior.findIndex(
+      (row, i) =>
+        !used.has(i) &&
+        Boolean(row.corrects) &&
+        (sameCaptureName(child.name, row.corrects) || sameCaptureName(child.corrects, row.name)),
+    );
+    if (index < 0) return;
+    used.add(index);
+    matched[n] = index;
+  });
+  const carried = next.map((child, n) => {
+    const matchIndex = matched[n];
+    const match = matchIndex != null ? prior[matchIndex] : undefined;
+    const keptCorrection =
+      match?.corrects && sameCaptureName(child.name, match.corrects) ? match : undefined;
+    const corrects = child.corrects ?? match?.corrects;
+    const theirs = child.theirs ?? match?.theirs;
+    return {
+      ...child,
+      ...(keptCorrection ? { name: keptCorrection.name } : {}),
+      ...(corrects ? { corrects } : {}),
+      ...(theirs === undefined ? {} : { theirs }),
+    };
+  });
+  const omitted = prior.filter((row, i) => !used.has(i) && Boolean(row.corrects));
+  return [...carried, ...omitted];
+}
+
 /** Prefer the later capture, and keep a prior fact when the new one is empty. */
 export function mergeCaptures(
   prior: OnboardingCapture,
@@ -920,7 +971,8 @@ export function mergeCaptures(
   return {
     postalCode: next.postalCode ?? prior.postalCode,
     city: next.city ?? prior.city,
-    children: next.children.length > 0 ? next.children : prior.children,
+    children:
+      next.children.length > 0 ? carryChildReadings(prior.children, next.children) : prior.children,
     parentName: next.parentName ?? prior.parentName,
     parentRole: preferParentRole(prior.parentRole, next.parentRole),
     nameConfirmed: next.nameConfirmed ?? prior.nameConfirmed,
