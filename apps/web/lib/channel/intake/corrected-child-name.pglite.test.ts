@@ -301,17 +301,28 @@ async function storedNameAfter(reading: {
   return stored.map((row) => row.name);
 }
 
-it('keeps the stored child when a same-age sibling, twin, friend, cousin, or nickname is named', async () => {
-  const readings = [
-    { words: 'I also have a 7-year-old daughter Ada.', name: 'Ada' },
-    { words: 'Maya has a twin named Zoe, also 7.', name: 'Zoe' },
-    { words: "Maya's friend Leo is 7 too.", name: 'Leo' },
-    { words: 'My cousin Nora is 7.', name: 'Nora' },
-    { words: 'We call Maya May.', name: 'May' },
-  ];
-  for (const reading of readings) {
-    await db.close();
-    db = await createTestDb();
-    expect(await storedNameAfter(reading)).toEqual(['Maya']);
-  }
+it('keeps the stored child when a same-age sibling is named', async () => {
+  expect(
+    await storedNameAfter({ words: 'I also have a 7-year-old daughter Ada.', name: 'Ada' }),
+  ).toEqual(['Maya']);
+});
+
+it('keeps the stored child when a same-age twin is named', async () => {
+  expect(await storedNameAfter({ words: 'Maya has a twin named Zoe, also 7.', name: 'Zoe' })).toEqual(
+    ['Maya'],
+  );
+});
+
+it("keeps the stored child when a friend's same-age child is named", async () => {
+  expect(await storedNameAfter({ words: "Maya's friend Leo is 7 too.", name: 'Leo' })).toEqual([
+    'Maya',
+  ]);
+});
+
+it("keeps the stored child when a cousin's same-age child is named", async () => {
+  expect(await storedNameAfter({ words: 'My cousin Nora is 7.', name: 'Nora' })).toEqual(['Maya']);
+});
+
+it('keeps the stored child when the same child is named by a nickname', async () => {
+  expect(await storedNameAfter({ words: 'We call Maya May.', name: 'May' })).toEqual(['Maya']);
 });
