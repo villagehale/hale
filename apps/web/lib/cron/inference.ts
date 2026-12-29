@@ -24,7 +24,7 @@ import {
   clearForProvider,
 } from '~/lib/pipeline/provider-clearance';
 import { traceAgentRun } from '~/lib/telemetry/langfuse';
-import { MAX_FAMILIES_PER_RUN, selectFamiliesForRun } from './families';
+import { MAX_FAMILIES_PER_RUN, selectFamiliesForRun, stampFamilySweep } from './families';
 import { buildCronGuardDeps } from './guards';
 import { buildDistillTools, buildInferenceTools, savingPlainText } from './inference-tools';
 import { loadInferMemorySkill } from './skill';
@@ -80,7 +80,27 @@ export type InferenceDeps =
  */
 export type InferenceCronDeps = InferenceDeps & {
   synthesize: typeof runMemorySynthesis;
+  /** Tests inject a stand-in so the cron loop can be proven without a model call. */
+  runFamily?: typeof runInferenceForFamily;
+  nowMs?: () => number;
+  concurrency?: number;
+  maxDurationMs?: number;
+  stopMarginMs?: number;
 };
+
+/**
+ * Route wall is 800s (Pro + Fluid; drain already uses this). Two families in
+ * flight keeps the web pool of 4 from saturating. Stop starting new families
+ * 120s before the wall so in-flight work, including a ~53s slow family and the
+ * telemetry flush, can finish and the handler can return 200.
+ *
+ * Headroom at the 100-family cap: 100 × 12.5s / 2 = 625s, inside the 680s start
+ * budget, with the 120s margin still unused on a typical night.
+ */
+export const INFERENCE_MAX_DURATION_S = 800;
+export const INFERENCE_MAX_DURATION_MS = INFERENCE_MAX_DURATION_S * 1000;
+export const INFERENCE_FAMILY_CONCURRENCY = 2;
+export const INFERENCE_STOP_MARGIN_MS = 120_000;
 
 export interface InferenceResult {
   steps: number;
@@ -93,7 +113,7 @@ export interface InferenceResult {
 let anthropicClient: Anthropic | undefined;
 
 export function defaultInferenceDeps(): InferenceDeps {
-  // Daily inference cron, maxDuration 300, multi-step loop per family: the sweep
+  // Daily inference cron, maxDuration 800, multi-step loop per family: the sweep
   // budget bounds each request so one stall cannot eat the window (audit P1-7).
   const modelMode = parseModelMode(process.env.HALE_MEMORY_INFER_MODEL_MODE, 'memory inference');
   anthropicClient ??= budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'memory_infer' });
@@ -213,6 +233,8 @@ export async function runInferenceForFamily(
 
 export interface InferenceCronResult {
   processed: number;
+  /** Families selected for this night that this invocation did not start. */
+  remaining: number;
   results: Array<
     { familyId: string; result: InferenceResult } | { familyId: string; error: string }
   >;
@@ -222,11 +244,24 @@ export interface InferenceCronResult {
   aborted?: AbortedWindow;
 }
 
+function utcDayStart(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+function logInferenceCounts(processed: number, remaining: number, failed: number): void {
+  console.info({ processed, remaining, failed }, 'memory inference cron');
+}
+
 /**
  * The daily inference cron: run the memory inferencer for each family, bounded by
  * the per-run family cap (the budget blast-radius bound). A per-family failure is
  * recorded against that family and the loop continues — one bad family can't
  * starve the batch.
+ *
+ * Families are stamped after the attempt, including a failed attempt, so a family
+ * the clock never reached keeps its older mark and sorts first on the next run.
+ * A few families run in parallel, and the loop stops starting new ones before
+ * maxDuration so the handler returns instead of being killed.
  *
  * The 06:00Z half of the 2026-08-01 incident: eight infer-memory runs failed against an
  * exhausted credit balance. One provider pre-flight (VIL-255) now stops the window
@@ -242,6 +277,7 @@ export async function runInferenceCron(
     'inference',
     MAX_FAMILIES_PER_RUN.inference,
     now,
+    { stamp: false, skipSweptSince: utcDayStart(now) },
   );
 
   // BEFORE the agent leg, so the inferencer's memory snapshot reads a tidied family
@@ -252,28 +288,67 @@ export async function runInferenceCron(
   const synthesis = await deps.synthesize(database, familyIds, now);
 
   if (familyIds.length === 0) {
-    return { processed: 0, results: [], synthesis };
+    logInferenceCounts(0, 0, 0);
+    return { processed: 0, remaining: 0, results: [], synthesis };
   }
 
   const preflight = await providerPreflight(database, 'memory_inference', deps.client, now);
   if (!preflight.proceed) {
+    logInferenceCounts(0, familyIds.length, 0);
     return {
       processed: 0,
+      remaining: familyIds.length,
       results: [],
       synthesis,
       aborted: { ...preflight.abort, skipped: familyIds.length },
     };
   }
 
-  const results: InferenceCronResult['results'] = [];
-  for (const familyId of familyIds) {
-    try {
-      const result = await runInferenceForFamily(familyId, database, deps, now);
-      results.push({ familyId, result });
-    } catch (err) {
-      results.push({ familyId, error: err instanceof Error ? err.message : String(err) });
-    }
-  }
+  const runFamily = deps.runFamily ?? runInferenceForFamily;
+  const nowMs = deps.nowMs ?? Date.now;
+  const concurrency = deps.concurrency ?? INFERENCE_FAMILY_CONCURRENCY;
+  const maxDurationMs = deps.maxDurationMs ?? INFERENCE_MAX_DURATION_MS;
+  const stopMarginMs = deps.stopMarginMs ?? INFERENCE_STOP_MARGIN_MS;
+  const startBudgetMs = Math.max(0, maxDurationMs - stopMarginMs);
+  const startedMs = nowMs();
 
-  return { processed: familyIds.length, results, synthesis };
+  const slots: Array<InferenceCronResult['results'][number] | undefined> = [];
+  let nextIndex = 0;
+  let stopStarting = false;
+
+  const worker = async () => {
+    for (;;) {
+      if (stopStarting) return;
+      if (nowMs() - startedMs >= startBudgetMs) {
+        stopStarting = true;
+        return;
+      }
+      const index = nextIndex;
+      nextIndex += 1;
+      if (index >= familyIds.length) return;
+      const familyId = familyIds[index] as string;
+      try {
+        const result = await runFamily(familyId, database, deps, now);
+        slots[index] = { familyId, result };
+      } catch (err) {
+        slots[index] = { familyId, error: err instanceof Error ? err.message : String(err) };
+      }
+      // Stamp after the attempt, success or failure, so a failed family still
+      // moves to the back and an unreached family keeps its older mark.
+      await stampFamilySweep(database, 'inference', familyId, now);
+    }
+  };
+
+  const workerCount = Math.min(Math.max(1, concurrency), familyIds.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+  const results = slots.filter(
+    (slot): slot is InferenceCronResult['results'][number] => slot != null,
+  );
+  const processed = results.length;
+  const remaining = familyIds.length - processed;
+  const failed = results.filter((row) => 'error' in row).length;
+  logInferenceCounts(processed, remaining, failed);
+
+  return { processed, remaining, results, synthesis };
 }
