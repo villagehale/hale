@@ -699,6 +699,10 @@
     "file": "onboarding-area-place.md",
     "sha256": "1635a7ccd2a850f89b7470955d30b030475d1a5a9d18da2afdfb533b78c6d42c"
   },
+  "onboarding-expecting-check.md": {
+    "file": "onboarding-expecting-check.md",
+    "sha256": "70a51564ba97ac578e4ed4d8e9a92594c5ae95e26f1bf1d853ada0eed49ab15c"
+  },
   "onboarding-friend-model-fields.md": {
     "file": "onboarding-friend-model-fields.md",
     "sha256": "8cbaaa9ea797321c5102abe753c6296be7defad741c17928d00e6d1aa4a954ca"

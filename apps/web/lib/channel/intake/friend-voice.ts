@@ -57,6 +57,7 @@ import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { ageFitCorrectionEnabled } from './age-fit-correction';
 import { coparentStepOffersLink } from './coparent-step-flag';
 import { coparentJoinFact } from './coparent-ways';
+import { type ExpectingDraftReader, sharedExpectingDraftReader } from './expecting-draft-check';
 import {
   firstTextFriendReadEnabled,
   intakeKatWalkEnabled,
@@ -864,6 +865,11 @@ export interface SpeakOptions {
   yesToLink?: boolean;
   /** This reply records schedule adds: a plain confirmation needs no question. */
   scheduleRecorded?: boolean;
+  /**
+   * Reads a draft whose own field says the baby has not arrived. Absent uses the
+   * production reader. Tests and the eval pass their own.
+   */
+  readExpectingDraft?: (draft: string) => Promise<{ asksDueOrNewbornBeforeCity: boolean } | null>;
 }
 
 /** The judge sees the link decision already made for the step it judges. */
@@ -5245,6 +5251,43 @@ export async function speakFriend(
           };
         }
         const proseOut = overCap ? settleLitWalkReply(sentProse).text : sentProse;
+        // The draft's own field, not the parent's words. Only the first draft:
+        // the one rewrite is sent either way, and this check never drops the turn.
+        if (composed.expecting === true && prompt === 'full' && input.retry == null) {
+          const reader: ExpectingDraftReader | null =
+            options.readExpectingDraft ?? sharedExpectingDraftReader();
+          let reading: { asksDueOrNewbornBeforeCity: boolean } | null = null;
+          if (!reader) {
+            console.info(
+              { reason: 'expecting_check_unavailable', step: input.step },
+              'onboarding-friend: expecting draft check skipped',
+            );
+          } else {
+            try {
+              reading = await reader(composed.reply.trim());
+            } catch (err) {
+              console.info(
+                {
+                  reason: 'expecting_check_failed',
+                  detail: err instanceof Error ? err.constructor.name : 'unknown',
+                  step: input.step,
+                },
+                'onboarding-friend: expecting draft check unreadable',
+              );
+            }
+          }
+          if (reading?.asksDueOrNewbornBeforeCity === false) {
+            noteRefusal({ reason: 'expecting_before_city', step: input.step, prompt }, 'unusable');
+            return {
+              fail: 'unusable',
+              capture,
+              retry: {
+                draft: composed.reply.trim(),
+                problem: turnRetry('expecting_before_city', undefined, input),
+              },
+            };
+          }
+        }
         return {
           prose: proseOut,
           bubbles: sentBubbles,
@@ -6006,6 +6049,7 @@ export function retryProblem(
     | 'reasked'
     | KatWalkProblem
     | 'expecting_age'
+    | 'expecting_before_city'
     | 'denies_capability'
     | 'zip_unreacted'
     | 'postal_opener'
@@ -6035,6 +6079,8 @@ export function retryProblem(
     }
     case 'expecting_age':
       return 'They are expecting, and that answers ages. One warm short line in your own words, then one question about what they are looking for: an older sibling, prenatal or new-baby classes, or nothing yet. Do not ask how old the baby is. Do not invent an age or a birth date. Write the reply again.';
+    case 'expecting_before_city':
+      return 'They are expecting. Ask the due date, or what a newborn needs, before the city. Do not ask how old the baby is. Do not invent an age or a birth date. Write the reply again.';
     case 'denies_capability':
       return 'You can open an activity link and you can offer to sign a child up, stopping at payment. Do not say you cannot. Write the reply again.';
     case 'zip_unreacted': {

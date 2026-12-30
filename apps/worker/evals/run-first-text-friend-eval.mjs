@@ -63,6 +63,8 @@ const PLACE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'fi
 const CATALOG_SRC = join(REPO_ROOT, 'packages', 'flags', 'src', 'catalog.ts');
 const APPEND_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'intake-append-prompt.ts');
 const TURN_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'onboarding-turn.ts');
+const CHECK_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'expecting-draft-check.ts');
+const SKILL_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'cron', 'skill.ts');
 
 const PARENT = ['Yes', 'True', "Hasn't come yet", '32712'];
 
@@ -291,6 +293,10 @@ async function main() {
   const place = await importTs(PLACE_SRC);
   const append = await importTs(APPEND_SRC);
   const turnApi = PROD ? await importTs(TURN_SRC) : null;
+  const checkApi = PROD ? await importTs(CHECK_SRC) : null;
+  const skillApi = PROD ? await importTs(SKILL_SRC) : null;
+  const checkSkill = skillApi ? await skillApi.loadCronSkill('onboarding-expecting-check') : null;
+  const checkLane = checkSkill ? agent.pickLane(checkSkill.meta.task) : null;
   const getClient = parentReplyGeminiClient(agent, TAG);
   const countMisses = countingCacheMisses();
   let missingKeys = 0;
@@ -347,6 +353,7 @@ async function main() {
         appendMode === 'on' && appendLog ? withAppendPrior(append, input, appendLog) : input;
       let calls = 0;
       let misses = 0;
+      let checkMisses = 0;
       let lastAppend = null;
       let lastComposed = null;
       const composer = {
@@ -381,7 +388,32 @@ async function main() {
           return lastComposed;
         },
       };
-      const spoken = await voice.speakFriend(composer, turn, { page: async () => undefined });
+      const spoken = await voice.speakFriend(composer, turn, {
+        page: async () => undefined,
+        readExpectingDraft: async (draft) => {
+          const result = await cachedToolCall({
+            tag: `${TAG}:${index}:expecting-check`,
+            lane: checkLane,
+            system: checkSkill.instructions,
+            userMessage: JSON.stringify({ draft }),
+            toolName: checkApi.EXPECTING_CHECK_TOOL,
+            toolDescription: checkApi.EXPECTING_CHECK_DESCRIPTION,
+            toolSchema: checkApi.EXPECTING_CHECK_SCHEMA,
+            maxTokens: 128,
+            cachedOnly,
+            allowMiss: countMisses,
+            getClient,
+            cost,
+          });
+          if (result.miss) {
+            checkMisses += 1;
+            console.info(`MISS  ${TAG}:${index}:expecting-check`);
+            return null;
+          }
+          return checkApi.toExpectingDraftReading(result.value);
+        },
+      });
+      if (checkMisses > 0) missingKeys += checkMisses;
       if (misses > 0) {
         missingKeys += PARENT.length - index;
         console.info(`MISS  ${TAG}:${index}`);

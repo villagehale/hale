@@ -5442,6 +5442,184 @@ describe('kat walk', () => {
   });
 });
 
+describe('expecting draft check', () => {
+  const agesOpen = {
+    postal: true,
+    kids: true,
+    ages: false,
+    name: false,
+    gmail: false,
+    calendar: false,
+    schedule: true,
+    coparent: true,
+  } as const;
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function expectingTurn() {
+    return blank({
+      step: 'ages',
+      parentWords: "Hasn't come yet",
+      children: [{ name: 'True', ageMonths: null }],
+      checklist: agesOpen,
+    });
+  }
+
+  it('checks a city-first expecting draft and recomposes once with the expecting fact', async () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const seen: FriendVoiceInput[] = [];
+    const checked: string[] = [];
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const spoken = await speakFriend(
+        {
+          async compose(input, options) {
+            seen.push(input);
+            if (options?.prompt === 'short') {
+              return {
+                reply: 'When is the baby due?',
+                expecting: true,
+                stillAsksAge: false,
+                asks: true,
+                placeAsk: 'none',
+              };
+            }
+            return {
+              reply: 'Which city are you in?',
+              expecting: true,
+              stillAsksAge: false,
+              asks: true,
+              placeAsk: 'none',
+            };
+          },
+        },
+        expectingTurn(),
+        {
+          page: async () => undefined,
+          readExpectingDraft: async (draft) => {
+            checked.push(draft);
+            return { asksDueOrNewbornBeforeCity: false };
+          },
+        },
+      );
+      expect(checked).toEqual(['Which city are you in?']);
+      expect(seen).toHaveLength(2);
+      expect(seen[1]?.expecting).toBe(true);
+      const facts = (
+        friendVoiceContext(seen[1] as FriendVoiceInput) as {
+          facts: { expecting?: string };
+        }
+      ).facts;
+      expect(facts.expecting).toContain(
+        'Ask the due date, or what a newborn needs, before the city',
+      );
+      expect(spoken.source).toBe('retry');
+      expect(spoken.body).toBe('When is the baby due?');
+      expect(warn.mock.calls.some((call) => call[0]?.reason === 'expecting_before_city')).toBe(
+        true,
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('checks a due-date expecting draft and sends it unchanged', async () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const seen: FriendVoiceInput[] = [];
+    const checked: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(input) {
+          seen.push(input);
+          return {
+            reply: 'When is the baby due?',
+            expecting: true,
+            stillAsksAge: false,
+            asks: true,
+            placeAsk: 'none',
+          };
+        },
+      },
+      expectingTurn(),
+      {
+        page: async () => undefined,
+        readExpectingDraft: async (draft) => {
+          checked.push(draft);
+          return { asksDueOrNewbornBeforeCity: true };
+        },
+      },
+    );
+    expect(checked).toEqual(['When is the baby due?']);
+    expect(seen).toHaveLength(1);
+    expect(spoken.source).toBe('composed');
+    expect(spoken.body).toBe('When is the baby due?');
+  });
+
+  it('sends a still-city-first second draft and does not drop the turn', async () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const checked: string[] = [];
+    let composes = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          composes += 1;
+          return {
+            reply: 'Which city are you in?',
+            expecting: true,
+            stillAsksAge: false,
+            asks: true,
+            placeAsk: 'none',
+          };
+        },
+      },
+      expectingTurn(),
+      {
+        page: async () => undefined,
+        readExpectingDraft: async (draft) => {
+          checked.push(draft);
+          return { asksDueOrNewbornBeforeCity: false };
+        },
+      },
+    );
+    expect(checked).toEqual(['Which city are you in?']);
+    expect(composes).toBe(2);
+    expect(spoken.source).toBe('retry');
+    expect(spoken.body).toBe('Which city are you in?');
+    expect(spoken.body).not.toBe('');
+  });
+
+  it('makes no check call when the draft does not say expecting', async () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const checked: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: 'How old are your kids?',
+            expecting: false,
+            stillAsksAge: true,
+            asks: true,
+            placeAsk: 'none',
+          };
+        },
+      },
+      expectingTurn(),
+      {
+        page: async () => undefined,
+        readExpectingDraft: async (draft) => {
+          checked.push(draft);
+          return { asksDueOrNewbornBeforeCity: false };
+        },
+      },
+    );
+    expect(checked).toEqual([]);
+    expect(spoken.source).toBe('composed');
+    expect(spoken.body).toBe('How old are your kids?');
+  });
+});
+
 describe('find lines carry their ref beside the line number', () => {
   it('lifts the ref out of a fields line and leaves a plain line as it was', async () => {
     const { numberedFindLine } = await import('./friend-voice');
