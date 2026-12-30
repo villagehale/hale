@@ -3,18 +3,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const createMock = vi.fn();
 const resolveFamilyMock = vi.fn();
 const clientMock = { createCheckoutSession: vi.fn() };
-const dbState = vi.hoisted(() => ({ events: [] as Array<{ id: string }> }));
+const dbState = vi.hoisted(() => ({
+  events: [] as Array<{ id: string }>,
+  planTier: 'free' as string,
+}));
 
 vi.mock('~/auth', () => ({
   auth: async () => ({ user: { id: 'auth-1', email: 'p@example.com' } }),
 }));
 vi.mock('~/lib/db', () => ({
   db: () => ({
-    select: () => ({
+    select: (fields?: Record<string, unknown>) => ({
       from: () => ({
         limit: async () => dbState.events,
         where: () => ({
-          limit: async () => dbState.events,
+          limit: async () =>
+            fields && 'planTier' in fields ? [{ planTier: dbState.planTier }] : dbState.events,
         }),
       }),
     }),
@@ -43,6 +47,8 @@ async function post(body: unknown, headers: Record<string, string> = {}) {
 
 describe('POST /api/billing/checkout', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00-05:00'));
     vi.stubEnv('PLAN_V2_ENABLED', undefined);
     vi.stubEnv('PRICING_V2_ENABLED', undefined);
     vi.stubEnv('GLOBAL_CONFIG', undefined);
@@ -50,11 +56,13 @@ describe('POST /api/billing/checkout', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.resetModules();
     vi.unstubAllEnvs();
     createMock.mockReset();
     resolveFamilyMock.mockReset();
     dbState.events = [];
+    dbState.planTier = 'free';
   });
 
   it('404s when HOLIDAY_PROMO_ENABLED is off (the dormant default)', async () => {
@@ -129,12 +137,12 @@ describe('POST /api/billing/checkout', () => {
     expect(createMock).not.toHaveBeenCalled();
   });
 
-  it('charges the promo price after the cutoff when the promo offer is asked for', async () => {
+  it('does not reopen the promo after the cutoff when pricing v2 is killed', async () => {
     vi.stubEnv('HOLIDAY_PROMO_ENABLED', 'true');
     vi.stubEnv('PRICING_V2_ENABLED', 'false');
     vi.stubEnv('PROMO_FOUNDING_ENDS_AT', '2020-01-01T00:00:00Z');
     vi.stubEnv('STRIPE_PRICE_PROMO_PLUS_ANNUAL_CAD', 'price_plus_cad');
-    vi.stubEnv('STRIPE_PRICE_PLUS_ANNUAL', 'price_plus_annual_cad');
+    vi.stubEnv('STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD', 'price_family_yr_cad');
     vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test');
     vi.stubEnv('APP_URL', 'https://app.example.com');
     createMock.mockResolvedValue({
@@ -143,11 +151,9 @@ describe('POST /api/billing/checkout', () => {
     });
 
     const res = await post({ period: 'annual', offer: 'promo', expectedCurrency: 'CAD' });
-    expect(res.status).toBe(200);
-    expect(createMock.mock.calls[0]?.[0]).toMatchObject({
-      priceId: 'price_plus_cad',
-      sku: 'promo_plus_annual',
-    });
+    expect(res.status).toBe(501);
+    expect(await res.json()).toEqual({ error: 'stripe_billing_not_live', reason: 'flag_off' });
+    expect(createMock).not.toHaveBeenCalled();
   });
 
   it('rewrites a monthly list request during the window to Plus promo annual', async () => {
@@ -225,45 +231,62 @@ describe('POST /api/billing/checkout', () => {
     });
   });
 
-  it('keeps the holiday promo price when the promo window has already ended', async () => {
+  it('charges Family when the promo window has already ended', async () => {
     vi.stubEnv('HOLIDAY_PROMO_ENABLED', 'true');
     vi.stubEnv('PRICING_V2_ENABLED', undefined);
     vi.stubEnv('PROMO_FOUNDING_ENDS_AT', '2020-01-01T00:00:00Z');
-    vi.stubEnv('STRIPE_PRICE_PROMO_PLUS_ANNUAL_CAD', 'price_plus_cad');
-    vi.stubEnv('STRIPE_PRICE_PROMO_MAX_ANNUAL_CAD', 'price_max_cad');
-    vi.stubEnv('STRIPE_PRICE_PLUS_ANNUAL', 'price_cad_yr');
-    vi.stubEnv('STRIPE_PRICE_MAX_ANNUAL_CAD', 'price_max_list_cad');
+    vi.stubEnv('STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD', 'price_family_yr_cad');
+    vi.stubEnv('STRIPE_PRICE_V2_FAMILY_ANNUAL_USD', 'price_family_yr_usd');
+    vi.stubEnv('STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD', 'price_family_mo_cad');
+    vi.stubEnv('STRIPE_PRICE_V2_FAMILY_MONTHLY_USD', 'price_family_mo_usd');
     vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test');
     vi.stubEnv('APP_URL', 'https://app.example.com');
+    resolveFamilyMock.mockResolvedValue('fam-1');
     createMock.mockResolvedValue({
       status: 'created',
       url: 'https://checkout.stripe.com/c/pay/cs_1',
     });
 
-    const res = await post({ period: 'annual' });
+    const res = await post({ period: 'annual', tier: 'family' });
     expect(res.status).toBe(200);
     expect(createMock.mock.calls[0]?.[0]).toMatchObject({
-      priceId: 'price_plus_cad',
-      sku: 'promo_plus_annual',
-      tier: 'plus',
+      priceId: 'price_family_yr_cad',
+      sku: 'family_annual',
     });
 
     createMock.mockClear();
-    const maxAfter = await post({ period: 'annual', tier: 'max' });
-    expect(maxAfter.status).toBe(200);
+    const monthly = await post({ period: 'monthly', tier: 'family' });
+    expect(monthly.status).toBe(200);
     expect(createMock.mock.calls[0]?.[0]).toMatchObject({
-      priceId: 'price_max_cad',
-      sku: 'promo_max_annual',
-      tier: 'family',
+      priceId: 'price_family_mo_cad',
+      sku: 'family_monthly',
     });
 
     createMock.mockClear();
-    vi.stubEnv('STRIPE_PRICE_PROMO_MAX_ANNUAL_USD', undefined);
-    const usdMaxMissing = await post(
-      { period: 'annual', tier: 'max' },
+    const usdAnnual = await post(
+      { period: 'annual', tier: 'family' },
       { 'x-vercel-ip-country': 'US' },
     );
-    expect(usdMaxMissing.status).toBe(501);
+    expect(usdAnnual.status).toBe(200);
+    expect(createMock.mock.calls[0]?.[0]).toMatchObject({
+      priceId: 'price_family_yr_usd',
+      sku: 'family_annual',
+    });
+
+    createMock.mockClear();
+    const usdMonthly = await post(
+      { period: 'monthly', tier: 'family' },
+      { 'x-vercel-ip-country': 'US' },
+    );
+    expect(usdMonthly.status).toBe(200);
+    expect(createMock.mock.calls[0]?.[0]).toMatchObject({
+      priceId: 'price_family_mo_usd',
+      sku: 'family_monthly',
+    });
+
+    createMock.mockClear();
+    const retired = await post({ period: 'annual', tier: 'max' });
+    expect(retired.status).toBe(409);
     expect(createMock).not.toHaveBeenCalled();
   });
 
@@ -363,15 +386,17 @@ describe('POST /api/billing/checkout', () => {
     expect(await gold.json()).toEqual({ error: 'invalid_tier' });
   });
 
-  it('returns no_price after the window when the USD promo id is unset, and does not charge CAD list', async () => {
+  it('returns no_price after the window when the USD Family id is unset, and does not charge CAD list', async () => {
+    resolveFamilyMock.mockResolvedValue('fam-1');
     vi.stubEnv('HOLIDAY_PROMO_ENABLED', 'true');
     vi.stubEnv('CHECKOUT_SERVER_CURRENCY_ENABLED', 'true');
     vi.stubEnv('PROMO_FOUNDING_ENDS_AT', '2020-01-01T00:00:00Z');
     vi.stubEnv('STRIPE_PRICE_PLUS_ANNUAL', 'price_cad_yr');
+    vi.stubEnv('STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD', 'price_family_yr_cad');
     vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test');
     vi.stubEnv('APP_URL', 'https://app.example.com');
 
-    const res = await post({ period: 'annual', tier: 'plus' }, { 'x-vercel-ip-country': 'US' });
+    const res = await post({ period: 'annual', tier: 'family' }, { 'x-vercel-ip-country': 'US' });
     expect(res.status).toBe(501);
     expect(await res.json()).toEqual({ error: 'stripe_billing_not_live', reason: 'no_price' });
     expect(createMock).not.toHaveBeenCalled();

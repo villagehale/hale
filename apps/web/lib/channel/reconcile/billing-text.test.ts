@@ -25,6 +25,13 @@ describe('plan names', () => {
   it('passes the plan the facts name, and refuses one they do not', () => {
     expect(billingTextConflict("You're on Plus now.", onPlus)).toBeNull();
     expect(billingTextConflict("You're on Max now.", onPlus)).toBe('plan');
+    expect(billingTextConflict("You're on Family now.", onPlus)).toBe('plan');
+  });
+
+  it('passes Family when the facts name Family', () => {
+    const onFamily = { ...onPlus, plan: 'Family' as const, previousPlan: null };
+    expect(billingTextConflict("You're on Family now.", onFamily)).toBeNull();
+    expect(billingTextConflict("You're on Max now.", onFamily)).toBe('plan');
   });
 
   it('a previous plan may be named', () => {

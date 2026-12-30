@@ -29,15 +29,15 @@ export default async function SettingsPlanPage() {
 
   const card =
     basics.planTier === 'plus' || basics.planTier === 'family' ? (
-      <PaidPlan tier={basics.planTier} />
-    ) : currency && (surface === 'founding' || surface === 'list') ? (
+      <PaidPlan tier={basics.planTier} familySale={surface === 'family'} />
+    ) : currency && (surface === 'founding' || surface === 'list' || surface === 'family') ? (
       <PlanOffer
         currency={currency}
         surface={surface}
         plusLabel={chargedAnnualLabel({ tier: 'plus', currency, now })}
         maxLabel={chargedAnnualLabel({ tier: 'family', currency, now })}
       />
-    ) : !currency && (surface === 'founding' || surface === 'list') ? (
+    ) : !currency && (surface === 'founding' || surface === 'list' || surface === 'family') ? (
       <section className={styles.card}>
         <p className={styles.text}>{CHECKOUT_REGION_UNSUPPORTED_MESSAGE}</p>
       </section>

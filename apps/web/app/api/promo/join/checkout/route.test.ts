@@ -39,6 +39,8 @@ async function post(
 
 describe('POST /api/promo/join/checkout', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00-05:00'));
     vi.stubEnv('PLAN_V2_ENABLED', undefined);
     vi.stubEnv('PRICING_V2_ENABLED', undefined);
     vi.stubEnv('GLOBAL_CONFIG', undefined);
@@ -46,6 +48,7 @@ describe('POST /api/promo/join/checkout', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.resetModules();
     vi.unstubAllEnvs();
     createMock.mockReset();

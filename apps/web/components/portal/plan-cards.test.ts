@@ -106,16 +106,15 @@ describe('PlanOffer', () => {
     expect(html).not.toMatch(/\bCAD\b/);
   });
 
-  it('after the cutoff renders monthly and regular annual', () => {
+  it('after the cutoff renders Family monthly and annual', () => {
     const html = renderToStaticMarkup(
-      createElement(PlanOffer, { currency: 'CAD', surface: 'list' }),
+      createElement(PlanOffer, { currency: 'CAD', surface: 'family' }),
     );
-    expect(html).toContain('Continue · $19/mo');
-    expect(html).toContain('Continue · $159/yr');
-    expect(html).toContain('Max');
-    expect(html).toContain('Continue · $329/yr');
+    expect(html).toContain('Family');
+    expect(html).toContain('Continue · $15/mo');
+    expect(html).toContain('Continue · $129/yr');
+    expect(html).not.toContain('$19/mo');
     expect(html).not.toContain('$59/yr');
-    expect(html).not.toContain('$99/yr');
-    expect(html).not.toContain('Family');
+    expect(html).not.toContain('Max');
   });
 });

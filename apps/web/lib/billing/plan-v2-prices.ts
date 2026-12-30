@@ -216,9 +216,8 @@ export function selectPlanV2Price(input: {
   if (input.tier === 'family_plus' && !input.familyPlusEnabled) {
     return { status: 'unavailable', reason: 'flag_off' };
   }
-  const sku: PlanV2Sku = foundingSlotClaimsPrice(input)
-    ? 'founding_family_annual'
-    : (`${input.tier}_${input.period}` as PlanV2Sku);
+  // Founding Family is not sold. A claimed slot still pays the Family list price.
+  const sku: PlanV2Sku = `${input.tier}_${input.period}` as PlanV2Sku;
   const env = input.env ?? process.env;
   const priceId = planV2PriceId(sku, input.currency, env);
   if (!priceId) return { status: 'unavailable', reason: 'no_price' };

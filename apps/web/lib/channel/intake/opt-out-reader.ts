@@ -230,7 +230,10 @@ export function acceptOptOutReading(
   value: z.infer<typeof outputSchema>,
   text: string,
 ): OptOutReading | null {
-  if (value.verbatim !== text) return null;
+  if (value.verbatim !== text) {
+    console.warn({ reason: 'verbatim_mismatch' }, 'opt-out reader: reading rejected');
+    return null;
+  }
   const language = readerLanguage(value.language);
   // VIL-477: "Hale, leave this group" is its own reading only while Hale can leave
   // (LINQ_GROUP_LEAVE_ENABLED). Dark, it stays the stop it always was, so the dark
@@ -464,10 +467,15 @@ export function readReplyOnce(
   if (hit) return hit.read;
   const read = reader.read(input);
   rememberTextRead(key, { at: Date.now(), textKey: sha256(input.text), read });
-  // A failed read is not remembered: the next ask reads again.
-  void read.then((reading) => {
-    if (reading === null && textReads.get(key)?.read === read) textReads.delete(key);
-  });
+  // A failed read is not remembered: the next ask reads again. A throw is the same.
+  void read.then(
+    (reading) => {
+      if (reading === null && textReads.get(key)?.read === read) textReads.delete(key);
+    },
+    () => {
+      if (textReads.get(key)?.read === read) textReads.delete(key);
+    },
+  );
   return read;
 }
 

@@ -1,4 +1,4 @@
-import { type BillingCurrency, PROMO_PRICE_DISPLAY } from '@hale/types';
+import { type BillingCurrency, FAMILY_PRICE_DISPLAY, PROMO_PRICE_DISPLAY, isFamilySaleOpen, parseFoundingPromoEndsAt } from '@hale/types';
 import { languageTag } from '~/i18n/metadata';
 import { type Locale, routing } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
@@ -38,6 +38,27 @@ const SALE_ROWS = [
 export function saleOffers(clock: SaleOfferClock = {}): Array<Record<string, string>> {
   const env = clock.env ?? process.env;
   const now = clock.now ?? new Date();
+  if (
+    env.HOLIDAY_PROMO_ENABLED === 'true' &&
+    isFamilySaleOpen(now, parseFoundingPromoEndsAt(env.PROMO_FOUNDING_ENDS_AT))
+  ) {
+    return (['CAD', 'USD'] as const).flatMap((currency) => [
+      {
+        '@type': 'Offer',
+        name: 'Family',
+        price: String(FAMILY_PRICE_DISPLAY[currency].annualCents / 100),
+        priceCurrency: currency,
+        url: `${SITE_URL}/pricing`,
+      },
+      {
+        '@type': 'Offer',
+        name: 'Family',
+        price: String(FAMILY_PRICE_DISPLAY[currency].monthlyCents / 100),
+        priceCurrency: currency,
+        url: `${SITE_URL}/pricing`,
+      },
+    ]);
+  }
   const live: Record<BillingCurrency, ReturnType<typeof resolveBlackFridayFromSearch>> = {
     CAD: resolveBlackFridayFromSearch({ now, country: 'CA', search: clock.search, env }),
     USD: resolveBlackFridayFromSearch({ now, country: 'US', search: clock.search, env }),

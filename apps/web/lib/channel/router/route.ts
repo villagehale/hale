@@ -192,13 +192,21 @@ import {
 import { interestPassportEnabled } from '~/lib/passport/flag';
 import { foldPassportIntoOutbound } from '~/lib/passport/fold';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
-import { offerAskDelivered, signupAskBubbleAnchors } from '~/lib/signup/ask-anchors';
+import {
+  offerAskTextSurvived,
+  presentCoachSignupOffer,
+  replyWithRecordedOffers,
+  signupAskBubbleAnchors,
+  signupOfferReplyFixed,
+  withoutRecordedOfferTexts,
+} from '~/lib/signup/ask-anchors';
 import {
   SIGNUP_ASK_UNMOVED_REJECTION,
   claimsSignupStarted,
   withoutSignupStartClaims,
 } from '~/lib/signup/ask-unmoved';
 import type { RecordedSignupOffer } from '~/lib/signup/offer-tool';
+import { unreadOptOutBodiesForTurn } from '~/lib/signup/opt-out-reread';
 import { AskOrderUnmarked, type SendStamp, askStamp } from '~/lib/signup/store';
 import { registrationPreflightEnabled } from '~/lib/signup/terms/flag';
 import { rememberVolunteeredBirthDates } from '~/lib/signup/terms/remember-exact-dob';
@@ -409,6 +417,12 @@ export interface HandlerContext extends Omit<ChannelTurn, 'standingQuestions' | 
    * write a receipt with no provenance. The call door that produced those turns is retired.
    */
   inboundChannelMessageId: string | null;
+  /**
+   * The unread texts this turn must re-read before a sign-up yes can move an ask.
+   * A burst lists each unread member. A lone turn lists this message. Absent when
+   * the door read every text.
+   */
+  optOutUnreadBodies?: readonly string[];
 }
 
 /** What the resolver decided, in the form the owning handler needs: which question, and
@@ -1658,9 +1672,19 @@ async function routeChannelMessageInner(
     ...(context.media && context.media.length > 0 ? { inboundMedia: context.media } : {}),
     ...(burst.kind === 'anchor' ? { burstSize: burst.members.length } : {}),
     // The job says it for its own text; a folded text's row says it for that text.
+    // The unread members' own words ride with the flag so signup re-reads each one.
+    // `mergeBurstContext` joins every non-empty member into `body`; a joined read is
+    // not the unread member's own text.
     ...(job.opt_out_unread === true ||
     (burst.kind === 'anchor' && burst.members.some((member) => member.optOutUnread))
-      ? { optOutUnread: true as const }
+      ? {
+          optOutUnread: true as const,
+          optOutUnreadBodies: unreadOptOutBodiesForTurn({
+            jobUnread: job.opt_out_unread === true,
+            loneBody: context.body,
+            burstMembers: burst.kind === 'anchor' ? burst.members : null,
+          }),
+        }
       : {}),
     // A handler that answers for itself sends on the SAME route this turn resolved, and
     // has no way to reach any other one. stopTyping clears whatever the wait put up. On a
@@ -2923,10 +2947,11 @@ async function recordCoachOfferFromReply(
 }
 
 /**
- * Each bubble's sign-up stamp. The bubble that completes an offer's text replaces that
- * offer's anchors. Every later bubble that is not only a link appends, so a tapback on
- * any line of the ask counts. A set that stops before the completing bubble leaves the
- * offer unstamped, and an offer whose text none of the bubbles carries is never stamped.
+ * Each bubble's sign-up stamp. The bubble that first delivers the recorded offer
+ * text replaces that offer's anchors, by offer id. Every later bubble that is not
+ * only a link appends, so a tapback on any line of the ask counts. A set that
+ * stops before the completing bubble leaves the offer unstamped. The creating
+ * turn sends that recorded text, so the stamp follows the words the parent saw.
  */
 function signupStamps(
   deps: ChannelRouterDeps,
@@ -3903,7 +3928,17 @@ async function composeReconciledReply(
       }
       throw err;
     }
-    if (args.signupAskStopped && claimsSignupStarted(result.reply)) {
+    // Intake sends the writer's offer as the reply. The coach path does the same
+    // once this turn recorded an offer, so a rewrite is not sent beside it.
+    result = presentCoachSignupOffer(result, (drop) => {
+      deps.log.info(drop, 'channel router: coach signup offer');
+    });
+    const offerReplyFixed = signupOfferReplyFixed(result);
+    // The recorded offer is the writer's ask for a newly recorded offer. Its own
+    // sentence can say Hale will fill the form and stop at payment. That check
+    // applies only to coach-written words, such as a kept prefix.
+    const coachWords = withoutRecordedOfferTexts(result.reply, result.signupOffers ?? []);
+    if (args.signupAskStopped && claimsSignupStarted(coachWords)) {
       deps.log.error(
         { outcome: 'signup_start_unbacked' },
         'channel router: the reply said a sign-up started after the ask did not move',
@@ -3912,7 +3947,16 @@ async function composeReconciledReply(
         rejected = [...rejected, SIGNUP_ASK_UNMOVED_REJECTION];
         continue;
       }
-      result = { ...result, reply: withoutSignupStartClaims(result.reply) };
+      result = {
+        ...result,
+        reply:
+          (result.signupOffers ?? []).length === 0
+            ? withoutSignupStartClaims(result.reply)
+            : replyWithRecordedOffers(
+                withoutSignupStartClaims(coachWords),
+                result.signupOffers ?? [],
+              ),
+      };
     }
     verdict = reconcile(
       extractStateClaims(
@@ -4003,6 +4047,15 @@ async function composeReconciledReply(
         reason,
         familyId: args.turn.familyId,
       });
+    }
+    // The recorded offer text is fixed once this turn presented it. Asking the
+    // coach again cannot change that text, so the existing cut path runs instead.
+    if (offerReplyFixed) {
+      deps.log.error(
+        { attempt, reason: 'signup_offer_fixed' },
+        'channel router: the recorded offer text was refused - not asking the coach again',
+      );
+      break;
     }
   }
 
@@ -4121,7 +4174,7 @@ async function composeReconciledReply(
     !enforced || composed.planOffer === null || reply.includes(composed.planOffer.sentence.trim());
   // A sign-up offer is stamped as asked only while the text it was sent with survived the cut.
   const signupOffers = (composed.signupOffers ?? []).filter((offer) =>
-    offerAskDelivered(reply, offer.text),
+    offerAskTextSurvived(reply, offer.text),
   );
   // VIL-303: a cut reply may have lost the sentence a note rides on, and nothing names
   // which sentence that was, so neither note is written. A no left unrecorded owes no

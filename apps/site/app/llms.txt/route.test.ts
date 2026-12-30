@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { allAnswers, publishedAnswers } from '~/lib/answers/index.js';
 import { SITE_URL } from '~/lib/app-url.js';
 import { ONE_LINER } from '~/lib/site/narrative.js';
@@ -16,6 +16,16 @@ async function body(): Promise<string> {
 }
 
 describe('llms.txt', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00-05:00'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
   it('is served as plain text', async () => {
     const res = await GET();
     expect(res.headers.get('content-type')).toContain('text/plain');
@@ -65,5 +75,15 @@ describe('llms.txt', () => {
     expect(text).not.toMatch(/founding\s+famil/i);
     expect(text.toLowerCase()).not.toContain(['first', 'families'].join(' '));
     expect(text.toLowerCase()).not.toContain(['one of our', 'first'].join(' '));
+  });
+
+  it('describes Family after the cutoff', async () => {
+    vi.stubEnv('HOLIDAY_PROMO_ENABLED', 'true');
+    vi.setSystemTime(new Date('2027-01-01T00:00:00-05:00'));
+    const text = await body();
+    expect(text).toContain('In Canada, Family is $15/mo or $129/yr.');
+    expect(text).toContain('In the US, Family is $12/mo or $99/yr.');
+    expect(text).not.toContain('Plus is $59/yr');
+    expect(text).not.toContain('Max is $99/yr');
   });
 });

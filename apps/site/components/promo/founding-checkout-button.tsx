@@ -15,6 +15,7 @@ import {
   openCheckoutOnTap,
   openDirectCheckout,
 } from '~/lib/billing/checkout-client';
+import { familyCheckoutPath } from '~/lib/billing/family-checkout';
 import type { PromoPhase, PromoTier } from '~/lib/promo/holiday';
 import { openingCheckoutLabel } from '~/lib/promo/promo-copy';
 import { readConsent } from '~/lib/site/consent';
@@ -105,6 +106,8 @@ export interface FoundingCheckoutLinkProps {
   query?: string;
   /** Annual is the sale. Monthly uses the v2 monthly price. */
   interval?: 'annual' | 'monthly';
+  /** After the cutoff, the Family checkout link. */
+  family?: boolean;
   children: ReactNode;
 }
 
@@ -120,13 +123,25 @@ export function FoundingCheckoutButton({
   className,
   query = '',
   interval = 'annual',
+  family = false,
   children,
   needsTap,
 }: FoundingCheckoutLinkProps & { needsTap: boolean }) {
   const capture = useAnalytics();
   const consentedIds = useConsentedIds();
-  const href = pricingCheckoutTarget(plan, query, interval);
-  const tapPlan = interval === 'monthly' ? `${plan}:monthly` : plan;
+  const familyHref = familyCheckoutPath(interval);
+  const href = family
+    ? query
+      ? `${familyHref}&${query}`
+      : familyHref
+    : pricingCheckoutTarget(plan, query, interval);
+  const tapPlan = family
+    ? interval === 'monthly'
+      ? 'family:monthly'
+      : 'family'
+    : interval === 'monthly'
+      ? `${plan}:monthly`
+      : plan;
   const openedAt = useRef(0);
   const resetTimer = useRef(0);
   const [opening, setOpening] = useState(false);
@@ -175,7 +190,7 @@ export function FoundingCheckoutButton({
           cta_placement: placement,
           promo_phase: phase,
           currency,
-          plan,
+          plan: family ? 'family' : plan,
         });
         let stored: string | null = null;
         let sourceCode: string | null = null;
@@ -191,7 +206,12 @@ export function FoundingCheckoutButton({
         const ids = consentedIds();
         const attributionQuery = pricingCheckoutQuery({ stored, search, sourceCode });
         const merged = [query, attributionQuery].filter(Boolean).join('&');
-        const target = pricingCheckoutTarget(plan, merged, interval);
+        const familyHrefNow = familyCheckoutPath(interval);
+        const target = family
+          ? merged
+            ? `${familyHrefNow}&${merged}`
+            : familyHrefNow
+          : pricingCheckoutTarget(plan, merged, interval);
         const fbq = (window as Window & { fbq?: (...args: unknown[]) => void }).fbq;
         if (needsTap) {
           event.preventDefault();

@@ -725,6 +725,11 @@ describe('payment handoff replies', () => {
     expect(started?.reply).toBeTruthy();
     expect(started?.deliverOnThread).toBe(true);
     expect(moments).toEqual(['starting']);
+    const [afterStart] = await harness.db.database
+      .select()
+      .from(schema.paymentAttempts)
+      .where(eq(schema.paymentAttempts.id, row.attemptId));
+    expect(afterStart?.engagedAt).not.toBeNull();
 
     const dropped = await answerPaymentHandoff(
       harness.db.database,
@@ -743,6 +748,49 @@ describe('payment handoff replies', () => {
       .from(schema.paymentAttempts)
       .where(eq(schema.paymentAttempts.id, row.attemptId));
     expect(attempt?.status).toBe('failed');
+    expect(attempt?.engagedAt).not.toBeNull();
+  });
+
+  it('asks on an unclear reply and does not mark the handoff engaged', async () => {
+    const row = await minted();
+    const reply = await answerPaymentHandoff(
+      harness.db.database,
+      {
+        familyId: row.familyId,
+        parentUserId: row.parentUserId,
+        body: 'hmm',
+        now: new Date(),
+      },
+      {
+        classify: async () => ({
+          verdict: 'unclear' as const,
+          question: 'Did the payment go through?',
+        }),
+        readPage: async () => ({ ...EMPTY_PAGE, read: 'no_browser' }),
+        readDetection: async () => null,
+        recordBooking: async () => {
+          throw new Error('unexpected');
+        },
+        write: async () => {
+          throw new Error('unclear uses the reader question');
+        },
+        deliver: async () => 'sent',
+        stopBrowser: async () => undefined,
+        page: async () => undefined,
+      },
+    );
+    expect(reply).toMatchObject({
+      claimed: true,
+      outcome: 'payment_unclear',
+      reply: 'Did the payment go through?',
+    });
+    const [attempt] = await harness.db.database
+      .select()
+      .from(schema.paymentAttempts)
+      .where(eq(schema.paymentAttempts.id, row.attemptId));
+    expect(attempt?.engagedAt).toBeNull();
+    expect(attempt?.status).toBe('ready');
+    expect(attempt?.rerunAt).toBeNull();
   });
 });
 

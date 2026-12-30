@@ -1,4 +1,11 @@
-import { type BillingCurrency, MAX_LIST_PRICE_DISPLAY, PLUS_LIST_PRICE_DISPLAY } from '@hale/types';
+import {
+  type BillingCurrency,
+  FAMILY_PRICE_DISPLAY,
+  MAX_LIST_PRICE_DISPLAY,
+  PLUS_LIST_PRICE_DISPLAY,
+  isFamilySaleOpen,
+  parseFoundingPromoEndsAt,
+} from '@hale/types';
 import { FOUNDING_REFUND_LINE, type HolidayPromo } from '~/lib/promo/holiday';
 
 /**
@@ -14,6 +21,41 @@ export const PAID_PLANS_LINE =
   'Paid plans are Plus and Max. Full refund anytime if it’s not for you.';
 
 export const TEXTING_COST_ANSWER = PAID_PLANS_LINE;
+
+export const FAMILY_PLANS_LINE =
+  'The paid plan is Family. Full refund anytime if it’s not for you.';
+
+export function familySaleCopyOpen(
+  now: Date = new Date(),
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (env.HOLIDAY_PROMO_ENABLED !== 'true') return false;
+  return isFamilySaleOpen(now, parseFoundingPromoEndsAt(env.PROMO_FOUNDING_ENDS_AT));
+}
+
+export function familyMonthlyLabel(currency: BillingCurrency): string {
+  return FAMILY_PRICE_DISPLAY[currency].monthlyLabel;
+}
+
+export function familyAnnualLabel(currency: BillingCurrency): string {
+  return FAMILY_PRICE_DISPLAY[currency].annualLabel;
+}
+
+export function familyPriceSentence(currency: BillingCurrency): string {
+  return `Family is ${familyMonthlyLabel(currency)} or ${familyAnnualLabel(currency)}.`;
+}
+
+export function familyPriceStartSentence(currency: BillingCurrency): string {
+  return `${familyPriceSentence(currency)} Text Hale to start.`;
+}
+
+export function familyCloseSentence(currency: BillingCurrency): string {
+  return `${familyPriceSentence(currency)} ${REFUND_LINE}`;
+}
+
+export function familyYearlyAnswer(currency: BillingCurrency): string {
+  return `Family is ${familyAnnualLabel(currency)}. ${REFUND_LINE}`;
+}
 
 export function plusMonthlyLabel(currency: BillingCurrency): string {
   return PLUS_LIST_PRICE_DISPLAY[currency].monthlyLabel;
@@ -61,6 +103,7 @@ export function paidPlansYearlyAnswer(
   currency: BillingCurrency,
   promo: HolidayPromo | null = null,
 ): string {
+  if (!promo && familySaleCopyOpen()) return familyYearlyAnswer(currency);
   const plus =
     promo && promo.currency === currency ? promo.plus.saleLabel : plusAnnualLabel(currency);
   const max = promo && promo.currency === currency ? promo.max.saleLabel : maxAnnualLabel(currency);

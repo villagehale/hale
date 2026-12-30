@@ -305,6 +305,60 @@ describe('the sale button', () => {
     expect(posted).toEqual([]);
   });
 
+  it('posts a Family tap to plan=family, monthly with interval=monthly', async () => {
+    const annual = createElement(
+      FoundingCheckoutLink,
+      {
+        placement: 'pricing_family',
+        phase: 'holiday',
+        currency: 'CAD',
+        plan: 'plus',
+        family: true,
+        interval: 'annual',
+        className: 'hs-btn-primary',
+      } as FoundingCheckoutLinkProps,
+      'Get Family',
+    );
+    const monthly = createElement(
+      FoundingCheckoutLink,
+      {
+        placement: 'pricing_family',
+        phase: 'holiday',
+        currency: 'CAD',
+        plan: 'plus',
+        family: true,
+        interval: 'monthly',
+        className: 'hs-btn-primary',
+      } as FoundingCheckoutLinkProps,
+      'Get Family monthly',
+    );
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    roots.push(root);
+    await act(async () => root.render(annual));
+    const annualAnchor = container.querySelector('a');
+    if (!annualAnchor) throw new Error('the Family button is an anchor');
+    expect(annualAnchor.getAttribute('href')).toBe('/api/checkout?plan=family');
+    await tap(annualAnchor);
+    expect(posted[0]?.params.get('plan')).toBe('family');
+    expect(posted[0]?.params.get('tier')).toBeNull();
+    expect(posted[0]?.params.get('interval')).toBeNull();
+
+    posted = [];
+    await act(async () => root.unmount());
+    const monthlyRoot = createRoot(container);
+    roots.push(monthlyRoot);
+    await act(async () => monthlyRoot.render(monthly));
+    const monthlyAnchor = container.querySelector('a');
+    if (!monthlyAnchor) throw new Error('the monthly Family button is an anchor');
+    expect(monthlyAnchor.getAttribute('href')).toBe('/api/checkout?plan=family&interval=monthly');
+    await tap(monthlyAnchor);
+    expect(posted[0]?.params.get('plan')).toBe('family');
+    expect(posted[0]?.params.get('interval')).toBe('monthly');
+    expect(posted[0]?.params.get('tier')).toBeNull();
+  });
+
   it('carries the Preview country so one machine can tap through to both prices', async () => {
     window.history.replaceState(null, '', '/pricing?country=US');
     await tap(await mount('plus'));

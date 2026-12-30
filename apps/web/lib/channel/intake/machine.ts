@@ -856,14 +856,25 @@ async function handleBoundInbound(
  */
 const OPT_OUT_READ_BUDGET_MS = 3_000;
 
-function readWithinBudget(work: Promise<OptOutReading | null>): Promise<OptOutReading | null> {
+function readWithinBudget(
+  work: Promise<OptOutReading | null>,
+): Promise<{ reading: OptOutReading | null; fail: 'slow' | 'malformed' | null }> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
   const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), OPT_OUT_READ_BUDGET_MS);
+    timer = setTimeout(() => {
+      timedOut = true;
+      resolve(null);
+    }, OPT_OUT_READ_BUDGET_MS);
   });
-  return Promise.race([work, timeout]).finally(() => {
-    if (timer) clearTimeout(timer);
-  });
+  return Promise.race([work, timeout])
+    .then((reading) => {
+      if (reading) return { reading, fail: null };
+      return { reading: null, fail: timedOut ? ('slow' as const) : ('malformed' as const) };
+    })
+    .finally(() => {
+      if (timer) clearTimeout(timer);
+    });
 }
 
 async function readOptOut(
@@ -875,6 +886,7 @@ async function readOptOut(
   const started = Date.now();
   const store = optOutReadingsAreStored(reader) && input.late === undefined;
   let cached = 0;
+  let fail: 'slow' | 'malformed' | null = null;
   try {
     if (urlOnlyBubble(input.text)) {
       return { intent: 'none', confirmation: '', language: null };
@@ -886,14 +898,17 @@ async function readOptOut(
         return await readTurnOnce({ read: async () => known }, turn, input);
       }
     }
-    const reading = await readWithinBudget(readTurnOnce(reader, turn, input));
-    if (store && reading) await rememberOptOut(database, input, reading);
-    return reading;
+    const read = await readWithinBudget(readTurnOnce(reader, turn, input));
+    fail = read.fail;
+    if (store && read.reading) await rememberOptOut(database, input, read.reading);
+    return read.reading;
   } finally {
     console.info(
       cached === 1
         ? { optOutReadMs: Date.now() - started, cached }
-        : { optOutReadMs: Date.now() - started },
+        : fail
+          ? { optOutReadMs: Date.now() - started, fail }
+          : { optOutReadMs: Date.now() - started },
       'intake: opt-out read',
     );
   }

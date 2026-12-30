@@ -13,6 +13,7 @@ import {
   type BillingPlanName,
   billingDollars,
 } from '~/lib/channel/reconcile/billing-text';
+import { familySaleGrantOpen } from '~/lib/billing/family-sale';
 import { dayKeyIn } from '~/lib/plan/spine';
 import type { BillingNoticeFacts } from './compose';
 import { endedSubscriptionIds } from './merge';
@@ -28,11 +29,12 @@ import type { NoticeSubscription, NoticeSubscriptionReader } from './subscriptio
 const PLAN_NAME: Record<string, BillingPlanName> = { free: 'Free', plus: 'Plus', family: 'Max' };
 
 /** The name a parent knows this tier by, or null for a value this code does not know. */
-export function billingPlanName(tier: string): BillingPlanName | null {
+export function billingPlanName(tier: string, familySale = false): BillingPlanName | null {
+  if (familySale && tier === 'family') return 'Family';
   return PLAN_NAME[tier] ?? null;
 }
 
-const PLAN_RANK: Record<BillingPlanName, number> = { Free: 0, Plus: 1, Max: 2 };
+const PLAN_RANK: Record<BillingPlanName, number> = { Free: 0, Plus: 1, Max: 2, Family: 2 };
 
 /** Whether going from one plan to the other takes something away from the family. */
 export function losesPlan(from: BillingPlanName, to: BillingPlanName): boolean {
@@ -141,6 +143,7 @@ async function planBeforePurchase(
 export async function planBeforeChange(
   database: Pick<Database, 'select'>,
   notice: Pick<BillingNotice, 'familyId' | 'facts'>,
+  familySale = false,
 ): Promise<BillingPlanName | null> {
   const [earliest] = await database
     .select({ before: schema.auditLog.before })
@@ -155,7 +158,7 @@ export async function planBeforeChange(
     .orderBy(asc(schema.auditLog.occurredAt))
     .limit(1);
   const tier = earliest ? planTierOf(earliest.before) : null;
-  return tier ? (PLAN_NAME[tier] ?? null) : null;
+  return tier ? billingPlanName(tier, familySale) : null;
 }
 
 function refundFacts(notice: Pick<BillingNotice, 'facts'>) {
@@ -193,13 +196,20 @@ export async function readNoticeFacts(
     .limit(1);
   // billing_notices cascades with the family, so a row without one is a bug.
   if (!family) throw new Error('billing notice: no family row');
-  const plan = PLAN_NAME[family.planTier];
+  const familySale = familySaleGrantOpen(deps.now);
+  const plan = billingPlanName(family.planTier, familySale);
   if (!plan) throw new Error('billing notice: unknown plan tier');
   const [language, clock] = await Promise.all([
     readParentLanguage(database, { familyId: notice.familyId, parentUserId: notice.parentUserId }),
     billingNoticeClock(database, notice.parentUserId),
   ]);
-  const shared = { language, clock, plan, currentSubscriptionId: family.stripeSubscriptionId };
+  const shared = {
+    language,
+    clock,
+    plan,
+    currentSubscriptionId: family.stripeSubscriptionId,
+    familySale,
+  };
   switch (notice.lane) {
     case 'payment':
       return paymentFacts(database, notice, deps, shared);
@@ -242,13 +252,14 @@ interface SharedFacts {
   clock: ParentClock;
   plan: BillingPlanName;
   currentSubscriptionId: string | null;
+  familySale: boolean;
 }
 
 async function paymentFacts(
   database: Database,
   notice: BillingNotice,
   deps: { subscriptions: NoticeSubscriptionReader | null },
-  { language, clock, plan }: SharedFacts,
+  { language, clock, plan, familySale }: SharedFacts,
 ): Promise<NoticeFactsRead> {
   if (notice.facts.conflictingPayment) {
     return { status: 'drop', reason: 'duplicate_payment', page: true };
@@ -269,7 +280,9 @@ async function paymentFacts(
   }
   if (!subscription.createdAt) return { status: 'failed', reason: 'subscription_unread' };
   if (plan === 'Free') return { status: 'drop', reason: 'plan_not_paid', page: false };
-  const sold = notice.facts.sessionTier ? PLAN_NAME[notice.facts.sessionTier] : null;
+  const sold = notice.facts.sessionTier
+    ? billingPlanName(notice.facts.sessionTier, familySale)
+    : null;
   if (plan !== sold) return { status: 'drop', reason: 'plan_mismatch', page: false };
   const before = await planBeforePurchase(database, notice.familyId, subscription.createdAt);
   if (before !== 'free') return { status: 'drop', reason: 'duplicate_payment', page: true };
@@ -303,9 +316,9 @@ async function planChangeFacts(
   database: Database,
   notice: BillingNotice,
   deps: { subscriptions: NoticeSubscriptionReader | null; now: Date },
-  { language, clock, plan, currentSubscriptionId }: SharedFacts,
+  { language, clock, plan, currentSubscriptionId, familySale }: SharedFacts,
 ): Promise<NoticeFactsRead> {
-  const moved = await planBeforeChange(database, notice);
+  const moved = await planBeforeChange(database, notice, familySale);
   const previousPlan = moved === plan ? null : moved;
   const refunds = refundFacts(notice);
   const ended = notice.facts.ended;

@@ -80,4 +80,20 @@ describe('selectFamiliesForRun', () => {
     const marks = await db.database.select().from(schema.familySweepMarks);
     expect(marks).toHaveLength(4);
   });
+
+  it('leaves marks untouched when the caller will stamp after the work', async () => {
+    await seedFamilies(3);
+    const ids = await selectFamiliesForRun(db.database, 'inference', 3, START, { stamp: false });
+    expect(ids).toHaveLength(3);
+    const marks = await db.database.select().from(schema.familySweepMarks);
+    expect(marks).toHaveLength(0);
+  });
+
+  it('still stamps the memory digest up front', async () => {
+    await seedFamilies(2);
+    await selectFamiliesForRun(db.database, 'memory_digest', 2, START);
+    const marks = await db.database.select().from(schema.familySweepMarks);
+    expect(marks).toHaveLength(2);
+    expect(marks.every((mark) => mark.sweep === 'memory_digest')).toBe(true);
+  });
 });

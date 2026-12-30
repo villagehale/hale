@@ -174,6 +174,21 @@ describe('siteJsonLd', () => {
     expect(JSON.stringify(offers)).not.toContain('"price":"0"');
   });
 
+  it('declares Family annual and monthly offers after the cutoff', () => {
+    const offers = applicationOffers(
+      siteJsonLd('en', {
+        now: new Date('2027-01-01T00:00:00-05:00'),
+        env: { HOLIDAY_PROMO_ENABLED: 'true' },
+      }),
+    );
+    expect(offers).toEqual([
+      expect.objectContaining({ name: 'Family', price: '129', priceCurrency: 'CAD' }),
+      expect.objectContaining({ name: 'Family', price: '15', priceCurrency: 'CAD' }),
+      expect.objectContaining({ name: 'Family', price: '99', priceCurrency: 'USD' }),
+      expect.objectContaining({ name: 'Family', price: '12', priceCurrency: 'USD' }),
+    ]);
+  });
+
   it.each(routing.locales)('%s describes the org and the app with the one-liner', (locale) => {
     const nodes = siteJsonLd(locale)['@graph'] as Array<Record<string, unknown>>;
     const org = nodes.find((n) => n['@type'] === 'Organization');

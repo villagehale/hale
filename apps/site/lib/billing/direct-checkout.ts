@@ -15,7 +15,9 @@ import {
   checkoutRef,
   firstYearRenewalLine,
   isBlackFridayWindowOpen,
+  isFamilySaleOpen,
   parseAttribution,
+  parseFoundingPromoEndsAt,
 } from '@hale/types';
 import type { Locale } from '~/i18n/routing';
 import { siteCheckoutAnalyticsEnabled } from '../analytics/checkout-analytics';
@@ -28,10 +30,10 @@ import { siteCheckoutAnalyticsEnabled } from '../analytics/checkout-analytics';
  * the charge is the Stripe price id named here. A missing id is unavailable,
  * never a list price swapped in during the promo window.
  *
- * While HOLIDAY_PROMO_ENABLED is the exact bytes `true`, the yearly id is
- * STRIPE_PRICE_PROMO_{PLUS,MAX}_ANNUAL_{CAD,USD}, including after 2027-01-01
- * 00:00 America/Toronto. A date does not select a list id. `PRICING_V2_ENABLED`
- * is what changes the sale; this selector does not read it.
+ * While HOLIDAY_PROMO_ENABLED is the exact bytes `true` and the founding window
+ * is open, the yearly id is STRIPE_PRICE_PROMO_{PLUS,MAX}_ANNUAL_{CAD,USD}.
+ * From 2027-01-01 00:00 America/Toronto this selector sells nothing. Family
+ * checkout is `selectFamilyCheckoutPrice`.
  *
  * `interval=monthly` is a separate selector. It charges
  * STRIPE_PRICE_V2_FAMILY_MONTHLY_{CAD,USD} for Plus and
@@ -62,6 +64,7 @@ export type DirectSku =
   | 'plus_annual'
   | 'max_annual'
   | 'family_monthly'
+  | 'family_annual'
   | 'family_plus_monthly';
 
 export type DirectCheckoutPrice =
@@ -91,8 +94,12 @@ export function directCheckoutTierQuery(tier: DirectTier): 'plus' | 'max' {
   return tier === 'family' ? 'max' : 'plus';
 }
 
-/** Parent-facing plan. `family` is Max. */
-export function directCheckoutPlan(tier: DirectTier): 'plus' | 'max' {
+/** Parent-facing plan. `family` is Max during the sale. After the cutoff, Family. */
+export function directCheckoutPlan(
+  tier: DirectTier,
+  sku?: DirectSku,
+): 'plus' | 'max' | 'family' {
+  if (sku === 'family_annual' || (sku === 'family_monthly' && tier === 'family')) return 'family';
   return directCheckoutTierQuery(tier);
 }
 
@@ -137,6 +144,11 @@ export function selectDirectCheckoutPrice(input: {
 }): DirectCheckoutPrice {
   const env = input.env ?? process.env;
   if (env.HOLIDAY_PROMO_ENABLED !== 'true') return { status: 'unavailable', reason: 'flag_off' };
+  // From the cutoff the holiday selector sells nothing. Family checkout is
+  // selectFamilyCheckoutPrice, and a kill does not reopen this path.
+  if (isFamilySaleOpen(input.now, parseFoundingPromoEndsAt(env.PROMO_FOUNDING_ENDS_AT))) {
+    return { status: 'unavailable', reason: 'flag_off' };
+  }
   if (isBlackFridayWindowOpen(input.now)) {
     const priceId = bfAnnualPriceId(input.tier, input.currency, env);
     if (priceId) {
@@ -309,7 +321,7 @@ export function directCheckoutForm(input: {
     'payment_method_types[0]': 'card',
     'payment_method_types[1]': 'link',
     'metadata[tier]': input.tier,
-    'metadata[plan]': directCheckoutPlan(input.tier),
+    'metadata[plan]': directCheckoutPlan(input.tier, input.sku),
     'metadata[sku]': input.sku,
     'metadata[interval]': directCheckoutInterval(input.sku),
     'metadata[currency]': input.currency,
@@ -317,7 +329,7 @@ export function directCheckoutForm(input: {
     'metadata[source]': 'pricing_direct',
     [`metadata[${CHECKOUT_PROOF_METADATA_KEY}]`]: input.proofHash,
     'subscription_data[metadata][tier]': input.tier,
-    'subscription_data[metadata][plan]': directCheckoutPlan(input.tier),
+    'subscription_data[metadata][plan]': directCheckoutPlan(input.tier, input.sku),
     'subscription_data[metadata][sku]': input.sku,
     'subscription_data[metadata][interval]': directCheckoutInterval(input.sku),
     'subscription_data[metadata][currency]': input.currency,
