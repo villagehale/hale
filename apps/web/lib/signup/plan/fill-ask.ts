@@ -31,6 +31,8 @@ import { browserUseSignupPaymentEnabled } from '../browser-use/flag';
 import { deliverSignupBubbles } from '../deliver-bubbles';
 import type { SignupRunInput, SignupRunResult } from '../run';
 import { markOffer } from '../store';
+import { writerTerms } from '../terms/ask';
+import { loadSignupTerms } from '../terms/store';
 import { noticeOpensAt } from './open-clock';
 import type { ConversablePlan } from './store';
 import { writePlanAudit } from './store';
@@ -668,6 +670,7 @@ export async function sendApprovedAfterLastField(
       planChoiceIds: schema.authorizedSignupOffers.planChoiceIds,
       planWaiverAccepted: schema.authorizedSignupOffers.planWaiverAccepted,
       planOpensAt: schema.authorizedSignupOffers.planOpensAt,
+      planAlreadyOpen: schema.authorizedSignupOffers.planAlreadyOpen,
     })
     .from(schema.authorizedSignupOffers)
     .where(eq(schema.authorizedSignupOffers.id, parked.offerId))
@@ -675,18 +678,31 @@ export async function sendApprovedAfterLastField(
   const choices = offer?.planChoiceIds
     ? parked.sessions.filter((session) => offer.planChoiceIds?.includes(session.id))
     : parked.sessions;
+  const opensAt = offer?.planOpensAt ?? parked.planOpensAt ?? input.now;
+  const runsNow = offer?.planAlreadyOpen === true || opensAt.getTime() <= input.now.getTime();
+  // Future-open confirmations stay on the request they already sent. An already-open
+  // confirmation needs the terms ack: Hale is starting now, and gives no opening time.
+  const termsRead = runsNow
+    ? await loadSignupTerms(database, {
+        offerId: parked.offerId,
+        familyId: input.familyId,
+      })
+    : null;
   const facts = withActivityLabel(
     {
       moment: 'approved' as const,
       mode: planReplyMode(parked.registrationUrl),
       paymentEnabled: browserUseSignupPaymentEnabled(input.familyId),
       childFirstName: await childName(database, input.familyId, parked.childId),
-      opensAt: noticeOpensAt(
-        offer?.planOpensAt ?? parked.planOpensAt ?? input.now,
-        await parentZone(database, input.parentUserId),
-        parked.registrationUrl,
-        parked.providerHost,
-      ),
+      opensAt: runsNow
+        ? null
+        : noticeOpensAt(
+            opensAt,
+            await parentZone(database, input.parentUserId),
+            parked.registrationUrl,
+            parked.providerHost,
+          ),
+      ...(runsNow ? { runsNow: true } : {}),
       sessions: choices.map((session) => ({
         label: session.label,
         startsAt: session.startsAt,
@@ -705,6 +721,15 @@ export async function sendApprovedAfterLastField(
         familyId: input.familyId,
         parentUserId: input.parentUserId,
       }),
+      ...(termsRead?.status === 'read'
+        ? {
+            terms: writerTerms(termsRead.row.shown, {
+              runsNow: true,
+              hold: termsRead.row.approved?.hold ?? null,
+            }),
+            labelsFromPage: true,
+          }
+        : {}),
     },
     parked.activityLabel,
   );

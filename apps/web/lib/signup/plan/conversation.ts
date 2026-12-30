@@ -1322,6 +1322,10 @@ async function reply(
   // A text others may read carries no child, class, time, or price, and not this turn's
   // words either: those can name them. It keeps the stored language.
   const shareWords = words.length > 0 && extra.namesNothing !== true;
+  const runsNow =
+    extra.terms?.runsNow === true ||
+    plan.alreadyOpen ||
+    plan.opensAt.getTime() <= input.now.getTime();
   const facts: PlanReplyFacts = withActivityLabel(
     {
       moment,
@@ -1331,12 +1335,15 @@ async function reply(
         familyId: input.familyId,
         childId: plan.childId,
       }),
-      opensAt: noticeOpensAt(
-        plan.opensAt,
-        await parentTimeZone(database, input.parentUserId),
-        plan.registrationUrl,
-        plan.providerHost,
-      ),
+      opensAt: runsNow
+        ? null
+        : noticeOpensAt(
+            plan.opensAt,
+            await parentTimeZone(database, input.parentUserId),
+            plan.registrationUrl,
+            plan.providerHost,
+          ),
+      ...(runsNow ? { runsNow: true } : {}),
       sessions: replySessions(choices),
       // A stored $0 is no figure to say: a free class states none, and an unstated price has none.
       maxPriceCents:

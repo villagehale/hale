@@ -95,7 +95,16 @@ export interface PlanReplyFacts {
    */
   paymentEnabled?: boolean;
   childFirstName: string | null;
-  opensAt: { local: string; timeZone: string };
+  /**
+   * When registration opens. Absent or null when it is already open, so the writer
+   * is given no opening time.
+   */
+  opensAt?: { local: string; timeZone: string } | null;
+  /**
+   * True when registration is already open, so Hale starts now. Also set on
+   * `terms.runsNow` when the ask has terms.
+   */
+  runsNow?: boolean;
   sessions: readonly PlanReplySession[];
   maxPriceCents: number | null;
   waiverAccepted: boolean | null;
@@ -169,13 +178,18 @@ export const SIGNUP_PLAN_REPLY_TOOL_SCHEMA = {
 /** Moments where the parent is told about queueing on their own phone as well. */
 const QUEUE_MOMENTS: ReadonlySet<PlanReplyMoment> = new Set(['offer', 'approved']);
 
+/** Registration is already open: Hale starts now, and there is no future open to join. */
+function registrationRunsNow(facts: PlanReplyFacts): boolean {
+  return facts.runsNow === true || facts.terms?.runsNow === true;
+}
+
 /**
  * The facts flag for an offer that is already open. A single later session is a yes or
  * no too, but that stays in the skill: putting it on the facts would change the request
  * the cached terms recordings send.
  */
 function openNowOffer(facts: PlanReplyFacts): boolean {
-  return facts.moment === 'offer' && facts.terms?.runsNow === true;
+  return facts.moment === 'offer' && registrationRunsNow(facts);
 }
 
 /** The latest words that still say something. A link-only text does not choose a language. */
@@ -320,7 +334,7 @@ export function clocksIn(text: string): number[] {
 
 function knownClocks(facts: PlanReplyFacts): Set<number> {
   const blobs = [
-    facts.opensAt.local,
+    registrationRunsNow(facts) || facts.opensAt == null ? '' : facts.opensAt.local,
     ...facts.sessions.map((session) => session.label),
     ...(facts.terms?.refund ? [facts.terms.refund] : []),
   ];
@@ -478,10 +492,13 @@ function markedSiteOptions(labels: readonly string[]): string[] {
   return labels.flatMap((label) => untrustedPageWords(label, SITE_CHOICE_LABEL_MAX_CHARS) ?? []);
 }
 
-/** An offer that is already open says nothing about a second queue. Every other queue moment still does. */
+/**
+ * Queue and open-day notes only when registration still has a future open. An
+ * already-open class is a start-now, not a join-the-open.
+ */
 function planReplyQueues(facts: PlanReplyFacts): boolean {
   if (!QUEUE_MOMENTS.has(facts.moment)) return false;
-  return !openNowOffer(facts);
+  return !registrationRunsNow(facts);
 }
 
 /** The user turn: the facts, and why the last draft could not leave. */
@@ -494,8 +511,18 @@ export function planReplyUserMessage(facts: PlanReplyFacts, violation: string | 
     ...rest
   } = linkFree(facts);
   const words = latestParentWords([rawWords]);
+  const openNow = registrationRunsNow(facts);
+  const labeled = planReplyUsesTermsSkill(facts) ? markedLabels(rest) : rest;
+  // Already open: drop the opening clock in place, so a future-open request keeps
+  // the same key order the cached recordings send.
+  if (openNow || labeled.opensAt == null) {
+    labeled.opensAt = undefined;
+  }
+  if (labeled.runsNow !== true) {
+    labeled.runsNow = undefined;
+  }
   const clean = {
-    ...(planReplyUsesTermsSkill(facts) ? markedLabels(rest) : rest),
+    ...labeled,
     ...(words ? { parentWords: words, language: null } : {}),
     ...(terms ? { terms: markedTerms(terms) } : {}),
     ...(siteOptions ? { untrusted_site_options: markedSiteOptions(siteOptions) } : {}),
@@ -554,7 +581,8 @@ export function planReplyUsesThisTurnSkill(facts: PlanReplyFacts): boolean {
   if (latestParentWords([facts.parentWords])) return true;
   if (openNowOffer(facts)) return true;
   if (facts.moment === 'offer' && facts.sessions.length <= 1) return true;
-  if (facts.moment === 'approved' && facts.terms?.runsNow === true) return true;
+  if (facts.moment === 'approved' && registrationRunsNow(facts)) return true;
+  if (registrationRunsNow(facts)) return true;
   if (facts.refusal === 'season_cap') return true;
   return FIRST_PERSON_STOPS.has(facts.run?.detail ?? '');
 }
