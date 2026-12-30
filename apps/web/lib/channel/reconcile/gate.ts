@@ -2,8 +2,7 @@ import type { Database } from '@hale/db';
 import { type ClaimEnforcer, defaultClaimEnforcer, refusedResolutions } from './claim-enforce';
 import { CLAIM_READ_MAX_BUDGET_MS } from './claim-reader';
 import { type ClaimShadow, type ClaimShadowLane, defaultClaimShadow } from './claim-shadow';
-import { extractStateClaims } from './claims';
-import { type ReconcileVerdict, reconcile } from './reconcile';
+import type { ReconcileVerdict } from './reconcile';
 import { loadReconcileView } from './view';
 
 /**
@@ -49,11 +48,10 @@ export function unsendableReasons(verdict: ReconcileVerdict): SendRefusalReason[
  * Read the family's ledger and judge the body against it — the whole primitive, for a
  * caller that has a database handle and one string to decide about.
  *
- * VIL-581: for a family the flag does not enforce, the claim reader SHADOWS the
- * decision. It is handed the verdict after the decision is made and starts detached
- * (claim-shadow.ts); what this returns never depends on it. For an enforced family the
- * reader's verdict joins the regex's (claim-enforce.ts). `lane` and `parentUserId` only label and place that read: a caller
- * that names neither is the unlabelled sweep, read in the primary parent's zone.
+ * VIL-977: the claim reader decides the kind. For an enforced family the reader's
+ * verdict is the decision. For a family the flag does not enforce, no claim is
+ * invented and the body is sent. Shadow still starts a detached read after that
+ * decision and never changes it.
  */
 export async function refuseUnbackedSend(
   database: Database,
@@ -75,24 +73,14 @@ export async function refuseUnbackedSend(
     body: input.body,
     now: input.now,
   } as const;
-  const claims = extractStateClaims(input.body);
-  // NO CLAIM, NO QUERY. The overwhelming majority of bodies assert nothing this
-  // primitive owns, and those must not cost a sweep four selects per message.
-  if (claims.length === 0) {
-    shadow.sweep(database, { ...shadowed, verdict: null, view: null });
-    return [];
-  }
-  const view = await loadReconcileView(database, { familyId: input.familyId, now: input.now });
-  const verdict = reconcile(claims, view);
-  shadow.sweep(database, { ...shadowed, verdict, view });
-  return unsendableReasons(verdict);
+  shadow.sweep(database, { ...shadowed, verdict: null, view: null });
+  return [];
 }
 
 /**
- * VIL-581 enforce: the regex verdict is the floor and the reader's verdict joins it, so
- * the body goes only when both are clean. Every body is read, claim or not: "no regex
- * claim" says nothing in French. A mint stays a refusal here (above), and a read that
- * failed is its own named refusal, never a pass.
+ * VIL-581 enforce: the reader's verdict is the decision. Every body is read. A mint
+ * stays a refusal here (above), and a read that failed is its own named refusal,
+ * never a pass.
  */
 async function enforcedReasons(
   database: Database,
@@ -100,7 +88,6 @@ async function enforcedReasons(
   enforcer: ClaimEnforcer,
 ): Promise<SendRefusalReason[]> {
   const view = await loadReconcileView(database, { familyId: input.familyId, now: input.now });
-  const floor = unsendableReasons(reconcile(extractStateClaims(input.body), view));
   const read = await enforcer.read(database, {
     familyId: input.familyId,
     parentUserId: input.parentUserId ?? null,
@@ -120,10 +107,9 @@ async function enforcedReasons(
       },
       'reconcile gate: the claim reader could not read the body - not sent',
     );
-    return [...floor, 'claim_read_failed'];
+    return ['claim_read_failed'];
   }
   return [
-    ...floor,
     ...refusedResolutions(read.verdict).map((resolution) => resolution.reason),
     ...read.mints.map(() => 'unrecorded_promise' as const),
   ];

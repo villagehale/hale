@@ -145,7 +145,13 @@ export type ClaimResolution =
         | 'pending_commitment'
         | 'live_sequence'
         | 'scheduled_row'
-        | 'parent_stated';
+        | 'parent_stated'
+        | 'signup_confirmation'
+        | 'booking_row'
+        | 'parent_reported'
+        | 'send_receipt'
+        | 'cancellation_row'
+        | 'billing_fact';
     }
   | { claim: StateClaim; status: 'minted'; mint: RegistrationWatchMint }
   | { claim: StateClaim; status: 'refused'; reason: RefusalReason };
@@ -242,10 +248,10 @@ function resolveOne(claim: StateClaim, view: ReconcileView): ClaimResolution {
       return { claim, status: 'matched', matchedBy: 'open_commitment' };
     }
     // A WATCHED COURSE PAGE IS A WATCH (VIL-337), but only of the sentence it is
-    // actually about. `kindOf` reads every "I'll text you before X opens" as
-    // `registration_watch`, so the town's whole season and one full class arrive here as
-    // the same kind — and a page in Markham says nothing about when Markham's fall
-    // registration goes live. Matching on the kind alone would have handed a 60-day
+    // actually about. The reader may still name a class-page promise
+    // `registration_watch`, so the town's whole season and one full class can arrive
+    // here as the same kind — and a page in Markham says nothing about when Markham's
+    // fall registration goes live. Matching on the kind alone would have handed a 60-day
     // spot row to the municipal-morning promise that started this primitive.
     const season = aboutTheSeason(claim.sentence);
     if (!season && SPOT_SHAPED.test(claim.sentence)) {
@@ -286,6 +292,27 @@ function resolveOne(claim: StateClaim, view: ReconcileView): ClaimResolution {
       return { claim, status: 'matched', matchedBy: 'open_commitment' };
     }
     return { claim, status: 'refused', reason: 'no_activity_promise' };
+  }
+  if (kind === 'spot_watch') {
+    if (view.pendingKinds.has('spot_watch')) {
+      return { claim, status: 'matched', matchedBy: 'pending_commitment' };
+    }
+    if (view.openKinds.has('spot_watch')) {
+      return { claim, status: 'matched', matchedBy: 'open_commitment' };
+    }
+    return { claim, status: 'refused', reason: 'no_registration_watch' };
+  }
+  if (kind === 'registration_done') {
+    return { claim, status: 'refused', reason: 'no_registration_record' };
+  }
+  if (kind === 'send_done') {
+    return { claim, status: 'refused', reason: 'no_send_record' };
+  }
+  if (kind === 'send_received') {
+    return { claim, status: 'refused', reason: 'no_delivery_record' };
+  }
+  if (kind === 'cancelled') {
+    return { claim, status: 'refused', reason: 'no_cancel_record' };
   }
   // A booking claim is matched on ITS OWN WORDS rather than on a kind, because the thing
   // it points at is a placement and placements have no kind — one content word shared

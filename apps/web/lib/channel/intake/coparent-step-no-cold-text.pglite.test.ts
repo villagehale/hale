@@ -13,6 +13,8 @@ import {
   createChatReplyTransport,
   createOutboundTransport,
 } from '~/lib/channel/outbound-transport';
+import { loadClaimShadowContext } from '~/lib/channel/reconcile/candidate-rows';
+import { createClaimEnforcer } from '~/lib/channel/reconcile/claim-enforce';
 import { loadReconcileView } from '~/lib/channel/reconcile/view';
 import { createDisambiguationStore } from '~/lib/channel/router/disambiguation';
 import { createReplyTransport } from '~/lib/channel/router/reply-transport';
@@ -31,6 +33,7 @@ import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { calendarOffersIdle } from '~/lib/integrations/calendar-offer-read';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
+import { scriptedClaimKindReader } from '~/lib/testing/claim-kind-reader.fixture';
 import { askWriter, yesNoReader } from '~/lib/testing/consent-double';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 import { scriptedSpokenLineWriter } from '~/lib/testing/spoken-line.fixture';
@@ -131,6 +134,8 @@ let calls: ModelCall[];
 let jobs: ChannelMessageReceivedJob[];
 let coachTurns: number;
 let coachReply: string;
+/** The invite tests used to rely on the regex floor. The stub reader names the invite. */
+let enforceInviteClaims = false;
 let sequence = 0;
 let walkReplies: WalkReply[];
 /** The last scripted walk reply, re-served when the only retry is the 80-character cap. */
@@ -234,6 +239,7 @@ beforeEach(() => {
   jobs = [];
   coachTurns = 0;
   coachReply = 'coach reply';
+  enforceInviteClaims = false;
   walkReplies = [];
   lastWalkReply = undefined;
   otherParent = true;
@@ -593,12 +599,18 @@ function routerDeps(): ChannelRouterDeps {
     disambiguation: createDisambiguationStore(),
     reconcileView: loadReconcileView,
     claimShadow: { coachTurn: () => 'off', sweep: () => 'off', dispatch: () => 'off' },
-    claimEnforcer: {
-      enforces: () => false,
-      read: async () => {
-        throw new Error('the claim reader is not enforced here');
-      },
-    },
+    claimEnforcer: enforceInviteClaims
+      ? createClaimEnforcer({
+          enforces: () => true,
+          reader: scriptedClaimKindReader,
+          loadContext: loadClaimShadowContext,
+        })
+      : {
+          enforces: () => false,
+          read: async () => {
+            throw new Error('the claim reader is not enforced here');
+          },
+        },
     recordStatedState: async () => ({ status: 'nothing_stated' }),
     weekdayCareAnswerTarget: async () => ({ status: 'no_open_ask' as const }),
     searchWeekdays: async () => ({ status: 'abstain' as const, reason: 'not_configured' }),
@@ -2315,6 +2327,7 @@ describe('a number sent afterwards, flag on', () => {
 
   it('a number the coach answers with an invite it cannot back: no group is offered, and no stand-in line is texted', async () => {
     await atTheCoparentStep('in_thread', {}, true);
+    enforceInviteClaims = true;
     coachReply = "I'll send them an invite.";
 
     const { texts } = await says('Sam 905-555-0182');
@@ -2327,6 +2340,7 @@ describe('a number sent afterwards, flag on', () => {
   it('positive control, flag off: the same turn is the ask to start a group with the number', async () => {
     vi.stubEnv(FLAG, '');
     await atTheCoparentStep('in_thread', {}, true);
+    enforceInviteClaims = true;
     coachReply = "I'll send them an invite.";
 
     const { texts } = await says('Sam 905-555-0182');

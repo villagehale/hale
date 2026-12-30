@@ -9,8 +9,8 @@ import { GARBLED_TEXT, type LinqChatService } from '~/lib/channel/linq/transport
 import { proactiveQuietNow } from '~/lib/channel/outbound-gate';
 import { billingTextConflict } from '~/lib/channel/reconcile/billing-text';
 import type { DispatchClaimEnforce } from '~/lib/channel/reconcile/claim-enforce';
+import { neverBackableFromRead, readOutboundClaimKinds } from '~/lib/channel/reconcile/claim-kind';
 import type { DispatchClaimShadow } from '~/lib/channel/reconcile/claim-shadow';
-import { claimsNoLedgerCanBack } from '~/lib/channel/reconcile/claims';
 import { type LoopPrefsView, categoryEnabled, deliverableNow } from '~/lib/loop/prefs';
 import { isCaregiverTemplateKey } from '~/lib/loop/templates/caregiver/keys';
 import type { OpsPager, OpsPagerOutcome } from '~/lib/monitoring/failure-page';
@@ -312,18 +312,20 @@ async function dispatchLeg(
   // fold refused and a template whose send the provider refused are two different things
   // to go and look at, and reading one from the other is guesswork (rule #11).
   const voice = rendered.voice;
-  // THE CHOKE POINT'S OWN HONESTY GATE (VIL-293), and it is the ledger-FREE half of the
-  // reconciliation primitive on purpose. This seam has no database handle by design — it
-  // is a decision engine over injected ports — so it cannot ask whether a promise has a
-  // row. What it can do without asking anything is refuse the claims no row anywhere
-  // could ever back: a promise about how Hale itself behaves. Those are false at compose
-  // time, they are false at send time, and this is the one place every loop message
-  // passes through, so refusing them here is a guarantee rather than a habit.
+  // THE CHOKE POINT'S OWN HONESTY GATE (VIL-293 / VIL-977). This seam has no database
+  // handle by design. Model-written bodies that enforce reuse the claim-enforce read
+  // below. A template, or a family the flag does not enforce, gets a Gemini-only kind
+  // read: the model names self_referential and co_parent_invite, and code refuses those.
+  // A failed read invents no claim and does not hold the send.
   //
   // A REFUSAL, not a rewrite. These bodies are TEMPLATES: a claim in one is a bug in the
   // template, and trimming a sentence out of a weekly plan would ship a subtly wrong
   // artifact instead of a loud row saying the template needs fixing.
-  const unbacked = claimsNoLedgerCanBack(claimText(rendered));
+  const kindRead =
+    rendered.modelWritten && ports.claimEnforce.enforces(msg.familyId)
+      ? ({ status: 'skipped', reason: 'off' } as const)
+      : await readOutboundClaimKinds({ body: claimText(rendered), now });
+  const unbacked = neverBackableFromRead(kindRead);
   // VIL-735 · a billing text names a plan and money. A wrong one never leaves, whatever
   // the claim reader did or whichever mode it is in.
   const factConflict = msg.claimFacts
@@ -337,8 +339,7 @@ async function dispatchLeg(
   if (rendered.modelWritten) {
     const body = claimText(rendered);
     if (ports.claimEnforce.enforces(msg.familyId)) {
-      // The regex floor already refuses this body: do not spend a read, and do not
-      // shadow (an enforced family was already going to be decided by the reader).
+      // Enforce: the existing claim-enforce read decides. No second kind read.
       if (unbacked.length === 0) {
         const decision = await ports.claimEnforce.decide({
           familyId: msg.familyId,
