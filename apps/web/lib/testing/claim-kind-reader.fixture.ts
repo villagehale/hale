@@ -38,7 +38,11 @@ function claimsForTestSentence(segment: number, text: string): ReadClaim[] {
   ) {
     add('self_referential');
   }
-  if (said.includes("I'll send an invite") || said.includes("I'll invite them")) {
+  if (
+    said.includes("I'll send an invite") ||
+    said.includes("I'll send them an invite") ||
+    said.includes("I'll invite them")
+  ) {
     add('co_parent_invite');
   }
 

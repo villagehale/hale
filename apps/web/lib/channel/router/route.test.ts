@@ -64,7 +64,7 @@ import {
 import type { ClaimShadow } from '~/lib/channel/reconcile/claim-shadow';
 import { FINDS_IN_HAND } from '~/lib/channel/reconcile/finds-in-hand';
 import type { ReconcileView } from '~/lib/channel/reconcile/reconcile';
-import { segmentSentences } from '~/lib/channel/reconcile/sentences';
+import { claimReadLocale, segmentSentences } from '~/lib/channel/reconcile/sentences';
 import { smsEncoding, smsSegments } from '~/lib/channel/sms-segments';
 import { setSharedSpokenLineWriter, speak } from '~/lib/channel/spoken-line';
 import type { SpotWatchIntent } from '~/lib/channel/spots/store';
@@ -631,10 +631,12 @@ function rowsFromView(view: ReconcileView, familyId: string): ClaimCandidateRow[
 /** Coach tests that used to rely on the regex floor now enforce a stubbed reader.
  * The reader names the kind; this stub cites the first offered row of that kind so
  * a ledger that holds the fact can back the sentence. */
-function auditEnforcer(viewOf: () => Promise<ReconcileView>): ClaimEnforcer {
+function auditEnforcer(
+  viewOf: ChannelRouterDeps['reconcileView'] = async () => emptyReconcileView(),
+): ClaimEnforcer {
   const reader: ClaimReader = {
     async read(input) {
-      const segments = segmentSentences(input.body, input.language);
+      const segments = segmentSentences(input.body, claimReadLocale(input.language));
       const claims = claimsForTestSegments(segments).map((claim) => ({
         ...claim,
         row: citeOffered(claim.kind, input.candidates.projected),
@@ -652,8 +654,8 @@ function auditEnforcer(viewOf: () => Promise<ReconcileView>): ClaimEnforcer {
   return createClaimEnforcer({
     enforces: () => true,
     reader,
-    loadContext: async (_db, input) => {
-      const view = await viewOf();
+    loadContext: async (database, input) => {
+      const view = await viewOf(database, { familyId: input.familyId, now: input.now });
       const rows = rowsFromView(view, input.familyId);
       if (input.pending?.activityFollowup) {
         rows.push({
@@ -678,7 +680,7 @@ function auditEnforcer(viewOf: () => Promise<ReconcileView>): ClaimEnforcer {
 
 function auditHarness(options: Parameters<typeof harness>[0] = {}) {
   return harness({
-    claimEnforcer: auditEnforcer(options.reconcileView ?? (async () => emptyReconcileView())),
+    claimEnforcer: auditEnforcer(options.reconcileView),
     ...options,
   });
 }

@@ -66,9 +66,12 @@ describe('claim kinds from a stubbed model read', () => {
   });
 
   it('treats a co-parent invite as a promise no ledger can back', async () => {
-    const live = "Got it, I'll send an invite to that number so they can join this thread.";
+    const live = "I'll send them an invite.";
+    const claims = await kindsOf(live);
+    expect(claims.map((claim) => claim.kind)).toEqual(['co_parent_invite']);
+    const earlier = "Got it, I'll send an invite to that number so they can join this thread.";
     const read = await readOutboundClaimKinds({
-      body: live,
+      body: earlier,
       now: NOW,
       reader: scriptedClaimReader(claimsForTestSegments),
     });
