@@ -337,14 +337,22 @@ describe('lit: the in-thread walk', () => {
     expect(schema.properties.findMaxPrice).toBeTruthy();
   });
 
-  it('asks an expecting parent the due date before the city', async () => {
+  it('puts the due-date fact on the compose context only after the model captured expecting', () => {
     lit();
-    const addendum = (await loadCronSkill('onboarding-friend-thread-v2')).instructions;
-    expect(addendum).toMatch(/baby has not arrived/i);
-    expect(addendum).toMatch(/due date/i);
-    expect(addendum).toMatch(/before the city/i);
-    expect(addendum).toMatch(/does not put the city ahead of an expecting parent/i);
-    expect(addendum).not.toMatch(/When `placeLabel` is empty, ask which city they are in\./);
+    const open = blank({
+      step: 'place',
+      parentWords: "Hasn't come yet",
+      checklist: LIT_CHECKLIST,
+    });
+    const waiting = friendVoiceContext(open) as { facts: { expecting?: string } };
+    const captured = friendVoiceContext({ ...open, expecting: true }) as {
+      facts: { expecting?: string };
+    };
+    expect(waiting.facts.expecting).toBeUndefined();
+    expect(captured.facts.expecting).toMatch(/due date/);
+    expect(captured.facts.expecting).toMatch(/before the city/);
+    expect(captured.facts.expecting).toMatch(/wins on this turn/);
+    expect(captured.facts.expecting).toMatch(/placeLabel is empty/);
   });
 
   it('keeps the neighbourhood the model set for a find', () => {

@@ -3071,6 +3071,14 @@ function kidActivitiesFor(
 }
 
 /**
+ * The model already captured that the baby has not arrived. Absent until that
+ * capture is stored, so earlier turns keep their prompt bytes.
+ */
+function expectingFor(given: { expecting?: boolean } | null | undefined): { expecting?: true } {
+  return given?.expecting === true ? { expecting: true } : {};
+}
+
+/**
  * VIL-721. The two lit checklist items from what the session holds. Dark adds nothing.
  * A group turn holds the Google item as settled so the walk moves past it: its link signs
  * the holder in, so the ask waits for this parent's own thread.
@@ -3855,6 +3863,7 @@ async function friendOnboardingTurn(
         ...(priorGiven?.coarseCodeAsked ? { coarseCodeAsked: true } : {}),
         ...(priorGiven?.placeDeclined ? { placeDeclined: true } : {}),
         ...kidActivitiesFor(priorGiven, ctx.pipe.isGroup),
+        ...expectingFor(priorGiven),
         ...registrationVoice(registrationOpening),
         ...walkAskFields(priorGiven, {
           lastAsk: session.firstTouch?.lastAsk ?? session.firstTouch?.coldStart?.lastAsk,
@@ -5365,6 +5374,7 @@ async function friendColdTurn(
     checklist,
     householdGroup,
     ...kidActivitiesFor(given, ctx.pipe.isGroup),
+    ...expectingFor(given),
     ...registrationVoice(registrationOpening),
     ...walkAskFields(given, progress),
     ...(progress.holdOffers === true ? { holdOffers: true } : {}),
@@ -6777,6 +6787,7 @@ async function provision(
               parentName: given?.parentName ?? null,
               parentRole: given?.parentRole ?? null,
               checklist,
+              ...expectingFor(given),
               parentWords: inbound.body,
               findLines: [],
               listKind: 'none',
@@ -7024,6 +7035,7 @@ async function provision(
       ...(location?.timezone ? { now, timeZone: location.timezone } : {}),
       ...(coparentLink === null ? {} : { coparentLink }),
       ...kidActivitiesFor(given, ctx.pipe.isGroup),
+      ...expectingFor(given),
       ...registrationVoice(registrationOpening),
       ...statedFindFacts(given),
     };
@@ -7987,6 +7999,7 @@ async function helpBody(
       parentName: given?.parentName ?? null,
       checklist,
       ...kidActivitiesFor(given, inGroup),
+      ...expectingFor(given),
     }),
     pageTrace ? { pageTrace } : undefined,
   );

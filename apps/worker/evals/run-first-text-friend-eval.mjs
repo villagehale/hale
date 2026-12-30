@@ -314,6 +314,7 @@ async function main() {
   let parentName = null;
   let children = [];
   let recentTurns = [];
+  let expecting = false;
   const transcript = [];
   const failures = [];
 
@@ -340,6 +341,7 @@ async function main() {
         day: null,
         parentName,
         checklist,
+        ...(expecting ? { expecting: true } : {}),
       };
       const turn =
         appendMode === 'on' && appendLog ? withAppendPrior(append, input, appendLog) : input;
@@ -426,6 +428,7 @@ async function main() {
         placeLabel = capture.city.trim();
       }
       checklist = turnApi.checklistAfter(checklist, capture);
+      if (capture.expecting === true) expecting = true;
       console.info(`--- parent: ${parentWords}`);
       console.info(reply || '(no reply)');
     }
@@ -453,6 +456,7 @@ async function main() {
       day: null,
       parentName: null,
       checklist,
+      ...(expecting ? { expecting: true } : {}),
     };
     const turn =
       appendMode === 'on' && appendLog ? withAppendPrior(append, input, appendLog) : input;
@@ -551,7 +555,10 @@ async function main() {
       { role: 'hale', body: reply },
     ];
     if (nameHeld(value)) checklist = { ...checklist, kids: true };
-    if (value.expecting === true) checklist = { ...checklist, ages: true };
+    if (value.expecting === true) {
+      checklist = { ...checklist, ages: true };
+      expecting = true;
+    }
     if (typeof value.parentName === 'string' && value.parentName.trim()) {
       checklist = { ...checklist, name: true };
     }

@@ -205,6 +205,14 @@ function googleScreenInFacts(step: string): boolean {
 const GOOGLE_ASK_ANSWER =
   'The Google ask is already in the thread. A yes, a no, a later, and a question about what connecting does stay as they are. Wanting Gmail or the calendar first is a yes to the combined Google link. That reply is one short bubble with no question mark. Set connectGoogle true, parentQuestion false, asks false, and connectorsOffered to gmail and calendar. The bubble confirms that the link above covers what they asked for. This overrides the note that leaves connectorsOffered empty. Do not offer Gmail alone or the calendar alone.';
 
+/**
+ * The model already captured that the baby has not arrived. Absent on every
+ * other turn, so those prompt bytes stay put. Wins over the thread note that
+ * asks which city when the place is still unknown.
+ */
+const EXPECTING_BEFORE_CITY =
+  'The baby has not arrived. Ask the due date, or what a newborn needs, before the city. Do not ask how old the baby is. Do not invent an age or a birth date. This wins on this turn, including over the note that asks which city when placeLabel is empty.';
+
 function answeringSentGoogleAsk(input: FriendVoiceInput): boolean {
   if (!threadOnboardingV2Enabled() || input.step !== 'google') return false;
   if (input.checklist?.google === true) return false;
@@ -368,6 +376,12 @@ export interface FriendVoiceInput {
   ageMonths: readonly number[];
   /** Each kid by name and age, so a line's age fit can be matched to the right kid. */
   children?: readonly FriendChild[];
+  /**
+   * The model already read that the baby has not arrived. Set only from that
+   * capture, so a turn without it keeps its prompt bytes. The compose fact
+   * asks the due date, or what a newborn needs, before the city.
+   */
+  expecting?: boolean;
   findLines: readonly string[];
   /**
    * This turn already searched. Absent unless a find ran or failed, so other
@@ -2522,6 +2536,8 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       ...(googleScreenInFacts(input.step) ? { googleLink: GOOGLE_LINK_FACTS } : {}),
       // Only a Google-step turn answering an ask already sent, so other turns keep their bytes.
       ...(answeringSentGoogleAsk(input) ? { googleAskAnswer: GOOGLE_ASK_ANSWER } : {}),
+      // Only after the model captured that the baby has not arrived, so other turns keep their bytes.
+      ...(input.expecting === true ? { expecting: EXPECTING_BEFORE_CITY } : {}),
       // Absent unless this turn already read the city's page, so other turns keep their bytes.
       ...(input.registrationOpening
         ? {
@@ -5477,6 +5493,9 @@ export async function speakFriend(
           : ` This message should ${askInWords(nextStep, retryBase)}.`;
   const retryInput = {
     ...retryBase,
+    // The first draft's own capture. The retry prompt can carry the expecting fact
+    // even when the walk step did not move.
+    ...(first.capture.expecting === true ? { expecting: true } : {}),
     retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
   };
   const keepAnswering = friendVoiceKeepAnsweringEnabled();
@@ -6297,6 +6316,7 @@ function advancedInput(
       ...judged,
       checklist: checklistAfter(input.checklist, settled),
       ...(settled.placeDeclined ? { placeDeclined: true } : {}),
+      ...(settled.expecting === true ? { expecting: true } : {}),
     },
     settled,
   };
