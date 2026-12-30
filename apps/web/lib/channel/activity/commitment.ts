@@ -67,10 +67,49 @@ export const ACTIVITY_WATCH_DUE_HOURS = 7 * 24;
  * which is the only way the promise can be kept by anything other than a human reading
  * the thread.
  */
+export interface ActivityFindConstraints {
+  window?: string | null;
+  day?: string | null;
+  time?: string | null;
+  level?: string | null;
+}
+
 export interface ActivityPromise {
   subject: string;
   /** Whose search it was, when the parent named one child. Null for a household question. */
   childId: string | null;
+  /** The model's find window, stored so the follow-up can search the same ask. */
+  window?: string | null;
+  day?: string | null;
+  time?: string | null;
+  level?: string | null;
+}
+
+/** A later promise on the same turn keeps the find fields the search already used. */
+export function mergeActivityPromise(
+  previous: ActivityPromise | null,
+  next: ActivityPromise,
+): ActivityPromise {
+  if (!previous) return next;
+  return {
+    ...previous,
+    ...next,
+    window: next.window ?? previous.window,
+    day: next.day ?? previous.day,
+    time: next.time ?? previous.time,
+    level: next.level ?? previous.level,
+  };
+}
+
+export function activityFindConstraints(
+  promise: Pick<ActivityPromise, 'window' | 'day' | 'time' | 'level'>,
+): ActivityFindConstraints | null {
+  const window = promise.window?.trim() || null;
+  const day = promise.day?.trim() || null;
+  const time = promise.time?.trim() || null;
+  const level = promise.level?.trim() || null;
+  if (!window && !day && !time && !level) return null;
+  return { window, day, time, level };
 }
 
 /** The promise in one short, parent-safe sentence — the ledger's `summary`, and the line
@@ -152,6 +191,7 @@ export async function recordActivityPromise(
     subjectChildId: input.promise.childId,
     heardFacts: input.heardFacts ?? null,
     askLanguage: input.askLanguage,
+    findConstraints: activityFindConstraints(input.promise),
     dueAt: new Date(
       input.now.getTime() + (input.dueInHours ?? ACTIVITY_FOLLOWUP_DUE_HOURS) * 3_600_000,
     ),

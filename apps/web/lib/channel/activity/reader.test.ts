@@ -26,12 +26,19 @@ describe('family fit slice (VIL-518)', () => {
       name: 'Zephyrina',
       stage: expect.any(String),
       ageYears: 4,
+      ageMonths: 52,
     });
   });
 
   it('reduces a teen to a stage with no name or age', () => {
     const teen = toFitChild({ id: 't1', name: 'Sam', dateOfBirth: '2011-01-01' }, NOW);
-    expect(teen).toEqual({ childId: 't1', name: null, stage: 'teenager', ageYears: null });
+    expect(teen).toEqual({
+      childId: 't1',
+      name: null,
+      stage: 'teenager',
+      ageYears: null,
+      ageMonths: null,
+    });
   });
 
   it("drops a teen's preferences and caps the slice", () => {

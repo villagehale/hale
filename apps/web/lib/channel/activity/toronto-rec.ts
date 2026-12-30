@@ -320,13 +320,13 @@ function catalogNamesAdapted(name: string | null | undefined): boolean {
   return word === 'adapted' || word.startsWith('adapted ');
 }
 
-/** Keep the latest session of each name at each venue on each day. */
+/** Keep the latest session of each name at each venue on each day at each clock. */
 function keepLatestSession(items: readonly ActiveNetItem[]): ActiveNetItem[] {
   const bySession = new Map<string, ActiveNetItem>();
   for (const item of items) {
     const name = item.name?.trim() ?? '';
     if (name === '') continue;
-    const key = `${name}\n${item.location?.label?.trim() ?? ''}\n${item.days_of_week?.trim() ?? ''}`;
+    const key = `${name}\n${item.location?.label?.trim() ?? ''}\n${item.days_of_week?.trim() ?? ''}\n${item.time_range?.trim() ?? ''}`;
     const current = bySession.get(key);
     if (!current || (item.date_range_end ?? '') > (current.date_range_end ?? ''))
       bySession.set(key, item);
@@ -576,7 +576,9 @@ export function markAlreadyShownPicks(
   offered: readonly string[] | null | undefined,
 ): ActivityPick[] {
   if (!offered || offered.length === 0) return [...picks];
-  return picks.map((pick) => (pickWasOffered(pick, offered) ? { ...pick, alreadyShown: true } : pick));
+  return picks.map((pick) =>
+    pickWasOffered(pick, offered) ? { ...pick, alreadyShown: true } : pick,
+  );
 }
 
 /**
@@ -755,8 +757,75 @@ export async function rankPicksByDistance(
   return scored.map((entry) => entry.pick);
 }
 
-function finish(picks: readonly ActivityPick[]): TorontoRecRead {
+interface CatalogDropCounts {
+  droppedTime: number;
+  droppedDay: number;
+  droppedLevel: number;
+  droppedAge: number;
+  droppedPlace: number;
+}
+
+function emptyDropCounts(): CatalogDropCounts {
+  return { droppedTime: 0, droppedDay: 0, droppedLevel: 0, droppedAge: 0, droppedPlace: 0 };
+}
+
+/** Empty or near-empty: no fitting class, or at most one kept row. */
+function catalogSearchIsThin(picks: readonly ActivityPick[]): boolean {
+  const fitting = picks.filter(pickHasFit);
+  return fitting.length <= 1;
+}
+
+function logCatalogEmpty(counts: CatalogDropCounts, picks: readonly ActivityPick[]): void {
+  if (!catalogSearchIsThin(picks)) return;
+  console.info(
+    {
+      ...counts,
+      kept: picks.length,
+      fitting: picks.filter(pickHasFit).length,
+    },
+    'activity lane: toronto catalog empty',
+  );
+}
+
+function swimDropCounts(
+  items: readonly ActiveNetItem[],
+  constraints: TorontoFindConstraints | undefined,
+  ageMonths: readonly number[] | undefined,
+  near: string | null | undefined,
+  town: string | null | undefined,
+): CatalogDropCounts {
+  const counts = emptyDropCounts();
+  const stated = statedFindArea(near, town);
+  for (const item of items) {
+    const pick = swimPick(item);
+    if (!pick) continue;
+    if (constraints?.day && !catalogDayFits(item.days_of_week, constraints.day))
+      counts.droppedDay += 1;
+    if (
+      constraints?.time &&
+      !hourFitsTime(startHour(item.time_range), constraints.time, constraints.avoidMidday)
+    ) {
+      counts.droppedTime += 1;
+    }
+    if (constraints?.level && !catalogFitsLevel(item.name, constraints.level))
+      counts.droppedLevel += 1;
+    if (!fitsAge(pick.ageFit ?? '', ageMonths)) counts.droppedAge += 1;
+    if (
+      stated &&
+      !(
+        (pick.venue ?? '').toLowerCase().includes(stated.toLowerCase()) ||
+        (pick.area ?? '').toLowerCase().includes(stated.toLowerCase())
+      )
+    ) {
+      counts.droppedPlace += 1;
+    }
+  }
+  return counts;
+}
+
+function finish(picks: readonly ActivityPick[], counts?: CatalogDropCounts): TorontoRecRead {
   const kept = picks.slice(0, MAX_PICKS);
+  if (counts) logCatalogEmpty(counts, kept);
   if (kept.length === 0) return { status: 'none' };
   console.info(
     { picks: kept.length, withUrl: kept.filter((pick) => pick.url).length },
@@ -1014,6 +1083,18 @@ function catalogNamesLevel(name: string | null | undefined, level: string): bool
   return (name ?? '').toLowerCase().includes(needle);
 }
 
+/**
+ * Map the model's structured level onto the catalog's own names. Swim beginner
+ * is Ultra Swim 1 and 2. A name that already carries the level still fits.
+ * This reads catalog names and the model's field, not a parent's words.
+ */
+function catalogFitsLevel(name: string | null | undefined, level: string): boolean {
+  if (catalogNamesLevel(name, level)) return true;
+  const needle = level.trim().toLowerCase();
+  if (needle !== 'beginner') return false;
+  return /^ultra swim [12]\b/i.test((name ?? '').trim());
+}
+
 function matchesConstraints(
   item: ActiveNetItem,
   constraints: TorontoFindConstraints | undefined,
@@ -1024,7 +1105,7 @@ function matchesConstraints(
   if (!namedWeekdayFits(item.days_of_week, windowWeekdayName(constraints.window))) return false;
   if (!sessionOverlapsMonths(item.date_range, windowMonths(constraints.window))) return false;
   if (!catalogDayFits(item.days_of_week, constraints.day)) return false;
-  if (constraints.level && !catalogNamesLevel(item.name, constraints.level)) return false;
+  if (constraints.level && !catalogFitsLevel(item.name, constraints.level)) return false;
   if (!hourFitsTime(startHour(item.time_range), constraints.time, constraints.avoidMidday)) {
     return false;
   }
@@ -1090,7 +1171,7 @@ function skateMatchesConstraints(
   if (!namedWeekdayFits(when, windowWeekdayName(constraints.window))) return false;
   if (!catalogDayFits(when, constraints.day)) return false;
   if (!catalogFeeFitsMax(pick.price, constraints.maxPrice)) return false;
-  if (constraints.level && !catalogNamesLevel(pick.name, constraints.level)) return false;
+  if (constraints.level && !catalogFitsLevel(pick.name, constraints.level)) return false;
   if (
     !hourFitsTime(
       startHour(when.replace(/^[A-Za-z]+s?\s+/, '')),
@@ -1460,10 +1541,12 @@ async function readKeywordCatalog(
     locate,
     constraints?.preferCheap,
   );
-  if (picks.length > 0) return finish(picks);
+  const dropCounts = swimDropCounts(items, constraints, ageMonths, near, town);
+  if (picks.length > 0) return finish(picks, dropCounts);
   if (parts.some((part) => part.failed) && items.length === 0) {
     return { status: 'unavailable', reason: 'activenet' };
   }
+  logCatalogEmpty(dropCounts, []);
   return { status: 'none' };
 }
 
@@ -1725,7 +1808,14 @@ export async function readTorontoRec(
     options.locate,
     constraints.preferCheap,
   );
-  if (picks.length > 0) return finish(picks);
+  const dropCounts = swimDropCounts(
+    swimItems,
+    constraints,
+    options.ageMonths,
+    options.near,
+    query.town,
+  );
+  if (picks.length > 0) return finish(picks, dropCounts);
 
   const asked = [
     intent === 'swim' || intent === 'both'
@@ -1736,7 +1826,10 @@ export async function readTorontoRec(
       : null,
   ].filter((entry): entry is { failed: boolean; rows: boolean; reason: string } => entry !== null);
   // A catalog that answered, with nothing this age, must not be re-invented by the model.
-  if (asked.some((entry) => entry.rows)) return { status: 'none' };
+  if (asked.some((entry) => entry.rows)) {
+    logCatalogEmpty(dropCounts, []);
+    return { status: 'none' };
+  }
   const failed = asked.find((entry) => entry.failed);
   if (failed) return { status: 'unavailable', reason: failed.reason };
   return { status: 'skip' };
