@@ -3,7 +3,7 @@ import { type Database, householdFamilyEvent, schema } from '@hale/db';
 import type { CalendarPlacementPayload, FamilyCountry, PlanTier } from '@hale/types';
 import { and, asc, count, eq, gt, gte, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import type { ActivityPromise } from '~/lib/channel/activity/commitment';
+import { type ActivityPromise, mergeActivityPromise } from '~/lib/channel/activity/commitment';
 import type { ActivityFinder } from '~/lib/channel/activity/lane';
 import type { BoundActivityReader } from '~/lib/channel/activity/reader';
 import { findActivitiesTool, promiseActivityFollowUpTool } from '~/lib/channel/activity/tools';
@@ -887,6 +887,7 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
   // they produce (rule #11). Nothing loses a verb by this: the only caller that wires
   // `activity` is the SMS runtime, which wires the collector too; the voice relay passes
   // `activity: null` and never had them.
+  let lastFindConstraints: Pick<ActivityPromise, 'window' | 'day' | 'time' | 'level'> | null = null;
   if (args.activity && args.onPromise) {
     const onPromise = args.onPromise;
     tools.push(
@@ -894,6 +895,9 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
         reader: args.activity.reader,
         finder: args.activity.finder,
         onPromise,
+        onFindConstraints: (constraints) => {
+          lastFindConstraints = constraints;
+        },
         onLinks: args.recordActivityLinks,
         onFinds: args.recordFinds,
         onSearch: args.onActivitySearch,
@@ -908,7 +912,21 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
   // the skill may only say the sentence when it can call the verb.
   if (args.onPromise && args.activity) {
     const onPromise = args.onPromise;
-    tools.push(promiseActivityFollowUpTool({ reader: args.activity.reader, onPromise }));
+    tools.push(
+      promiseActivityFollowUpTool({
+        reader: args.activity.reader,
+        onPromise: (promise) => {
+          onPromise(
+            mergeActivityPromise(
+              lastFindConstraints
+                ? { subject: promise.subject, childId: promise.childId, ...lastFindConstraints }
+                : null,
+              promise,
+            ),
+          );
+        },
+      }),
+    );
   }
   // Registered only where something is listening. An offer whose report goes nowhere is
   // an offer the parent is told about and the ledger never hears about — a YES with

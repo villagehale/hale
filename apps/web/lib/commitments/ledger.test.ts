@@ -130,6 +130,7 @@ describe('recordCommitment', () => {
         subjectFamilyId: null,
         heardFacts: null,
         askLanguage: null,
+        findConstraints: null,
         dueAt: DUE,
         createdFrom: 'msg-1',
       },

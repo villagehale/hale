@@ -29,6 +29,7 @@ import {
   createWatchCalendarCheck,
   createWatchCalendarReader,
 } from './calendar-check';
+import { acceptFindDay, acceptFindTimeOfDay } from './catalog-keyword';
 import {
   ACTIVITY_WATCH_DUE_HOURS,
   cancelActivityPromise,
@@ -49,8 +50,13 @@ import type { PageVerdict } from './evidence';
 import { type FollowUpPick, createFollowUpComposer } from './followup-note';
 import type { EmptySearch } from './lane';
 import { type ActivityFinder, createActivityFinder } from './lane';
-import { type ActivityFamilyReader, productionActivityFamilyReader } from './reader';
+import {
+  type ActivityFamilyReader,
+  householdAgeMonthsFromFit,
+  productionActivityFamilyReader,
+} from './reader';
 import { SLOTS_IN_TEXT } from './share-page';
+import { isTorontoTown } from './toronto-rec';
 
 /**
  * THE SWEEP THAT KEEPS THE PROMISE.
@@ -250,6 +256,50 @@ export interface ActivityFollowUpDeps extends FollowUpDelivery {
   closeWatch: typeof closeWatchOnCalendar;
 }
 
+async function followUpAgeMonths(
+  database: Database,
+  reader: ActivityFamilyReader,
+  familyId: string,
+  childId: string | null,
+): Promise<number[]> {
+  if (!reader.familyFit) return [];
+  try {
+    const fit = await reader.familyFit(database, familyId, 'every_adult');
+    return householdAgeMonthsFromFit(fit, childId);
+  } catch (err) {
+    console.error(
+      { familyId, reason: err instanceof Error ? err.name : 'unknown' },
+      'activity follow-up: family ages unread - catalog search runs without an age cut',
+    );
+    return [];
+  }
+}
+
+/** Re-run the same catalog search the live find used: ages, day, time, and level. */
+export async function findFollowUpCatalog(
+  database: Database,
+  deps: Pick<ActivityFollowUpDeps, 'finder' | 'reader'>,
+  commitment: DueCommitment,
+  query: Parameters<ActivityFinder['find']>[0],
+): ReturnType<ActivityFinder['find']> {
+  const stored = commitment.findConstraints ?? null;
+  const ageMonths = await followUpAgeMonths(
+    database,
+    deps.reader,
+    commitment.familyId,
+    commitment.subjectChildId,
+  );
+  const day = acceptFindDay(stored?.day);
+  const timeOfDay = acceptFindTimeOfDay(stored?.time);
+  const level = stored?.level?.trim() || null;
+  return deps.finder.find(query, {
+    ...(ageMonths.length > 0 ? { ageMonths } : {}),
+    ...(day ? { day } : {}),
+    ...(timeOfDay ? { timeOfDay } : {}),
+    ...(level ? { level } : {}),
+  });
+}
+
 export async function runActivityFollowUpSweep(
   database: Database,
   deps: ActivityFollowUpDeps = defaultActivityFollowUpDeps(),
@@ -392,8 +442,10 @@ async function keepOne(
   // household can have changed since — a child added this morning is a name that must not
   // cross the border this afternoon (rule #1). A subject that no longer clears is not
   // searched and the promise stays open for a human to see in the overdue count.
+  const stored = commitment.findConstraints ?? null;
   const deidentified = deidentifyActivityQuery({
     subject,
+    window: stored?.window ?? null,
     town: place.status === 'known' ? place.town : null,
     stage,
     householdNames,
@@ -426,7 +478,26 @@ async function keepOne(
   // only ever widened by a deep pass that actually opened something: a shallow snippet
   // answer has read no page at all.
   let pageEvidence: PageVerdict = 'no_page_read';
-  if (result.deepRead + result.deepUnread + result.deepUnavailable < MAX_DEEP_PER_RUN) {
+  // Toronto catalog first. The deep pass opens registration pages and can come
+  // back with general links that have no day, time, or price. The catalog already
+  // has those facts, filtered the same way as the live search.
+  if (isTorontoTown(deidentified.query.town)) {
+    const catalog = await findFollowUpCatalog(database, deps, commitment, deidentified.query);
+    if (catalog.found && catalog.picks.length > 0) {
+      researched = true;
+      const foundPicks = [...catalog.picks];
+      if (foundPicks.length > SLOTS_IN_TEXT) {
+        picks = foundPicks.slice(0, SLOTS_IN_TEXT);
+        held = foundPicks.slice(SLOTS_IN_TEXT);
+      } else {
+        picks = foundPicks;
+      }
+    }
+  }
+  if (
+    !researched &&
+    result.deepRead + result.deepUnread + result.deepUnavailable < MAX_DEEP_PER_RUN
+  ) {
     const deep = await deps.deep.research(deidentified.query);
     if (deep.status === 'read') {
       result.deepRead += 1;
@@ -467,7 +538,7 @@ async function keepOne(
   }
 
   if (!researched) {
-    const found = await deps.finder.find(deidentified.query);
+    const found = await findFollowUpCatalog(database, deps, commitment, deidentified.query);
     if (!found.found && found.reason !== 'no_picks') {
       // The search itself could not run. That is not news, it is an outage — so nothing is
       // sent and the promise stays open for the next tick, which is exactly the difference
@@ -532,6 +603,7 @@ async function keepOne(
       evidence,
       heardFacts: commitment.heardFacts,
       askLanguage: commitment.askLanguage,
+      findConstraints: commitment.findConstraints ?? null,
       ...(searched ? { searched } : {}),
       lane: 'candidate',
     },
