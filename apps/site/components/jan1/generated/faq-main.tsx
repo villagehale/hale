@@ -25,7 +25,16 @@ export function Jan1FaqMain({
         <div className="wrap sub-hero-grid">
           <div className="sub-hero-copy">
             <p className="hand-note">{c('questions')}</p>
-            <h1>{c('Is Hale right for your family?')}</h1>
+            <h1>
+              {locale === 'en' ? (
+                <>
+                  Is Hale right <br className="v10-desktop" />
+                  for your family?
+                </>
+              ) : (
+                c('Is Hale right for your family?')
+              )}
+            </h1>
             <p className="sub-lead">
               {c(
                 'Straight answers about what Hale does, what it costs and how your family’s data is handled.',

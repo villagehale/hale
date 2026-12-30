@@ -86,6 +86,9 @@ describe('Jan 1 redesign flag', () => {
         expect(home).toContain('Everything in Text');
         expect(home).toContain('Hale signs your kids up.');
         expect(home).toContain('You just say yes.');
+        expect(home).not.toContain('hero-paper');
+        expect(home).toContain('phone-stage');
+        expect(home.indexOf('class="polaroid"')).toBeGreaterThan(home.indexOf('phone-stage'));
       }
     }
   });

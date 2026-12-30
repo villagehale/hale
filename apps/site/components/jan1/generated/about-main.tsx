@@ -34,7 +34,7 @@ export function Jan1AboutMain({
               <img src="/jan1/assets/photos/art.jpg" alt="" />
               <figcaption>{c('art afternoon')}</figcaption>
             </figure>
-            <div className="sa-note sa-note-small">{c('You just say yes.')}</div>
+            <div className="sa-note sa-note-small desktop-hide">{c('You just say yes.')}</div>
           </div>
         </div>
       </section>
@@ -104,7 +104,7 @@ export function Jan1AboutMain({
         </div>
       </section>
       <section className="sub-section">
-        <div className="wrap">
+        <div className="wrap team-layout">
           <div className="center-head">
             <p className="hand-note">{c('the team behind hale')}</p>
             <h2 className="sec-title">{c('Parent-built, for families.')}</h2>
@@ -138,7 +138,10 @@ export function Jan1AboutMain({
       <section className="sub-cta">
         <div className="wrap">
           <p className="hand-note">{c('say hi to hale')}</p>
-          <h2>{c('Text Hale')}</h2>
+          <h2>
+            <span className="mobile-only">{c('Text Hale')}</span>
+            <span className="desktop-only">{c('Ready to hand off the sign-ups?')}</span>
+          </h2>
           <p>
             {c(
               'Hale is an AI family agent. Hale finds swim, skating, art and camp spots that fit.',

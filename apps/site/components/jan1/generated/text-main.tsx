@@ -28,7 +28,16 @@ export function Jan1TextMain({
         <div className="wrap sub-hero-grid">
           <div className="sub-hero-copy">
             <p className="hand-note">{c('text hale')}</p>
-            <h1>{c('Text Hale like you’d text a friend.')}</h1>
+            <h1>
+              {locale === 'en' ? (
+                <>
+                  Text Hale like <br className="v10-desktop" />
+                  you’d text a friend.
+                </>
+              ) : (
+                c('Text Hale like you’d text a friend.')
+              )}
+            </h1>
             <p className="sub-lead">
               {c('Your first message is already written. You send it, and Hale replies.')}
             </p>
@@ -282,7 +291,7 @@ export function Jan1TextMain({
       </section>
       <section className="sub-cta">
         <div className="wrap">
-          <p className="hand-note">{c('say hi to hale')}</p>
+          <p className="hand-note desktop-hide">{c('say hi to hale')}</p>
           <h2>{c('Say hi to Hale.')}</h2>
           <p>
             {c(

@@ -24,15 +24,6 @@ export function Jan1HomeMain({
   return (
     <main id="main">
       <section className="hero">
-        <a
-          className="tearoff hero-paper"
-          href="#how"
-          aria-label={c('How Hale works: one text thread, all year long')}
-        >
-          <span className="hero-paper-kicker">{c('one text thread')}</span>
-          <b>{c('all year long')}</b>
-          <span className="hero-paper-line">{c('No app to download.')}</span>
-        </a>
         <div className="wrap hero-grid">
           <div className="hero-copy">
             <p className="hand-note">{c('meet hale, over text, no app')}</p>
@@ -63,10 +54,6 @@ export function Jan1HomeMain({
             </div>
           </div>
           <div className="hero-stage">
-            <figure className="polaroid" aria-hidden="true">
-              <img src="/jan1/assets/photos/swim-boy.jpg" alt="" />
-              <figcaption>{c('Leo · Sat 10am swim')}</figcaption>
-            </figure>
             <div className="phone-wrap">
               <div className="phone-stage">
                 <div
@@ -229,6 +216,10 @@ export function Jan1HomeMain({
                     <span className="ios-home" />
                   </div>
                 </div>
+                <figure className="polaroid" aria-hidden="true">
+                  <img src="/jan1/assets/photos/swim-boy.jpg" alt="" />
+                  <figcaption>{c('Leo · Sat 10am swim')}</figcaption>
+                </figure>
               </div>
             </div>
           </div>
@@ -265,9 +256,12 @@ export function Jan1HomeMain({
                 <img src="/jan1/assets/photos/art.jpg" alt={c('Kids painting with watercolors')} />
               </span>
             </span>
-            <span className="mw">{c('and')}</span>
+            <span className="mw v10-mobile">{c('and')}</span>
             <span className="act">
-              <span className="mw">{c('summer camps')}</span>
+              <span className="mw">
+                <span className="v10-desktop">{c('and')} </span>
+                {c('summer camps')}
+              </span>
 
               <span className="inline-pic tilt-r">
                 <img
@@ -530,7 +524,16 @@ export function Jan1HomeMain({
         <div className="wrap">
           <div className="groups-head">
             <p className="hand-note">{c('in your group chats')}</p>
-            <h2 className="sec-title">{c('From "we should" to "we\'re in."')}</h2>
+            <h2 className="sec-title">
+              {locale === 'en' ? (
+                <>
+                  From &quot;we should&quot; <br className="v10-desktop" />
+                  to &quot;we&apos;re in.&quot;
+                </>
+              ) : (
+                c('From "we should" to "we\'re in."')
+              )}
+            </h2>
             <p className="sec-lead">
               {c(
                 "Add Hale to your family chat or the parent group. It answers in a line, remembers who's driving, and stays quiet the rest of the time.",

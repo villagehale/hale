@@ -90,7 +90,16 @@ export function Jan1ActivitiesMain({
         <div className="wrap two-col act-example">
           <div>
             <p className="hand-note">{c('try it')}</p>
-            <h2 className="sec-title">{c('Ask the way you’d ask a friend.')}</h2>
+            <h2 className="sec-title">
+              {locale === 'en' ? (
+                <>
+                  Ask the way <br className="v10-desktop" />
+                  you’d ask a friend.
+                </>
+              ) : (
+                c('Ask the way you’d ask a friend.')
+              )}
+            </h2>
             <p className="body-p">
               {c(
                 'Say how old the kids are and when you can go. Hale answers with a few good options, not thirty.',
@@ -255,7 +264,10 @@ export function Jan1ActivitiesMain({
       <section className="sub-cta">
         <div className="wrap">
           <p className="hand-note">{c('say hi to hale')}</p>
-          <h2>{c('What’s on this weekend?')}</h2>
+          <h2>
+            <span className="mobile-only">{c('What’s on this weekend?')}</span>
+            <span className="desktop-only">{c('Find something near you.')}</span>
+          </h2>
           <p>{c('Text Hale the kids’ ages and where you are. It sends a few good options.')}</p>
           <TextCta
             className="btn btn-navy btn-lg"

@@ -55,9 +55,8 @@ export function Jan1ContactMain({
           <div className="paper-note">
             <p className="hand-note">{c('anything at all')}</p>
             <p>
-              {c(
-                'Questions, feedback, a class other families should know about. We read every note.',
-              )}
+              {c('Questions, feedback, a class other families should know about.')}
+              <span className="mobile-only"> {c('We read every note.')}</span>
             </p>
             <a className="contact-mail" href="mailto:aloha@villagehale.com">
               {c('aloha@villagehale.com')}
