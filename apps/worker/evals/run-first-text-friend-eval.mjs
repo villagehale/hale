@@ -15,7 +15,11 @@
 // --prod arms the flags Prod uses for this walk, sends the live prompt and
 // schema, and runs each walk reply through speakFriend. A reply Prod would
 // refuse fails the case. The default mode keeps today's prompt, schema,
-// checklist, and keys.
+// checklist, and keys. The location card is armed the same way; this walk
+// has no transport that can accept a card, so the opener step stays place,
+// which is what machine.ts passes into speakFriend when the card is not
+// accepted. Model fields stay on the live schema, and speakFriend judges
+// asksCount from the cached reply.
 //
 // Cached-only replays. A live run records the cache and prints the exact USD.
 
@@ -275,6 +279,9 @@ async function main() {
     catalog.armExactForEval('thread-onboarding-v2');
     catalog.armExactForEval('cold-start-ladder');
     catalog.armExactForEval('friend-voice-keep-answering');
+    catalog.armExactForEval('intake-stated-place');
+    catalog.armExactForEval('friend-voice-model-fields');
+    catalog.armExactForEval('first-touch-location-card');
   }
   const appendMode = await armIntakeAppendEval(importTs, CATALOG_SRC);
   console.info(`append: ${appendMode}`);

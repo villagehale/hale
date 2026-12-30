@@ -4769,6 +4769,187 @@ describe('kat walk', () => {
     expect(seen[1]?.retry?.problem ?? '').not.toMatch(/watch Gmail|Google link/i);
   });
 
+  it('an over-long skipped-name reply retries by accepting the skip and asking nothing', async () => {
+    stubProdWalk();
+    const long =
+      'No problem at all, we can keep going without sharing a name and I will leave that be.';
+    expect(long.length).toBeGreaterThan(80);
+    const input = blank({
+      step: 'names',
+      parentWords: "we'd rather not share names",
+      checklist: prodNameOpen,
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    });
+    const seen: FriendVoiceInput[] = [];
+    await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn);
+          if (seen.length === 1) {
+            return katDraft(long, { capture: { nameDeclined: true } });
+          }
+          return katDraft('No problem at all.', { capture: { nameDeclined: true } });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(seen.length).toBeGreaterThan(1);
+    const problem = seen[1]?.retry?.problem ?? '';
+    expect(problem).toBe(
+      'They skipped a name. Accept that in a few words. This reply asks nothing: not that name, not the next item. Set asksCount to 0. Write it again.',
+    );
+  });
+
+  it('other skipped-name refusals retry by accepting the skip and asking nothing', async () => {
+    stubProdWalk();
+    const input = blank({
+      step: 'names',
+      parentWords: "we'd rather not share names",
+      checklist: prodNameOpen,
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    });
+    const cases: Array<{
+      name: string;
+      draft: FriendComposed;
+      fields?: boolean;
+    }> = [
+      {
+        name: 'privacy_script',
+        draft: katDraft('No problem at all.', {
+          privacyScript: true,
+          capture: { nameDeclined: true },
+        }),
+      },
+      {
+        name: 'labels_step',
+        draft: katDraft('No problem at all.', {
+          labelsStep: true,
+          capture: { nameDeclined: true },
+        }),
+      },
+      {
+        name: 'too_long',
+        draft: katDraft('No problem at all.', {
+          tooLong: true,
+          capture: { nameDeclined: true },
+        }),
+      },
+      {
+        name: 'invented',
+        draft: katDraft('No problem, Zorblax.', { capture: { nameDeclined: true } }),
+      },
+      {
+        name: 'question',
+        draft: katDraft('No problem. Want me to watch Gmail and the calendar?', {
+          asks: true,
+          capture: { nameDeclined: true },
+          connectorsOffered: ['gmail', 'calendar'],
+        }),
+      },
+      {
+        name: 'model_fields',
+        fields: true,
+        draft: katDraft('No problem at all.', { capture: { nameDeclined: true } }),
+      },
+    ];
+    for (const item of cases) {
+      if (item.fields) vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', 'true');
+      const seen: FriendVoiceInput[] = [];
+      await speakFriend(
+        {
+          async compose(turn) {
+            seen.push(turn);
+            if (seen.length === 1) return item.draft;
+            return katDraft('No problem at all.', {
+              capture: { nameDeclined: true },
+              ...(item.fields
+                ? {
+                    asksCount: 0,
+                    asksName: false,
+                    speaksAsParent: false,
+                    joinInProse: false,
+                    messageIsYes: false,
+                    messageOnlyName: null,
+                    questionBeforeList: false,
+                  }
+                : {}),
+            });
+          },
+        },
+        input,
+        { page: async () => undefined },
+      );
+      if (item.fields) vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', undefined);
+      expect(seen.length, item.name).toBeGreaterThan(1);
+      const problem = seen[1]?.retry?.problem ?? '';
+      expect(problem, item.name).toMatch(/skipped a name/i);
+      expect(problem, item.name).toMatch(/asks nothing/i);
+      expect(problem, item.name).not.toMatch(/one short question|Ask the question itself/i);
+      expect(problem, item.name).not.toMatch(/Gmail|calendar|Google/i);
+    }
+  });
+
+  it('with model fields on, a skipped-name reply sends from asksCount and a missing field retries the skip', async () => {
+    stubProdWalk();
+    vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', 'true');
+    const input = blank({
+      step: 'names',
+      parentWords: "we'd rather not share names",
+      checklist: prodNameOpen,
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    });
+    const fields = {
+      asksCount: 0,
+      asksName: false,
+      speaksAsParent: false,
+      joinInProse: false,
+      messageIsYes: false,
+      messageOnlyName: null,
+      questionBeforeList: false,
+    };
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          calls += 1;
+          return katDraft('No problem at all.', {
+            asks: false,
+            capture: { nameDeclined: true },
+            ...fields,
+          });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(calls).toBe(1);
+    expect(spoken.source).toBe('composed');
+    expect(spoken.body.trim()).toBe('No problem at all.');
+
+    const seen: FriendVoiceInput[] = [];
+    await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn);
+          if (seen.length === 1) {
+            return katDraft('No problem at all.', { capture: { nameDeclined: true } });
+          }
+          return katDraft('No problem at all.', {
+            capture: { nameDeclined: true },
+            ...fields,
+          });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen[1]?.retry?.problem ?? '').toMatch(/skipped a name/i);
+    expect(seen[1]?.retry?.problem ?? '').toMatch(/asks nothing/i);
+    vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', undefined);
+  });
+
   it('a later turn still carries the walk after a name was already skipped', async () => {
     stubProdWalk();
     const later = blank({

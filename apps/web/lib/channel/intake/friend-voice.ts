@@ -4521,6 +4521,21 @@ export async function speakFriend(
       if (firstTextFriendReadEnabled() && composed.expecting === true) capture.expecting = true;
       // The model's fields, not the parent's words. An omitted field changes nothing.
       if (input.parentWords.trim().length > 0) capture = applyModelAnswer(capture, composed);
+      // A this-turn name skip with no question of their own: every retry accepts
+      // the skip and asks nothing. When they also asked, answering stays first.
+      const turnRetry = (
+        reason: Parameters<typeof retryProblem>[0],
+        detail?: string,
+        judgeInput?: FriendVoiceInput,
+      ): string => {
+        if (
+          nameSkippedThisTurn(input, capture) &&
+          !parentAskedThisTurn(input, composed.parentQuestion === true)
+        ) {
+          return NAME_SKIPPED_RETRY;
+        }
+        return retryProblem(reason, detail, judgeInput);
+      };
       if (composed.deniesCapability === true) {
         noteRefusal({ reason: 'denies_capability', step: input.step, prompt }, 'unusable');
         if (!last) {
@@ -4529,7 +4544,7 @@ export async function speakFriend(
             capture,
             retry: {
               draft: composed.reply.trim(),
-              problem: retryProblem('denies_capability', undefined, input),
+              problem: turnRetry('denies_capability', undefined, input),
             },
           };
         }
@@ -4546,7 +4561,7 @@ export async function speakFriend(
           capture,
           retry: {
             draft: composed.reply.trim(),
-            problem: retryProblem(friendRead, undefined, input),
+            problem: turnRetry(friendRead, undefined, input),
           },
         };
       }
@@ -4580,7 +4595,7 @@ export async function speakFriend(
           capture,
           retry: {
             draft: composed.reply.trim(),
-            problem: retryProblem(wordProblem, undefined, input),
+            problem: turnRetry(wordProblem, undefined, input),
           },
         };
       }
@@ -4608,7 +4623,7 @@ export async function speakFriend(
               ...input,
               retry: {
                 draft: composed.reply.trim(),
-                problem: retryProblem(wordProblem, undefined, input),
+                problem: turnRetry(wordProblem, undefined, input),
               },
             },
             true,
@@ -4641,7 +4656,7 @@ export async function speakFriend(
                 ...input,
                 retry: {
                   draft: composed.reply.trim(),
-                  problem: retryProblem('kids_name_again', undefined, input),
+                  problem: turnRetry('kids_name_again', undefined, input),
                 },
               },
               true,
@@ -4662,7 +4677,7 @@ export async function speakFriend(
                 ...input,
                 retry: {
                   draft: composed.reply.trim(),
-                  problem: retryProblem('kids_name_again', undefined, input),
+                  problem: turnRetry('kids_name_again', undefined, input),
                 },
               },
               true,
@@ -4683,7 +4698,7 @@ export async function speakFriend(
                 ...input,
                 retry: {
                   draft: composed.reply.trim(),
-                  problem: retryProblem('kids_name_again', 'continue', input),
+                  problem: turnRetry('kids_name_again', 'continue', input),
                 },
               },
               true,
@@ -4737,7 +4752,7 @@ export async function speakFriend(
           capture,
           retry: {
             draft: composed.reply.trim(),
-            problem: retryProblem(katWalk, undefined, input),
+            problem: turnRetry(katWalk, undefined, input),
           },
         };
       }
@@ -4754,7 +4769,7 @@ export async function speakFriend(
             return {
               fail: 'unusable',
               capture,
-              retry: { draft: composed.reply.trim(), problem: retryProblem('health_echo') },
+              retry: { draft: composed.reply.trim(), problem: turnRetry('health_echo') },
             };
           }
           const kept = replyWithoutHealthNames(composed.reply, phrases).trim();
@@ -4780,8 +4795,8 @@ export async function speakFriend(
         noteRefusal({ reason: 'model_fields', step: input.step, prompt }, 'unusable');
         return {
           fail: 'unusable',
-          capture: empty,
-          retry: { draft, problem: retryProblem('model_fields') },
+          capture: captureKeepingNameSkip(capture, empty),
+          retry: { draft, problem: turnRetry('model_fields') },
         };
       }
       // A refused add means the reply may confirm a reminder that was never written.
@@ -4799,7 +4814,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('schedule') },
+          retry: { draft, problem: turnRetry('schedule') },
         };
       }
       // The claim gate, onboarding's half (VIL-538): this lane sends straight to the
@@ -4811,7 +4826,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('unbacked_save') },
+          retry: { draft, problem: turnRetry('unbacked_save') },
         };
       }
       // VIL-641: once the place is declined, a reply that asks for one goes back to
@@ -4822,7 +4837,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('place_closed') },
+          retry: { draft, problem: turnRetry('place_closed') },
         };
       }
       const judgeInput = {
@@ -4842,7 +4857,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('stop_still_asking') },
+          retry: { draft, problem: turnRetry('stop_still_asking') },
         };
       }
       // After a yes, the link is the next step: the reply points at it and asks nothing.
@@ -4866,7 +4881,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('join') },
+          retry: { draft, problem: turnRetry('join') },
         };
       }
       // The step offers only the link the parent sends themselves, so a reply that says
@@ -4876,7 +4891,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('join') },
+          retry: { draft, problem: turnRetry('join') },
         };
       }
       // With the group flag on, code puts the number under the reply only for their
@@ -4897,7 +4912,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('join', 'page') },
+          retry: { draft, problem: turnRetry('join', 'page') },
         };
       }
       if (
@@ -4913,7 +4928,7 @@ export async function speakFriend(
           capture,
           retry: {
             draft,
-            problem: retryProblem(
+            problem: turnRetry(
               'join',
               cardRides(judgeInput.step) || saysYesToAConnector(input, capture)
                 ? 'card'
@@ -4932,7 +4947,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('join') },
+          retry: { draft, problem: turnRetry('join') },
         };
       }
       const { linkFollows: _linkFollows, ...rest } = options;
@@ -4990,7 +5005,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('other_connector') },
+          retry: { draft, problem: turnRetry('other_connector') },
         };
       }
       const bubblesFor = (text: string): { bubbles: string[]; judgedText: string } | null => {
@@ -5022,7 +5037,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('no_group_bubble') },
+          retry: { draft, problem: turnRetry('no_group_bubble') },
         };
       }
       if (!assembled) return { fail: 'unusable', capture };
@@ -5121,7 +5136,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('unbacked_claim') },
+          retry: { draft, problem: turnRetry('unbacked_claim') },
         };
       }
       // The judge refuses a bubble past the cap. Ask once for shorter bubbles.
@@ -5158,7 +5173,7 @@ export async function speakFriend(
         const askedLength = (input.retry?.problem ?? '').includes('about 80 characters');
         if (overCap && !askedLength && !last && !lengthSettledHere) {
           const closedSchedule = capture.scheduleDone && capture.scheduleAdds.length === 0;
-          const problem = retryProblem(
+          const problem = turnRetry(
             'topic',
             'bubble_length',
             closedSchedule ? judgeInput : input,
@@ -5169,7 +5184,7 @@ export async function speakFriend(
           );
           return {
             fail: 'unusable',
-            capture: closedSchedule ? capture : empty,
+            capture: closedSchedule ? capture : captureKeepingNameSkip(capture, empty),
             retry: { draft: sentProse, problem },
           };
         }
@@ -5191,7 +5206,7 @@ export async function speakFriend(
             capture,
             retry: {
               draft: sentProse,
-              problem: retryProblem('question', 'parent_asked', input),
+              problem: turnRetry('question', 'parent_asked', input),
             },
           };
         }
@@ -5240,7 +5255,7 @@ export async function speakFriend(
           capture,
           retry: {
             draft,
-            problem: retryProblem(
+            problem: turnRetry(
               judged.reason,
               skippedName && (judged.reason === 'question' || judged.reason === 'topic')
                 ? 'name_skipped'
@@ -5422,6 +5437,7 @@ export async function speakFriend(
   const holdAsk =
     intakeKatWalkEnabled() &&
     (first.retry?.problem.includes("Leave the walk's next question out") === true ||
+      first.retry?.problem.startsWith('They skipped a name.') === true ||
       connectorJustClosed(first.capture) ||
       nameSkippedThisTurn(input, first.capture));
   const advanced =
@@ -5653,6 +5669,23 @@ export function nameSkippedThisTurn(
   const parentSkip = capture.nameDeclined === true && input.checklist.name !== true;
   const kidsSkip = capture.kidsNamesDeclined === true && input.checklist.kids !== true;
   return parentSkip || kidsSkip;
+}
+
+/** Retry text for a this-turn name skip. Accept the skip. Ask nothing. */
+const NAME_SKIPPED_RETRY =
+  'They skipped a name. Accept that in a few words. This reply asks nothing: not that name, not the next item. Set asksCount to 0. Write it again.';
+
+/** A refused draft still carries a this-turn name skip, so the retry does not advance. */
+function captureKeepingNameSkip(
+  capture: OnboardingCapture,
+  fallback: OnboardingCapture,
+): OnboardingCapture {
+  if (!capture.nameDeclined && !capture.kidsNamesDeclined) return fallback;
+  return {
+    ...fallback,
+    nameDeclined: capture.nameDeclined,
+    kidsNamesDeclined: capture.kidsNamesDeclined,
+  };
 }
 
 /** The open connector this draft just closed. A name is not one: the walk may move on. */
@@ -5924,7 +5957,7 @@ export function retryProblem(
         return 'They asked the price, and the find line has no price. Say that, and give the closest real next step: put that class ref in square brackets, or ask one question. Do not stall, and do not send them to villagehale.com. Write it again.';
       }
       if (detail === 'name_skipped') {
-        return 'They skipped a name. Accept that in a few words. This reply asks nothing: not that name, not the next item. Set asksCount to 0. Write it again.';
+        return NAME_SKIPPED_RETRY;
       }
       if (detail === 'asks_nothing') {
         if (threadOnboardingV2Enabled() && input?.step === 'google') {

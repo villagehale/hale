@@ -40,6 +40,9 @@ describe('intake recording route', () => {
     expect(firstText).toContain("armExactForEval('thread-onboarding-v2')");
     expect(firstText).toContain("armExactForEval('cold-start-ladder')");
     expect(firstText).toContain("armExactForEval('friend-voice-keep-answering')");
+    expect(firstText).toContain("armExactForEval('intake-stated-place')");
+    expect(firstText).toContain("armExactForEval('friend-voice-model-fields')");
+    expect(firstText).toContain("armExactForEval('first-touch-location-card')");
     expect(firstText).toContain('speakFriend');
   });
 
