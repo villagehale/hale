@@ -8,7 +8,13 @@
  *
  * This does not arm Hale paying with a saved card (`BROWSER_USE_SIGNUP_PAYMENT_ENABLED`).
  */
-import { allowlistAdmits, getFlag, isEnabled, parseAllowlist } from '@hale/flags';
+import {
+  allowlistAdmits,
+  getFlag,
+  isEnabled,
+  parseAllowlist,
+  paymentEnvEnabled,
+} from '@hale/flags';
 
 export const PAYMENT_HANDOFF_ENABLED_ENV = 'PAYMENT_HANDOFF_ENABLED';
 export const PAYMENT_HANDOFF_FAMILIES_ENV = 'PAYMENT_HANDOFF_FAMILIES';
@@ -56,6 +62,18 @@ export function phoneViewportEnabled(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   return isEnabled('browser-use-phone-viewport', undefined, env);
+}
+
+/**
+ * Keep the provider login session alive while a payment handoff is open.
+ * Exact `true` only. Off, the minute pass does not touch the remote browser
+ * for this. Does not arm Hale paying with a saved card.
+ */
+export function paymentSessionKeepAliveEnabled(
+  familyId: string | undefined,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return paymentEnvEnabled('PAYMENT_SESSION_KEEPALIVE_ENABLED', familyId, env);
 }
 
 /**

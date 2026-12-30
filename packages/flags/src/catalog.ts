@@ -587,6 +587,12 @@ export const PAYMENT_ENV_ONLY = [
     note: 'env-only; exact `true`; the parent /l payment page only. It does not charge, collect a card, or turn BROWSER_USE_SIGNUP_PAYMENT_ENABLED on. Nothing in PostHog may turn this on',
   },
   {
+    env: 'PAYMENT_SESSION_KEEPALIVE_ENABLED',
+    posthogKey: null,
+    type: 'boolean' as const,
+    note: 'env-only; exact `true`; while a payment handoff is open, the remote browser refreshes the provider login session and answers only ActiveNet stay-signed-in Yes. It never pays, never types card data, and does not turn BROWSER_USE_SIGNUP_PAYMENT_ENABLED on. Nothing in PostHog may turn this on',
+  },
+  {
     env: 'REGISTRATION_FREE_CHECKOUT_ENABLED',
     posthogKey: null,
     type: 'boolean' as const,

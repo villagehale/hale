@@ -1,6 +1,11 @@
 import type { Database, PaymentAttempt } from '@hale/db';
 import { outcomeBubbles } from '../outcome-reply';
-import { paymentHandoffEnabled, paymentRerunMode, rerunAllowed } from './flag';
+import {
+  paymentHandoffEnabled,
+  paymentRerunMode,
+  paymentSessionKeepAliveEnabled,
+  rerunAllowed,
+} from './flag';
 import { applyPaymentDetection } from './handoff';
 import { PAID_FINISH_LIMIT, nextMailDue, statedHoldMinutes, statedMinutesLeft } from './machine';
 import type { PaymentMailFetch } from './mail';
@@ -26,6 +31,7 @@ import {
   markPaidBookingSkip,
   markPaidPaged,
   markPaidTold,
+  openAttemptsForKeepAlive,
   openPastHold,
   paidFollowupDone,
   recordMailOutcome,
@@ -37,6 +43,8 @@ import {
 
 export interface PaymentPollPorts {
   readPage(input: { browserId: string | null; providerHost: string }): Promise<PaymentPageFacts>;
+  /** Present when the minute pass can attach to the remote browser. Absence is named. */
+  keepAlive?(input: { browserId: string | null; providerHost: string }): Promise<string>;
   readMail(input: {
     familyId: string;
     parentUserId: string;
@@ -70,6 +78,7 @@ export interface PaymentPollReport {
   expired: number;
   nudge: string;
   reruns: number;
+  keepAlive: string;
 }
 
 export async function pollPaymentHandoffs(
@@ -84,7 +93,10 @@ export async function pollPaymentHandoffs(
     expired: 0,
     nudge: 'none',
     reruns: 0,
+    keepAlive: 'flag_off',
   };
+
+  report.keepAlive = await keepOpenSessions(database, ports);
 
   const page = await claimPageRead(database, now).catch(() => null);
   if (page) report.page = await readOnePage(database, page, now, ports);
@@ -121,6 +133,49 @@ export async function pollPaymentHandoffs(
 
   report.nudge = await nudgeOne(database, now, ports);
   return report;
+}
+
+async function keepOpenSessions(database: Database, ports: PaymentPollPorts): Promise<string> {
+  if (!paymentSessionKeepAliveEnabled(undefined)) return 'flag_off';
+  let open: Awaited<ReturnType<typeof openAttemptsForKeepAlive>>;
+  try {
+    open = await openAttemptsForKeepAlive(database);
+  } catch (err) {
+    console.error(
+      { error: err instanceof Error ? err.name : 'unknown' },
+      'payment handoff: session keep-alive list',
+    );
+    return paymentSessionKeepAliveEnabled(undefined) ? 'failed' : 'flag_off';
+  }
+  const due = open.filter(
+    (attempt) =>
+      paymentHandoffEnabled(attempt.familyId) && paymentSessionKeepAliveEnabled(attempt.familyId),
+  );
+  if (due.length === 0) {
+    return paymentSessionKeepAliveEnabled(undefined) ? 'none' : 'flag_off';
+  }
+  if (!ports.keepAlive) {
+    console.error('payment handoff: session keep-alive is not configured');
+    return 'not_configured';
+  }
+  const results: string[] = [];
+  for (const attempt of due) {
+    try {
+      results.push(
+        await ports.keepAlive({
+          browserId: attempt.browserId,
+          providerHost: attempt.providerHost,
+        }),
+      );
+    } catch (err) {
+      console.error(
+        { attemptId: attempt.id, error: err instanceof Error ? err.name : 'unknown' },
+        'payment handoff: session keep-alive',
+      );
+      results.push('failed');
+    }
+  }
+  return results.join(',');
 }
 
 async function readOnePage(
