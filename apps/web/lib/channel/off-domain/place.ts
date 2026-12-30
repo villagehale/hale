@@ -286,6 +286,49 @@ function hamletOf(
 
 const unknown = (reason: PlaceUnknown): FamilyPlace => ({ status: 'unknown', reason });
 
+/** The columns a place read may see. `country` / `province` are the discovery pair;
+ * `countryCode` / `provinceOrState` are the older pair. Either may be missing. */
+export interface PlaceColumns {
+  country: string | null;
+  province: string | null;
+  city: string | null;
+  postalCode: string | null;
+  areaCoarse: string | null;
+  countryCode?: string | null;
+  provinceOrState?: string | null;
+}
+
+/** A city, a postal code, or a coarse area. The default `country_code` of CA is not one. */
+function hasRealLocation(family: PlaceColumns): boolean {
+  return (
+    stored(family.city) !== null ||
+    stored(family.postalCode) !== null ||
+    stored(family.areaCoarse) !== null
+  );
+}
+
+/**
+ * Discovery columns win. When they are empty, the older pair fills in, but only
+ * once the row also has a city or another real location: `country_code` defaults
+ * to CA on every family, and that default is not a place.
+ */
+export function placeColumnsOf(family: PlaceColumns): {
+  country: string | null;
+  province: string | null;
+  city: string | null;
+  postalCode: string | null;
+  areaCoarse: string | null;
+} {
+  const located = hasRealLocation(family);
+  return {
+    country: stored(family.country) ?? (located ? stored(family.countryCode ?? null) : null),
+    province: stored(family.province) ?? (located ? stored(family.provinceOrState ?? null) : null),
+    city: family.city,
+    postalCode: family.postalCode,
+    areaCoarse: family.areaCoarse,
+  };
+}
+
 /** The regions the table has this place name in, when it has it in more than one. */
 function sharedAmong(table: PostalTable, cityAt: number): number[] | undefined {
   return table.sharedRegions[table.sharedCities.indexOf(cityAt)];
@@ -302,28 +345,23 @@ function regionNamed(table: PostalTable, value: string | null): number {
     : table.regionCodes.findIndex((code) => code.toLowerCase() === asStored);
 }
 
-export async function placeOf(family: {
-  country: string | null;
-  province: string | null;
-  city: string | null;
-  postalCode: string | null;
-  areaCoarse: string | null;
-}): Promise<FamilyPlace> {
-  const storedCountry = stored(family.country);
+export async function placeOf(family: PlaceColumns): Promise<FamilyPlace> {
+  const row = placeColumnsOf(family);
+  const storedCountry = stored(row.country);
   if (storedCountry === null) return unknown('no_country');
   const postalCountry = postalCountryOf(storedCountry);
   if (postalCountry === undefined) return unknown('unsupported_country');
   const country = COUNTRY_NAME[postalCountry];
 
-  const storedCity = stored(family.city);
+  const storedCity = stored(row.city);
   if (storedCity !== null) {
     const table = await TABLES[postalCountry]();
     let cityAt = cityIndex(table, storedCity);
-    let regionHint = stored(family.province);
+    let regionHint = stored(row.province);
     if (cityAt === -1) {
       const hamlet = hamletOf(postalCountry, storedCity);
       if (hamlet) {
-        const hinted = stored(family.province);
+        const hinted = stored(row.province);
         const given = regionNamed(table, hinted);
         const home = regionNamed(table, hamlet.region);
         if (hinted === null || given === home) {
@@ -346,7 +384,7 @@ export async function placeOf(family: {
     }
   }
 
-  const postal = stored(family.postalCode) ?? stored(family.areaCoarse);
+  const postal = stored(row.postalCode) ?? stored(row.areaCoarse);
   if (postal === null) return unknown('no_postal');
   const area = AREA_OF[postalCountry].exec(postal)?.[1]?.toUpperCase();
   if (area === undefined) return unknown('unmapped');
@@ -563,8 +601,9 @@ export async function resolveNamedCity(input: {
 export async function searchPlaceOf(family: Parameters<typeof placeOf>[0]): Promise<FamilyPlace> {
   const place = await placeOf(family);
   if (place.status !== 'known' || place.provinceOrState !== undefined) return place;
-  const postalCountry = family.country === null ? undefined : postalCountryOf(family.country);
-  const postal = stored(family.postalCode) ?? stored(family.areaCoarse);
+  const row = placeColumnsOf(family);
+  const postalCountry = row.country === null ? undefined : postalCountryOf(row.country);
+  const postal = stored(row.postalCode) ?? stored(row.areaCoarse);
   if (postalCountry === undefined || postal === null) return place;
   const area = AREA_OF[postalCountry].exec(postal)?.[1]?.toUpperCase();
   if (area === undefined) return place;
@@ -759,18 +798,30 @@ export async function healthPlaceOf(family: {
   province: string | null;
   postalCode: string | null;
   areaCoarse: string | null;
+  city?: string | null;
+  countryCode?: string | null;
+  provinceOrState?: string | null;
 }): Promise<HealthPlace | null> {
-  const storedCountry = stored(family.country);
+  const row = placeColumnsOf({
+    country: family.country,
+    province: family.province,
+    city: family.city ?? null,
+    postalCode: family.postalCode,
+    areaCoarse: family.areaCoarse,
+    countryCode: family.countryCode,
+    provinceOrState: family.provinceOrState,
+  });
+  const storedCountry = stored(row.country);
   const country = storedCountry === null ? undefined : postalCountryOf(storedCountry);
   if (country === undefined) return null;
   if (country === 'US') return { country, provinceOrState: null };
-  const postal = stored(family.postalCode) ?? stored(family.areaCoarse);
+  const postal = stored(row.postalCode) ?? stored(row.areaCoarse);
   const fromPostal = postal === null ? null : await provinceOfPostal(postal);
   if (fromPostal !== null) return { country, provinceOrState: fromPostal };
   const table = await TABLES.CA();
   return {
     country,
-    provinceOrState: table.regions[regionNamed(table, stored(family.province))] ?? null,
+    provinceOrState: table.regions[regionNamed(table, stored(row.province))] ?? null,
   };
 }
 
@@ -793,30 +844,44 @@ export async function readPlaceRow(database: Database, familyId: string, now: Da
       city: schema.families.city,
       postalCode: schema.families.postalCode,
       areaCoarse: schema.families.areaCoarse,
+      countryCode: schema.families.countryCode,
+      provinceOrState: schema.families.provinceOrState,
     })
     .from(schema.families)
     .where(eq(schema.families.id, familyId))
     .limit(1);
   if (!family) throw new Error('off-domain place: no family row');
+  const home = placeColumnsOf(family);
   // The parent said where they live after the record was last written (VIL-519): that is
   // where they are now, but only when what they said IS a place name in the table for the
   // family's country, sent in the table's spelling. Any other text is the parent's own words
   // (a street, a child's name): it stays out of every place read and rides only in the
   // teen-filtered memory facts, and the stored record stands.
   const corrected = await tableCityNamed(
-    family.country,
+    home.country,
     placeText((await recordCorrections(database, familyId, now)).place?.factValue),
   );
   if (corrected !== null) {
     return {
-      country: family.country,
+      country: home.country,
       province: null,
       city: corrected,
       postalCode: null,
       areaCoarse: null,
     };
   }
-  return active ? { ...active, country: family.country, areaCoarse: null } : family;
+  if (!active) return home;
+  // The active area is the place. Its own province stays, even when empty: the home
+  // province is not borrowed for a city the family said they are in now. Country still
+  // comes from the family row, with the same older-column fallback as the home read.
+  return placeColumnsOf({
+    country: family.country,
+    countryCode: family.countryCode,
+    province: active.province,
+    city: active.city,
+    postalCode: active.postalCode,
+    areaCoarse: null,
+  });
 }
 
 async function tableCityNamed(country: string | null, text: string | null): Promise<string | null> {
