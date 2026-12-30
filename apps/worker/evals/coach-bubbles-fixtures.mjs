@@ -187,6 +187,8 @@ export const COACH_BUBBLES_FIXTURES = [
     text: 'anything for toddler gymnastics near us this winter?',
     children: [TODDLER],
     location: TORONTO,
+    // The promise tool reads the family's place. This household is Toronto.
+    readerPlace: { status: 'known', town: 'Toronto' },
     village: [],
     web: { found: false, reason: 'no_picks' },
     mustCall: ['promise_activity_followup'],
