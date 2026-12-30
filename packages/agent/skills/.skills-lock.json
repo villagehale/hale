@@ -755,6 +755,10 @@
     "file": "party-guest-line.md",
     "sha256": "239bbe828d49ee8734de5c7da3f0f6e44f20bdedeff28e5b2e555fb4ee13d6d9"
   },
+  "payment-handoff-expiry-ask.md": {
+    "file": "payment-handoff-expiry-ask.md",
+    "sha256": "81936e2a6a866060eec7b74d7c0c79de3f6e7dab943a0569d328d39a6c4d03c7"
+  },
   "payment-handoff-notice.md": {
     "file": "payment-handoff-notice.md",
     "sha256": "fc5907999c04fc28447cbe07abfda004840788e3ed2a5d570c490c136350ad37"

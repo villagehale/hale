@@ -493,6 +493,10 @@ export const FLAGS = [
     allowlistEnv: 'PAYMENT_HANDOFF_FAMILIES',
     allowlistMode: 'narrow',
   }),
+  // After a payment hold expires, ask the parent before another Browser Use run.
+  // Exact `true`. Env-only. Default off: expiry still requeues the way it does today.
+  // This does not arm Hale paying with a saved card.
+  exact('payment-hold-expiry-ask', 'PAYMENT_HOLD_EXPIRY_ASK_ENABLED', { envOnly: true }),
   // The live view URL gains fit=1 and ui=false. Exact `true`. Env-only.
   exact('browser-use-phone-viewport', 'BROWSER_USE_PHONE_VIEWPORT', { envOnly: true }),
   exact('linq-group-coparent', 'LINQ_GROUP_COPARENT', {

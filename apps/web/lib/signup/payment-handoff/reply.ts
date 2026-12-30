@@ -1,5 +1,6 @@
 import type { Database, PaymentAttempt } from '@hale/db';
 import { outcomeBubbles } from '../outcome-reply';
+import { expiryAskHoldsReply } from './expiry-ask';
 import { paymentHandoffEnabled, paymentRerunMode } from './flag';
 import { applyPaymentDetection } from './handoff';
 import type { PaymentNoticeFacts } from './notice';
@@ -142,6 +143,9 @@ export async function answerPaymentHandoff(
     if (attempt.status === 'ready' || attempt.status === 'paying') {
       return sendMoment(database, attempt, 'try_again_held', input.now, ports);
     }
+    // A hold that already asked waits for a yes on that offer. Requeueing here
+    // would start a Browser Use run on the old consent.
+    if (expiryAskHoldsReply(attempt)) return null;
     if (paymentRerunMode() === 'never') {
       return sendMoment(database, attempt, 'expired_idle', input.now, ports, { rerun: false });
     }

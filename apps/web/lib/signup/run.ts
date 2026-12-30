@@ -124,6 +124,7 @@ import {
 import { type InfoPackSlot, signupInfoPack } from './pack';
 import { namesFacts } from './parent-quote';
 import { differentOfferAskedAfterHandoff } from './payment-handoff/asked-after';
+import { expiryAskHoldsReply } from './payment-handoff/expiry-ask';
 import { paymentHandoffEnabled } from './payment-handoff/flag';
 import type { PaymentReplyPorts } from './payment-handoff/reply';
 import { openReplyAttempt } from './payment-handoff/store';
@@ -619,13 +620,13 @@ async function runAuthorizedSignupTurn(
       now: input.now,
     });
     deferHandoff = attempt
-      ? await differentOfferAskedAfterHandoff(database, {
+      ? (await differentOfferAskedAfterHandoff(database, {
           attempt,
           offerIds: [
             ...asks.map((ask) => ask.offerId),
             ...(parkedForHandoff ? [parkedForHandoff.offerId] : []),
           ],
-        })
+        })) || expiryAskHoldsReply(attempt)
       : false;
     if (!deferHandoff) {
       const handoff = await claimPaymentHandoff();

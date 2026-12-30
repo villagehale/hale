@@ -34,6 +34,7 @@ beforeEach(() => {
   vi.stubEnv(AUTHORIZED_SIGNUP_ENABLED_ENV, 'on');
   vi.stubEnv(PAYMENT_HANDOFF_ENABLED_ENV, 'true');
   vi.stubEnv('PAYMENT_HANDOFF_FAMILIES', '');
+  vi.stubEnv('PAYMENT_HOLD_EXPIRY_ASK_ENABLED', '');
   vi.stubEnv('PAYMENT_RERUN_MODE', '');
 });
 
