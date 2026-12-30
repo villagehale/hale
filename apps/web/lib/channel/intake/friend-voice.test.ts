@@ -4514,7 +4514,7 @@ describe('kat walk', () => {
     ).toBeGreaterThanOrEqual(0.8);
   });
 
-  it('a sentence past 160 characters is still sent, in short bubbles', async () => {
+  it('a sentence past 160 characters is still sent whole', async () => {
     vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
     const sentence =
       'Swim this weekend is what you asked about and swim this weekend is still the only thing I can say back from that and swim this weekend stays the answer while I wait for the rest of what you want';
@@ -4547,7 +4547,7 @@ describe('kat walk', () => {
       .split(/\n+/u)
       .map((line) => line.trim())
       .filter((line) => line.length > 0);
-    expect(bubbles.every((bubble) => bubble.length <= 160)).toBe(true);
+    expect(bubbles).toEqual([sentence]);
     expect(bubbles.every((bubble) => !bubble.endsWith(','))).toBe(true);
     expect(bubbles.every((bubble) => !/[-–—]$/u.test(bubble))).toBe(true);
   });
