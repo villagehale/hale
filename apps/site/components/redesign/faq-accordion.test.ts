@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Locale, routing } from '~/i18n/routing';
 import { FAQ } from '~/lib/faq/index';
 import { RedesignFaq } from './faq';
@@ -50,6 +50,15 @@ function render(locale: Locale) {
 }
 
 describe('FAQ accordion ids', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00-05:00'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it.each(routing.locales)('%s uses the same unique English slug on each page', (locale) => {
     const pages = render(locale);
 

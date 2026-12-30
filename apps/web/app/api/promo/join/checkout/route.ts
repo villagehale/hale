@@ -10,7 +10,10 @@ import { alreadyPaidParentHasThread } from '~/lib/billing/checkout-payer';
 import { decideCheckoutCurrency, decideCheckoutTier } from '~/lib/billing/checkout-request';
 import { checkoutMarketingOrigin } from '~/lib/billing/checkout-session';
 import { createBillingCheckout } from '~/lib/billing/create-checkout';
+import { familySaleCheckoutOpen, pricingV2Killed } from '~/lib/billing/family-sale';
+import { holidayPromoEnabled } from '~/lib/billing/flags';
 import { completePlanV2Checkout } from '~/lib/billing/plan-v2-checkout';
+import { foundingWindowOpen } from '~/lib/billing/prices';
 import { isPromoAnnualSku, paidTierFromSku, resolveCheckoutPrice } from '~/lib/billing/prices';
 import { newVisitorFoundingAllowedFromRequest } from '~/lib/billing/promo-access';
 import { PROMO_JOIN_COOKIE, readPromoJoinBinding } from '~/lib/billing/promo-join-cookie';
@@ -34,15 +37,24 @@ export const runtime = 'nodejs';
  * is unchanged. PLAN_V2_ENABLED does not choose this path.
  */
 export async function POST(req: Request): Promise<Response> {
-  if ((await readPricingV2()).enabled) return postPlanV2(req);
   const url = new URL(req.url);
-  const token = promoPreviewTokenFromSearch(url.searchParams);
   const now = resolveBlackFridayNow({
     now: new Date(),
     env: process.env,
     bf: url.searchParams.get('bf'),
     bfNow: url.searchParams.get('bf_now'),
   });
+  const pricing = await readPricingV2();
+  if (!foundingWindowOpen(now) && pricingV2Killed()) {
+    return NextResponse.json(
+      { error: 'stripe_billing_not_live', reason: 'flag_off' },
+      { status: 501 },
+    );
+  }
+  const cutoffPassed = !foundingWindowOpen(now);
+  const clockFamily = familySaleCheckoutOpen(now) && holidayPromoEnabled();
+  if (pricing.enabled || clockFamily) return postPlanV2(req, { familyOnly: cutoffPassed });
+  const token = promoPreviewTokenFromSearch(url.searchParams);
   if (!newVisitorFoundingAllowedFromRequest(req, now)) {
     return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
@@ -157,7 +169,7 @@ export async function POST(req: Request): Promise<Response> {
   }
 }
 
-async function postPlanV2(req: Request): Promise<Response> {
+async function postPlanV2(req: Request, options?: { familyOnly?: boolean }): Promise<Response> {
   const cookieHeader = req.headers.get('cookie');
   const binding = readPromoJoinBinding(cookieValue(cookieHeader, PROMO_JOIN_COOKIE) ?? undefined);
   if (!binding) {
@@ -187,6 +199,7 @@ async function postPlanV2(req: Request): Promise<Response> {
         { status: 409 },
       );
     },
+    familyOnly: options?.familyOnly,
   });
 }
 

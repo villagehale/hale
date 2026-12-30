@@ -150,6 +150,7 @@ export function PricingCheckoutVerify({
   prefill,
   refundEmail,
   copy,
+  familySale = false,
 }: {
   checkoutRef: string;
   initialPhone: string | null;
@@ -161,6 +162,7 @@ export function PricingCheckoutVerify({
   prefill: string;
   refundEmail: string;
   copy: PricingVerifyCopy;
+  familySale?: boolean;
 }) {
   const [phone, setPhone] = useState(initialPhone ?? '');
   const [editing, setEditing] = useState(initialStatus === 'invalid_phone' || !initialPhone);
@@ -170,7 +172,9 @@ export function PricingCheckoutVerify({
   const [bound, setBound] = useState(initialBound);
   const [onPlan, setOnPlan] = useState(false);
   const [pending, setPending] = useState(false);
-  const max = tier === 'family';
+  const familyPlan = familySale === true;
+  const max = tier === 'family' && !familyPlan;
+  const family = tier === 'family' && familyPlan;
   // Without the proof a code may already be out from before a reload; asking again would spend it.
   const unproven = initialStatus === 'needs_phone';
 
@@ -223,9 +227,9 @@ export function PricingCheckoutVerify({
   const card = (middle: ReactNode) => (
     <div className="sp-grid">
       <div className="hs-glass sp-card sp-aside">
-        <p className="hs-eyebrow">{max ? copy.memberMax : copy.memberPlus}</p>
+        <p className="hs-eyebrow">{family || max ? copy.memberMax : copy.memberPlus}</p>
         <h1 className="hs-h2" style={copyStyle}>
-          {max ? copy.welcomeMax : copy.welcomePlus}
+          {family || max ? copy.welcomeMax : copy.welcomePlus}
         </h1>
         {copy.priceLocked ? (
           <p className="hs-p" style={copyStyle}>
@@ -234,7 +238,7 @@ export function PricingCheckoutVerify({
         ) : null}
         {middle}
         <h2 className="hs-h3" style={{ ...copyStyle, marginTop: 'var(--s5)' }}>
-          {max ? copy.inMax : copy.inPlus}
+          {family || max ? copy.inMax : copy.inPlus}
         </h2>
         <ul className="hs-checks" style={{ marginTop: 'var(--s4)' }}>
           {max ? (

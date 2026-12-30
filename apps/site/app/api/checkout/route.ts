@@ -1,7 +1,9 @@
 import {
   analyticsFallbackIdFromSeed,
   analyticsRequestSkipped,
+  isFamilySaleOpen,
   isInternalTraffic,
+  parseFoundingPromoEndsAt,
   resolveBlackFridayNow,
 } from '@hale/types';
 import { NextResponse } from 'next/server';
@@ -37,6 +39,13 @@ import {
   selectDirectMonthlyPrice,
   stripeHostedCheckoutUrl,
 } from '~/lib/billing/direct-checkout';
+import {
+  type FamilyCheckoutPrice,
+  familySaleCheckoutOpen,
+  pricingV2Killed,
+  selectFamilyCheckoutPrice,
+} from '~/lib/billing/family-checkout';
+import { familySaleCopyOpen } from '~/lib/billing/plain-price';
 import {
   type HeldCheckout,
   heldCheckoutCookie,
@@ -94,22 +103,54 @@ export async function POST(request: Request): Promise<Response> {
  */
 async function openCheckoutSession(request: Request, tap: CheckoutTap | null): Promise<Response> {
   const url = new URL(request.url);
-  const tier = directCheckoutTier(url.searchParams.get('tier'));
-  if (!tier) return NextResponse.json({ error: 'invalid_tier' }, { status: 400 });
-
-  const currency = visitorCurrencyFromHeaders(currencyHeaders(request, url));
-  if (!currency) return NextResponse.json({ error: 'region_unsupported' }, { status: 403 });
-
   const now = resolveBlackFridayNow({
     now: new Date(),
     env: process.env,
     bf: url.searchParams.get('bf'),
     bfNow: url.searchParams.get('bf_now'),
   });
+  const plan = url.searchParams.get('plan')?.trim().toLowerCase() ?? '';
   const monthly = url.searchParams.get('interval') === 'monthly';
-  const selected = monthly
-    ? selectDirectMonthlyPrice({ tier, currency })
-    : selectDirectCheckoutPrice({ tier, currency, now });
+  const familySale = familySaleCheckoutOpen(now);
+  const cutoffPassed = isFamilySaleOpen(now, parseFoundingPromoEndsAt(process.env.PROMO_FOUNDING_ENDS_AT));
+
+  // A kill after the cutoff stops the sale. It does not reopen Plus or Max.
+  if (cutoffPassed && pricingV2Killed()) {
+    return NextResponse.json(
+      { error: 'stripe_billing_not_live', reason: 'flag_off' },
+      { status: 501 },
+    );
+  }
+  // Before the cutoff, plan=family sells nothing. After it, Family is the only sale.
+  if (plan === 'family' && !familySale) {
+    return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  }
+  if (familySale && !familySaleCopyOpen(now)) {
+    return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  }
+  if (familySale && plan !== 'family') {
+    return NextResponse.json({ error: 'sku_retired' }, { status: 409 });
+  }
+
+  const currency = visitorCurrencyFromHeaders(currencyHeaders(request, url));
+  if (!currency) return NextResponse.json({ error: 'region_unsupported' }, { status: 403 });
+
+  const selected = familySale
+    ? familyDirectSelection(selectFamilyCheckoutPrice({
+        currency,
+        period: monthly ? 'monthly' : 'annual',
+        now,
+      }))
+    : (() => {
+        const tier = directCheckoutTier(url.searchParams.get('tier'));
+        if (!tier) return { status: 'invalid_tier' as const };
+        return monthly
+          ? selectDirectMonthlyPrice({ tier, currency })
+          : selectDirectCheckoutPrice({ tier, currency, now });
+      })();
+  if (selected.status === 'invalid_tier') {
+    return NextResponse.json({ error: 'invalid_tier' }, { status: 400 });
+  }
   if (selected.status === 'unavailable' && selected.reason === 'flag_off') {
     return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
@@ -235,7 +276,7 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
         await captureSiteCheckoutStarted({
           sessionId,
           tier: selected.tier,
-          plan: directCheckoutPlan(selected.tier),
+          plan: directCheckoutPlan(selected.tier, selected.sku),
           sku: selected.sku,
           interval: directCheckoutInterval(selected.sku),
           currency: selected.currency,
@@ -318,6 +359,11 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
 
   headers.set('location', checkoutUrl);
   return new NextResponse(null, { status: 303, headers });
+}
+
+function familyDirectSelection(selected: FamilyCheckoutPrice) {
+  if (selected.status !== 'selected') return selected;
+  return { ...selected, tier: 'family' as const };
 }
 
 /**

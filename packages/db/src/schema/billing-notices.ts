@@ -43,7 +43,7 @@ export interface BillingNoticeEventFacts {
     subscriptionId?: string | null;
   }[];
   /** Other-parent lane, and the only fact it holds: the plan they had before the change. */
-  lostPlan?: 'Plus' | 'Max';
+  lostPlan?: 'Plus' | 'Max' | 'Family';
 }
 
 /**

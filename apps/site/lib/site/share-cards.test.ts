@@ -122,6 +122,17 @@ describe('share card query', () => {
     expect(after.offer).toBe(true);
   });
 
+  it('paints Family after the cutoff', () => {
+    const card = shareCardQueryFrom({
+      locale: 'en',
+      now: new Date('2027-01-01T00:00:00-05:00'),
+      env: on,
+    });
+    expect(card.family).toBe(true);
+    expect(card.offer).toBe(false);
+    expect(paintShareCard('pricing', card).prices).toBe('Family $129/yr');
+  });
+
   it('stays off in production when the flag is off, and ignores a review query there', () => {
     const card = shareCardQueryFrom({
       locale: 'en',

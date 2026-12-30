@@ -1,7 +1,7 @@
 import type { ReplyLanguage } from '~/lib/channel/language';
 import { claimReadLocale } from './sentences';
 
-export type BillingPlanName = 'Free' | 'Plus' | 'Max';
+export type BillingPlanName = 'Free' | 'Plus' | 'Max' | 'Family';
 
 /** VIL-735 · what a billing notice's writer was told, in the shape the send gate reads. */
 export interface BillingClaimFacts {
@@ -40,7 +40,7 @@ function planConflict(text: string, facts: BillingClaimFacts, locale: string | u
   for (const sentence of sentencesOf(text, locale)) {
     const words = wordsOf(sentence, locale);
     for (const [index, word] of words.entries()) {
-      if (word !== 'Plus' && word !== 'Max') continue;
+      if (word !== 'Plus' && word !== 'Max' && word !== 'Family') continue;
       // "Plus, your plans stay." and "Plus de frais." are ordinary words.
       if (word === 'Plus' && index === 0) continue;
       if (!held.has(word)) return true;

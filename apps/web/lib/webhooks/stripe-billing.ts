@@ -1,5 +1,10 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import type { BillingPeriod, PlanTier } from '@hale/types';
+import {
+  type BillingPeriod,
+  type PlanTier,
+  isFamilySaleOpen,
+  parseFoundingPromoEndsAt,
+} from '@hale/types';
 import { planV2GrantMapFromEnv } from '~/lib/billing/plan-v2-prices';
 import {
   bfMaxPriceIdsFromEnv,
@@ -244,7 +249,9 @@ export function paymentLinkTierOptionsFromEnv(
   return {
     paymentLinkId: env.STRIPE_PAYMENT_LINK_ID?.trim() || null,
     paymentLinkTier: tier === 'plus' || tier === 'family' ? tier : null,
-    allowPaymentLink: !foundingWindowOpen(now, env),
+    allowPaymentLink:
+      !foundingWindowOpen(now, env) &&
+      !isFamilySaleOpen(now, parseFoundingPromoEndsAt(env.PROMO_FOUNDING_ENDS_AT)),
   };
 }
 

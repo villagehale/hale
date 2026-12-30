@@ -4,7 +4,7 @@ import { tx } from '~/components/redesign/tx';
 import { absolutePageUrl, buildAlternates, ogLocale } from '~/i18n/metadata';
 import type { Locale } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
-import { paidPlansYearlyAnswer } from '~/lib/billing/plain-price';
+import { FAMILY_PLANS_LINE, familySaleCopyOpen, paidPlansYearlyAnswer } from '~/lib/billing/plain-price';
 import { visitorCurrency } from '~/lib/billing/visitor-currency';
 import { FAQ, faqJsonLd } from '~/lib/faq/index';
 import { intakePrefill } from '~/lib/intake-prefill';
@@ -54,9 +54,17 @@ export default async function FaqPage({ params, searchParams }: PageProps) {
   // while the English promo runs.
   const promo = locale === 'en' ? await requestHolidayPromo(locale, searchParams) : null;
   const costAnswer = paidPlansYearlyAnswer(currency, promo);
+  const family = familySaleCopyOpen();
   const items = FAQ.map((item) => ({
     question: tx(locale, item.question),
-    answer: tx(locale, item.id === 'what-do-paid-plans-cost' ? costAnswer : item.answer),
+    answer: tx(
+      locale,
+      item.id === 'what-do-paid-plans-cost'
+        ? costAnswer
+        : item.id === 'is-it-free' && family
+          ? FAMILY_PLANS_LINE
+          : item.answer,
+    ),
   }));
   return (
     <>

@@ -93,4 +93,10 @@ describe('entitlementsForFamily', () => {
     expect(entitlementsForFamily('plus', on)).toEqual(PLUS_ENTITLEMENTS);
     expect(entitlementsForFamily('family', on)).toEqual(MAX_ENTITLEMENTS);
   });
+
+  it('keeps Max entitlements for the permanent comp while the flag is off', () => {
+    expect(
+      entitlementsForFamily('family', off, '2bdfc7d1-a146-4ceb-8ec6-93cca0540317'),
+    ).toEqual(MAX_ENTITLEMENTS);
+  });
 });

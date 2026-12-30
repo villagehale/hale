@@ -85,7 +85,7 @@ describe('decidePaidSessionGrant', () => {
     ).toEqual({ status: 'allow' });
   });
 
-  it('allows monthly v2 prices during the window and after it, and still refuses list and v2 annual ids', () => {
+  it('allows monthly v2 prices during the window, and after the cutoff allows Family and refuses Family+', () => {
     const env = {
       ...ENV,
       STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: 'price_v2_plus_cad',
@@ -107,12 +107,22 @@ describe('decidePaidSessionGrant', () => {
       decidePaidSessionGrant(
         checkout({
           id: 'cs_mo_late',
-          line_items: { data: [{ price: { id: 'price_v2_max_usd' } }] },
+          line_items: { data: [{ price: { id: 'price_v2_plus_cad' } }] },
         }),
         AFTER,
         env,
       ),
     ).toEqual({ status: 'allow' });
+    expect(
+      decidePaidSessionGrant(
+        checkout({
+          id: 'cs_plus_late',
+          line_items: { data: [{ price: { id: 'price_v2_max_usd' } }] },
+        }),
+        AFTER,
+        env,
+      ),
+    ).toMatchObject({ status: 'disallowed', reason: 'not_v2' });
     expect(
       decidePaidSessionGrant(
         checkout({
@@ -132,7 +142,7 @@ describe('decidePaidSessionGrant', () => {
         AFTER,
         env,
       ),
-    ).toMatchObject({ status: 'disallowed', reason: 'unknown_price' });
+    ).toEqual({ status: 'allow' });
   });
 
   it('refuses a list monthly or annual price on a paid session during the window', () => {
@@ -220,7 +230,12 @@ describe('decidePaidSessionGrant', () => {
     });
   });
 
-  it('allows list prices on a paid session after the cutoff', () => {
+  it('allows Family prices and refuses list prices on a paid session after the cutoff', () => {
+    const env = {
+      ...ENV,
+      STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD: 'price_family_yr_cad',
+      STRIPE_PRICE_V2_FAMILY_MONTHLY_USD: 'price_family_mo_usd',
+    };
     expect(
       decidePaidSessionGrant(
         checkout({
@@ -229,19 +244,39 @@ describe('decidePaidSessionGrant', () => {
           payment_link: 'plink_year',
         }),
         AFTER,
-        ENV,
+        env,
+      ),
+    ).toMatchObject({ status: 'disallowed', reason: 'not_v2' });
+    expect(
+      decidePaidSessionGrant(
+        checkout({
+          id: 'cs_family',
+          metadata: { tier: 'family', priceId: 'price_family_yr_cad' },
+        }),
+        AFTER,
+        env,
       ),
     ).toEqual({ status: 'allow' });
     expect(
       decidePaidSessionGrant(
         checkout({
-          id: 'cs_family',
-          metadata: { tier: 'family', priceId: 'price_family_yr' },
+          id: 'cs_family_killed',
+          metadata: { tier: 'family', priceId: 'price_family_yr_cad' },
         }),
         AFTER,
-        { ...ENV, STRIPE_PRICE_FAMILY_ANNUAL: 'price_family_yr' },
+        { ...env, PRICING_V2_ENABLED: 'false' },
       ),
     ).toEqual({ status: 'allow' });
+    expect(
+      decidePaidSessionGrant(
+        checkout({
+          id: 'cs_list_killed',
+          metadata: { tier: 'plus', priceId: 'price_cad_mo' },
+        }),
+        AFTER,
+        { ...env, PRICING_V2_ENABLED: 'false' },
+      ),
+    ).toMatchObject({ status: 'disallowed', reason: 'not_v2' });
   });
 
   it('refuses invoice.paid on a new list-price subscription during the window, not a renewal', () => {

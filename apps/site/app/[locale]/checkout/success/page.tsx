@@ -171,17 +171,21 @@ export default async function CheckoutSuccessPage({ params, searchParams }: Page
   const plan = await openSitePlanV2();
   const priceSurface = plan.hold('pricing', sitePriceSurface());
   const plansLine = plan.hold('checkout-skus', PAID_PLANS_LINE);
-  const member = plan.hold('member', { plus: t('memberPlus'), max: t('memberMax') });
+  const familySale = priceSurface === 'family';
+  const member = plan.hold('member', {
+    plus: t('memberPlus'),
+    max: familySale ? t('memberFamily') : t('memberMax'),
+  });
   const verifyToday: PricingVerifyCopy = {
     memberPlus: member.plus,
     memberMax: member.max,
     welcomePlus: t('welcomePlus'),
-    welcomeMax: t('welcomeMax'),
+    welcomeMax: familySale ? t('welcomeFamily') : t('welcomeMax'),
     priceLocked: t('priceLocked'),
     verifyPrompt: t('verifyPrompt'),
     sayHi: t('sayHi'),
     inPlus: t('inPlus'),
-    inMax: t('inMax'),
+    inMax: familySale ? t('inFamily') : t('inMax'),
     knowsTitle: tx(locale, 'Knows your family'),
     knowsLine: t('knowsLine'),
     findsTitle: tx(locale, 'Finds what fits'),
@@ -254,6 +258,7 @@ export default async function CheckoutSuccessPage({ params, searchParams }: Page
               prefill={intakePrefill(locale)}
               refundEmail={REFUND_EMAIL}
               copy={verify}
+              familySale={familySale}
             />
           ) : view ? (
             <div className="sp-grid">

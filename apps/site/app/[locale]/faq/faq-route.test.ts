@@ -12,6 +12,7 @@ const messages = (name: string) =>
     Faq: { metaTitle: string; metaDescription: string };
   };
 
+vi.stubEnv('PROMO_FOUNDING_ENDS_AT', '2099-01-01T00:00:00Z');
 const html = renderToStaticMarkup(
   await FaqPage({ params: Promise.resolve({ locale: 'en' as const }) }),
 );
@@ -19,6 +20,7 @@ const html = renderToStaticMarkup(
 describe('/faq — canonical product FAQ', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.stubEnv('PROMO_FOUNDING_ENDS_AT', '2099-01-01T00:00:00Z');
   });
 
   it('renders every product question once in the visible accordion', () => {
@@ -81,6 +83,8 @@ describe('/faq — canonical product FAQ', () => {
   });
 
   it('shows the English sale price while the promo runs, and keeps fr and zh on the list yearly price', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00-05:00'));
     vi.stubEnv('HOLIDAY_PROMO_ENABLED', 'true');
     const en = renderToStaticMarkup(await FaqPage({ params: Promise.resolve({ locale: 'en' }) }));
     const fr = renderToStaticMarkup(await FaqPage({ params: Promise.resolve({ locale: 'fr' }) }));
@@ -94,6 +98,21 @@ describe('/faq — canonical product FAQ', () => {
     expect(zh).toContain('每年 $159');
     expect(zh).not.toContain('$59/yr');
     expect(zh).not.toContain('每月 $19');
+    vi.useRealTimers();
+  });
+
+  it('states Family after the cutoff', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-01-01T00:00:00-05:00'));
+    vi.stubEnv('HOLIDAY_PROMO_ENABLED', 'true');
+    vi.stubEnv('PROMO_FOUNDING_ENDS_AT', '2027-01-01T00:00:00-05:00');
+    const en = renderToStaticMarkup(await FaqPage({ params: Promise.resolve({ locale: 'en' }) }));
+    expect(en).toContain('Family is $129/yr. Full refund anytime if it’s not for you.');
+    expect(en).toContain('The paid plan is Family. Full refund anytime if it’s not for you.');
+    expect(en).toContain('See Family pricing.');
+    expect(en).not.toContain('See Plus and Max pricing.');
+    expect(en).not.toContain('Plus is $59/yr');
+    vi.useRealTimers();
   });
 
   it('renders every answer’s text, open or closed', () => {
