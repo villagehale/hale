@@ -491,6 +491,21 @@ export function defaultClaimReader(
 }
 
 /**
+ * A parent-path claim reader that stays on Gemini. Used when a seam that never
+ * read claims before now needs a kind (VIL-977). No Bedrock peer: a new call
+ * must not spend the failover the existing enforce reader still owns.
+ */
+export function geminiClaimReader(
+  thinking: 'adaptive' | 'off' = 'adaptive',
+  options: { fetch?: typeof fetch } = {},
+): ClaimReader {
+  return productionClaimReader(thinking, CLAIM_READ_CLIENT_OPTIONS, {
+    ...options,
+    failover: false,
+  });
+}
+
+/**
  * The hourly warm reader. Same skill and same request as {@link defaultClaimReader},
  * with a longer Gemini timeout and no Bedrock peer: a slow compile must not spend
  * Sonnet, and nobody is waiting on the answer.

@@ -102,8 +102,8 @@ describe('refuseUnbackedSend under enforce', () => {
     expect(await gate(FRENCH_BOOKING, reader, [row]).decision).toEqual([]);
   });
 
-  it('the English floor still refuses what main refuses, whatever the reader says', async () => {
-    const reader = scriptedReader(() => []);
+  it('a self-referential claim the reader names is refused, with no regex floor', async () => {
+    const reader = scriptedReader(() => [{ segment: 0, kind: 'self_referential', row: 'none' }]);
     expect(await gate(SELF_REFERENTIAL, reader).decision).toEqual(['self_referential']);
     expect(reader.bodies).toEqual([SELF_REFERENTIAL]);
   });
