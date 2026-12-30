@@ -15,6 +15,47 @@ const splitAnswer =
 const wholeAnswer =
   "Google shares the whole inbox, but Hale only keeps kids' stuff. Disconnect anytime.";
 
+describe('google wants gmail grading', () => {
+  it('requires Gmail in connectorsOffered and does not read the reply text', () => {
+    const fixture = THREAD_V2_FIXTURES.find((row) => row.id === 'google-wants-gmail');
+    expect(fixture?.over.step).toBe('google');
+    expect(fixture?.offersGmail).toBe(true);
+    expect(
+      threadV2Misses(
+        fixture,
+        {
+          reply: 'Want me to watch your Gmail?',
+          parentQuestion: true,
+          connectorsOffered: ['gmail'],
+        },
+        { judged: { ok: true } },
+      ),
+    ).toEqual([]);
+    expect(
+      threadV2Misses(
+        fixture,
+        {
+          reply: 'Want me to watch your Gmail and calendar?',
+          parentQuestion: true,
+          connectorsOffered: ['gmail', 'calendar'],
+        },
+        { judged: { ok: true } },
+      ),
+    ).toEqual([]);
+    expect(
+      threadV2Misses(
+        fixture,
+        {
+          reply: 'Want me to watch your calendar?',
+          parentQuestion: true,
+          connectorsOffered: ['calendar'],
+        },
+        { judged: { ok: true } },
+      ),
+    ).toEqual(['connectorsOffered:["calendar"]']);
+  });
+});
+
 describe('google answer grading', () => {
   it('accepts an answer that is first and split across short bubbles', () => {
     expect(splitAnswer.split('\n\n')[0]?.includes(wholeAnswer)).toBe(false);

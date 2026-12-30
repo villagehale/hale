@@ -5,8 +5,8 @@
 // `asks`, `parentQuestion`, `connectorsOffered` and `joinPointer` instead of
 // matching '?' or English/French words. This checks the model returns them on
 // the turns where the send depends on them, with the right value: a Chinese
-// question is `parentQuestion` and no question is kept as a yes, a calendar
-// reply that offers Gmail lists it, a co-parent yes points `below`, a receipt
+// question is `parentQuestion` and no question is kept as a yes, a co-parent
+// yes points `below`, a receipt
 // does not ask.
 //
 // The group-onboarding flag is pinned off: the join pointer is only read

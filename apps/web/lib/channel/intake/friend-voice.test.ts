@@ -1241,6 +1241,18 @@ describe('friend-voice judge', () => {
       kinds: ['activity'],
     });
     expect(
+      judgeFriendReply('For Saturday, want the swim class?', indoor, {
+        findAsk: 'indoor',
+        findExclude: ['Gymnastics Level 1'],
+      }),
+    ).toEqual(
+      expect.objectContaining({
+        ok: false,
+        reason: 'invented',
+        kinds: expect.arrayContaining(['activity']),
+      }),
+    );
+    expect(
       judgeFriendReply('Want to join the swim class on Tuesday?', indoor, {
         findAsk: 'indoor',
         findExclude: ['Gymnastics Level 1'],
@@ -3666,9 +3678,11 @@ describe('first text friend read (VIL-948)', () => {
     expect(lit.reading).toMatch(/True/);
     expect(lit.reading).toMatch(/child's name/);
     expect(lit.reading).toMatch(/not as the person you are texting/);
-    expect(lit.reading).toMatch(/not the parent's name/);
+    expect(lit.reading).toMatch(/Do not address them by that name/);
+    expect(lit.reading).toMatch(/kids' first names/);
     expect(lit.reading).toMatch(/greeting/);
-    expect(lit.reading).not.toMatch(/Do not ask the city or the ages/);
+    expect(lit.reading).not.toMatch(/still-open city or ages/);
+    expect(lit.reading).not.toMatch(/ask one question about that open item/);
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 
@@ -3680,11 +3694,19 @@ describe('first text friend read (VIL-948)', () => {
       checklist: openChecklist,
       recentTurns: [{ role: 'hale', body: 'Which city are you in, and how old are the kids?' }],
     });
-    expect(friendReadProblem(asked, draft('How old are your kids, and what city?'))).toBeNull();
+    expect(friendReadProblem(asked, draft('How old are your kids, and what city?'))).toBe('reasked');
     expect(
       friendReadProblem(
         asked,
         draft("True is your child's name. Which city are you in?", {
+          children: [{ name: 'True', ageMonths: null }],
+        }),
+      ),
+    ).toBe('reasked');
+    expect(
+      friendReadProblem(
+        asked,
+        draft("True is your child's name. What are the kids' first names?", {
           children: [{ name: 'True', ageMonths: null }],
         }),
       ),
@@ -3723,7 +3745,9 @@ describe('first text friend read (VIL-948)', () => {
       ok: false,
       reason: 'question',
     });
-    expect(judgeFriendReply("True is your child's name. Which city are you in?", place)).toEqual({
+    expect(
+      judgeFriendReply("True is your child's name. What are the kids' first names?", place),
+    ).toEqual({
       ok: true,
     });
     expect(
@@ -3733,7 +3757,7 @@ describe('first text friend read (VIL-948)', () => {
           children: [{ name: 'True', ageMonths: null }],
         }),
       ),
-    ).toBeNull();
+    ).toBe('reasked');
     const zip = blank({
       step: 'place',
       parentWords: '32712',

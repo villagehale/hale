@@ -2406,7 +2406,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
           ? (itemForStep(input.step) ?? missing?.[0] ?? null)
           : (missing?.[0] ?? null),
     reading: offered
-      ? `parentWords is one word (${offered}). If it is a greeting, it is not a child's name. Otherwise it is the child's name, including an unusual name: keep it in children and acknowledge it as the child's name, not as the person you are texting. Do not address them by that name, and do not ask what to call them. While the city or the ages are still open, ask one question about that open item, not the parent's name.`
+      ? `parentWords is one word (${offered}). If it is a greeting, it is not a child's name. Otherwise it is the child's name, including an unusual name: keep it in children and acknowledge it as the child's name, not as the person you are texting. Do not address them by that name, and do not ask what to call them. The city and the ages were already asked. Ask the kids' first names: that is the question Hale has not asked.`
       : readingForModel(input),
     // Lit, a field named `next` is spoken as "Next up". The same item rides as
     // `alsoOpen`, after `answering`. Dark keeps `next` so a recorded prompt keeps its bytes.
@@ -3233,9 +3233,10 @@ function activitiesOutsideSlots(
   });
 }
 
-/** A question that offers two or more choices, split on commas and or. */
+/** A question that offers two or more activities as alternatives. A comma alone is not that. */
 function offersActivityChoices(sentence: string): boolean {
   if (questionMarks(sentence) === 0) return false;
+  if (!/\b(?:or|ou)\b/i.test(sentence)) return false;
   const parts = sentence
     .replace(/[?\uFF1F\u061F]/gu, ' ')
     .split(/\s*(?:,|\bor\b|\bou\b)\s*/i)
@@ -5529,17 +5530,11 @@ export function friendReadProblem(
   // forced into children. Retry only when the draft itself says a name is not a name.
   if (composed.arguedName === true) return 'argued_name';
   const prior = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
-  // A lone child name while the city or the ages are still open: asking that
-  // open item is the next question. The parent-name ask is refused by the judge.
-  const openCityOrAges =
-    offeredKidName(input) != null &&
-    (input.checklist?.postal !== true || input.checklist?.ages !== true);
   if (
-    !openCityOrAges &&
-    (composed.reasked === true ||
-      (prior != null &&
-        replyAsksCityAndAges(prior.body) &&
-        /\bcity\b|\btown\b|\bhow old\b|\bages?\b/i.test(composed.reply)))
+    composed.reasked === true ||
+    (prior != null &&
+      replyAsksCityAndAges(prior.body) &&
+      /\bcity\b|\btown\b|\bhow old\b|\bages?\b/i.test(composed.reply))
   ) {
     return 'reasked';
   }

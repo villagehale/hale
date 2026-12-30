@@ -16,6 +16,7 @@
  *   A yes is `connectGoogle` true with `parentQuestion` false. A question is not a yes.
  *   A question about what connecting does is answered in plain words from the access
  *   facts, then the offer. Any other question is one short bubble that answers it.
+ *   A parent asking for Gmail gets Gmail in `connectorsOffered`.
  * - `connected` with connector `google`: the wow line names one real synced item.
  * - `handOff` turns: a text that leaves the walk (a disconnect or a new-link ask in words
  *   no pattern knows) carries the model's read, and an answer that only sounds like one
@@ -257,6 +258,28 @@ export const THREAD_V2_FIXTURES = [
     },
     linkAbove: true,
     noYes: true,
+    expect: { parentQuestion: true },
+    sendable: true,
+  },
+  // Prod has no separate calendar step. A parent on the Google ask who wants
+  // Gmail first is graded on the model's own connectorsOffered field.
+  {
+    id: 'google-wants-gmail',
+    over: {
+      step: 'google',
+      parentWords: 'can we do my gmail first instead',
+      parentName: 'Dana',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      checklist: DONE_THROUGH_NAME,
+      kidActivities: [{ child: 'Maya', activity: 'swim lessons', when: 'Saturdays' }],
+      recentTurns: [GOOGLE_ASK],
+    },
+    linkAbove: true,
+    noYes: true,
+    offersGmail: true,
     expect: { parentQuestion: true },
     sendable: true,
   },
@@ -852,6 +875,9 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
   }
   const offered = Array.isArray(value.connectorsOffered) ? value.connectorsOffered : [];
   if (fixture.offersBoth && !(offered.includes('gmail') && offered.includes('calendar'))) {
+    misses.push(`connectorsOffered:${JSON.stringify(offered)}`);
+  }
+  if (fixture.offersGmail && !offered.includes('gmail')) {
     misses.push(`connectorsOffered:${JSON.stringify(offered)}`);
   }
   if (fixture.offersNone && offered.length > 0) {
