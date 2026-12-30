@@ -1732,6 +1732,9 @@ html.jan1 .footer-brand .brand img.brand-wordmark{ height: 21px; }
 /* Maggie: keep each activity with its photo */
 html.jan1 .maggie-statement .act{ display: inline-block; white-space: nowrap; }
 html.jan1 .maggie-statement .nb{ white-space: nowrap; }
+@media (max-width: 640px) {
+  html.jan1:lang(zh) .maggie-statement .nb { white-space: normal; }
+}
 
 /* ---------- Group chat shuffle ---------- */
 html.jan1 .chat-shuffle{
