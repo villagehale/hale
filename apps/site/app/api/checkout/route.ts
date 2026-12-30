@@ -45,6 +45,7 @@ import {
   pricingV2Killed,
   selectFamilyCheckoutPrice,
 } from '~/lib/billing/family-checkout';
+import { familySaleCopyOpen } from '~/lib/billing/plain-price';
 import {
   type HeldCheckout,
   heldCheckoutCookie,
@@ -124,7 +125,7 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
   if (plan === 'family' && !familySale) {
     return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
-  if (familySale && process.env.HOLIDAY_PROMO_ENABLED !== 'true') {
+  if (familySale && !familySaleCopyOpen(now)) {
     return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
   if (familySale && plan !== 'family') {
