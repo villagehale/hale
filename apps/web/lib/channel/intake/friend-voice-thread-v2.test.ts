@@ -337,6 +337,16 @@ describe('lit: the in-thread walk', () => {
     expect(schema.properties.findMaxPrice).toBeTruthy();
   });
 
+  it('asks an expecting parent the due date before the city', async () => {
+    lit();
+    const addendum = (await loadCronSkill('onboarding-friend-thread-v2')).instructions;
+    expect(addendum).toMatch(/baby has not arrived/i);
+    expect(addendum).toMatch(/due date/i);
+    expect(addendum).toMatch(/before the city/i);
+    expect(addendum).toMatch(/does not put the city ahead of an expecting parent/i);
+    expect(addendum).not.toMatch(/When `placeLabel` is empty, ask which city they are in\./);
+  });
+
   it('keeps the neighbourhood the model set for a find', () => {
     lit();
     const schema = onboardingReplyToolSchema({ step: 'activities' });
