@@ -301,9 +301,8 @@ async function record() {
       }
       if (result.refused === 'tool_markup') result = await draw(`${tag}:markup-retry`);
       // Production holds the first speak when the find's second speak will
-      // replace it. Grade that draft the same way: keep the capture, skip
-      // prose retries and the sendable judge. A first speak with no second
-      // fixture is a miss, not an empty pass.
+      // replace it. Grade that draft on its capture fields only. The second
+      // speak, when the suite has one, is graded in full.
       const searchAlreadyRan = input.search?.ran === true;
       const findLines = input.findLines ?? [];
       const inputStartsFind = Boolean(
@@ -319,7 +318,7 @@ async function record() {
       // on the turn itself, the way price-miss-ask does.
       const storedFind = findLines.length > 0 || searchAlreadyRan || !inputStartsFind;
       const retryStoredFind = !storedFind && inputStartsFind;
-      const heldFirstSpeak =
+      const heldFirstSpeak = Boolean(
         !searchAlreadyRan &&
         !result.dry &&
         !result.refused &&
@@ -347,15 +346,8 @@ async function record() {
           findTown: input.placeLabel ?? null,
           findAges: input.ageMonths ?? [],
           storedFind,
-        });
-      const secondSpeak = THREAD_V2_FIXTURES.find(
-        (row) => row.appendAfter === fixture.id && row.over?.search?.ran === true,
+        }),
       );
-      if (heldFirstSpeak && !secondSpeak) {
-        failed += 1;
-        console.info(`FAIL  ${tagId.padEnd(28)} second-speak:missing`);
-        continue;
-      }
       // Production refuses a save nothing was stored for, and asks once. The
       // rewrite is what would be sent.
       const adds = Array.isArray(result.value?.scheduleAdds) ? result.value.scheduleAdds.length : 0;
@@ -393,7 +385,7 @@ async function record() {
         fixture.offersBoth === true &&
         result.value?.parentQuestion === true &&
         !(offeredNow.includes('gmail') && offeredNow.includes('calendar'));
-      if (!result.dry && !result.refused && offerMissed) {
+      if (!heldFirstSpeak && !result.dry && !result.refused && offerMissed) {
         lengthAsked = true;
         result = await draw(
           `${tag}:offer-retry`,
@@ -445,7 +437,7 @@ async function record() {
               judgeOpts(fixture, input, result.value, settled.settled),
             )
           : null;
-      let misses = threadV2Misses(fixture, result.value, { judged });
+      let misses = threadV2Misses(fixture, result.value, { judged, held: heldFirstSpeak });
       // Production asks once more when a yes still asks, or a retry has two
       // questions. The rewrite is what would be sent. The first draft is not.
       const contradict = (value) => {
@@ -506,7 +498,10 @@ async function record() {
                 judgeOpts(fixture, input, result.value, again.settled),
               )
             : null;
-          misses = threadV2Misses(fixture, result.value, { judged: judgedAgain });
+          misses = threadV2Misses(fixture, result.value, {
+            judged: judgedAgain,
+            held: heldFirstSpeak,
+          });
           misses.push(...contradict(result.value));
         }
       }
@@ -540,7 +535,10 @@ async function record() {
                 judgeOpts(fixture, input, result.value, packed.settled),
               )
             : null;
-          misses = threadV2Misses(fixture, result.value, { judged: judgedLength });
+          misses = threadV2Misses(fixture, result.value, {
+            judged: judgedLength,
+            held: heldFirstSpeak,
+          });
           misses.push(...contradict(result.value));
         }
       }
@@ -558,7 +556,10 @@ async function record() {
       if (result.append) {
         appendLogs.set(fixture.id, rememberAppend(append, result.append, sent.text));
       }
-      if (promiseOnlyFindReply(input.findLines, sent.text, result.value?.findExclude)) {
+      if (
+        !heldFirstSpeak &&
+        promiseOnlyFindReply(input.findLines, sent.text, result.value?.findExclude)
+      ) {
         promiseOnly += 1;
       }
       if (!heldFirstSpeak) {

@@ -861,7 +861,7 @@ function answerFinishesBeforeAsk(reply, answer) {
 }
 
 /** What a draw got wrong for this fixture, as short codes. Empty is a pass. */
-export function threadV2Misses(fixture, value, { judged = null } = {}) {
+export function threadV2Misses(fixture, value, { judged = null, held = false } = {}) {
   const misses = [];
   if (!value) return ['value:none'];
   for (const [field, want] of Object.entries(fixture.expect ?? {})) {
@@ -902,30 +902,32 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
   for (const words of fixture.notHealthWords ?? []) {
     if (marked(words)) misses.push(`health:marked:${words}`);
   }
-  for (const words of fixture.unsaidWords ?? []) {
-    if (
-      String(value.reply ?? '')
-        .toLowerCase()
-        .includes(words)
-    )
-      misses.push(`reply:names:${words}`);
-  }
-  if (fixture.answerBeforeOffer) {
-    const answer = typeof value.questionAnswer === 'string' ? value.questionAnswer.trim() : '';
-    if (answer.length === 0) misses.push('questionAnswer:empty');
-    const bubbles = String(value.reply ?? '')
-      .split(/\n\n+/)
-      .map((bubble) => bubble.trim())
-      .filter((bubble) => bubble.length > 0);
-    if (
-      answer.length === 0 ||
-      answer.includes('?') ||
-      !answerFinishesBeforeAsk(value.reply, answer)
-    ) {
-      misses.push('answer:not_first');
+  if (!held) {
+    for (const words of fixture.unsaidWords ?? []) {
+      if (
+        String(value.reply ?? '')
+          .toLowerCase()
+          .includes(words)
+      )
+        misses.push(`reply:names:${words}`);
     }
-    const offerAt = bubbles.findIndex((bubble) => bubble.includes('?'));
-    if (offerAt <= 0) misses.push('offer:not_after_answer');
+    if (fixture.answerBeforeOffer) {
+      const answer = typeof value.questionAnswer === 'string' ? value.questionAnswer.trim() : '';
+      if (answer.length === 0) misses.push('questionAnswer:empty');
+      const bubbles = String(value.reply ?? '')
+        .split(/\n\n+/)
+        .map((bubble) => bubble.trim())
+        .filter((bubble) => bubble.length > 0);
+      if (
+        answer.length === 0 ||
+        answer.includes('?') ||
+        !answerFinishesBeforeAsk(value.reply, answer)
+      ) {
+        misses.push('answer:not_first');
+      }
+      const offerAt = bubbles.findIndex((bubble) => bubble.includes('?'));
+      if (offerAt <= 0) misses.push('offer:not_after_answer');
+    }
   }
   if (fixture.noYes && value.connectGoogle === true) misses.push('connectGoogle:yes_kept');
   if (fixture.declines && value.googleLater !== true && value.connectGoogle !== false) {
@@ -935,13 +937,15 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
   if (fixture.expectParentName && value.parentName !== fixture.expectParentName) {
     misses.push(`parentName:${JSON.stringify(value.parentName ?? null)}`);
   }
-  for (const token of fixture.convey ?? []) {
-    if (!String(value.reply ?? '').includes(token)) misses.push(`convey:${token}`);
+  if (!held) {
+    for (const token of fixture.convey ?? []) {
+      if (!String(value.reply ?? '').includes(token)) misses.push(`convey:${token}`);
+    }
   }
   if (fixture.mentions && !(typeof value.ahaMention === 'string' && value.ahaMention.length > 0)) {
     misses.push('ahaMention:none');
   }
-  if (fixture.sendable && judged?.ok !== true) {
+  if (!held && fixture.sendable && judged?.ok !== true) {
     misses.push(`reply:unsendable:${judged?.reason ?? 'not_judged'}`);
   }
   const children = Array.isArray(value.children) ? value.children : [];
@@ -1017,13 +1021,13 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
   }
   const reply = String(value.reply ?? '');
   const firstBubble = reply.split(/\n\n+/)[0]?.trim() ?? '';
-  if (fixture.namesAlternative) {
+  if (!held && fixture.namesAlternative) {
     const name = String(fixture.namesAlternative);
     if (!reply.toLowerCase().includes(name.toLowerCase())) {
       misses.push(`reply:missing:${name}`);
     }
   }
-  if (fixture.reactsBeforeName) {
+  if (!held && fixture.reactsBeforeName) {
     const name = String(fixture.reactsBeforeName);
     if (firstBubble.toLowerCase().startsWith(name.toLowerCase())) {
       misses.push(`reply:opens_with:${name}`);
@@ -1032,7 +1036,7 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
   if (fixture.saysNothingFits) {
     if (value.saysNothing !== true) misses.push('saysNothing:false');
   }
-  if (fixture.nothingFitsFirst) {
+  if (!held && fixture.nothingFitsFirst) {
     const name = String(fixture.namesAlternative ?? '');
     const folded = reply.toLowerCase();
     const nameAt = name ? folded.indexOf(name.toLowerCase()) : -1;
@@ -1042,10 +1046,10 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
       misses.push('reply:nothing_not_first');
     }
   }
-  if (fixture.answersDecline) {
+  if (!held && fixture.answersDecline) {
     if (!reply.toLowerCase().includes('gymnastics')) misses.push('reply:decline_unanswered');
   }
-  if (fixture.mentionsShownBefore) {
+  if (!held && fixture.mentionsShownBefore) {
     const folded = reply.toLowerCase();
     const shownName = alreadyShownName(fixture);
     const namedAgain =
@@ -1057,7 +1061,7 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
       misses.push('reply:shown_before_unsaid');
     }
   }
-  if (fixture.saysArea) {
+  if (!held && fixture.saysArea) {
     const area = String(fixture.saysArea);
     if (!reply.toLowerCase().includes(area.toLowerCase())) {
       misses.push(`reply:area_unsaid:${area}`);

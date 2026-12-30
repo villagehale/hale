@@ -5317,6 +5317,53 @@ describe('kat walk', () => {
     expect(spoken.body).toContain('swim');
   });
 
+  it('still retries a held first speak that argued a child name', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const input = blank({
+      step: 'kids_names',
+      parentWords: 'True',
+      children: [],
+      ageMonths: [],
+      placeLabel: 'Toronto',
+    });
+    const seen: FriendVoiceInput[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn);
+          if (seen.length === 1) {
+            return {
+              reply: 'That does not look like a name. Indoor play this weekend?',
+              arguedName: true,
+              asks: true,
+              capture: { findWindow: 'weekend' },
+            };
+          }
+          return {
+            reply: 'True. Indoor play this weekend?',
+            arguedName: false,
+            asks: true,
+            childName: 'True',
+            capture: {
+              findWindow: 'weekend',
+              children: [{ name: 'True', ageMonths: null, agePrecision: null }],
+            },
+          };
+        },
+      },
+      input,
+      {
+        page: async () => undefined,
+        proseHeldWhen: () => true,
+      },
+    );
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen[1]?.retry?.problem ?? '').toMatch(/name/i);
+    expect(spoken.capture.children.some((child) => child.name === 'True')).toBe(true);
+    expect(spoken.capture.findWindow).toBe('weekend');
+  });
+
   it('still retries a held first speak that left out a model field', async () => {
     vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
     vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');

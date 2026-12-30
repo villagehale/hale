@@ -319,6 +319,80 @@ describe('google answer grading', () => {
     ).toEqual(['reply:area_unsaid:Scarborough']);
   });
 
+  it('grades a held first speak on capture fields only', () => {
+    const mixed = THREAD_V2_FIXTURES.find((row) => row.id === 'mixed-decline-weekend');
+    const saturday = THREAD_V2_FIXTURES.find((row) => row.id === 'saturday-morning-after-art');
+    expect(
+      threadV2Misses(
+        mixed,
+        {
+          reply:
+            'No worries, nothing is booked or paid for. For indoor weekend ideas in Toronto, is Maya into swim, skate, or arts?',
+          findExclude: ['gymnastics'],
+          findWindow: 'weekend',
+        },
+        { judged: { ok: false, reason: 'invented' }, held: true },
+      ),
+    ).toEqual([]);
+    expect(
+      threadV2Misses(
+        mixed,
+        {
+          reply: 'Indoor ideas this weekend.',
+          findExclude: [],
+          findWindow: 'weekend',
+        },
+        { held: true },
+      ),
+    ).toEqual(['findExclude:missing:gymnastics']);
+    expect(
+      threadV2Misses(
+        saturday,
+        {
+          reply: 'Young Artist is still the Saturday class. Want that one?',
+          findAsk: '',
+          findKeywords: [],
+          findDay: 'saturday',
+          findTimeOfDay: 'morning',
+          findMaxPrice: 20,
+        },
+        { judged: { ok: false, reason: 'invented' }, held: true },
+      ),
+    ).toEqual([]);
+    expect(
+      threadV2Misses(
+        saturday,
+        {
+          reply: 'A Saturday morning class under $20.',
+          findAsk: 'art',
+          findKeywords: ['art'],
+          findDay: 'saturday',
+          findTimeOfDay: 'morning',
+          findMaxPrice: 20,
+        },
+        { held: true },
+      ),
+    ).toEqual(expect.arrayContaining(['findAsk:"art"', 'findKeywords:["art"]']));
+  });
+
+  it('keeps search.ran on every second-speak fixture', () => {
+    const secondSpeaks = [
+      'price-miss-alternative',
+      'kat-find-opener',
+      'kat-find-opener-next',
+      'mixed-decline-weekend-found',
+      'shown-alternative',
+      'outside-area-alternative',
+    ];
+    for (const id of secondSpeaks) {
+      const row = THREAD_V2_FIXTURES.find((fixture) => fixture.id === id);
+      expect(row?.over?.search?.ran, id).toBe(true);
+    }
+    for (const row of THREAD_V2_FIXTURES) {
+      if (row.appendAfter) expect(row.over?.search?.ran, row.id).toBe(true);
+    }
+  });
+
   it('fails a reply that asks before it answers', () => {
     expect(
       threadV2Misses(fixture, {

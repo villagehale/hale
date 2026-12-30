@@ -4494,8 +4494,9 @@ export async function speakFriend(
         return retryProblem(reason, detail, judgeInput);
       };
       // A find's first speak is replaced. Keep the capture, skip prose-only
-      // checks, and still refuse a missing model field. Walk hand-off stays
-      // on replyDiscardedWhen below.
+      // checks, and still refuse a draft that argued a child's name, a missing
+      // model field, or a refused schedule add. Those three can still change
+      // what this turn stores. Walk hand-off stays on replyDiscardedWhen below.
       if (await options.proseHeldWhen?.(capture)) {
         if (await options.replyDiscardedWhen?.(capture)) {
           return {
@@ -4508,6 +4509,17 @@ export async function speakFriend(
           };
         }
         const heldDraft = composed.reply.trim();
+        if (composed.arguedName === true) {
+          noteRefusal({ reason: 'argued_name', step: input.step, prompt }, 'unusable');
+          return {
+            fail: 'unusable',
+            capture,
+            retry: {
+              draft: heldDraft,
+              problem: turnRetry('argued_name', undefined, input),
+            },
+          };
+        }
         if (friendVoiceModelFieldsEnabled() && modelFieldsMissing(composed)) {
           noteRefusal({ reason: 'model_fields', step: input.step, prompt }, 'unusable');
           return {

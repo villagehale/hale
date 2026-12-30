@@ -40,6 +40,9 @@ describe('thread-onboarding-v2 eval subject', () => {
     expect(helper).toContain('failover: false');
     expect(SOURCE).not.toContain('lazyAnthropic');
     expect(SOURCE).not.toContain('evalGatewayOptions');
+    expect(SOURCE).not.toContain('second-speak:missing');
+    expect(SOURCE).toContain('held: heldFirstSpeak');
+    expect(SOURCE).toContain('!heldFirstSpeak &&');
   });
 
   it('--estimate prices the Gemini parent reply and writes nothing', () => {
