@@ -3,12 +3,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { db as appDb } from '~/lib/db';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import type { ClaimShadow, ClaimShadowStart } from './claim-shadow';
-import { refuseUnbackedSend, unsendableReasons } from './gate';
+import { refuseUnbackedSend } from './gate';
 
 /**
  * VIL-581 · the send-boundary gate's decision is unchanged by the shadow: computed and
  * returned exactly as before, whatever the shadow answers, with the shadow handed the
- * very verdict the decision came from. The regex path runs against the real DDL.
+ * very verdict the decision came from. The send-boundary gate runs against the real DDL.
  */
 
 const FAMILY = '00000000-0000-4000-8000-0000000000aa';
@@ -68,7 +68,7 @@ const NO_QUERIES = new Proxy(
 
 describe('refuseUnbackedSend — the decision is unchanged', () => {
   inMode('shadow');
-  it('an unbacked body is refused the same way whatever the shadow answers', async () => {
+  it('outside enforce an unbacked body is sent whatever the shadow answers', async () => {
     for (const answer of ['started', 'busy', 'off'] as const) {
       const { shadow } = fakeShadow(answer);
       const decision = await refuseUnbackedSend(
@@ -76,13 +76,11 @@ describe('refuseUnbackedSend — the decision is unchanged', () => {
         { familyId: FAMILY, body: UNBACKED, now: NOW },
         shadow,
       );
-      // Positive control: the equality below is not vacuous.
-      expect(decision.length).toBeGreaterThan(0);
-      expect(decision).toEqual(['self_referential']);
+      expect(decision).toEqual([]);
     }
   });
 
-  it('a claim-free body asks the database nothing and hands the shadow a null verdict', async () => {
+  it('outside enforce a body is sent unread and the shadow is handed a null verdict', async () => {
     const { shadow, calls } = fakeShadow('started');
     expect(
       await refuseUnbackedSend(NO_QUERIES, { familyId: FAMILY, body: PLAIN, now: NOW }, shadow),
@@ -101,9 +99,9 @@ describe('refuseUnbackedSend — the decision is unchanged', () => {
     );
     const [database, input] = calls[0] as SweepCall;
     expect(database).toBe(t.database);
-    expect(input.verdict).not.toBeNull();
-    expect(input.view).not.toBeNull();
-    expect(unsendableReasons(input.verdict as NonNullable<typeof input.verdict>)).toEqual(decision);
+    expect(input.verdict).toBeNull();
+    expect(input.view).toBeNull();
+    expect(decision).toEqual([]);
   });
 });
 
@@ -145,17 +143,17 @@ describe('refuseUnbackedSend — the production default, with no env', () => {
     // No such family, so no recipient zone: the read fails as no_time_zone before any call.
     expect(
       await refuseUnbackedSend(t.database, { familyId: FAMILY, body: UNBACKED, now: NOW }),
-    ).toEqual(['self_referential', 'claim_read_failed']);
+    ).toEqual(['claim_read_failed']);
     expect(
       await refuseUnbackedSend(t.database, { familyId: FAMILY, body: PLAIN, now: NOW }),
     ).toEqual(['claim_read_failed']);
   });
 
-  it('CLAIM_READER_MODE=off is the kill switch: the regex decides alone, as before', async () => {
+  it('CLAIM_READER_MODE=off is the kill switch: no claim is invented and the body is sent', async () => {
     process.env.CLAIM_READER_MODE = 'off';
     expect(
       await refuseUnbackedSend(t.database, { familyId: FAMILY, body: UNBACKED, now: NOW }),
-    ).toEqual(['self_referential']);
+    ).toEqual([]);
     expect(
       await refuseUnbackedSend(t.database, { familyId: FAMILY, body: PLAIN, now: NOW }),
     ).toEqual([]);

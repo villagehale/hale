@@ -81,6 +81,8 @@ export function unavailableMemoryBrief(): MemoryBrief {
 }
 
 interface BriefFact {
+  /** Row id. Kept off the rendered text; the coach turn audits the ids that landed. */
+  id?: string;
   factType: string;
   factKey: string;
   factValue: unknown;
@@ -91,6 +93,21 @@ interface BriefFact {
   memorySource?: string | null;
   expiresAt?: Date | string | null;
   sourceEventId?: string | null;
+}
+
+/** Ids of `family_memory_facts` rows whose lines survived into the brief text. */
+const renderedFactIdsByBrief = new WeakMap<MemoryBrief, readonly string[]>();
+
+export function renderedFactIdsOf(brief: MemoryBrief): readonly string[] | undefined {
+  return renderedFactIdsByBrief.get(brief);
+}
+
+export function rememberRenderedFactIds(brief: MemoryBrief, factIds: readonly string[]): void {
+  renderedFactIdsByBrief.set(brief, factIds);
+}
+
+function factIdsOf(facts: readonly BriefFact[]): string[] {
+  return facts.flatMap((fact) => (fact.id ? [fact.id] : []));
 }
 
 interface BriefWorkstream {
@@ -190,9 +207,9 @@ function takeBriefFacts(
 
 function fitBriefText(
   header: string,
-  sections: readonly { line: string; keep: boolean }[],
+  sections: readonly { line: string; keep: boolean; factIds: readonly string[] }[],
   asOfLine: string,
-): string {
+): { text: string; kept: readonly { line: string; keep: boolean; factIds: readonly string[] }[] } {
   const budget = MEMORY_BRIEF_CHAR_BUDGET - asOfLine.length - 1;
   const assemble = (lines: readonly string[], truncated: boolean) => {
     const body = truncated ? [...lines, 'truncated=true'] : [...lines];
@@ -204,7 +221,7 @@ function fitBriefText(
     kept.map((section) => section.line),
     false,
   );
-  if (text.length <= budget) return `${text}\n${asOfLine}`;
+  if (text.length <= budget) return { text: `${text}\n${asOfLine}`, kept };
 
   for (let i = kept.length - 1; i >= 0; i -= 1) {
     if (
@@ -221,16 +238,16 @@ function fitBriefText(
   const lines = kept.map((section) => section.line);
   const dropped = kept.length < sections.length;
   text = assemble(lines, dropped);
-  if (text.length <= budget) return `${text}\n${asOfLine}`;
+  if (text.length <= budget) return { text: `${text}\n${asOfLine}`, kept };
 
   // The truncated marker can push a fitted body over the budget. Prefer the
   // unmarked body when that still fits.
   text = assemble(lines, false);
-  if (text.length <= budget) return `${text}\n${asOfLine}`;
+  if (text.length <= budget) return { text: `${text}\n${asOfLine}`, kept };
 
   // Saved preferences themselves exceed the budget. Keep them whole so SMS
   // recall does not lose a stored preference to the character cap.
-  return `${text}\n${asOfLine}`;
+  return { text: `${text}\n${asOfLine}`, kept };
 }
 
 function digestFreshness(
@@ -301,31 +318,39 @@ export function renderMemoryBrief(input: RenderMemoryBriefInput): MemoryBrief {
       ? 'fresh'
       : 'unavailable';
 
-  const sections: { line: string; keep: boolean }[] = [];
+  const sections: { line: string; keep: boolean; factIds: readonly string[] }[] = [];
   if (autonomy.length > 0) {
     sections.push({
       line: `autonomy: ${autonomy.map(factLine).join('; ')}`,
       keep: autonomy.some(isSavedPreferenceFact),
+      factIds: factIdsOf(autonomy),
     });
   }
   if (preferences.length > 0) {
     sections.push({
       line: `preferences: ${preferences.map(factLine).join('; ')}`,
       keep: true,
+      factIds: factIdsOf(preferences),
     });
   }
   if (life.length > 0)
-    sections.push({ line: `life: ${life.map(factLine).join('; ')}`, keep: false });
+    sections.push({
+      line: `life: ${life.map(factLine).join('; ')}`,
+      keep: false,
+      factIds: factIdsOf(life),
+    });
   if (obligations.length > 0) {
     sections.push({
       line: `obligations: ${obligations.map(factLine).join('; ')}`,
       keep: false,
+      factIds: factIdsOf(obligations),
     });
   }
   if (passing.length > 0) {
     sections.push({
       line: `passing: ${passing.map(factLine).join('; ')}`,
       keep: passing.some(isAskedSavedPreference),
+      factIds: factIdsOf(passing),
     });
   }
   if (input.workstreams.length > 0) {
@@ -335,21 +360,25 @@ export function renderMemoryBrief(input: RenderMemoryBriefInput): MemoryBrief {
         .map((row) => `${row.kind}${row.topic ? `/${row.topic}` : ''} due=${dayLabel(row.dueAt)}`)
         .join('; ')}`,
       keep: false,
+      factIds: [],
     });
   }
   if (input.dayDigest && dayFresh !== 'unavailable') {
     sections.push({
       line: `recency_day (${dayFresh}): ${input.dayDigest.line}`,
       keep: false,
+      factIds: [],
     });
   }
   if (input.weekDigest && weekFresh !== 'unavailable') {
     sections.push({
       line: `recency_week (${weekFresh}): ${input.weekDigest.line}`,
       keep: false,
+      factIds: [],
     });
   }
-  if (medicalOnFile > 0) sections.push({ line: `medical_on_file=${medicalOnFile}`, keep: false });
+  if (medicalOnFile > 0)
+    sections.push({ line: `medical_on_file=${medicalOnFile}`, keep: false, factIds: [] });
 
   const newest = facts.reduce<Date | null>((max, fact) => {
     if (!max || fact.validFrom > max) return fact.validFrom;
@@ -365,14 +394,18 @@ export function renderMemoryBrief(input: RenderMemoryBriefInput): MemoryBrief {
     factsAsOf: newest,
   });
   const asOfLine = memoryBriefAsOfLine(input.now);
-  const text = fitBriefText(header, sections, asOfLine);
-
-  return {
+  const fitted = fitBriefText(header, sections, asOfLine);
+  const brief: MemoryBrief = {
     status,
-    text,
+    text: fitted.text,
     asOf: input.now.toISOString(),
     digestFreshness: digestFreshnessLabel,
   };
+  rememberRenderedFactIds(
+    brief,
+    fitted.kept.flatMap((section) => section.factIds),
+  );
+  return brief;
 }
 
 function digestLineOf(summary: unknown): string | null {
@@ -460,7 +493,7 @@ export async function assembleMemoryBrief(
       return { grain, periodStart: row.periodStart, generatedAt: row.generatedAt, line };
     };
 
-    return renderMemoryBrief({
+    const brief = renderMemoryBrief({
       now,
       timeZone,
       facts: await withoutFallenSchoolBreak(database, factRows),
@@ -475,7 +508,10 @@ export async function assembleMemoryBrief(
       expectedDay: windows.day.periodStart,
       expectedWeek: windows.week.periodStart,
     });
+    return brief;
   } catch {
-    return unavailableMemoryBrief();
+    const brief = unavailableMemoryBrief();
+    rememberRenderedFactIds(brief, []);
+    return brief;
   }
 }

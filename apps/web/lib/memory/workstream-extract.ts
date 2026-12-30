@@ -2,12 +2,12 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { type AgentClient, pickLane } from '@hale/agent';
 import { type Database, householdFamilyEvent, schema } from '@hale/db';
 import { ageInMonths, deriveStage } from '@hale/types';
-import { and, desc, eq, gt, lt } from 'drizzle-orm';
+import { and, desc, eq, gt, lt, or } from 'drizzle-orm';
 import { z } from 'zod';
 import type { ReplyLanguage } from '~/lib/channel/language';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
-import { budgetedAnthropic, modelConfigured } from '~/lib/pipeline/client';
+import { budgetedAnthropic } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { formatOffsetIso, resolveCheckBackAt, workstreamLanguage } from './workstream-time';
 import {
@@ -28,6 +28,11 @@ import {
  *
  * The whole call, including the write, stays behind WORKSTREAMS_ENABLED.
  * Exactly `true`. Anything else returns before a read or a model call.
+ *
+ * The client is pinned to Gemini with failover off. A Gemini failure or
+ * timeout retries Gemini once. A second miss stores nothing, logs the
+ * reason, and leaves the parent turn alone. Bedrock is not a provider
+ * for this extractor.
  */
 
 /** The request shape, exported for the workstream-extract eval so it cannot drift. */
@@ -35,19 +40,42 @@ export const WORKSTREAM_TOOL_NAME = 'record_workstreams';
 export const WORKSTREAM_TOOL_DESCRIPTION =
   'Open, update, close, or drop workstreams from this one turn.';
 export const WORKSTREAM_MAX_TOKENS = 2048;
+export const WORKSTREAM_EXTRACT_MODEL = 'gemini-4-hydrogen';
+export const WORKSTREAM_EXTRACT_TIMEOUT_MS = 20_000;
+const WORKSTREAM_EXTRACT_ATTEMPTS = 2;
 const EVENT_WINDOW_PAST_MS = 30 * 24 * 60 * 60 * 1000;
 const EVENT_WINDOW_FUTURE_MS = 90 * 24 * 60 * 60 * 1000;
 const EVENT_LIMIT = 8;
 
 /**
- * A configured Anthropic client, or null when the key is absent or is a
- * placeholder. Real keys start with `sk-`. A placeholder is `not_configured`
- * (rule #11): constructing a client from one would open a network call that
- * cannot succeed.
+ * Route env for the workstream extract. Always Gemini 4 Hydrogen. A
+ * process-wide `MODEL_ROUTE_*` cannot move this client onto Bedrock.
+ */
+export function workstreamExtractEnv(
+  base: Record<string, string | undefined> = process.env,
+): Record<string, string | undefined> {
+  return {
+    ...base,
+    MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: `gemini:${WORKSTREAM_EXTRACT_MODEL}`,
+  };
+}
+
+/**
+ * Gemini client for the extract, or null when the Gemini key is absent.
+ * Failover is off, so a miss cannot continue on Bedrock (rule #11).
  */
 export function workstreamExtractClient(): AgentClient | null {
-  if (!modelConfigured('background_classify_extract')) return null;
-  return budgetedAnthropic({ timeout: 20_000, maxRetries: 0 }, { stage: 'memory_infer' });
+  const env = workstreamExtractEnv();
+  if (!env.GEMINI_API_KEY) return null;
+  return budgetedAnthropic(
+    { timeout: WORKSTREAM_EXTRACT_TIMEOUT_MS, maxRetries: 0 },
+    {
+      stage: 'memory_infer',
+      taskClass: 'background_classify_extract',
+      env,
+      failover: false,
+    },
+  );
 }
 
 const STATUSES = [
@@ -108,7 +136,7 @@ export type WorkstreamExtractResult =
   | { applied: WorkstreamApplyResult[]; skipped?: undefined }
   | {
       applied: [];
-      skipped: 'empty_turn' | 'flag_off' | 'extract_failed' | 'not_configured';
+      skipped: 'empty_turn' | 'flag_off' | 'extract_failed' | 'not_configured' | 'already_applied';
     };
 
 function toOp(value: z.infer<typeof opSchema>): WorkstreamOp {
@@ -156,6 +184,42 @@ function firstName(name: string | null): string | null {
 function clipLine(text: string): string {
   const collapsed = text.replace(/\s+/g, ' ').trim();
   return collapsed.length <= 80 ? collapsed : `${collapsed.slice(0, 79)}…`;
+}
+
+/** Fault class only. Parent text never belongs on this log line. */
+function extractFailureReason(err: unknown): string {
+  if (!err || typeof err !== 'object') return 'unknown';
+  const name = 'name' in err && typeof err.name === 'string' && err.name ? err.name : 'unknown';
+  if (
+    name === 'TimeoutError' ||
+    name === 'APIConnectionTimeoutError' ||
+    name === 'AbortError' ||
+    name === 'APIUserAbortError'
+  ) {
+    return 'timeout';
+  }
+  return name;
+}
+
+async function workstreamTurnAlreadyApplied(
+  database: Database,
+  familyId: string,
+  provenance: string,
+): Promise<boolean> {
+  const [row] = await database
+    .select({ id: schema.familyWorkstreams.id })
+    .from(schema.familyWorkstreams)
+    .where(
+      and(
+        eq(schema.familyWorkstreams.familyId, familyId),
+        or(
+          eq(schema.familyWorkstreams.createdFrom, provenance),
+          eq(schema.familyWorkstreams.updatedFrom, provenance),
+        ),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
 }
 
 /** Ids the model was shown. A name, or an id from outside this list, is dropped. */
@@ -336,8 +400,12 @@ export async function rememberWorkstreamTurn(input: {
     console.info({ skipped: 'not_configured' }, 'workstream extract: no model client');
     return { applied: [], skipped: 'not_configured' };
   }
+  const client = input.client;
 
   try {
+    if (await workstreamTurnAlreadyApplied(input.database, input.familyId, input.provenance)) {
+      return { applied: [], skipped: 'already_applied' };
+    }
     const [open, ctx] = await Promise.all([
       listOpenWorkstreams(input.database, input.familyId, input.now),
       loadExtractContext(input.database, input.familyId, input.now),
@@ -367,28 +435,68 @@ export async function rememberWorkstreamTurn(input: {
       haleText: input.haleText,
       openLines,
     });
-    const { value } = await forceToolJson({
-      client: input.client,
-      lane: pickLane(skill.meta.task),
-      system: skill.instructions,
-      userMessage,
-      toolName: WORKSTREAM_TOOL_NAME,
-      toolDescription: WORKSTREAM_TOOL_DESCRIPTION,
-      inputJsonSchema: workstreamToolJsonSchema as unknown as Anthropic.Tool.InputSchema,
-      schema: workstreamExtractionSchema,
-      maxTokens: WORKSTREAM_MAX_TOKENS,
-      transport: 'create',
-    });
-    const applied = await applyWorkstreamOps(input.database, {
-      familyId: input.familyId,
-      provenance: input.provenance,
-      now: input.now,
-      ops: value.ops.map((op) => normalizeOp(toOp(op), ctx, input.now)),
+    const extractOnce = () =>
+      forceToolJson({
+        client,
+        lane: pickLane(skill.meta.task),
+        system: skill.instructions,
+        userMessage,
+        toolName: WORKSTREAM_TOOL_NAME,
+        toolDescription: WORKSTREAM_TOOL_DESCRIPTION,
+        inputJsonSchema: workstreamToolJsonSchema as unknown as Anthropic.Tool.InputSchema,
+        schema: workstreamExtractionSchema,
+        maxTokens: WORKSTREAM_MAX_TOKENS,
+        transport: 'create',
+      });
+    let extracted: Awaited<ReturnType<typeof extractOnce>> | undefined;
+    let lastErr: unknown;
+    for (let attempt = 1; attempt <= WORKSTREAM_EXTRACT_ATTEMPTS; attempt++) {
+      try {
+        extracted = await extractOnce();
+        lastErr = undefined;
+        break;
+      } catch (err) {
+        lastErr = err;
+        if (attempt < WORKSTREAM_EXTRACT_ATTEMPTS) {
+          console.info(
+            { retry: 'gemini', attempt, reason: extractFailureReason(err) },
+            'workstream extract: retrying Gemini',
+          );
+        }
+      }
+    }
+    if (!extracted) {
+      console.error(
+        {
+          skipped: 'extract_failed',
+          reason: extractFailureReason(lastErr),
+          retried: true,
+        },
+        'workstream extract failed',
+      );
+      return { applied: [], skipped: 'extract_failed' };
+    }
+    const ops = extracted.value.ops.map((op) => normalizeOp(toOp(op), ctx, input.now));
+    const applied = await input.database.transaction(async (tx) => {
+      const database = tx as unknown as Database;
+      if (await workstreamTurnAlreadyApplied(database, input.familyId, input.provenance)) {
+        return [];
+      }
+      return applyWorkstreamOps(database, {
+        familyId: input.familyId,
+        provenance: input.provenance,
+        now: input.now,
+        ops,
+      });
     });
     return { applied };
   } catch (err) {
     console.error(
-      { skipped: 'extract_failed', err: err instanceof Error ? err.name : 'unknown' },
+      {
+        skipped: 'extract_failed',
+        reason: extractFailureReason(err),
+        retried: false,
+      },
       'workstream extract failed',
     );
     return { applied: [], skipped: 'extract_failed' };

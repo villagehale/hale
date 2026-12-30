@@ -137,7 +137,9 @@ import { appBaseUrl } from '~/lib/cron/email-compliance';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
 import { occasionAlreadyHeld } from '~/lib/integrations/email-alert-offer';
+import { renderedFactIdsOf } from '~/lib/memory/brief';
 import { unavailableMemoryBrief } from '~/lib/memory/brief';
+import { recordCoachMemoryBriefLoad } from '~/lib/memory/brief-load-audit';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { HOT_SMS_CLIENT_OPTIONS, activityClient, budgetedAnthropic } from '~/lib/pipeline/client';
 import { createLiveClassAvailabilityReader } from '~/lib/registration/class-availability';
@@ -554,8 +556,62 @@ export interface ChannelCoachPorts {
    * is not a reason to leave the parent waiting in silence.
    */
   onCutover?(input: { familyId: string; channelMessageId: string }): Promise<void>;
+  /**
+   * Records which memory-fact rows the brief rendered for this turn. Best-effort:
+   * a failure is logged and never changes the reply. Absent is logged by name
+   * (rule #11).
+   */
+  recordMemoryBriefLoad?(input: {
+    familyId: string;
+    turnId: string;
+    parentUserId: string;
+    inGroup: boolean;
+    now: Date;
+    factIds?: readonly string[];
+  }): Promise<void>;
   recordRun(run: ChannelRunRecord): Promise<void>;
   now(): Date;
+}
+
+async function auditCoachMemoryBriefLoad(
+  ports: ChannelCoachPorts,
+  turn: ChannelTurn,
+  familyContext: AgentContext,
+  now: Date,
+): Promise<void> {
+  // A routed turn always carries the inbound id. The runtime called on its own
+  // does not, and that call is not a coach turn to audit.
+  const turnId = turn.inboundChannelMessageId;
+  if (!turnId) return;
+  const write = ports.recordMemoryBriefLoad;
+  if (!write) {
+    console.error(
+      { familyId: turn.familyId, turnId, reason: 'not_configured' },
+      'coach: memory brief load not audited',
+    );
+    return;
+  }
+  const brief = familyContext.memoryBrief;
+  const factIds = !brief || brief.status === 'unavailable' ? [] : renderedFactIdsOf(brief);
+  try {
+    await write({
+      familyId: turn.familyId,
+      turnId,
+      parentUserId: turn.parentUserId,
+      inGroup: turn.audience === 'group',
+      now,
+      ...(factIds ? { factIds } : {}),
+    });
+  } catch (err) {
+    console.error(
+      {
+        familyId: turn.familyId,
+        turnId,
+        fault: err instanceof Error ? err.name : typeof err,
+      },
+      'coach: memory brief load audit failed',
+    );
+  }
 }
 
 /** A model that returned no spoken text did not answer, even when the string is empty. */
@@ -914,6 +970,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         familyContextRead,
       ]);
       const { findTurn } = findReading;
+      await auditCoachMemoryBriefLoad(ports, turn, familyContext, now);
       // The 1:1 skill stays byte-identical. The group section is a second file,
       // loaded only when this turn is the family group.
       const cardsLit = turn.audience !== 'group' && (ports.experienceCardsEnabled?.() ?? false);
@@ -2109,6 +2166,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
           inGroup: turn.audience === 'group',
         }),
       );
+      await auditCoachMemoryBriefLoad(ports, turn, familyContext, now);
       const found = foundFromCheckpoints(saved);
       const client = ports.fastClient ? ports.fastClient() : createFastReplyClient();
       const result = await ports.runAgent({
@@ -2296,6 +2354,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
       );
     },
     loadTranscript: (conversationId) => loadTranscript(conversationId, database),
+    recordMemoryBriefLoad: (input) => recordCoachMemoryBriefLoad(database, input),
     loadContext: async (input) => {
       // The join link is one parent's own: a group turn carries nothing of it.
       const [context, householdGroup, coparentJoin] = await Promise.all([

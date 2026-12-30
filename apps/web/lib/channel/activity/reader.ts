@@ -59,6 +59,8 @@ export interface FamilyFitChild {
   stage: FamilyStage;
   /** Whole years; null for a teen. */
   ageYears: number | null;
+  /** Completed months from the date of birth; null for a teen. Catalog age cuts use this. */
+  ageMonths?: number | null;
 }
 
 export interface FamilyFitPreference {
@@ -240,7 +242,11 @@ export function productionActivityFamilyReader(): ActivityFamilyReader {
         const fact = corrections.age.get(row.id);
         if (!fact || child.ageYears === null) return child;
         const months = correctedAgeMonths(fact, now);
-        return { ...child, ageYears: months === null ? null : Math.floor(months / 12) };
+        return {
+          ...child,
+          ageYears: months === null ? null : Math.floor(months / 12),
+          ageMonths: months,
+        };
       });
       const teenIds = new Set(
         children.filter((child) => child.stage === 'teenager').map((child) => child.childId),
@@ -308,13 +314,34 @@ export function toFitChild(
   now: Date = new Date(),
 ): FamilyFitChild {
   const stage = deriveStage(row.dateOfBirth, now);
-  if (stage === 'teenager') return { childId: row.id, name: null, stage, ageYears: null };
+  if (stage === 'teenager') {
+    return { childId: row.id, name: null, stage, ageYears: null, ageMonths: null };
+  }
+  const months = ageInMonths(row.dateOfBirth, now);
   return {
     childId: row.id,
     name: row.name?.trim() || null,
     stage,
-    ageYears: Math.floor(ageInMonths(row.dateOfBirth, now) / 12),
+    ageYears: Math.floor(months / 12),
+    ageMonths: months,
   };
+}
+
+/** Household ages in months for a catalog cut. Exact months win over whole years. */
+export function householdAgeMonthsFromFit(
+  family: FamilyFit | null | undefined,
+  childId: string | null,
+): number[] {
+  if (!family) return [];
+  const named = childId
+    ? family.children.filter((child) => child.childId === childId)
+    : family.children;
+  const children = named.length > 0 ? named : family.children;
+  return children.flatMap((child) => {
+    if (typeof child.ageMonths === 'number') return [child.ageMonths];
+    if (typeof child.ageYears === 'number') return [child.ageYears * 12];
+    return [];
+  });
 }
 
 export interface FitFactRow {

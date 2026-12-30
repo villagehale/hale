@@ -24,16 +24,40 @@ import { acceptFindExcludes } from './catalog-keyword';
 import type { ActivityPromise } from './commitment';
 import { deidentifyActivityQuery, deidentifyActivitySubject, refusalSentence } from './deidentify';
 import type { ActivityFinder, ActivityPick } from './lane';
-import type { BoundActivityReader, FamilyFit } from './reader';
+import { type BoundActivityReader, type FamilyFit, householdAgeMonthsFromFit } from './reader';
 import { locateTorontoPlace } from './toronto-place';
 import { isTorontoTown } from './toronto-rec';
 
-/** Whole years from the family record, as months. Empty when no child has an age, so nothing is filtered. */
-function householdAgeMonths(family: FamilyFit | null): number[] {
-  if (!family) return [];
-  return family.children.flatMap((child) =>
-    typeof child.ageYears === 'number' ? [child.ageYears * 12] : [],
-  );
+/** Exact months from the family record. Empty when no child has an age, so nothing is filtered. */
+function householdAgeMonths(family: FamilyFit | null, childId: string | null): number[] {
+  return householdAgeMonthsFromFit(family, childId);
+}
+
+function promiseFindFields(input: {
+  window?: string | null;
+  day?: string | null;
+  time?: string | null;
+  level?: string | null;
+}): Pick<ActivityPromise, 'window' | 'day' | 'time' | 'level'> {
+  const window = input.window?.trim() || null;
+  const day = input.day?.trim() || null;
+  const time = input.time?.trim() || null;
+  const level = input.level?.trim() || null;
+  return {
+    ...(window ? { window } : {}),
+    ...(day ? { day } : {}),
+    ...(time ? { time } : {}),
+    ...(level ? { level } : {}),
+  };
+}
+
+/** Exact months stay on the catalog cut. The slice the coach reads keeps whole years. */
+function familySliceForModel(family: FamilyFit): Omit<FamilyFit, 'homeNear'> {
+  const { homeNear: _homeNear, ...rest } = family;
+  return {
+    ...rest,
+    children: rest.children.map(({ ageMonths: _ageMonths, ...child }) => child),
+  };
 }
 
 function picksForHousehold(
@@ -120,6 +144,12 @@ export interface ActivityToolArgs {
    * has taken the reply — a turn that fails in between promised nobody anything.
    */
   onPromise(promise: ActivityPromise): void;
+  /**
+   * The structured find this search actually used. The promise verb reads it so a
+   * follow-up can re-run the same day, time, and level after the model only names
+   * the subject.
+   */
+  onFindConstraints?(constraints: Pick<ActivityPromise, 'window' | 'day' | 'time' | 'level'>): void;
   /** Pages the turn may append after the reply names the pick. */
   onLinks?(links: readonly { title: string; url: string }[]): void;
   /** Every pick handed over, including one whose page was not read. */
@@ -268,10 +298,16 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
           { reason: 'over_budget' },
           'find: live search skipped so the turn can still answer',
         );
-        args.onPromise({ subject: deidentified.query.subject, childId });
+        const skipped = promiseFindFields({ window: deidentified.query.window });
+        args.onFindConstraints?.(skipped);
+        args.onPromise({
+          subject: deidentified.query.subject,
+          childId,
+          ...skipped,
+        });
         return { found: false as const, reason: 'over_budget' as const };
       }
-      const ageMonths = householdAgeMonths(family);
+      const ageMonths = householdAgeMonths(family, childId);
       // Latch before the await so a cutover that fires during the search sees it.
       // The tail is held here, not in the budget: the reply, the claim read and
       // the send finish after the deadline on the turn's own tail.
@@ -315,6 +351,13 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       } finally {
         args.onSearch?.(false);
       }
+      const used = promiseFindFields({
+        window: deidentified.query.window,
+        day: result.findConstraints?.day,
+        time: result.findConstraints?.time,
+        level: result.findConstraints?.level,
+      });
+      args.onFindConstraints?.(used);
       if (!result.found) {
         // A SEARCH THAT RAN OUT OF THE CALLER'S TIME REGISTERS ITS OWN FOLLOW-UP.
         //
@@ -327,7 +370,11 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
         // registering one would put a family in Hale's debt for a search nothing is
         // holding.
         if (result.reason === 'over_budget') {
-          args.onPromise({ subject: deidentified.query.subject, childId });
+          args.onPromise({
+            subject: deidentified.query.subject,
+            childId,
+            ...used,
+          });
         }
         return { found: false as const, reason: result.reason };
       }
@@ -355,7 +402,11 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
         return { found: false as const, reason: 'no_picks' as const };
       }
       if (fitting.some((pick) => pick.when === null || pick.price === null || !pick.url)) {
-        args.onPromise({ subject: deidentified.query.subject, childId });
+        args.onPromise({
+          subject: deidentified.query.subject,
+          childId,
+          ...used,
+        });
       }
       const linked = fitting.flatMap((pick) =>
         pick.url ? [{ title: pick.name, url: pick.url }] : [],
@@ -384,7 +435,7 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       const where = searchedPlace ? { place: searchedPlace } : {};
       // homeNear ranks the picks. It stays off the slice the model reads: a later
       // place fact can name a town the search did not use (VIL-519).
-      const slice = family ? (({ homeNear: _homeNear, ...rest }) => rest)(family) : null;
+      const slice = family ? familySliceForModel(family) : null;
       const availability = picks.some((pick) => 'full' in pick && pick.full === true)
         ? 'A pick marked full has openings of 0. Say that class is full. Do not offer it as though a spot were open.'
         : undefined;

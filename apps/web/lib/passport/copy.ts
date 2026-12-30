@@ -71,7 +71,12 @@ export interface PassportLineFacts {
 
 export type PassportLine =
   | { ok: true; text: string; suggestedActivity: string | null }
-  | { ok: false; reason: 'copy_unavailable' };
+  | { ok: false; reason: 'copy_unavailable' | 'declined' };
+
+/** Present only when the sees-reply flag is on. Absent keeps today's request bytes. */
+export interface PassportLineSeeReply {
+  outboundReply: string;
+}
 
 /**
  * A model that claims Hale booked, registered, or enrolled the child, or that
@@ -110,11 +115,16 @@ export function lineViolations(
 export async function composePassportLine(
   client: AgentClient | null,
   facts: PassportLineFacts,
+  seeReply?: PassportLineSeeReply,
 ): Promise<PassportLine> {
   if (!client) return { ok: false, reason: 'copy_unavailable' };
   let skill: { instructions: string };
+  let seesReplyAddendum: string | null = null;
   try {
     skill = await loadCronSkill('interest-passport-voice');
+    if (seeReply) {
+      seesReplyAddendum = (await loadCronSkill('interest-passport-ack-sees-reply')).instructions;
+    }
   } catch {
     return { ok: false, reason: 'copy_unavailable' };
   }
@@ -132,13 +142,22 @@ export async function composePassportLine(
         client,
         lane: pickLane('draft'),
         system: `${skill.instructions}${mirror}`,
-        userMessage: JSON.stringify({ ...facts, violation: note || null }),
+        ...(seesReplyAddendum ? { systemExtras: [seesReplyAddendum] } : {}),
+        userMessage: JSON.stringify(
+          seeReply
+            ? { ...facts, outboundReply: seeReply.outboundReply, violation: note || null }
+            : { ...facts, violation: note || null },
+        ),
         toolName: LINE_TOOL,
         toolDescription: 'One interest-passport line, and the suggested activity if any.',
         inputJsonSchema: lineJsonSchema,
         schema: lineSchema,
         maxTokens: 300,
       });
+      // The model declined the extra line. Code does not read the reply to decide.
+      if (seeReply && value.text.trim() === '') {
+        return { ok: false, reason: 'declined' };
+      }
       const violations = lineViolations(value.text, value.suggestedActivity, facts);
       if (violations.length === 0) {
         return {

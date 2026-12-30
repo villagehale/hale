@@ -155,6 +155,13 @@ export async function recordCommitment(
     /** The language tag of the parent's ask an activity promise answers (the column's own
      * note). Null for every other kind, and when the screen read none. */
     askLanguage?: string | null;
+    /** Structured find fields for an activity follow-up. Null for every other kind. */
+    findConstraints?: {
+      window?: string | null;
+      day?: string | null;
+      time?: string | null;
+      level?: string | null;
+    } | null;
     dueAt: Date;
     channelMessageId: string | null;
   },
@@ -180,6 +187,7 @@ export async function recordCommitment(
           subjectFamilyId: input.subjectFamilyId ?? null,
           heardFacts: input.heardFacts ? [...input.heardFacts] : null,
           askLanguage: input.askLanguage ?? null,
+          findConstraints: input.findConstraints ?? null,
           dueAt: input.dueAt,
           createdFrom: channelMessageId,
         })
@@ -468,6 +476,7 @@ export async function loadOpenCommitmentById(
       subjectChildId: schema.agentCommitments.subjectChildId,
       heardFacts: schema.agentCommitments.heardFacts,
       askLanguage: schema.agentCommitments.askLanguage,
+      findConstraints: schema.agentCommitments.findConstraints,
       dueAt: schema.agentCommitments.dueAt,
     })
     .from(schema.agentCommitments)
@@ -499,6 +508,13 @@ export interface DueCommitment {
   /** The language tag of the parent's ask an activity promise answers — null on every
    * other kind, and when the screen read none (the column's own note). */
   askLanguage: string | null;
+  /** Structured find fields stored with an activity promise. Absent on older rows. */
+  findConstraints?: {
+    window?: string | null;
+    day?: string | null;
+    time?: string | null;
+    level?: string | null;
+  } | null;
   dueAt: Date;
 }
 
@@ -525,6 +541,7 @@ export async function loadDueCommitments(
       subjectChildId: schema.agentCommitments.subjectChildId,
       heardFacts: schema.agentCommitments.heardFacts,
       askLanguage: schema.agentCommitments.askLanguage,
+      findConstraints: schema.agentCommitments.findConstraints,
       dueAt: schema.agentCommitments.dueAt,
     })
     .from(schema.agentCommitments)

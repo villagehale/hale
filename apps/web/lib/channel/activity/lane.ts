@@ -14,7 +14,15 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import { parentFacingActivityUrl } from '~/lib/format/http-url';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { REGISTRATION_PLATFORM_HOST_MARKERS } from '~/lib/signup/plan/towns';
-import { acceptCatalogKeywords } from './catalog-keyword';
+import {
+  FIND_DAY,
+  FIND_TIME_OF_DAY,
+  type FindDay,
+  type FindTimeOfDay,
+  acceptCatalogKeywords,
+  acceptFindDay,
+  acceptFindTimeOfDay,
+} from './catalog-keyword';
 import type { ActivityQuery } from './deidentify';
 import { type GroundingEvidence, namesAVenue, readEvidence } from './evidence';
 import {
@@ -271,9 +279,22 @@ export interface EmptySearch {
 /** The research handed to an empty-result composer is bounded, like every other payload. */
 export const EMPTY_SEARCH_NOTES_CAP = 4_000;
 
+/** Structured fields the catalog search actually applied. The follow-up re-runs them. */
+export interface ActivityFindConstraintsUsed {
+  window?: string | null;
+  day?: string | null;
+  time?: string | null;
+  level?: string | null;
+}
+
 export type ActivityFindResult =
-  | { found: true; picks: ActivityPick[] }
-  | { found: false; reason: ActivityFailure; searched?: EmptySearch };
+  | { found: true; picks: ActivityPick[]; findConstraints?: ActivityFindConstraintsUsed }
+  | {
+      found: false;
+      reason: ActivityFailure;
+      searched?: EmptySearch;
+      findConstraints?: ActivityFindConstraintsUsed;
+    };
 
 export interface ActivityFindOptions {
   /** Override {@link MAX_SEARCHES} for this call (Max entitlements). */
@@ -345,6 +366,8 @@ export interface ActivityFindOptions {
   preferCheap?: boolean;
   shortCommitment?: boolean;
   days?: 'weekday' | 'weekend' | null;
+  /** Catalog level from the model's structured read. */
+  level?: string | null;
   /** Named weekday from the model's findDay, including an unnamed city-and-age search. */
   day?: 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday' | null;
   /** Time of day from the model's findTimeOfDay, including an unnamed search. */
@@ -1152,7 +1175,8 @@ const torontoProgramSchema = z.object({
   days: z.enum(['weekday', 'weekend']).nullable().optional().catch(null),
   level: z.string().nullable().optional().catch(null),
   access: z.enum(['drop_in', 'registered']).nullable().optional().catch(null),
-  time: z.enum(['after_school']).nullable().optional().catch(null),
+  time: z.enum(FIND_TIME_OF_DAY).nullable().optional().catch(null),
+  day: z.enum(FIND_DAY).nullable().optional().catch(null),
 });
 
 const torontoProgramJsonSchema = {
@@ -1196,8 +1220,15 @@ const torontoProgramJsonSchema = {
     },
     time: {
       type: ['string', 'null'],
-      enum: ['after_school', null],
-      description: 'after_school when the subject asks for after school. Null otherwise.',
+      enum: [...FIND_TIME_OF_DAY, null],
+      description:
+        'morning, midday, afternoon, late_afternoon, evening, or after_school when the subject or window names that time of day. Null otherwise.',
+    },
+    day: {
+      type: ['string', 'null'],
+      enum: [...FIND_DAY, null],
+      description:
+        'monday through sunday when the subject or window names one weekday. Null when no single day was named.',
     },
   },
   required: ['toronto_program'],
@@ -1216,7 +1247,8 @@ async function classifyTorontoProgram(
   days: 'weekday' | 'weekend' | null;
   level: string | null;
   access: 'drop_in' | 'registered' | null;
-  time: 'after_school' | null;
+  time: FindTimeOfDay | null;
+  day: FindDay | null;
 }> {
   let resolved: AgentClient;
   try {
@@ -1249,7 +1281,8 @@ async function classifyTorontoProgram(
     days: value.days === 'weekday' || value.days === 'weekend' ? value.days : null,
     level: typeof value.level === 'string' && value.level.trim() !== '' ? value.level.trim() : null,
     access: value.access === 'drop_in' || value.access === 'registered' ? value.access : null,
-    time: value.time === 'after_school' ? ('after_school' as const) : null,
+    time: acceptFindTimeOfDay(value.time),
+    day: acceptFindDay(value.day),
   };
   if (value.toronto_program === 'keyword' && keywords.length === 0) {
     return { program: 'none', keywords: [], ...constraints };
@@ -1278,6 +1311,27 @@ export function createActivityFinder(
         model: null,
         provider: null,
       };
+      const usedFind = (
+        day?: string | null,
+        time?: string | null,
+        level?: string | null,
+      ): ActivityFindConstraintsUsed | undefined => {
+        const window = query.window?.trim() || null;
+        const namedDay = options?.day ?? options?.toronto?.day ?? day ?? null;
+        const namedTime = options?.timeOfDay ?? options?.toronto?.time ?? time ?? null;
+        const namedLevel = options?.level ?? options?.toronto?.level ?? level ?? null;
+        if (!window && !namedDay && !namedTime && !namedLevel) return undefined;
+        return { window, day: namedDay, time: namedTime, level: namedLevel };
+      };
+      const withFind = <T extends ActivityFindResult>(
+        result: T,
+        day?: string | null,
+        time?: string | null,
+        level?: string | null,
+      ): T => {
+        const findConstraints = usedFind(day, time, level);
+        return findConstraints ? { ...result, findConstraints } : result;
+      };
       try {
         if (options?.toronto && isTorontoTown(query.town) && !deps?.readToronto) {
           const read = await readTorontoRec(query, {
@@ -1290,9 +1344,13 @@ export function createActivityFinder(
             ...(options.toronto.days || options.days
               ? { days: options.toronto.days ?? options.days }
               : {}),
-            ...(options.toronto.level ? { level: options.toronto.level } : {}),
+            ...(options.toronto.level || options.level
+              ? { level: options.toronto.level ?? options.level }
+              : {}),
             ...(options.toronto.access ? { access: options.toronto.access } : {}),
-            ...(options.toronto.time ? { time: options.toronto.time } : {}),
+            ...(options.toronto.time || options.timeOfDay
+              ? { time: options.toronto.time ?? options.timeOfDay }
+              : {}),
             ...(options.toronto.avoidMidday === true ? { avoidMidday: true } : {}),
             ...((options.toronto.exclude ?? options.exclude)?.length
               ? { exclude: options.toronto.exclude ?? options.exclude }
@@ -1319,12 +1377,12 @@ export function createActivityFinder(
             client: deps?.torontoClient,
           });
           if (read.status === 'picks' && read.picks && read.picks.length > 0) {
-            return { found: true, picks: read.picks };
+            return withFind({ found: true, picks: read.picks });
           }
           if (read.status === 'none' || read.status === 'skip') {
-            return { found: false, reason: 'no_picks' };
+            return withFind({ found: false, reason: 'no_picks' });
           }
-          return { found: false, reason: 'ground_failed' };
+          return withFind({ found: false, reason: 'ground_failed' });
         }
         if (isTorontoTown(query.town)) {
           let program: TorontoProgram = 'none';
@@ -1332,7 +1390,8 @@ export function createActivityFinder(
           let days: 'weekday' | 'weekend' | null = null;
           let level: string | null = null;
           let access: 'drop_in' | 'registered' | null = null;
-          let time: 'after_school' | null = null;
+          let time: FindTimeOfDay | null = null;
+          let day: FindDay | null = null;
           if (!deps?.readToronto) {
             try {
               const choice = await classifyTorontoProgram(client, query);
@@ -1342,6 +1401,7 @@ export function createActivityFinder(
               level = choice.level;
               access = choice.access;
               time = choice.time;
+              day = choice.day;
             } catch (err) {
               if (err instanceof ActivityUnresolvable && err.reason === 'client_unavailable') {
                 return { found: false, reason: 'client_unavailable' };
@@ -1362,16 +1422,16 @@ export function createActivityFinder(
                   ...(keywords[0] ? { keyword: keywords[0] } : {}),
                   ...(keywords.length > 0 ? { keywords } : {}),
                   ...(options?.days || days ? { days: options?.days ?? days } : {}),
-                  ...(level ? { level } : {}),
+                  ...(options?.level || level ? { level: options?.level ?? level } : {}),
                   ...(access ? { access } : {}),
-                  ...(options?.timeOfDay ? { time: options.timeOfDay } : time ? { time } : {}),
+                  ...(options?.timeOfDay || time ? { time: options?.timeOfDay ?? time } : {}),
                   ...(options?.exclude && options.exclude.length > 0
                     ? { exclude: options.exclude }
                     : {}),
                   ...(options?.preferCheap === true ? { preferCheap: true } : {}),
                   ...(options?.shortCommitment === true ? { shortCommitment: true } : {}),
                   ...(query.window ? { window: query.window } : {}),
-                  ...(options?.day ? { day: options.day } : {}),
+                  ...(options?.day || day ? { day: options?.day ?? day } : {}),
                   ...(typeof options?.maxPrice === 'number' ? { maxPrice: options.maxPrice } : {}),
                   ...(options?.signal ? { signal: options.signal } : {}),
                   ...(options?.near ? { near: options.near } : {}),
@@ -1383,11 +1443,13 @@ export function createActivityFinder(
                 }),
           });
           if (read.status === 'picks' && read.picks && read.picks.length > 0) {
-            return { found: true, picks: read.picks };
+            return withFind({ found: true, picks: read.picks }, day, time, level);
           }
-          if (read.status === 'none') return { found: false, reason: 'no_picks' };
+          if (read.status === 'none') {
+            return withFind({ found: false, reason: 'no_picks' }, day, time, level);
+          }
           if (read.status === 'unavailable' && (program === 'keyword' || program === 'weekend')) {
-            return { found: false, reason: 'ground_failed' };
+            return withFind({ found: false, reason: 'ground_failed' }, day, time, level);
           }
         }
         const requested = options?.maxSearches ?? MAX_SEARCHES;

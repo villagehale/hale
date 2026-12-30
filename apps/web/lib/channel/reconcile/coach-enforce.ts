@@ -117,34 +117,60 @@ export function citedOnSurvivors(
   );
 }
 
-/** The mints whose sentence reached the parent, from either reading, once per window. */
+/** The mints whose sentence reached the parent, once per window. */
 export function survivingMints(
-  regex: ReconcileVerdict,
   read: ReadOk,
   judged: CoachJudgement,
   sent: string,
 ): RegistrationWatchMint[] {
-  const regexMints = regex.resolutions.flatMap((r) =>
-    r.status === 'minted' && sent.includes(collapse(r.claim.sentence)) ? [r.mint] : [],
-  );
   const readerMinted = read.verdict.resolutions.some(
     (r) => r.status === 'minted' && survives(read, judged, sent, r.claim.segment),
   );
-  const all = [...regexMints, ...(readerMinted ? read.mints : [])];
-  const seen = new Set<string>();
-  return all.filter((mint) => {
-    const key = `${mint.summary}|${mint.dueAt.toISOString()}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  return readerMinted ? [...read.mints] : [];
 }
 
-/** Every refusal, from either reading, sits in a sentence that also holds a refused
- * co-parent invite: the empty cut is the invite, and the invite path may answer it. */
-export function inviteOnlyCut(regex: ReconcileVerdict, judged: CoachJudgement): boolean {
-  return (
-    regex.refused.every((r) => r.reason === 'no_coparent_invite') &&
-    [...judged.replyCut].every((segment) => judged.inviteSegments.has(segment))
-  );
+/** Every refusal sits in a sentence that also holds a refused co-parent invite: the
+ * empty cut is the invite, and the invite path may answer it. */
+export function inviteOnlyCut(judged: CoachJudgement): boolean {
+  return [...judged.replyCut].every((segment) => judged.inviteSegments.has(segment));
 }
+
+/** The reader's refused reasons and mints, in the reconcile shape the coach loop stores. */
+export function verdictFromCoachRead(read: ReadOk): ReconcileVerdict {
+  const resolutions = read.verdict.resolutions.map((resolution) => {
+    const segment = read.segments[resolution.claim.segment];
+    if (!segment) throw new RangeError('coach enforce: a claim cites no segment');
+    const claim = {
+      sentence: segment.text,
+      kind: resolution.claim.kind,
+      words: [] as const,
+    };
+    if (resolution.status === 'refused') {
+      return { claim, status: 'refused' as const, reason: resolution.reason };
+    }
+    if (resolution.status === 'minted') {
+      const mint = read.mints[0];
+      if (!mint) throw new Error('coach enforce: a minted claim has no mint');
+      return { claim, status: 'minted' as const, mint };
+    }
+    return {
+      claim,
+      status: 'matched' as const,
+      matchedBy: resolution.matchedBy,
+    };
+  });
+  return {
+    resolutions,
+    refused: resolutions.filter(
+      (resolution): resolution is Extract<(typeof resolutions)[number], { status: 'refused' }> =>
+        resolution.status === 'refused',
+    ),
+    mints: read.mints,
+  };
+}
+
+export const CLEAN_RECONCILE_VERDICT: ReconcileVerdict = {
+  resolutions: [],
+  refused: [],
+  mints: [],
+};
