@@ -32,6 +32,20 @@ export function browserUseSignupHardeningEnabled(
   return isEnabled('browser-use-signup-hardening', undefined, env);
 }
 
+export const BROWSER_USE_SAVED_SIGNIN_ENABLED_ENV = 'BROWSER_USE_SAVED_SIGNIN_ENABLED';
+
+/**
+ * A signup run that holds a saved city login signs in with the username and password
+ * aliases only, each into its own field, and stops if the agent types an invented email.
+ * Off unless exactly `true`. Env-only: PostHog never decides how a run signs in.
+ * Off, the task and the run stay as they are today.
+ */
+export function browserUseSavedSignInEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('browser-use-saved-signin', undefined, env);
+}
+
 /**
  * Gemini 4 on GCP project hale-499819 for the Browser Use signup worker.
  * Off unless exactly `true`. Env-only: PostHog never chooses the model.

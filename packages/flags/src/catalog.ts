@@ -95,6 +95,9 @@ export const FLAGS = [
     allowlistMode: 'arm',
   }),
   exact('browser-use-signup', 'BROWSER_USE_SIGNUP_ENABLED'),
+  // Saved city login: type only the username and password aliases, each into its own
+  // field. Exact `true`. Env-only: PostHog must not change how a run signs in.
+  exact('browser-use-saved-signin', 'BROWSER_USE_SAVED_SIGNIN_ENABLED', { envOnly: true }),
   // VIL-825. The refusals of the signup engines. Exact `true`. Env-only: PostHog can turn any
   // other flag down, and down is the unsafe side of this one.
   exact('browser-use-signup-hardening', 'BROWSER_USE_SIGNUP_HARDENING_ENABLED', { envOnly: true }),

@@ -1,0 +1,69 @@
+{
+  "comment": "Replay of registration run 4521d477-cace-4452-bc44-13047b959f25 sign-in. Username and password were typed only as secret aliases.",
+  "events": [
+    {
+      "id": 1,
+      "type": "run.created",
+      "data": {
+        "secret_bindings": [
+          { "alias": "provider_username", "allowed_domains": ["anc.ca.apm.activecommunities.com"] },
+          { "alias": "provider_password", "allowed_domains": ["anc.ca.apm.activecommunities.com"] }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "type": "core.event",
+      "data": {
+        "type": "tool_use",
+        "part": {
+          "type": "tool",
+          "tool": "bash",
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "type-secret provider_username"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "secret.typed",
+      "data": {
+        "secret": {
+          "alias": "provider_username",
+          "origin": "https://anc.ca.apm.activecommunities.com"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "core.event",
+      "data": {
+        "type": "tool_use",
+        "part": {
+          "type": "tool",
+          "tool": "bash",
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "type-secret provider_password"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "secret.typed",
+      "data": {
+        "secret": {
+          "alias": "provider_password",
+          "origin": "https://anc.ca.apm.activecommunities.com"
+        }
+      }
+    }
+  ]
+}

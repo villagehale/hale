@@ -103,6 +103,10 @@
     "file": "browser-use-saved-card-payment.md",
     "sha256": "232cad7ae194f907274a60ddc14a3bdbafd332b9580240183962c9dd68b689c6"
   },
+  "browser-use-saved-signin.md": {
+    "file": "browser-use-saved-signin.md",
+    "sha256": "ddf828eea570f9cd2342c9fe82e9ad1e1be6e0196e8666f2b1a8b804882b7fd7"
+  },
   "browser-use-signup-fill.md": {
     "file": "browser-use-signup-fill.md",
     "sha256": "bbbfd901c26143596118793bccb923180b2a5e3639c904aa3871679639b7a550"
