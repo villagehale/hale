@@ -627,6 +627,10 @@
     "file": "intake-registration-opening.md",
     "sha256": "1dec3c7404086277c2ee4f07ae2f15be06e0a912c6c5a3f7c7bddcec7eff4e16"
   },
+  "interest-passport-ack-sees-reply.md": {
+    "file": "interest-passport-ack-sees-reply.md",
+    "sha256": "ae461aed81581d941720715062b79eabf822aa97f57fbcf817b4302740e93b04"
+  },
   "interest-passport-voice.md": {
     "file": "interest-passport-voice.md",
     "sha256": "2d3a751c0e6ac252aaea2c12c4f4d0eabad3e9bc645d557271524d06d229106a"
