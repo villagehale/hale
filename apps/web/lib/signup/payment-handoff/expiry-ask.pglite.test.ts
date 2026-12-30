@@ -57,6 +57,7 @@ beforeEach(() => {
   vi.stubEnv('BROWSER_USE_SIGNUP_PAYMENT_ENABLED', '');
   vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', '');
   vi.stubEnv('AUTO_REGISTRATION_ENABLED', '');
+  vi.stubEnv('SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED', '');
 });
 afterEach(() => {
   vi.unstubAllEnvs();

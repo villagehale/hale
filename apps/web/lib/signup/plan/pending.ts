@@ -105,6 +105,7 @@ function readPending(value: unknown): SignupPlanPendingNotice | null {
     holdExpiresAt: typeof row.holdExpiresAt === 'string' ? row.holdExpiresAt : null,
     receiptOwed: row.receiptOwed === true,
     alreadyTold: row.alreadyTold ?? null,
+    runId: typeof row.runId === 'string' && row.runId.trim() ? row.runId.trim() : null,
   };
 }
 

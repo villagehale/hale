@@ -93,3 +93,16 @@ export function signupPendingTurnRecoveryEnabled(
 ): boolean {
   return isEnabled('signup-pending-turn-recovery', familyId, env);
 }
+
+/**
+ * VIL-977 (k). Each plan attempt gets its own parent-notice slot. Off unless
+ * SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED is exactly `true`. Env-only. Off, one
+ * notice slot per offer, as today. A retry of the same attempt still sends once.
+ */
+export const SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED_ENV = 'SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED';
+
+export function signupPlanNoticePerAttemptEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('signup-plan-notice-per-attempt', undefined, env);
+}

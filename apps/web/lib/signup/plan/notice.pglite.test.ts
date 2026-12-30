@@ -63,6 +63,7 @@ afterAll(async () => {
 beforeEach(() => {
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
   vi.stubEnv('PAYMENT_HANDOFF_ENABLED', '');
+  vi.stubEnv('SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED', '');
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -410,6 +411,59 @@ describe('the parent notice after a plan run', () => {
     await notify(notice(f));
     await notify(notice(f));
     expect(sent).toHaveLength(1);
+  });
+
+  it('a retry failure notice is sent, and a duplicate of that attempt is not', async () => {
+    vi.stubEnv('SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED', 'true');
+    const f = await plannedFamily();
+    const { notify, sent } = rig('The sign-up did not go through.');
+    const failed = {
+      outcome: 'error' as const,
+      detail: 'engine_threw' as const,
+      liveViewUrl: null,
+      holdExpiresAt: null,
+      cartTotalCents: null,
+      choiceIndex: null,
+    };
+    expect(await notify(notice(f, { ...failed, runId: 'run-attempt-1' }))).toBe('sent');
+    expect(sent).toHaveLength(1);
+    expect(await notify(notice(f, { ...failed, runId: 'run-attempt-2' }))).toBe('sent');
+    expect(sent).toHaveLength(2);
+    expect(await notify(notice(f, { ...failed, runId: 'run-attempt-2' }))).toBe('sent');
+    expect(sent).toHaveLength(2);
+  });
+
+  it('a retry with no run id still sends, keyed by that claim plan_started', async () => {
+    vi.stubEnv('SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED', 'true');
+    const f = await plannedFamily();
+    const { notify, sent } = rig('The sign-up did not go through.');
+    const failed = {
+      outcome: 'error' as const,
+      detail: 'engine_threw' as const,
+      liveViewUrl: null,
+      holdExpiresAt: null,
+      cartTotalCents: null,
+      choiceIndex: null,
+      runId: null,
+    };
+    const started = (at: Date) =>
+      db.database.insert(schema.auditLog).values({
+        familyId: f.familyId,
+        actor: f.parentUserId,
+        actionTaken: 'authorized_signup_step',
+        targetTable: 'authorized_signup_offers',
+        targetId: f.offerId,
+        after: { step: 'plan_started' },
+        occurredAt: at,
+      });
+    await started(new Date('2026-12-30T21:00:00.000Z'));
+    expect(await notify(notice(f, failed))).toBe('sent');
+    expect(sent).toHaveLength(1);
+    await started(new Date('2026-12-30T21:10:00.000Z'));
+    expect(await notify(notice(f, failed))).toBe('sent');
+    expect(sent).toHaveLength(2);
+    expect(await notify(notice(f, failed))).toBe('sent');
+    expect(sent).toHaveLength(2);
   });
 });
 

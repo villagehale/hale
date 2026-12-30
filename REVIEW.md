@@ -75,6 +75,8 @@ Read by Devin Review and by every agent that reviews a pull request here.
 
 - **Payment hold expiry ask (`PAYMENT_HOLD_EXPIRY_ASK_ENABLED`).** Default off, env-only, exact `true`. While it is off, an expired opened hold still requeues a Browser Use run on the old consent. While it is on, expiry does not start that run. Hale sends one model-written ask on the payment-handoff key, reopens the offer so a later yes goes through `approveSignupPlan`, and a second poll does not send the ask again. Opening the pay link is not consent. The flag does not arm `BROWSER_USE_SIGNUP_PAYMENT_ENABLED`.
 
+- **Signup plan notice per attempt (`SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED`).** Default off, env-only, exact `true`. While it is off, a plan keeps one parent-notice slot per offer. While it is on, the slot is the offer plus the attempt (the Browser Use run id, or that claim's `plan_started` row). A retry's failure notice is sent. A duplicate of the same attempt is not. The model still writes the parent text. The flag does not arm `BROWSER_USE_SIGNUP_PAYMENT_ENABLED`.
+
 ## Ignore
 
 - `apps/worker/evals/cache/**` and `apps/web/lib/__journey__/__recordings__/**`: recorded model output.

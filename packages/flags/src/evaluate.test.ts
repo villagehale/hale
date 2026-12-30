@@ -550,6 +550,25 @@ describe('an env-only flag, read before any family is known', () => {
     ).toBe(true);
     expect(FLAG_BY_KEY['signup-pending-turn-recovery'].envOnly).toBe(true);
   });
+
+  it('plan notice per attempt: PostHog cannot light or darken the retry notice slot', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('signup-plan-notice-per-attempt', undefined, ON)).toBe(false);
+    expect(
+      isEnabled('signup-plan-notice-per-attempt', undefined, {
+        ...ON,
+        SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED: 'true\n',
+      }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('signup-plan-notice-per-attempt', undefined, {
+        ...ON,
+        SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED: 'true',
+      }),
+    ).toBe(true);
+    expect(FLAG_BY_KEY['signup-plan-notice-per-attempt'].envOnly).toBe(true);
+  });
 });
 
 describe('VIL-871 · a signup family list narrows its flag and never lights it', () => {
