@@ -118,25 +118,26 @@ export function Jan1HomeMain({
                 />
                 <circle cx="60" cy="60" r="21" fill="#faf0c9" />
               </svg>
-              <svg
-                className="hd hd-skate"
-                data-doodle="skate"
-                viewBox="0 0 120 120"
-                fill="none"
-                stroke="#031756"
-                strokeWidth="3.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path
-                  d="M34 15l38 2 1 37c2 11 12 15 25 19 10 3 13 9 12 20H26l3-28 5-50Z"
-                  fill="#fffdf8"
-                />
-                <path d="M33 29l39 1M53 40l18-1M50 51l21-1M48 62l20 2M43 75l4 18M88 86v7" />
-                <path d="M15 94h91c10-1 12-8 11-14M15 101h89c15 0 17-14 13-21" />
-                <path d="M27 85h85" />
-              </svg>
+              <div className="hc-side hc-left">
+                <div className="hc-photo hc-1">
+                  <img src="/jan1/assets/photos/skate.jpg" alt="" />
+                  <span>{c('skating')}</span>
+                </div>
+                <div className="hc-photo hc-2">
+                  <img src="/jan1/assets/photos/craft.jpg" alt="" />
+                  <span>{c('crafts')}</span>
+                </div>
+              </div>
+              <div className="hc-side hc-right">
+                <div className="hc-photo hc-4">
+                  <img src="/jan1/assets/photos/art.jpg" alt="" />
+                  <span>{c('art class')}</span>
+                </div>
+                <div className="hc-photo hc-5">
+                  <img src="/jan1/assets/photos/stamp-music.jpg" alt="" />
+                  <span>{c('music')}</span>
+                </div>
+              </div>
             </div>
             <div className="phone-wrap">
               <div className="phone-stage">

@@ -112,7 +112,12 @@ describe('Jan 1 redesign flag', () => {
         expect(home).toContain('hd-sun');
         expect(home).toContain('hd-wave');
         expect(home).toContain('hd-ring');
-        expect(home).toContain('hd-skate');
+        expect(home).not.toContain('hd-skate');
+        expect(home).toContain('hc-photo');
+        expect(home).toContain('skating');
+        expect(home).toContain('crafts');
+        expect(home).toContain('art class');
+        expect(home).toContain('music');
         expect(home).toContain('phone-stage');
         expect(home.indexOf('class="polaroid"')).toBeGreaterThan(home.indexOf('phone-stage'));
       }

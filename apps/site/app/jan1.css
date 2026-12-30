@@ -4125,6 +4125,7 @@ html.jan1 .sub-hero-v4.band-shore{
 
 /* hero-alt.css */
 
+
 /* Homepage hero alternative A; no shoreline photograph. */
 html.jan1 body main > section.hero{
  background: #faf0c9;
@@ -4209,3 +4210,107 @@ html.jan1 body main > .hero .hd-skate{display:none !important;}
  html.jan1 body main > .hero .hd-ring{display:block;right:12px;top:-64px;width:64px;}
 }
 
+/* A2: approved A paper with four activity polaroids from C. */
+html.jan1 body main > .hero .phone-stage::before,
+html.jan1 body main > .hero .phone-stage::after{content:none;display:none;}
+
+html.jan1 body main > .hero .hc-side{position:absolute;top:0;bottom:0;left:0;width:100%;}
+html.jan1 body main > .hero .hc-photo{
+ position:absolute;display:block;box-sizing:border-box;
+ background:#fffdf8;padding:5px 5px 3px;
+ border:1.5px solid rgba(3,23,86,.88);
+ box-shadow:3px 4px 0 rgba(3,23,86,.86);
+}
+html.jan1 body main > .hero .hc-photo img{display:block;width:100%;height:90px;object-fit:cover;}
+html.jan1 body main > .hero .hc-photo span{
+ display:block;font-family:"Caveat Brush",var(--font-display);
+ font-size:15px;line-height:21px;color:#031756;text-align:center;white-space:nowrap;
+}
+html.jan1 body main > .hero .hd-wave,
+html.jan1 body main > .hero .hd-skate,
+html.jan1 body main > .hero .hd-arrow{display:none !important;}
+
+@media(min-width:1200px){
+ html.jan1 body main > .hero .hc-photo{width:184px;padding:8px 8px 4px;}
+ html.jan1 body main > .hero .hc-photo img{height:168px;}
+ html.jan1 body main > .hero .hc-photo span{font-size:25px;line-height:34px;}
+ html.jan1 body main > .hero .hc-1{left:calc(50% - 562px);top:34px;transform:rotate(-9deg);}
+ html.jan1 body main > .hero .hc-2{left:calc(50% - 396px);top:3px;transform:rotate(4deg);z-index:1;}
+ html.jan1 body main > .hero .hc-4{left:calc(50% + 212px);top:3px;transform:rotate(-4deg);z-index:1;}
+ html.jan1 body main > .hero .hc-5{left:calc(50% + 378px);top:34px;transform:rotate(9deg);}
+ html.jan1 body main > .hero .hc-1 img{object-position:58% 50%;}
+
+ html.jan1 body main > .hero .hd-wave{
+   display:block !important;left:1.2%;right:auto;top:150px;width:90px;transform:rotate(-8deg);
+ }
+ html.jan1 body main > .hero .hd-ring{
+   display:block;left:auto;right:1.7%;top:143px;width:78px;transform:rotate(14deg);
+ }
+}
+
+@media(min-width:768px) and (max-width:1199px){
+ html.jan1 body main > .hero .hc-1,
+html.jan1 body main > .hero .hc-5{display:none;}
+ html.jan1 body main > .hero .hc-photo{width:150px;padding:7px 7px 4px;}
+ html.jan1 body main > .hero .hc-photo img{height:155px;}
+ html.jan1 body main > .hero .hc-photo span{font-size:22px;line-height:30px;}
+ html.jan1 body main > .hero .hc-2{left:calc(50% - var(--hw) / 2 - 185px);top:20px;transform:rotate(-7deg);}
+ html.jan1 body main > .hero .hc-4{left:calc(50% + var(--hw) / 2 + 30px);top:30px;transform:rotate(7deg);}
+ html.jan1 body main > .hero .hd-ring{display:none;}
+}
+@media(min-width:768px) and (max-width:1023px){
+ html.jan1 body main > .hero .hc-photo{width:118px;padding:5px 5px 3px;}
+ html.jan1 body main > .hero .hc-photo img{height:125px;}
+ html.jan1 body main > .hero .hc-photo span{font-size:19px;line-height:26px;}
+ html.jan1 body main > .hero .hc-2{left:calc(50% - var(--hw)/2 - 147px);}
+ html.jan1 body main > .hero .hc-4{left:calc(50% + var(--hw)/2 + 25px);}
+}
+
+@media(max-width:767px){
+ html.jan1 body main > .hero .hc-1,
+html.jan1 body main > .hero .hc-5{display:none;}
+ html.jan1 body main > .hero .hd-ring{display:none;}
+ html.jan1 body main > .hero .hd-sun{
+   display:block;left:-10px;right:auto;top:145px;width:34px;transform:rotate(-10deg);
+ }
+ html.jan1 body main > .hero .hd-wave{
+   display:block !important;left:auto;right:-15px;top:300px;width:37px;transform:rotate(8deg);stroke-width:4.5;
+ }
+ html.jan1 body main > .hero .hc-photo{
+   width:94px;padding:4px 4px 2px;box-shadow:2px 2px 0 rgba(3,23,86,.85);
+ }
+ html.jan1 body main > .hero .hc-photo img{height:104px;}
+ html.jan1 body main > .hero .hc-photo span{display:none;}
+ html.jan1 body main > .hero .hc-2{left:-6px;top:-40px;transform:rotate(-11deg);}
+ html.jan1 body main > .hero .hc-4{left:auto;right:-6px;top:-39px;transform:rotate(11deg);}
+ html.jan1 body main > .hero .hc-2 img{object-position:48% 15%;}
+ html.jan1 body main > .hero .hc-4 img{object-position:50% 20%;}
+}
+@media(max-width:359px){
+ html.jan1 body main > .hero .hc-photo{display:none;}
+}
+
+@media(min-width:1200px) and (max-width:1399px){
+ html.jan1 body main > .hero .hc-photo{width:158px;padding:7px 7px 3px;}
+ html.jan1 body main > .hero .hc-photo img{height:158px;}
+ html.jan1 body main > .hero .hc-photo span{font-size:23px;line-height:32px;}
+ html.jan1 body main > .hero .hc-1{left:calc(50% - var(--hw)/2 - 352px);top:32px;}
+ html.jan1 body main > .hero .hc-2{left:calc(50% - var(--hw)/2 - 190px);top:3px;}
+ html.jan1 body main > .hero .hc-4{left:calc(50% + var(--hw)/2 + 32px);top:3px;}
+ html.jan1 body main > .hero .hc-5{left:calc(50% + var(--hw)/2 + 194px);top:32px;}
+ html.jan1 body main > .hero .hd-wave{display:none !important;}
+ html.jan1 body main > .hero .hd-ring{left:auto;right:4%;top:-273px;width:86px;}
+}
+@media(min-width:1600px){
+ html.jan1 body main > .hero .hc-1{left:calc(50% - 598px);}
+ html.jan1 body main > .hero .hc-2{left:calc(50% - 432px);}
+ html.jan1 body main > .hero .hc-4{left:calc(50% + 248px);}
+ html.jan1 body main > .hero .hc-5{left:calc(50% + 414px);}
+ html.jan1 body main > .hero .hd-wave{left:calc(50% - 716px);right:auto;}
+ html.jan1 body main > .hero .hd-ring{left:calc(50% + 632px);right:auto;}
+}
+@media(min-width:768px) and (max-width:1199px){
+ html.jan1 body main > .hero .hd-wave{display:block !important;left:8%;right:auto;top:-92px;width:64px;transform:rotate(-8deg);}
+ html.jan1 body main > .hero .hd-ring{display:block;left:auto;right:10%;top:-88px;width:58px;transform:rotate(14deg);}
+ html.jan1 body main > .hero .hd-sun{display:none !important;}
+}
