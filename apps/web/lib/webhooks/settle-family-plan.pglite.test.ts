@@ -1159,18 +1159,18 @@ describe('lifecycle events follow what is still paid', () => {
     expect(await planTier(familyId)).toBe('plus');
   });
 
-  it('a Payment Link purchase on an unmapped price gets the link tier, flag on and off', async () => {
+  it('a Payment Link purchase on an unmapped price does not grant after the Family cutoff', async () => {
     const options = { paymentLinkId: 'plink_1', paymentLinkTier: 'plus' as const };
-    const afterWindow = Math.floor(new Date('2027-02-01T00:00:00Z').getTime() / 1000);
+    const afterCutoff = Math.floor(new Date('2027-02-01T00:00:00Z').getTime() / 1000);
     for (const env of [FLAG_ON, FLAG_OFF]) {
       const h = harness(env);
       const suffix = env === FLAG_ON ? 'linkon' : 'linkoff';
       const familyId = await family('free');
       buy(h.fake, suffix, null, { priceId: 'price_link', customer: `cus_${suffix}` });
-      const event = checkout(familyId, suffix, null, { payment_link: 'plink_1' }, afterWindow);
+      const event = checkout(familyId, suffix, null, { payment_link: 'plink_1' }, afterCutoff);
       const result = await applyStripeBillingEvent(event, db.database, TIERS, options, h.deps());
-      expect(result).toEqual({ status: 'applied', tier: 'plus' });
-      expect(await planTier(familyId)).toBe('plus');
+      expect(result).toMatchObject({ status: 'refund_ready' });
+      expect(await planTier(familyId)).toBe('free');
     }
   });
 

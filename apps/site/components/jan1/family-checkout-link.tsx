@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react';
 import { FoundingCheckoutButton } from '~/components/promo/founding-checkout-button';
 import { checkoutNeedsTapEnabled } from '~/lib/billing/checkout-tap';
-import { familyCheckoutPath } from '~/lib/jan1/family-pricing';
 
 /**
  * Family annual and monthly doors. Same tap, attribution, and consent path as
- * the current Plus and Max buttons. The href is the Family checkout the other
- * PR opens after 2027-01-01 00:00 America/Toronto.
+ * the current sale buttons. The href is familyCheckoutPath. Checkout sells it
+ * only from the Family cutoff.
  */
 export function FamilyCheckoutLink({
   placement,
@@ -24,10 +23,10 @@ export function FamilyCheckoutLink({
   return (
     <FoundingCheckoutButton
       placement={placement}
-      phase="regular"
+      phase="holiday"
       currency={currency}
       plan="plus"
-      checkoutPath={familyCheckoutPath(interval)}
+      family
       interval={interval}
       className={className}
       needsTap={checkoutNeedsTapEnabled()}

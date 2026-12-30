@@ -11,6 +11,7 @@ import { decideCheckoutCurrency, decideCheckoutTier } from '~/lib/billing/checko
 import { checkoutMarketingOrigin } from '~/lib/billing/checkout-session';
 import { createBillingCheckout } from '~/lib/billing/create-checkout';
 import { holidayPromoEnabled } from '~/lib/billing/flags';
+import { familySaleCheckoutOpen, pricingV2Killed } from '~/lib/billing/family-sale';
 import { completePlanV2Checkout } from '~/lib/billing/plan-v2-checkout';
 import {
   foundingWindowOpen,
@@ -46,9 +47,6 @@ const PERIODS: ReadonlySet<string> = new Set<BillingPeriod>(['monthly', 'annual'
  * STRIPE_WEBHOOK_SECRET is set and a signed event has been applied.
  */
 export async function POST(req: Request): Promise<Response> {
-  if ((await readPricingV2()).enabled) return postPlanV2(req);
-  const session = await auth();
-  const externalAuthId = session?.user?.id;
   const url = new URL(req.url);
   const now = resolveBlackFridayNow({
     now: new Date(),
@@ -56,6 +54,18 @@ export async function POST(req: Request): Promise<Response> {
     bf: url.searchParams.get('bf'),
     bfNow: url.searchParams.get('bf_now'),
   });
+  const pricing = await readPricingV2();
+  if (!foundingWindowOpen(now) && pricingV2Killed()) {
+    return NextResponse.json(
+      { error: 'stripe_billing_not_live', reason: 'flag_off' },
+      { status: 501 },
+    );
+  }
+  const cutoffPassed = !foundingWindowOpen(now);
+  const clockFamily = familySaleCheckoutOpen(now) && holidayPromoEnabled();
+  if (pricing.enabled || clockFamily) return postPlanV2(req, { familyOnly: cutoffPassed });
+  const session = await auth();
+  const externalAuthId = session?.user?.id;
   const live = holidayPromoEnabled();
   if (!live) {
     if (!externalAuthId) {
@@ -189,7 +199,7 @@ export async function POST(req: Request): Promise<Response> {
   }
 }
 
-async function postPlanV2(req: Request): Promise<Response> {
+async function postPlanV2(req: Request, options?: { familyOnly?: boolean }): Promise<Response> {
   const session = await auth();
   const externalAuthId = session?.user?.id;
   if (!externalAuthId) {
@@ -210,5 +220,6 @@ async function postPlanV2(req: Request): Promise<Response> {
     expectedCurrency: body?.expectedCurrency,
     body,
     alreadyPaid: async () => NextResponse.json({ error: 'already_paid' }, { status: 409 }),
+    familyOnly: options?.familyOnly,
   });
 }

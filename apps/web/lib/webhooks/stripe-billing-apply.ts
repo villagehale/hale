@@ -3,6 +3,7 @@ import { pricingV2Enabled } from '@hale/flags';
 import type { PlanTier } from '@hale/types';
 import { and, eq } from 'drizzle-orm';
 import { grantedPlanTier } from '~/lib/billing/comp-entitlement';
+import { familySaleGrantOpen } from '~/lib/billing/family-sale';
 import {
   stripeBillingRevokeEnabled,
   stripeClearDeletedSubscriptionEnabled,
@@ -179,7 +180,7 @@ export async function applyStripeBillingEvent(
   }
   const now = paidEventOccurredAt(event, deps.now ?? new Date());
   const env = deps.env ?? process.env;
-  const planV2 = deps.planV2 ?? (await pricingV2Enabled(env));
+  const planV2 = deps.planV2 ?? ((await pricingV2Enabled(env)) || familySaleGrantOpen(now, env));
   const priceDecision = decidePaidSessionGrant(event, now, env, { planV2 });
   if (priceDecision.status === 'disallowed') {
     return markRefundReady(event, eventId, priceDecision, database, priceTierMap, deps);
@@ -203,9 +204,9 @@ export async function applyStripeBillingEvent(
     }
   }
   let eventTier = planTierFromStripeEvent(event, priceTierMap, tierOptions);
-  // The v2 grant map stores every v2 price as family. While pricing v2 is off,
-  // a Plus monthly price must stay plus and a Max monthly price must stay family.
-  // The flag is what flips that map. A date does not.
+  // The v2 grant map stores every v2 price as family. While pricing v2 is off
+  // and the cutoff has not passed, a Plus monthly price stays plus and a Max
+  // monthly price stays family. From the cutoff, family_monthly is Family.
   if (!planV2) {
     const monthlyTier = directMonthlyTierFromEvent(event, env);
     if (monthlyTier) eventTier = monthlyTier;

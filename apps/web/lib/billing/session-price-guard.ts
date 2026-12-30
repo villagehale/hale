@@ -1,3 +1,4 @@
+import { familySaleGrantOpen, familySalePriceIdsFromEnv } from './family-sale.js';
 import {
   directMonthlyPlanTier,
   directMonthlyPriceIds,
@@ -18,8 +19,8 @@ import {
  * During the window the allowed new-checkout prices are the promo yearly ids
  * and the four monthly v2 ids (Plus and Max, CAD and USD). A list price, an
  * unknown id, or a Payment Link with no visible allowed price must not grant.
- * After the cutoff, list prices are allowed again. The monthly v2 ids stay
- * allowed. A date does not add the v2 annual list ids.
+ * After the cutoff, a new charge must be one of the four Family ids. List
+ * prices and promo prices do not grant.
  */
 
 export type DisallowedPriceReason = 'list_price' | 'unknown_price' | 'payment_link' | 'not_v2';
@@ -142,7 +143,10 @@ export function decidePaidSessionGrant(
 ): SessionPriceDecision {
   const event = eventObject(payload);
   if (!event) return { status: 'allow' };
-  if (options?.planV2) return decidePlanV2PaidGrant(event, env);
+  const familySale = familySaleGrantOpen(now, env);
+  if (options?.planV2 || familySale) {
+    return decidePlanV2PaidGrant(event, env, familySale);
+  }
 
   const promo = new Set([...promoPriceIdsFromEnv(env), ...bfPriceIdsFromEnv(env)]);
   const list = new Set([...listPriceIdsFromEnv(env), ...familyPriceIdsFromEnv(env)]);
@@ -209,6 +213,7 @@ export function decidePaidSessionGrant(
 function decidePlanV2PaidGrant(
   event: { type: string; object: Record<string, unknown> },
   env: Record<string, string | undefined>,
+  familyOnly = false,
 ): SessionPriceDecision {
   const creating =
     event.type === 'checkout.session.completed' ||
@@ -217,7 +222,7 @@ function decidePlanV2PaidGrant(
       readString(event.object.billing_reason) === 'subscription_create');
   if (!creating) return { status: 'allow' };
 
-  const allowed = new Set(planV2PriceIdsFromEnv(env));
+  const allowed = new Set(familyOnly ? familySalePriceIdsFromEnv(env) : planV2PriceIdsFromEnv(env));
   const priceIds =
     event.type === 'checkout.session.completed'
       ? paidSessionPriceIds(event.object)

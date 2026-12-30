@@ -1,23 +1,19 @@
-import type { BillingCurrency } from '@hale/types';
+import {
+  type BillingCurrency,
+  FAMILY_PRICE_DISPLAY,
+  isFamilySaleOpen,
+  parseFoundingPromoEndsAt,
+} from '@hale/types';
+import { familyCheckoutPath, familySaleCheckoutOpen } from '~/lib/billing/family-checkout';
 
 /**
  * Family display amounts and checkout links for the Jan 1 redesign.
- *
- * A separate PR adds the Family checkout (`/api/checkout?plan=family`) and the
- * Family display amounts in `@hale/types`. Point the reads below at those
- * exports when that PR lands. Markup must not carry the amounts.
- *
- * Until those exports exist, this module is the one pricing source the
- * redesign reads. USD $99/yr or $12/mo. CAD $129/yr or $15/mo.
+ * Amounts come from FAMILY_PRICE_DISPLAY. The checkout href is familyCheckoutPath.
+ * The sale itself opens at the cutoff; isFamilySaleOpen is that clock.
+ * Markup must not carry the amounts.
  */
 
-export const FAMILY_CHECKOUT_PLAN = 'family';
-
-/** Jan 1 Family display. Replace with the @hale/types export when it ships. */
-const FAMILY_DISPLAY: Record<BillingCurrency, { annualAmount: number; monthlyAmount: number }> = {
-  USD: { annualAmount: 99, monthlyAmount: 12 },
-  CAD: { annualAmount: 129, monthlyAmount: 15 },
-};
+export { familyCheckoutPath };
 
 export interface FamilyPrice {
   currency: BillingCurrency;
@@ -30,18 +26,18 @@ export interface FamilyPrice {
 }
 
 export function familyPrice(currency: BillingCurrency): FamilyPrice {
-  const row = FAMILY_DISPLAY[currency];
+  const row = FAMILY_PRICE_DISPLAY[currency];
   if (!row) {
     throw new Error(`No Family display price for ${currency}`);
   }
   return {
     currency,
-    annualAmount: row.annualAmount,
-    monthlyAmount: row.monthlyAmount,
-    annualLabel: `$${row.annualAmount}/yr`,
-    monthlyLabel: `$${row.monthlyAmount}/mo`,
-    annualShort: `$${row.annualAmount}`,
-    monthlyShort: `$${row.monthlyAmount}`,
+    annualAmount: row.annualCents / 100,
+    monthlyAmount: row.monthlyCents / 100,
+    annualLabel: row.annualLabel,
+    monthlyLabel: row.monthlyLabel,
+    annualShort: `$${row.annualCents / 100}`,
+    monthlyShort: `$${row.monthlyCents / 100}`,
   };
 }
 
@@ -50,9 +46,15 @@ export function textPriceLabel(): string {
   return '$0';
 }
 
-export function familyCheckoutPath(interval: 'annual' | 'monthly' = 'annual'): string {
-  const base = `/api/checkout?plan=${FAMILY_CHECKOUT_PLAN}`;
-  return interval === 'monthly' ? `${base}&interval=monthly` : base;
+/** True from 2027-01-01 00:00 America/Toronto, unless the sale is killed. */
+export function familySaleOpen(
+  now: Date = new Date(),
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (!isFamilySaleOpen(now, parseFoundingPromoEndsAt(env.PROMO_FOUNDING_ENDS_AT))) {
+    return false;
+  }
+  return familySaleCheckoutOpen(now, env);
 }
 
 export function familyCurrencyName(currency: BillingCurrency): 'USD' | 'CAD' {

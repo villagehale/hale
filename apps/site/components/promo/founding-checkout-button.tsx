@@ -15,6 +15,7 @@ import {
   openCheckoutOnTap,
   openDirectCheckout,
 } from '~/lib/billing/checkout-client';
+import { familyCheckoutPath } from '~/lib/billing/family-checkout';
 import type { PromoPhase, PromoTier } from '~/lib/promo/holiday';
 import { openingCheckoutLabel } from '~/lib/promo/promo-copy';
 import { readConsent } from '~/lib/site/consent';
@@ -96,7 +97,7 @@ function markTapReady(link: HTMLAnchorElement | null): void {
 
 export interface FoundingCheckoutLinkProps {
   placement: string;
-  phase: PromoPhase | 'regular';
+  phase: PromoPhase;
   currency: 'CAD' | 'USD';
   /** Which paid tier the visitor picked. It is the checkout query, and the analytics event. */
   plan: PromoTier;
@@ -105,11 +106,8 @@ export interface FoundingCheckoutLinkProps {
   query?: string;
   /** Annual is the sale. Monthly uses the v2 monthly price. */
   interval?: 'annual' | 'monthly';
-  /**
-   * Family checkout href from the Jan 1 redesign. When set, the tap posts here
-   * instead of the Plus/Max tier query. Attribution still rides on the click.
-   */
-  checkoutPath?: string;
+  /** After the cutoff, the Family checkout link. */
+  family?: boolean;
   children: ReactNode;
 }
 
@@ -125,18 +123,19 @@ export function FoundingCheckoutButton({
   className,
   query = '',
   interval = 'annual',
-  checkoutPath,
+  family = false,
   children,
   needsTap,
 }: FoundingCheckoutLinkProps & { needsTap: boolean }) {
   const capture = useAnalytics();
   const consentedIds = useConsentedIds();
-  const href = checkoutPath
+  const familyHref = familyCheckoutPath(interval);
+  const href = family
     ? query
-      ? `${checkoutPath}&${query}`
-      : checkoutPath
+      ? `${familyHref}&${query}`
+      : familyHref
     : pricingCheckoutTarget(plan, query, interval);
-  const tapPlan = checkoutPath
+  const tapPlan = family
     ? interval === 'monthly'
       ? 'family:monthly'
       : 'family'
@@ -191,7 +190,7 @@ export function FoundingCheckoutButton({
           cta_placement: placement,
           promo_phase: phase,
           currency,
-          plan: checkoutPath ? tapPlan : plan,
+          plan: family ? 'family' : plan,
         });
         let stored: string | null = null;
         let sourceCode: string | null = null;
@@ -207,10 +206,11 @@ export function FoundingCheckoutButton({
         const ids = consentedIds();
         const attributionQuery = pricingCheckoutQuery({ stored, search, sourceCode });
         const merged = [query, attributionQuery].filter(Boolean).join('&');
-        const target = checkoutPath
+        const familyHrefNow = familyCheckoutPath(interval);
+        const target = family
           ? merged
-            ? `${checkoutPath}&${merged}`
-            : checkoutPath
+            ? `${familyHrefNow}&${merged}`
+            : familyHrefNow
           : pricingCheckoutTarget(plan, merged, interval);
         const fbq = (window as Window & { fbq?: (...args: unknown[]) => void }).fbq;
         if (needsTap) {

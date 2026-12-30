@@ -3,6 +3,7 @@ import { type BillingNotice, type BillingNoticeEventFacts, type Database, schema
 import { and, asc, eq, gte, inArray, lte, ne, sql } from 'drizzle-orm';
 import { recordAgentRun } from '~/lib/agent-run';
 import { withLlmContext } from '~/lib/analytics/llm-trace';
+import { familySaleGrantOpen } from '~/lib/billing/family-sale';
 import { billingThreadNoticesArmedAt } from '~/lib/billing/flags';
 import {
   type StripeChargeLookup,
@@ -448,7 +449,7 @@ async function writeAndSend(
     claimFacts: facts.claim,
   };
   const beforeSend = async () => {
-    const held = await heldAtSend(database, row, facts.writer.plan);
+    const held = await heldAtSend(database, row, facts.writer.plan, deps.now());
     if (held) throw new NoticeHeldAtSend('sms', held, 'billing notice: held at send');
     const marked = await database
       .update(schema.billingNotices)
@@ -535,11 +536,14 @@ async function heldAtSend(
   database: Database,
   row: BillingNotice & { parentUserId: string },
   plan: BillingPlanName,
+  now: Date,
 ): Promise<HeldAtSend | null> {
   const payer = await payerStanding(database, row.familyId, row.parentUserId);
   if (payer.status === 'ended') return payer.reason;
   if (await isParentHeld(database, row.parentUserId)) return OPT_OUT_HELD;
-  if (billingPlanName(payer.planTier) !== plan) return FACTS_MOVED;
+  if (billingPlanName(payer.planTier, familySaleGrantOpen(now)) !== plan) {
+    return FACTS_MOVED;
+  }
   // This row takes no merges now, so a newer row is that event's own text.
   if (row.mayHaveLanded) return null;
   const [newer] = await database

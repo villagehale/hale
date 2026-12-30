@@ -7,7 +7,7 @@ import { FaqItem } from './faq-item';
 import { TextDoor } from './text-door';
 import { localeHref } from '~/i18n/navigation';
 import type { BillingCurrency } from '@hale/types';
-import { paidPlansYearlyAnswer } from '~/lib/billing/plain-price';
+import { familySaleCopyOpen, paidPlansYearlyAnswer } from '~/lib/billing/plain-price';
 import { FAQ } from '~/lib/faq/index';
 import type { HolidayPromo } from '~/lib/promo/holiday';
 import { Phrase, tx } from './tx';
@@ -84,7 +84,7 @@ export function RedesignFaq({
         </FaqItem>
       ))}
       {group.id === "cost" ? (
-        <p className="hs-p"><a className="hs-link" href={localeHref(locale, "/pricing")}>{t("See Plus and Max pricing.")}</a></p>
+        <p className="hs-p"><a className="hs-link" href={localeHref(locale, "/pricing")}>{t(familySaleCopyOpen() ? "See Family pricing." : "See Plus and Max pricing.")}</a></p>
       ) : null}
     </div>
   ))}</div>

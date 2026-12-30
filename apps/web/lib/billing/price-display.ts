@@ -1,5 +1,10 @@
 import type { BillingCurrency, PlanTier } from '@hale/types';
-import { MAX_LIST_PRICE_DISPLAY, PLUS_LIST_PRICE_DISPLAY, PROMO_PRICE_DISPLAY } from '@hale/types';
+import {
+  FAMILY_PRICE_DISPLAY,
+  MAX_LIST_PRICE_DISPLAY,
+  PLUS_LIST_PRICE_DISPLAY,
+  PROMO_PRICE_DISPLAY,
+} from '@hale/types';
 
 /**
  * Hale-web price labels. Promo surfaces use a plain `$` with no CAD/USD note.
@@ -36,4 +41,12 @@ export function plusListPriceLabels(currency: BillingCurrency): {
 
 export function maxListPriceLabel(currency: BillingCurrency): string {
   return `$${MAX_LIST_PRICE_DISPLAY[currency].annualCents / 100}/yr`;
+}
+
+export function familyPriceLabels(currency: BillingCurrency): {
+  monthly: string;
+  annual: string;
+} {
+  const row = FAMILY_PRICE_DISPLAY[currency];
+  return { monthly: row.monthlyLabel, annual: row.annualLabel };
 }

@@ -5,6 +5,7 @@ import {
   isFoundingPromoWindowOpen,
   parseFoundingPromoEndsAt,
 } from '@hale/types';
+import { familySaleCheckoutOpen, pricingV2Killed, selectFamilySalePrice } from './family-sale.js';
 import { holidayPromoEnabled } from './flags.js';
 import { promoPriceLabel } from './price-display.js';
 import { stripePaymentLinkUrl } from './promo-preview.js';
@@ -19,12 +20,13 @@ export type PaidTier = 'plus' | 'family';
  * STRIPE_PRICE_FOUNDING_ANNUAL_* names are not selected for checkout, not
  * on the grant map, and not in the lockdown keep-alive set.
  *
- * While the holiday flag is on, every new checkout is that tier's promo
- * yearly price for the visitor's currency, including after 2027-01-01
- * 00:00 America/Toronto. A date does not select a list id. `PRICING_V2_ENABLED`
- * is what leaves this path; this file does not read it. Missing promo id is
- * unavailable (never a silent list charge). The promo price covers the first
- * year only; `firstYearRenewal` names the regular price it renews at.
+ * While the holiday flag is on and the founding window is open, every new
+ * checkout is that tier's promo yearly price for the visitor's currency.
+ * From 2027-01-01 00:00 America/Toronto, Family is the only paid plan:
+ * `STRIPE_PRICE_V2_FAMILY_{MONTHLY,ANNUAL}_{CAD,USD}`. A trimmed `false` on
+ * `PRICING_V2_ENABLED` stops that sale and does not reopen the promo. A
+ * missing Family id is unavailable. The promo price covers the first year
+ * only; `firstYearRenewal` names the regular price it renews at.
  */
 
 export const STRIPE_PRICE_PROMO_PLUS_ANNUAL_CAD_ENV = 'STRIPE_PRICE_PROMO_PLUS_ANNUAL_CAD';
@@ -117,6 +119,7 @@ export function paymentLinkUrlWhilePromoAllows(
   env: Record<string, string | undefined> = process.env,
 ): string | null {
   if (foundingWindowOpen(now, env)) return null;
+  if (familySaleCheckoutOpen(now, env) || pricingV2Killed(env)) return null;
   return stripePaymentLinkUrl(env);
 }
 
@@ -460,14 +463,13 @@ function bfSelection(
  * 1. Holiday flag off and not a preview caller → unavailable (the route 404s).
  * 2. Black Friday window and the holiday flag on → that tier's one-day id
  *    when it is set. A missing id falls through to the season promo price.
- * 3. Holiday flag on → that tier's promo yearly id, including after
- *    2027-01-01 00:00 America/Toronto. Client period and list env ids are
- *    ignored. A missing promo id is unavailable, never a list id.
- * 4. Preview with the holiday flag off still gets the promo price only while
+ * 3. Holiday flag on and the founding window open → that tier's promo yearly
+ *    id. Client period and list env ids are ignored. A missing promo id is
+ *    unavailable, never a list id.
+ * 4. From 2027-01-01 00:00 America/Toronto, Family monthly or annual. A
+ *    missing Family id is unavailable. A kill does not reopen the promo.
+ * 5. Preview with the holiday flag off still gets the promo price only while
  *    the window is open, then `flag_off`. Preview does not get a list price.
- *
- * `PRICING_V2_ENABLED` is the switch off this path. The checkout routes read
- * it and do not call this function when it is on. This function does not.
  */
 export function resolveCheckoutPrice(input: {
   currency: BillingCurrency;
@@ -483,6 +485,34 @@ export function resolveCheckoutPrice(input: {
   const tier = input.tier ?? 'plus';
   if (!holidayPromoEnabled(env) && !input.preview) {
     return { status: 'unavailable', reason: 'flag_off' };
+  }
+
+  // From the cutoff, Family is the only paid plan. Plus, Max, promo, and list
+  // ids are not selected. A kill stops the sale and does not reopen the promo.
+  // A missing Family id is unavailable.
+  if (!foundingWindowOpen(input.now, env)) {
+    if (
+      !holidayPromoEnabled(env) ||
+      pricingV2Killed(env) ||
+      !familySaleCheckoutOpen(input.now, env)
+    ) {
+      return { status: 'unavailable', reason: 'flag_off' };
+    }
+    const family = selectFamilySalePrice({
+      currency: input.currency,
+      period: input.period,
+      env,
+    });
+    if (family.status !== 'selected') return { status: 'unavailable', reason: 'no_price' };
+    return {
+      status: 'selected',
+      price: {
+        priceId: family.priceId,
+        sku: family.sku,
+        currency: family.currency,
+        period: family.period,
+      },
+    };
   }
 
   // Price gate [2026-11-27T05:00Z, 2026-12-01T08:00Z). The holiday flag stays

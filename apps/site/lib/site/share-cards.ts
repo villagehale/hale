@@ -3,6 +3,7 @@ import {
   BLACK_FRIDAY_WINDOW_END_MS,
   BLACK_FRIDAY_WINDOW_START_MS,
   type BillingCurrency,
+  FAMILY_PRICE_DISPLAY,
   PROMO_PRICE_DISPLAY,
   type PromoPhase,
   currencyFromIpCountry,
@@ -28,6 +29,7 @@ import {
   promoPhase,
   resolveHolidayPromo,
 } from '~/lib/promo/holiday';
+import { familySaleCopyOpen } from '~/lib/billing/plain-price';
 import { promoPriceLabel, promoSaleLabel } from '~/lib/promo/promo-copy';
 import { H1_BRUSH, H1_LEAD } from '~/lib/site/narrative';
 import { SHARE_SEARCH_HEADER } from '~/lib/site/share-search-header';
@@ -55,7 +57,7 @@ import { SHARE_SEARCH_HEADER } from '~/lib/site/share-search-header';
  * chip for French and Chinese. v=d13 paints the live hero and the viewer's
  * currency.
  */
-export const SHARE_CARD_VERSION = 'd13';
+export const SHARE_CARD_VERSION = 'd14';
 /** Freshness cap once the Cyber Monday gate is shut. Never longer than the gate. */
 const SHARE_IMAGE_MAX_AGE = 86_400;
 
@@ -109,6 +111,8 @@ export interface ShareCardQuery {
   currency: BillingCurrency;
   /** The holiday offer is on, so the card paints the sale name and both yearly prices. */
   offer: boolean;
+  /** From the cutoff, the card paints Family instead of Plus and Max. */
+  family?: boolean;
   /** Checkout only. The paid confirmation heading, otherwise the unpaid one. */
   paid: boolean;
   /**
@@ -163,6 +167,7 @@ export function shareCardQueryFrom(input: {
     phase,
     currency: currencyFromIpCountry(overrides.country ?? input.country),
     offer: promo !== null,
+    family: familySaleCopyOpen(now, env),
     paid: input.paid === true,
     bf24: promo !== null && shareGateOpen(now, env, bf, bfNow),
     bfForward: blackFridayCheckoutQuery({ env, bf, bfNow }),
@@ -244,6 +249,8 @@ export function shareCardQueryFromUrl(
   const paidRaw = url.searchParams.get('paid');
   const phase = phaseRaw === 'holiday' || phaseRaw === 'black_friday' ? phaseRaw : fallback.phase;
   const offer = offerRaw === '1' ? true : offerRaw === '0' ? false : fallback.offer;
+  const familyRaw = url.searchParams.get('family');
+  const family = familyRaw === '1' ? true : familyRaw === '0' ? false : fallback.family === true;
   const bf = url.searchParams.get('bf');
   const bfNow = url.searchParams.get('bf_now');
   // `cc` is the currency the page already resolved from the viewer's region.
@@ -254,6 +261,7 @@ export function shareCardQueryFromUrl(
     phase,
     currency,
     offer,
+    family,
     paid: paidRaw === '1' ? true : paidRaw === '0' ? false : fallback.paid,
     bf24: offer && shareGateOpen(now, env, bf, bfNow),
     bfForward: blackFridayCheckoutQuery({ env, bf, bfNow }),
@@ -268,6 +276,7 @@ export function shareCardQueryString(query: ShareCardQuery): string {
     `cc=${query.currency}`,
     `offer=${query.offer ? '1' : '0'}`,
     `paid=${query.paid ? '1' : '0'}`,
+    ...(query.family ? ['family=1'] : []),
   ].join('&');
 }
 
@@ -465,6 +474,7 @@ function pageHeadline(id: ShareCardId, query: ShareCardQuery): string {
     case 'home':
       return HOME_CARD[locale].plain;
     case 'pricing':
+      if (query.family) return tx(locale, 'Family, by the year.');
       if (query.offer) return shareSaleHeadline(locale, query.bf24 === true, query.currency);
       return tx(locale, 'Hale gets to know your family and keeps track, season to season.');
     case 'faq':
@@ -541,15 +551,26 @@ function paint(
   const homeSeason = id === 'home' && query.offer && !cyber;
   // While the gate is open every sale chip names Cyber Monday and today's price.
   const gateChip = pricingSale || (cyber && promo !== null);
-  const priceRuns = oneDay
-    ? sharePriceRuns(query.locale, true, 'plus-first', query.currency)
-    : gateChip
-      ? sharePriceRuns(query.locale, cyber, 'max-first', query.currency)
-      : homeSeason
-        ? sharePriceRuns(query.locale, false, 'max-first', query.currency)
-        : promo
-          ? sharePriceRuns('en', false, 'max-first', query.currency)
-          : null;
+  const familyPrices =
+    query.family === true
+      ? [
+          {
+            text: `Family ${FAMILY_PRICE_DISPLAY[query.currency].annualLabel}`,
+            strike: false,
+          },
+        ]
+      : null;
+  const priceRuns = familyPrices
+    ? familyPrices
+    : oneDay
+      ? sharePriceRuns(query.locale, true, 'plus-first', query.currency)
+      : gateChip
+        ? sharePriceRuns(query.locale, cyber, 'max-first', query.currency)
+        : homeSeason
+          ? sharePriceRuns(query.locale, false, 'max-first', query.currency)
+          : promo
+            ? sharePriceRuns('en', false, 'max-first', query.currency)
+            : null;
   return {
     id,
     alt: `Hale. ${headline}`,

@@ -1,4 +1,4 @@
-import { CHECKOUT_PROOF_HEADER } from '@hale/types';
+import { CHECKOUT_PROOF_HEADER, isFamilySaleOpen, parseFoundingPromoEndsAt } from '@hale/types';
 import type { GooglePurchaseEvent } from '~/lib/analytics/google-purchase';
 import { parseMetaPixelIds } from '~/lib/analytics/meta-pixel';
 import type { MetaPurchaseEvent } from '~/lib/analytics/meta-purchase';
@@ -59,7 +59,7 @@ export function googleAdsConversionSendTo(
   return sendTo ? sendTo : null;
 }
 
-export type PaidPlanName = 'Plus' | 'Max';
+export type PaidPlanName = 'Plus' | 'Max' | 'Family';
 
 /**
  * The page state hale-web chose from Stripe and its DB. The plan name always comes from
@@ -128,7 +128,11 @@ export function metaPurchaseFromPaidSession(input: {
 
 function planNameForTier(tier: CheckoutSessionFacts['tier']): PaidPlanName | null {
   if (tier === 'plus') return 'Plus';
-  if (tier === 'family') return 'Max';
+  if (tier === 'family') {
+    return isFamilySaleOpen(new Date(), parseFoundingPromoEndsAt(process.env.PROMO_FOUNDING_ENDS_AT))
+      ? 'Family'
+      : 'Max';
+  }
   return null;
 }
 

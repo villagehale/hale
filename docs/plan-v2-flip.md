@@ -2,7 +2,7 @@
 
 `PLAN_V2_ENABLED`, catalog key `plan-v2`, default off. Noah flips it on Tuesday 15 December 2026 at about 9:00 AM ET. The feature freeze is Saturday 12 December. The date fallback on the epic is Thursday 17 December. This page is the pre-flip checklist, the flip, and the read-only checks, plus the kill rule.
 
-This flip is positioning and product. It does not change a price, a checkout SKU, or a grant. Holiday Sale Plus and Max stay the checkout while `PRICING_V2_ENABLED` is off, including after 1 January. The date does not switch those checkouts to list prices. The price switch is `PRICING_V2_ENABLED`. It stays unset. The 1 January steps are `docs/pricing-v2-jan-1.md`.
+This flip is positioning and product. It does not change a price, a checkout SKU, or a grant. Holiday Sale Plus and Max stay the checkout until `2027-01-01 00:00` America/Toronto. From that instant the clock sells Family. A trimmed `false` on `PRICING_V2_ENABLED` kills that sale. The 1 January steps are `docs/pricing-v2-jan-1.md`.
 
 Sloane reviews this page before the Monday 14 December go/no-go. Prod stays off until Noah flips it. No PostHog change. No secret goes in this page, in the ticket, or in a log.
 

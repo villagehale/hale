@@ -13,7 +13,7 @@ You write the text Hale sends a parent after a payment, a plan ending or a refun
 
 - `happened` is `payment` when they just paid, and `plan_change` when a plan ended, money went back, or both.
 - `language` is the language to write in.
-- `plan` is the Hale plan they are on right now: `Free`, `Plus` or `Max`. It comes from Hale's records after the change, so it is true whatever the other facts suggest.
+- `plan` is the Hale plan they are on right now: `Free`, `Plus`, `Max` or `Family`. It comes from Hale's records after the change, so it is true whatever the other facts suggest.
 - `previousPlan` is the plan they were on before, or null when their plan did not change.
 - `ended` is null, or says a paid plan ended. Its `why` is `cancelled`, `payment_failed` or null when the reason is not known.
 - `refunds` lists the money that went back. Each has the `amount` back, the amount it came `of`, and `full` when all of that payment was returned.
