@@ -1,5 +1,5 @@
 import { type Database, type PaymentAttempt, schema } from '@hale/db';
-import { and, eq, inArray, like } from 'drizzle-orm';
+import { and, eq, inArray, like, or } from 'drizzle-orm';
 
 /** Plan-notice dedupe key. Same string as `PLAN_NOTICE_TEMPLATE` in plan/notice.ts. */
 const PLAN_NOTICE_TEMPLATE = 'signup_plan_notice';
@@ -61,19 +61,23 @@ async function handoffLastMessagedAt(
     if (row.at) times.push(row.at.getTime());
   }
   if (attempt.offerId) {
-    const [notice] = await database
+    const noticeRows = await database
       .select({ at: messages.sendRecordedAt })
       .from(messages)
       .where(
         and(
           eq(messages.familyId, attempt.familyId),
           eq(messages.parentUserId, attempt.parentUserId),
-          eq(messages.dedupeKey, `${PLAN_NOTICE_TEMPLATE}:${attempt.offerId}`),
+          or(
+            eq(messages.dedupeKey, `${PLAN_NOTICE_TEMPLATE}:${attempt.offerId}`),
+            like(messages.dedupeKey, `${PLAN_NOTICE_TEMPLATE}:${attempt.offerId}:%`),
+          ),
         ),
-      )
-      .limit(1);
-    if (notice?.at && notice.at.getTime() >= attempt.createdAt.getTime()) {
-      times.push(notice.at.getTime());
+      );
+    for (const notice of noticeRows) {
+      if (notice.at && notice.at.getTime() >= attempt.createdAt.getTime()) {
+        times.push(notice.at.getTime());
+      }
     }
     const [offer] = await database
       .select({ lastAskedAt: schema.authorizedSignupOffers.lastAskedAt })

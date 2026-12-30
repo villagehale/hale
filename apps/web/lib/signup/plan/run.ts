@@ -369,6 +369,7 @@ async function deliverUnnoticedPlanEndings(
         amountChargedCents: pending.amountChargedCents,
         holdExpiresAt: pending.holdExpiresAt ? new Date(pending.holdExpiresAt) : null,
         liveViewUrl: null,
+        runId: pending.runId ?? null,
       };
       try {
         notice = await notifyParent(facts);
@@ -422,6 +423,7 @@ function storedPlanNotice(
     cartTotalCents: number | null;
     amountChargedCents: number | null;
     holdExpiresAt: Date | null;
+    runId?: string | null;
   },
   alreadyTold: SignupPlanPendingNotice['alreadyTold'],
   receiptOwed: boolean,
@@ -437,6 +439,7 @@ function storedPlanNotice(
     holdExpiresAt: ending.holdExpiresAt?.toISOString() ?? null,
     receiptOwed,
     alreadyTold,
+    runId: ending.runId?.trim() ? ending.runId.trim() : null,
   };
 }
 
@@ -797,6 +800,10 @@ async function runOnePlan(
     }
     // Ending before this sweep reached the engine: let go of the run an earlier one left going.
     const released = held && !engineRan ? await runner.release(held) : null;
+    // The notice slot and a later resume must name the same attempt.
+    const attemptRunId =
+      (ending.openBrowser?.runId ?? ending.runId ?? held?.runId ?? null)?.trim() || null;
+    ending = { ...ending, runId: attemptRunId };
     // The status and the owed notice commit together. A kill after this still has the notice.
     await commitPlanEnding(database, {
       offerId: plan.offerId,
@@ -915,6 +922,7 @@ async function runOnePlan(
       offerId: plan.offerId,
       familyId: plan.familyId,
       parentUserId: plan.parentUserId,
+      runId: facts.runId ?? openBrowser?.runId ?? held?.runId ?? null,
       ...(openBrowser
         ? {
             browserId: openBrowser.browserId,
@@ -1187,6 +1195,7 @@ async function runOnePlan(
       confirmationNumber: stop.confirmationNumber,
       liveViewUrl: null,
       holdExpiresAt: null,
+      runId: stop.runId,
       costUsd: stop.costUsd,
       sessionCostUsd: await letBrowserGo(stop),
       started: true,
@@ -1441,6 +1450,7 @@ async function runOnePlan(
         confirmationNumber: null,
         liveViewUrl: null,
         holdExpiresAt: null,
+        runId: ids?.runId ?? held?.runId ?? null,
         sessionCostUsd: ids?.sessionCostUsd ?? null,
         // A throw that names no session may still have started one: keep its hold. Hardened
         // (VIL-825), so does a run that may exist: what is recorded as a possible charge
@@ -1518,6 +1528,7 @@ async function runOnePlan(
       confirmationNumber: result.confirmationNumber,
       liveViewUrl: ending.liveViewUrl,
       holdExpiresAt: ending.holdExpiresAt,
+      runId: result.runId,
       ...(result.cartDifferences ? { cartDifferences: result.cartDifferences } : {}),
       costUsd: result.costUsd,
       sessionCostUsd: ending.sessionCostUsd,

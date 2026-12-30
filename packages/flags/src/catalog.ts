@@ -313,6 +313,12 @@ export const FLAGS = [
   // as unclear, and a plan reply the writer cannot write falls through to the
   // coach. Exact `true`. Env-only: PostHog must not change what a parent is sent.
   exact('signup-pending-turn-recovery', 'SIGNUP_PENDING_TURN_RECOVERY_ENABLED', { envOnly: true }),
+  // VIL-977 (k). A plan notice is keyed by offer and attempt, so a retry's failure
+  // text is not dropped because an earlier notice used the offer's one slot.
+  // Exact `true`. Env-only. Default off: one notice slot per offer, as today.
+  exact('signup-plan-notice-per-attempt', 'SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED', {
+    envOnly: true,
+  }),
   exact('signup-sandbox-runtime', 'SIGNUP_SANDBOX_RUNTIME_ENABLED'),
   exact('travel-brief', 'TRAVEL_BRIEF_ENABLED', {
     allowlistEnv: 'TRAVEL_BRIEF_FAMILY_ALLOWLIST',

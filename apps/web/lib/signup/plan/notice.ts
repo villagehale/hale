@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { coachBubblesEnabled } from '~/lib/channel/coach/bubbles';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { acceptedStatus } from '~/lib/channel/ledger';
@@ -40,6 +40,7 @@ import { boundPriceCents, writerTerms } from '../terms/ask';
 import { refreshSignupAgeFit } from '../terms/refresh-age-fit';
 import { someOfferHasTerms } from '../terms/store';
 import { childFirstName, parentTimeZone, replySessions } from './conversation';
+import { signupPlanNoticePerAttemptEnabled } from './flag';
 import { createProviderNoticeWriter } from './notice-writer';
 import { noticeOpensAt } from './open-clock';
 import type { PlanNoticeKind, PlanPrepDeliver, PlanPrepDeps } from './prep';
@@ -408,6 +409,45 @@ async function deliverReceipt(
 }
 
 /**
+ * The attempt this notice belongs to: the Browser Use run when there is one,
+ * otherwise the plan_started audit row of this claim. A retry writes a new
+ * plan_started, so it is a new attempt. A resume of the same claim is not.
+ */
+async function planNoticeAttemptId(
+  database: Database,
+  notice: Pick<PlanOutcomeNotice, 'offerId' | 'familyId' | 'runId'>,
+): Promise<string | null> {
+  const runId = notice.runId?.trim();
+  if (runId) return runId;
+  const audit = schema.auditLog;
+  const [started] = await database
+    .select({ id: audit.id })
+    .from(audit)
+    .where(
+      and(
+        eq(audit.familyId, notice.familyId),
+        eq(audit.targetId, notice.offerId),
+        eq(audit.actionTaken, 'authorized_signup_step'),
+        sql`${audit.after}->>'step' = 'plan_started'`,
+      ),
+    )
+    .orderBy(desc(audit.occurredAt), desc(audit.id))
+    .limit(1);
+  return started?.id ?? null;
+}
+
+/** Ledger key for one plan notice. Flag off: one slot per offer. Flag on: one slot per attempt. */
+async function planNoticeDedupeKey(
+  database: Database,
+  notice: Pick<PlanOutcomeNotice, 'offerId' | 'familyId' | 'runId'>,
+): Promise<string> {
+  const base = `${PLAN_NOTICE_TEMPLATE}:${notice.offerId}`;
+  if (!signupPlanNoticePerAttemptEnabled()) return base;
+  const attempt = await planNoticeAttemptId(database, notice);
+  return attempt ? `${base}:${attempt}` : base;
+}
+
+/**
  * VIL-749 / VIL-874. One ledger row per plan notice.
  * A provider id or a send time means Linq accepted it: never send again.
  * `unconfirmed:` or `retried` means this process will not try a third time.
@@ -418,7 +458,7 @@ async function claimPlanNotice(
   notice: PlanOutcomeNotice,
 ): Promise<{ action: 'send'; id: string } | { action: 'accepted' } | { action: 'stop' }> {
   const messages = schema.channelMessages;
-  const dedupeKey = `${PLAN_NOTICE_TEMPLATE}:${notice.offerId}`;
+  const dedupeKey = await planNoticeDedupeKey(database, notice);
   const [inserted] = await database
     .insert(messages)
     .values({
