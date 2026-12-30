@@ -42,6 +42,7 @@ beforeEach(() => {
   vi.stubEnv('DATABASE_URL', 'postgres://pglite.invalid/test');
   vi.stubEnv('PAYMENT_HANDOFF_ENABLED', 'true');
   vi.stubEnv('PAYMENT_HANDOFF_FAMILIES', '');
+  vi.stubEnv('PAYMENT_HOLD_EXPIRY_ASK_ENABLED', '');
   vi.stubEnv('BROWSER_USE_PHONE_VIEWPORT', '');
 });
 

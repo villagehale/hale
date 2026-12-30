@@ -22,6 +22,7 @@ beforeEach(async () => {
   vi.stubEnv('PAYMENT_HANDOFF_ENABLED', 'true');
   vi.stubEnv('PAYMENT_HANDOFF_FAMILIES', '');
   vi.stubEnv('PAYMENT_SESSION_KEEPALIVE_ENABLED', '');
+  vi.stubEnv('PAYMENT_HOLD_EXPIRY_ASK_ENABLED', '');
   await harness.db.database
     .update(schema.paymentAttempts)
     .set({ status: 'expired', updatedAt: new Date() })

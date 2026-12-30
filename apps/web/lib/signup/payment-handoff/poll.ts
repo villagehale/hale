@@ -1,5 +1,7 @@
 import type { Database, PaymentAttempt } from '@hale/db';
 import { outcomeBubbles } from '../outcome-reply';
+import { askAfterHoldExpiry, retryExpiryAsks } from './expiry-ask';
+import { paymentHoldExpiryAskEnabled } from './expiry-ask-flag';
 import {
   paymentHandoffEnabled,
   paymentRerunMode,
@@ -67,6 +69,17 @@ export interface PaymentPollPorts {
     dedupeKey: string;
     now: Date;
   }): Promise<'sent' | 'failed' | 'withheld'>;
+  /** The hold-expiry ask. Absent uses the expiry-ask skill. Tests inject the text. */
+  writeExpiryAsk?(facts: {
+    childFirstName: string | null;
+    program: string | null;
+    holdExpired: true;
+    askToRetry: true;
+  }): Promise<
+    | { status: 'written'; text: string }
+    | { status: 'absent'; reason: string }
+    | { status: 'unwritten'; reason: string }
+  >;
   stopBrowser(browserId: string): Promise<void>;
   page(input: { familyId: string; ref: string; reason: string }): Promise<void>;
 }
@@ -127,10 +140,15 @@ export async function pollPaymentHandoffs(
       status: 'expired',
       host: moved.providerHost,
     });
-    await rerunOne(database, moved, now, ports);
-    report.reruns += 1;
+    if (paymentHoldExpiryAskEnabled()) {
+      await askAfterHoldExpiry(database, moved, now, ports);
+    } else {
+      await rerunOne(database, moved, now, ports);
+      report.reruns += 1;
+    }
   }
 
+  await retryExpiryAsks(database, now, ports);
   report.nudge = await nudgeOne(database, now, ports);
   return report;
 }
@@ -279,7 +297,11 @@ async function onReading(
   if (moved.to === 'failed') await tell(database, moved.attempt, 'declined', now, ports);
   if (moved.to === 'full') await tell(database, moved.attempt, 'full', now, ports);
   if (moved.to === 'expired') {
-    await rerunOne(database, moved.attempt, now, ports);
+    if (paymentHoldExpiryAskEnabled()) {
+      await askAfterHoldExpiry(database, moved.attempt, now, ports);
+    } else {
+      await rerunOne(database, moved.attempt, now, ports);
+    }
   }
 }
 
