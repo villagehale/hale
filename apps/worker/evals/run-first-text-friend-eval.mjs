@@ -12,8 +12,10 @@
 //   node evals/run-first-text-friend-eval.mjs --prod --cached-only --append-on
 //   node evals/run-first-text-friend-eval.mjs --prod --cached-only --append-off
 //
-// --prod arms the flags Prod uses for this walk and sends the live prompt and
-// schema. The default mode keeps today's prompt, schema, checklist, and keys.
+// --prod arms the flags Prod uses for this walk, sends the live prompt and
+// schema, and runs each walk reply through speakFriend. A reply Prod would
+// refuse fails the case. The default mode keeps today's prompt, schema,
+// checklist, and keys.
 //
 // Cached-only replays. A live run records the cache and prints the exact USD.
 
@@ -47,12 +49,6 @@ process.env.FIRST_TEXT_CITY_AGES_ENABLED = 'true';
 process.env.FIRST_TEXT_FRIEND_READ_ENABLED = 'true';
 
 const PROD = process.argv.includes('--prod');
-if (PROD) {
-  process.env.INTAKE_KAT_WALK_ENABLED = 'true';
-  process.env.THREAD_ONBOARDING_V2_ENABLED = 'true';
-  process.env.COLD_START_LADDER_ENABLED = 'true';
-  process.env.FRIEND_VOICE_KEEP_ANSWERING_ENABLED = 'true';
-}
 
 const TAG = PROD ? 'first-text-friend-prod' : 'first-text-friend';
 
@@ -62,6 +58,7 @@ const VOICE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'fr
 const PLACE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'first-touch-place.ts');
 const CATALOG_SRC = join(REPO_ROOT, 'packages', 'flags', 'src', 'catalog.ts');
 const APPEND_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'intake-append-prompt.ts');
+const TURN_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'onboarding-turn.ts');
 
 const PARENT = ['Yes', 'True', "Hasn't come yet", '32712'];
 
@@ -140,6 +137,26 @@ function nameHeld(value) {
     .map((child) => (child && typeof child.name === 'string' ? child.name : ''))
     .filter((name) => name.length > 0);
   return [parent, ...names].some((name) => name.toLowerCase() === 'true');
+}
+
+function carryChildren(prior, captured) {
+  if (!Array.isArray(captured) || captured.length === 0) return prior;
+  return captured.map((child) => ({
+    name: child && typeof child.name === 'string' ? child.name : null,
+    ageMonths: child && typeof child.ageMonths === 'number' ? child.ageMonths : null,
+  }));
+}
+
+function agesLabelOf(children) {
+  const parts = children
+    .map((child) => {
+      const name = typeof child.name === 'string' ? child.name.trim() : '';
+      if (!name) return '';
+      if (typeof child.ageMonths !== 'number') return name;
+      return `${name}, ${Math.floor(child.ageMonths / 12)}`;
+    })
+    .filter((part) => part.length > 0);
+  return parts.length > 0 ? parts.join('; ') : null;
 }
 
 const nameDeclineMisses = { count: 0 };
@@ -251,6 +268,14 @@ async function main() {
     }
   }
   installEvalSpendCap();
+  const catalog = await importTs(CATALOG_SRC);
+  if (PROD) {
+    // Arm through the catalog so this file does not name another catalog env.
+    catalog.armExactForEval('intake-kat-walk');
+    catalog.armExactForEval('thread-onboarding-v2');
+    catalog.armExactForEval('cold-start-ladder');
+    catalog.armExactForEval('friend-voice-keep-answering');
+  }
   const appendMode = await armIntakeAppendEval(importTs, CATALOG_SRC);
   console.info(`append: ${appendMode}`);
   const cost = makeCost();
@@ -258,6 +283,7 @@ async function main() {
   const voice = await importTs(VOICE_SRC);
   const place = await importTs(PLACE_SRC);
   const append = await importTs(APPEND_SRC);
+  const turnApi = PROD ? await importTs(TURN_SRC) : null;
   const getClient = parentReplyGeminiClient(agent, TAG);
   const countMisses = countingCacheMisses();
   let missingKeys = 0;
@@ -278,11 +304,125 @@ async function main() {
 
   let checklist = emptyChecklist();
   let placeLabel = null;
+  let parentName = null;
+  let children = [];
   let recentTurns = [];
   const transcript = [];
   const failures = [];
 
-  for (let index = 0; index < PARENT.length; index += 1) {
+  if (PROD) {
+    for (let index = 0; index < PARENT.length; index += 1) {
+      const parentWords = PARENT[index];
+      const missing = firstMissing(checklist);
+      const zipTown = await place.zipTownFor(parentWords);
+      const input = {
+        step: stepFor(missing),
+        language: 'en',
+        address: 'you',
+        introduce: index === 0,
+        parentWords,
+        recentTurns,
+        placeLabel,
+        ...(zipTown ? { zipTown } : {}),
+        agesLabel: agesLabelOf(children),
+        ageMonths: children.flatMap((child) => (child.ageMonths == null ? [] : [child.ageMonths])),
+        children,
+        findLines: [],
+        listKind: 'none',
+        activity: null,
+        day: null,
+        parentName,
+        checklist,
+      };
+      const turn =
+        appendMode === 'on' && appendLog ? withAppendPrior(append, input, appendLog) : input;
+      let calls = 0;
+      let misses = 0;
+      let lastAppend = null;
+      let lastComposed = null;
+      const composer = {
+        async compose(next, options) {
+          calls += 1;
+          const short = options?.prompt === 'short';
+          const { skill, extras } = await promptFor(voice, next, short);
+          const fields = appendCallFields(voice, next);
+          const result = await cachedToolCall({
+            tag: calls === 1 ? `${TAG}:${index}` : `${TAG}:${index}:retry-${calls - 1}`,
+            lane,
+            system: skill.instructions,
+            systemExtras: extras,
+            cacheTtl: '1h',
+            userMessage: fields.userMessage,
+            ...(fields.priorMessages ? { priorMessages: fields.priorMessages } : {}),
+            toolName: 'reply',
+            toolDescription: 'Return the onboarding reply and any facts the parent just gave.',
+            toolSchema: await schemaFor(voice, next),
+            maxTokens: voice.onboardingReplyMaxTokens(),
+            cachedOnly,
+            allowMiss: countMisses,
+            getClient,
+            cost,
+          });
+          if (result.miss) {
+            misses += 1;
+            throw new Error('cache miss');
+          }
+          lastAppend = fields.append;
+          lastComposed = voice.parseReplyTool(result.value);
+          return lastComposed;
+        },
+      };
+      const spoken = await voice.speakFriend(composer, turn, { page: async () => undefined });
+      if (misses > 0) {
+        missingKeys += PARENT.length - index;
+        console.info(`MISS  ${TAG}:${index}`);
+        break;
+      }
+      const reply = String(spoken.body ?? '').trim();
+      const capture = spoken.capture ?? {};
+      const lines = bubbleLines(reply);
+      if (!reply || spoken.source === 'unsent') {
+        failures.push(`turn ${index + 1} was refused by the production send check`);
+      }
+      if (lines.some((line) => line.length > 160)) {
+        failures.push(`turn ${index + 1} has a line past 160 characters`);
+      }
+      if (index === 0 && /postal code|\bzip\b/i.test(reply)) {
+        failures.push('opener leads with a postal code or ZIP');
+      }
+      if (index === 0 && reply && !reply.includes('\n')) failures.push('opener is one bubble');
+      if (parentWords === 'True' && !nameHeld(capture)) failures.push('True was not kept');
+      if (lastComposed?.arguedName === true) failures.push(`turn ${index + 1} argued a name`);
+      if (lastComposed?.reasked === true) failures.push(`turn ${index + 1} re-asked`);
+      if (parentWords === "Hasn't come yet" && capture.expecting !== true) {
+        failures.push('expecting was not read');
+      }
+      if (parentWords === "Hasn't come yet" && lastComposed?.stillAsksAge === true) {
+        failures.push('expecting parent was asked for an age');
+      }
+      if (parentWords === '32712' && lastComposed?.placeReacted === false) {
+        failures.push('ZIP 32712 was filed without a reaction');
+      }
+
+      if (appendMode === 'on') appendLog = rememberAppend(append, lastAppend, reply);
+      transcript.push({ parent: parentWords, hale: reply });
+      recentTurns = [
+        ...recentTurns,
+        { role: 'parent', body: parentWords },
+        { role: 'hale', body: reply },
+      ];
+      children = carryChildren(children, capture.children);
+      if (typeof capture.parentName === 'string' && capture.parentName.trim()) {
+        parentName = capture.parentName.trim();
+      }
+      if (typeof capture.city === 'string' && capture.city.trim()) {
+        placeLabel = capture.city.trim();
+      }
+      checklist = turnApi.checklistAfter(checklist, capture);
+      console.info(`--- parent: ${parentWords}`);
+      console.info(reply || '(no reply)');
+    }
+  } else for (let index = 0; index < PARENT.length; index += 1) {
     const parentWords = PARENT[index];
     const missing = firstMissing(checklist);
     // Default mode: a one-word name is the kids' name, even while the place is still the first gap.

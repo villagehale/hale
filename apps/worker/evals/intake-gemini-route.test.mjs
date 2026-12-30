@@ -36,10 +36,11 @@ describe('intake recording route', () => {
     expect(firstText).toContain('--prod');
     expect(firstText).toContain('friendComposePrompt');
     expect(firstText).toContain('friendReplySchemaForTurn');
-    expect(firstText).toContain('INTAKE_KAT_WALK_ENABLED');
-    expect(firstText).toContain('THREAD_ONBOARDING_V2_ENABLED');
-    expect(firstText).toContain('COLD_START_LADDER_ENABLED');
-    expect(firstText).toContain('FRIEND_VOICE_KEEP_ANSWERING_ENABLED');
+    expect(firstText).toContain("armExactForEval('intake-kat-walk')");
+    expect(firstText).toContain("armExactForEval('thread-onboarding-v2')");
+    expect(firstText).toContain("armExactForEval('cold-start-ladder')");
+    expect(firstText).toContain("armExactForEval('friend-voice-keep-answering')");
+    expect(firstText).toContain('speakFriend');
   });
 
   it('lets a shared recording ledger run up to $13', () => {

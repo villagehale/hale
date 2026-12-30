@@ -147,7 +147,7 @@
   "judges/first-text-friend": {
     "name": "judges/first-text-friend",
     "version": null,
-    "sha256": "1c7b68ae4f4eb66eb2f48def7bc72272f92a04ef9f38385ccb27f0401ad1945d"
+    "sha256": "5e29ce4faec9a70ebf6e07e76723e4cdc4bb870ed229c70439fefeeea75e326b"
   },
   "judges/flood-line": {
     "name": "judges/flood-line",

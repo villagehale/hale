@@ -4962,7 +4962,9 @@ export async function speakFriend(
               ...(intakeKatWalkEnabled()
                 ? {
                     closedThis:
-                      (connectorJustClosed(capture) || input.holdOffers === true) &&
+                      (connectorJustClosed(capture) ||
+                        input.holdOffers === true ||
+                        nameSkippedThisTurn(input, capture)) &&
                       !parentAskedThisTurn(input, composed.parentQuestion === true),
                   }
                 : {}),
@@ -5222,6 +5224,9 @@ export async function speakFriend(
           },
           'unusable',
         );
+        const skippedName =
+          nameSkippedThisTurn(input, capture) &&
+          !parentAskedThisTurn(input, judgeOptions.parentAsked === true);
         const nameDecline =
           firstTextFriendReadEnabled() &&
           judged.reason === 'privacy' &&
@@ -5237,7 +5242,13 @@ export async function speakFriend(
             draft,
             problem: retryProblem(
               judged.reason,
-              nameDecline ? 'name_declined' : parentAsked ? 'parent_asked' : judged.detail,
+              skippedName && (judged.reason === 'question' || judged.reason === 'topic')
+                ? 'name_skipped'
+                : nameDecline
+                  ? 'name_declined'
+                  : parentAsked
+                    ? 'parent_asked'
+                    : judged.detail,
               judgeInput,
             ),
           },
@@ -5411,7 +5422,8 @@ export async function speakFriend(
   const holdAsk =
     intakeKatWalkEnabled() &&
     (first.retry?.problem.includes("Leave the walk's next question out") === true ||
-      connectorJustClosed(first.capture));
+      connectorJustClosed(first.capture) ||
+      nameSkippedThisTurn(input, first.capture));
   const advanced =
     first.fail === 'unusable' && !holdAsk ? advancedInput(input, first.capture) : null;
   const retryBase = advanced?.input ?? input;
@@ -5628,6 +5640,20 @@ export type KatWalkProblem =
   | 'labels_step'
   | 'connect_with_answer'
   | 'connector_closed';
+
+/**
+ * Kat walk. This turn skipped a name whose checklist item was still open.
+ * A later turn, after that item is already closed, does not count.
+ */
+export function nameSkippedThisTurn(
+  input: Pick<FriendVoiceInput, 'checklist'>,
+  capture: Pick<OnboardingCapture, 'nameDeclined' | 'kidsNamesDeclined'>,
+): boolean {
+  if (!intakeKatWalkEnabled() || !input.checklist) return false;
+  const parentSkip = capture.nameDeclined === true && input.checklist.name !== true;
+  const kidsSkip = capture.kidsNamesDeclined === true && input.checklist.kids !== true;
+  return parentSkip || kidsSkip;
+}
 
 /** The open connector this draft just closed. A name is not one: the walk may move on. */
 export function connectorJustClosed(capture: OnboardingCapture): boolean {
@@ -5897,6 +5923,9 @@ export function retryProblem(
       if (detail === 'unpriced_next') {
         return 'They asked the price, and the find line has no price. Say that, and give the closest real next step: put that class ref in square brackets, or ask one question. Do not stall, and do not send them to villagehale.com. Write it again.';
       }
+      if (detail === 'name_skipped') {
+        return 'They skipped a name. Accept that in a few words. This reply asks nothing: not that name, not the next item. Set asksCount to 0. Write it again.';
+      }
       if (detail === 'asks_nothing') {
         if (threadOnboardingV2Enabled() && input?.step === 'google') {
           return 'They said yes to the Google link. One bubble, no question mark. Set asks false, connectGoogle true, and connectorsOffered to gmail and calendar. The words "the link" come before "above". Do not ask about reminders or a next step.';
@@ -5915,7 +5944,10 @@ export function retryProblem(
         : `Exactly one question: ${askInWords(input?.step, input)}. Never ask for something already known.`;
     case 'privacy':
       if (detail === 'name_declined') {
-        return `They would rather not share a name. Accept that and ask the next thing the way a friend would, in one short line. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`;
+        if (intakeKatWalkEnabled()) {
+          return 'They would rather not share a name. Accept that in a few words. This reply asks nothing: not that name, not the next item. Do not describe what you see, read, or keep.';
+        }
+        return 'They would rather not share a name. Accept that and ask the next thing the way a friend would, in one short line. Do not say next, next up, or to start. Do not describe what you see, read, or keep.';
       }
       if (intakeKatWalkEnabled()) {
         return "Leave the walk's next question out. It described access in a way that is not true. Do not describe what is shared or kept. Write it again in one or two short lines.";

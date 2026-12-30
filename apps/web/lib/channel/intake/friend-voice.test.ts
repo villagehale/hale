@@ -4596,6 +4596,226 @@ describe('kat walk', () => {
     expect(spoken.body).toMatch(/Maya/);
     expect(spoken.body).toMatch(/weekend/i);
   });
+
+  const prodNameOpen = {
+    postal: true,
+    kids: true,
+    ages: true,
+    activities: true,
+    name: false,
+    gmail: false,
+    calendar: false,
+    google: false,
+    schedule: false,
+    coparent: false,
+  } as const;
+
+  function stubProdWalk() {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+  }
+
+  function katDraft(
+    reply: string,
+    over: Partial<FriendComposed> & { capture?: FriendComposed['capture'] } = {},
+  ): FriendComposed {
+    return {
+      reply,
+      asks: reply.includes('?'),
+      parentQuestion: false,
+      privacyScript: false,
+      droppedAsk: false,
+      tooLong: false,
+      closedAgain: false,
+      capture: {},
+      ...over,
+    };
+  }
+
+  it('sends a skipped parent name on the first draft and a retry does not push Google', async () => {
+    stubProdWalk();
+    const input = blank({
+      step: 'names',
+      parentWords: "we'd rather not share names",
+      checklist: prodNameOpen,
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    });
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          calls += 1;
+          return katDraft('No problem at all.', { capture: { nameDeclined: true } });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(calls).toBe(1);
+    expect(spoken.source).toBe('composed');
+    expect(spoken.body.trim()).toBe('No problem at all.');
+    expect(spoken.body).not.toMatch(/\?/);
+    expect(spoken.capture.nameDeclined).toBe(true);
+
+    const seen: FriendVoiceInput[] = [];
+    const retried = await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn);
+          if (seen.length === 1) {
+            return katDraft('No problem. Want me to watch Gmail and the calendar?', {
+              asks: true,
+              capture: { nameDeclined: true },
+              connectorsOffered: ['gmail', 'calendar'],
+            });
+          }
+          return katDraft('No problem at all.', { capture: { nameDeclined: true } });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen[1]?.holdOffers).not.toBe(true);
+    expect(seen[1]?.retry?.problem ?? '').not.toMatch(/Gmail|calendar|Google|next thing/i);
+    expect(retried.source).not.toBe('unsent');
+    expect(retried.body).not.toMatch(/\?/);
+  });
+
+  it('sends skipped kids names on the first draft', async () => {
+    stubProdWalk();
+    const input = blank({
+      step: 'kids_names',
+      parentWords: "let's skip the names",
+      checklist: { ...prodNameOpen, kids: false, name: true },
+      recentTurns: [{ role: 'hale', body: "What's your kid's first name?", asked: true }],
+    });
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          calls += 1;
+          return katDraft('No problem at all.', { capture: { kidsNamesDeclined: true } });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(calls).toBe(1);
+    expect(spoken.source).toBe('composed');
+    expect(spoken.body.trim()).toBe('No problem at all.');
+    expect(spoken.body).not.toMatch(/\?/);
+    expect(spoken.capture.kidsNamesDeclined).toBe(true);
+  });
+
+  it('answers a question that comes with a skipped name before the walk moves on', async () => {
+    stubProdWalk();
+    const answer = 'I text when something about the kids needs a look.';
+    const input = blank({
+      step: 'names',
+      parentWords: "we'd rather not share names. what do you do?",
+      checklist: prodNameOpen,
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    });
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          calls += 1;
+          return katDraft(answer, {
+            parentQuestion: true,
+            questionAnswer: answer,
+            capture: { nameDeclined: true },
+          });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(calls).toBe(1);
+    expect(spoken.source).toBe('composed');
+    expect(spoken.body).toContain(answer);
+    expect(spoken.body).not.toMatch(/Gmail|calendar/i);
+
+    const seen: FriendVoiceInput[] = [];
+    await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn);
+          if (seen.length === 1) {
+            return katDraft('No problem. Want me to watch Gmail and the calendar?', {
+              parentQuestion: true,
+              asks: true,
+              capture: { nameDeclined: true },
+              connectorsOffered: ['gmail', 'calendar'],
+            });
+          }
+          return katDraft(answer, {
+            parentQuestion: true,
+            questionAnswer: answer,
+            capture: { nameDeclined: true },
+          });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen[1]?.retry?.problem ?? '').toMatch(/asked/i);
+    expect(seen[1]?.retry?.problem ?? '').not.toMatch(/watch Gmail|Google link/i);
+  });
+
+  it('a later turn still carries the walk after a name was already skipped', async () => {
+    stubProdWalk();
+    const later = blank({
+      step: 'google',
+      parentWords: 'ok',
+      checklist: { ...prodNameOpen, name: true },
+      recentTurns: [
+        { role: 'parent', body: "we'd rather not share names" },
+        { role: 'hale', body: 'No problem at all.', asked: false },
+      ],
+    });
+    let walkCalls = 0;
+    const walked = await speakFriend(
+      {
+        async compose() {
+          walkCalls += 1;
+          return katDraft('Want me to watch Gmail and the calendar?', {
+            asks: true,
+            connectorsOffered: ['gmail', 'calendar'],
+            capture: { nameDeclined: true },
+          });
+        },
+      },
+      later,
+      { page: async () => undefined },
+    );
+    expect(walkCalls).toBe(1);
+    expect(walked.source).toBe('composed');
+    expect(walked.body).toMatch(/\?/);
+
+    let skipCalls = 0;
+    const seen: FriendVoiceInput[] = [];
+    await speakFriend(
+      {
+        async compose(turn) {
+          skipCalls += 1;
+          seen.push(turn);
+          return katDraft('No problem at all.', { capture: { nameDeclined: true } });
+        },
+      },
+      later,
+      { page: async () => undefined },
+    );
+    expect(skipCalls).toBeGreaterThan(1);
+    expect(seen[1]?.holdOffers).not.toBe(true);
+    expect(seen[1]?.retry?.problem ?? '').toMatch(/question|Gmail|calendar|watch/i);
+  });
 });
 
 describe('find lines carry their ref beside the line number', () => {
