@@ -1,6 +1,12 @@
-import type { BillingCurrency } from '@hale/types';
+import { FAMILY_PRICE_DISPLAY, type BillingCurrency } from '@hale/types';
 import {
   PAID_PLANS_LINE,
+  familyAnnualLabel,
+  familyCloseSentence,
+  familyMonthlyLabel,
+  familyPriceSentence,
+  familyPriceStartSentence,
+  familyYearlyAnswer,
   maxAnnualLabel,
   orAnnualLabel,
   paidPlansYearlyAnswer,
@@ -90,7 +96,8 @@ export function RedesignHome({
 }) {
   const t = (s: string) => tx(locale, s);
   const mode = 'chooser' as const;
-  const list = priceSurface === 'list';
+  const family = priceSurface === 'family';
+  const list = priceSurface === 'list' || family;
   const yearlyOnly = locale === 'fr' || locale === 'zh';
   const renewal = blackFriday
     ? `${blackFridayRenewalCopy(locale, blackFriday.plus?.saleLabel ?? null, blackFriday.max?.saleLabel ?? null)} ${blackFridayRefundLine(locale)}`
@@ -381,8 +388,8 @@ export function RedesignHome({
  <div className="hs-wrap">
   <div className="hs-head">
    <p className="hs-eyebrow">{t("Pricing")}</p>
-   <h2 className="hs-h2">{blackFriday?.max ? blackFridayMaxHeadline(locale, blackFriday.max.saleLabel) : list || yearlyOnly ? t("Plus, by the year.") : t("What you pay.")}</h2>
-   <p className="hs-lede">{blackFriday ? renewal : yearlyOnly ? t(paidPlansYearlyAnswer(currency)) : list ? t(plusPriceSentence(currency)) : t(paidPlansLine)}</p>
+   <h2 className="hs-h2">{blackFriday?.max ? blackFridayMaxHeadline(locale, blackFriday.max.saleLabel) : family ? t("Family, by the year.") : list || yearlyOnly ? t("Plus, by the year.") : t("What you pay.")}</h2>
+   <p className="hs-lede">{blackFriday ? renewal : family ? t(yearlyOnly ? familyYearlyAnswer(currency) : familyPriceSentence(currency)) : yearlyOnly ? t(paidPlansYearlyAnswer(currency)) : list ? t(plusPriceSentence(currency)) : t(paidPlansLine)}</p>
   </div>
   <ol className="hs-tiers">
    <li className="hs-tier t-free">
@@ -393,6 +400,22 @@ export function RedesignHome({
     <ul className="hs-checks"><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Chat anytime")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Live find")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Finds what fits")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Group chats and your co-parent")}</span></li></ul>
     <div className="hs-tier-cta"><TextDoor className="hs-btn-primary" placement="home_pricing" locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source}>{t("Text Hale")}</TextDoor></div>
    </li>
+   {family ? (
+   <li className="hs-tier t-plus">
+    <div className="hs-tier-head"><span className="hs-tier-name">Family</span><span className="hs-tier-num">02</span></div>
+    {yearlyOnly ? (
+    <h3>{t(familyAnnualLabel(currency))}</h3>
+    ) : (<>
+    <h3>{t(familyMonthlyLabel(currency))}</h3>
+    <p className="hs-tier-meta">{t(`or ${familyAnnualLabel(currency)}`)}</p>
+    </>)}
+    <p className="hs-tier-body">{t("Hale gets to know your family and keeps track, season to season.")}</p>
+    <ul className="hs-checks"><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Knows your family")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Keeps them, season to season")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Signs them up.")}</span></li></ul>
+    <div className="hs-tier-cta">
+      <FoundingCheckoutLink className="hs-btn-primary" placement="home_pricing" phase="holiday" currency={currency} plan="plus" family interval="annual">{t(`Get Family, ${FAMILY_PRICE_DISPLAY[currency].annualLabel}`)}</FoundingCheckoutLink>
+    </div>
+   </li>
+   ) : (<>
    <li className="hs-tier t-plus">
     <div className="hs-tier-head"><span className="hs-tier-name">Plus</span><span className="hs-tier-num">02</span></div>
     {blackFriday?.plus ? (
@@ -414,8 +437,9 @@ export function RedesignHome({
     <ul className="hs-checks"><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Everything in Plus")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Searches deeper and watches more spots and signups at once.")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Help with sign-ups")}</span></li></ul>
     <div className="hs-tier-cta">{blackFriday?.max ? <FoundingCheckoutLink className="hs-btn-primary" placement="home_pricing" phase="black_friday" currency={blackFriday.currency} plan="max" query={blackFriday.checkoutQuery}>{blackFridayPlanButton(locale, 'max', blackFriday.max.saleLabel)}</FoundingCheckoutLink> : yearlyOnly ? <TextDoor className="hs-btn-primary" placement="home_pricing" locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source}>{t("Text Hale")}</TextDoor> : <button type="button" className="hs-btn-soon" disabled>{t("Coming soon")}</button>}</div>
    </li>
+   </>)}
   </ol>
-  <p className="hs-meta hs-foot-note">{blackFriday ? blackFridayYearlyNote(locale) : list || yearlyOnly ? t("Plus is available today.") : t("Paid plans are Plus and Max.")}</p>
+  <p className="hs-meta hs-foot-note">{blackFriday ? blackFridayYearlyNote(locale) : family ? t("Family is available today.") : list || yearlyOnly ? t("Plus is available today.") : t("Paid plans are Plus and Max.")}</p>
  </div>
 </section>
 )}
@@ -429,7 +453,7 @@ export function RedesignHome({
   <div className="hs-faq-r">
    {promo ? <PromoFaqItems promo={promo} oneDay={blackFriday != null} locale={locale} /> : (<>
    <FaqItem id="does-hale-book-or-register-for-me" question={t("Does Hale book or register for me?")}>{t(SIGNUP_ANSWER)}</FaqItem>
-   <FaqItem id="is-it-free" question={list || yearlyOnly ? t("What does Plus cost?") : t("What's the cost?")}>{blackFriday ? renewal : yearlyOnly ? t(paidPlansYearlyAnswer(currency)) : list ? t(plusPriceStartSentence(currency)) : t(paidPlansLine)}</FaqItem>
+   <FaqItem id="is-it-free" question={family ? t("What does Family cost?") : list || yearlyOnly ? t("What does Plus cost?") : t("What's the cost?")}>{blackFriday ? renewal : family ? t(yearlyOnly ? familyYearlyAnswer(currency) : familyPriceStartSentence(currency)) : yearlyOnly ? t(paidPlansYearlyAnswer(currency)) : list ? t(plusPriceStartSentence(currency)) : t(paidPlansLine)}</FaqItem>
    </>)}
    <FaqItem id="do-i-need-an-app" question={t("Do I need an app?")}>{t("No. Hale works in iMessage and regular texts. Add it to a group chat, or text it on its own.")}</FaqItem>
    <FaqItem id="what-about-our-privacy" question={t("What about our privacy?")}><Phrase locale={locale} sentence="We don’t sell your family’s data. When you buy a plan, Meta gets a hashed email and phone, your IP, browser type and its click cookies, only to measure our ads. Nothing from your inbox or personal calendar shows up in a group chat. Tell Hale to stop texting, in any words, and it stops right away. Our privacy policy has the details." phrase="privacy policy" href={localeHref(locale, "/privacy")} /></FaqItem>
@@ -449,7 +473,7 @@ export function RedesignHome({
     <p className="hs-close-sub">{holidayCloseSub(locale, promo.plus.saleLabel)}</p>
     </>) : (<>
     <h2>{blackFriday?.max ? blackFridayCloseHeadline(locale, blackFriday.max.saleLabel) : t("Start with a text.")}</h2>
-    <p className="hs-close-sub">{blackFriday ? renewal : yearlyOnly ? t(paidPlansYearlyAnswer(currency)) : list ? t(plusCloseSentence(currency)) : t(paidPlansLine)}</p>
+    <p className="hs-close-sub">{blackFriday ? renewal : family ? t(yearlyOnly ? familyYearlyAnswer(currency) : familyCloseSentence(currency)) : yearlyOnly ? t(paidPlansYearlyAnswer(currency)) : list ? t(plusCloseSentence(currency)) : t(paidPlansLine)}</p>
     </>)}
     <div className="hs-close-cta"><TextDoor className="btn btn-hero" placement="closing" locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true"><path d="M8 2.5c3.3 0 6 2.2 6 4.9s-2.7 4.9-6 4.9c-.7 0-1.3-.1-1.9-.2L3 13.5l.9-2.5C2.7 10.1 2 8.8 2 7.4 2 4.7 4.7 2.5 8 2.5z" /></svg>{t("Text Hale")}</TextDoor></div>
     <p className="hs-close-terms">{t("Text Hale to start.")}</p>

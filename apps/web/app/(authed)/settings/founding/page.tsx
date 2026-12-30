@@ -9,12 +9,13 @@ import {
 } from '@hale/types';
 import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { FoundingCheckout } from '~/components/billing/founding-checkout';
 import { PortalHeading } from '~/components/portal/heading';
 import styles from '~/components/portal/portal.module.css';
 import { attributionFromRequest } from '~/lib/billing/attribution';
 import { checkoutServerCurrencyEnabled, holidayPromoEnabled } from '~/lib/billing/flags';
+import { familySaleCheckoutOpen } from '~/lib/billing/family-sale';
 import { foundingWindowOpen, isPromoAnnualSku, resolveCheckoutPrice } from '~/lib/billing/prices';
 import { familyMayUseFoundingCheckout } from '~/lib/billing/promo-access';
 import { loadFamilyBasics } from '~/lib/dashboard/queries';
@@ -84,6 +85,7 @@ export default async function FoundingCheckoutPage({
   const open =
     now.getTime() >= new Date(FOUNDING_PROMO_STARTS_AT).getTime() && foundingWindowOpen(now);
   if (!open) {
+    if (holidayPromoEnabled() && familySaleCheckoutOpen(now)) redirect('/settings/plan');
     return (
       <>
         <PortalHeading back title="The holiday sale has ended" lede="You haven’t been charged." />

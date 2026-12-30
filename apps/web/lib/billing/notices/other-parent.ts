@@ -1,5 +1,6 @@
 import { type BillingNotice, schema } from '@hale/db';
 import { and, eq, inArray, ne } from 'drizzle-orm';
+import { familySaleGrantOpen } from '~/lib/billing/family-sale';
 import { PARENT_ROLES } from '~/lib/channel/role-scope';
 import { billingPlanName, losesPlan, planBeforeChange } from './facts';
 import { mergeNoticeFacts } from './merge';
@@ -40,8 +41,9 @@ export async function oweOtherParent(
     .from(schema.families)
     .where(eq(schema.families.id, notice.familyId))
     .limit(1);
-  const plan = family ? billingPlanName(family.planTier) : null;
-  const lostPlan = await planBeforeChange(tx, notice);
+  const familySale = familySaleGrantOpen(now);
+  const plan = family ? billingPlanName(family.planTier, familySale) : null;
+  const lostPlan = await planBeforeChange(tx, notice, familySale);
   if (plan === null || lostPlan === null || lostPlan === 'Free') return;
   if (!losesPlan(lostPlan, plan)) return;
 

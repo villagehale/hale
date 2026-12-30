@@ -12,7 +12,6 @@ import { decideCheckoutCurrency } from '~/lib/billing/checkout-request';
 import { checkoutMarketingOrigin } from '~/lib/billing/checkout-session';
 import { createBillingCheckout } from '~/lib/billing/create-checkout';
 import { familyPlusEnabled } from '~/lib/billing/flags';
-import { claimFoundingSlot } from '~/lib/billing/founding-slot';
 import {
   type PlanV2Sku,
   parsePlanV2SellTier,
@@ -28,8 +27,8 @@ const PERIODS: ReadonlySet<string> = new Set<BillingPeriod>(['monthly', 'annual'
 /**
  * Finishes a plan_v2 checkout after the route has authenticated the caller.
  * Old SKUs are refused. Family+ is 404 while FAMILY_PLUS_ENABLED is off.
- * An annual Family checkout claims a founding slot first; monthly and Family+
- * do not. There is no first-year line and no promo rewrite.
+ * Founding Family is not sold, so no checkout claims a founding slot.
+ * There is no first-year line and no promo rewrite.
  */
 export async function completePlanV2Checkout(input: {
   req: Request;
@@ -44,6 +43,8 @@ export async function completePlanV2Checkout(input: {
   body: Record<string, unknown> | null;
   cancelUrl?: string;
   alreadyPaid: () => Promise<Response>;
+  /** After the cutoff, Family+ stays hidden even if its flag is on. */
+  familyOnly?: boolean;
 }): Promise<Response> {
   const parsed = parsePlanV2SellTier(input.tierRaw);
   if (parsed.status === 'old_sku') {
@@ -67,38 +68,32 @@ export async function completePlanV2Checkout(input: {
     );
   }
 
-  const plusOn = familyPlusEnabled();
+  const plusOn = familyPlusEnabled() && input.familyOnly !== true;
   if (parsed.tier === 'family_plus' && !plusOn) {
     return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
-  let foundingNumber: number | null = null;
+  // Founding Family is not sold. Do not claim families.founding_number.
+  if (parsed.tier === 'family') {
+    const household = await paidHousehold(input.familyId);
+    if (household === 'missing') {
+      return NextResponse.json({ error: 'no_family' }, { status: 404 });
+    }
+    if (household === 'subscribed') return input.alreadyPaid();
+  }
   if (parsed.tier === 'family' && period === 'annual') {
     const currency = currencyDecision.currency;
-    const foundingConfigured = priceConfigured('founding_family_annual', currency);
-    const listConfigured = priceConfigured('family_annual', currency);
-    if (!foundingConfigured && !listConfigured) {
+    if (!priceConfigured('family_annual', currency)) {
       return NextResponse.json(
         { error: 'stripe_billing_not_live', reason: 'no_price' },
         { status: 501 },
       );
-    }
-    // A missing founding Price sells the list price and does not take a slot.
-    // An already-paid family does not take one either.
-    if (foundingConfigured) {
-      const household = await paidHousehold(input.familyId);
-      if (household === 'missing') {
-        return NextResponse.json({ error: 'no_family' }, { status: 404 });
-      }
-      if (household === 'subscribed') return input.alreadyPaid();
-      const claim = await claimFoundingSlot(defaultDb(), input.familyId);
-      foundingNumber = claim.status === 'founding' ? claim.foundingNumber : null;
     }
   }
   const selected = selectPlanV2Price({
     tier: parsed.tier,
     currency: currencyDecision.currency,
     period,
-    foundingNumber,
+    foundingNumber: null,
     familyPlusEnabled: plusOn,
   });
   if (selected.status === 'unavailable') {
@@ -175,7 +170,7 @@ function priceConfigured(sku: PlanV2Sku, currency: BillingCurrency): boolean {
   return planV2PriceId(sku, currency) !== null;
 }
 
-/** A paid household must not consume a founding slot on a checkout it cannot start. */
+/** A paid household must not start a second Family checkout. */
 async function paidHousehold(familyId: string): Promise<'missing' | 'subscribed' | 'open'> {
   const [family] = await defaultDb()
     .select({ planTier: schema.families.planTier })

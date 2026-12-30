@@ -132,7 +132,7 @@ describe('planTierFromStripeEvent', () => {
     ).toBeNull();
   });
 
-  it('disables the Payment Link fallback while the founding window is open', () => {
+  it('disables the Payment Link fallback during the founding window and after the Family cutoff', () => {
     const env = {
       STRIPE_PAYMENT_LINK_ID: 'plink_year',
       STRIPE_PAYMENT_LINK_TIER: 'plus',
@@ -141,7 +141,7 @@ describe('planTierFromStripeEvent', () => {
       { allowPaymentLink: false },
     );
     expect(paymentLinkTierOptionsFromEnv(env, new Date('2027-01-01T00:00:00-05:00'))).toMatchObject(
-      { allowPaymentLink: true },
+      { allowPaymentLink: false },
     );
   });
 

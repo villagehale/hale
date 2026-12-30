@@ -135,23 +135,17 @@ describe('direct checkout price', () => {
     );
     expect(
       selectDirectCheckoutPrice({ tier: 'plus', currency: 'CAD', now: JUST_AFTER, env: PROMO }),
-    ).toMatchObject({ priceId: 'price_plus_cad', sku: 'promo_plus_annual' });
+    ).toEqual({ status: 'unavailable', reason: 'flag_off' });
   });
 
-  it('keeps promo ids just after 2027-01-01 00:00 America/Toronto, and stays dark when the promo flag is off', () => {
+  it('does not sell promo ids just after 2027-01-01 00:00 America/Toronto', () => {
     const env = { ...PROMO, PRICING_V2_ENABLED: 'false' };
     expect(
       selectDirectCheckoutPrice({ tier: 'plus', currency: 'USD', now: JUST_AFTER, env }),
-    ).toMatchObject({
-      priceId: 'price_plus_usd',
-      sku: 'promo_plus_annual',
-    });
+    ).toEqual({ status: 'unavailable', reason: 'flag_off' });
     expect(
       selectDirectCheckoutPrice({ tier: 'family', currency: 'CAD', now: JUST_AFTER, env }),
-    ).toMatchObject({
-      priceId: 'price_max_cad',
-      sku: 'promo_max_annual',
-    });
+    ).toEqual({ status: 'unavailable', reason: 'flag_off' });
     expect(
       selectDirectCheckoutPrice({
         tier: 'plus',
@@ -162,7 +156,7 @@ describe('direct checkout price', () => {
           STRIPE_PRICE_PROMO_PLUS_ANNUAL_USD: '',
         },
       }),
-    ).toEqual({ status: 'unavailable', reason: 'no_price' });
+    ).toEqual({ status: 'unavailable', reason: 'flag_off' });
     expect(
       selectDirectCheckoutPrice({
         tier: 'plus',
@@ -459,18 +453,52 @@ describe('GET /api/checkout', () => {
     expect(max.get('metadata[sku]')).toBe('family_plus_monthly');
 
     vi.setSystemTime(JUST_AFTER);
-    const annual = await POST(request('plus', 'CA'));
-    expect(annual.status).toBe(303);
+    const retired = await POST(request('plus', 'CA'));
+    expect(retired.status).toBe(409);
+    expect(await retired.json()).toEqual({ error: 'sku_retired' });
+
+    const familyAnnual = await POST(
+      new Request(
+        'https://preview.villagehale.com/api/checkout?plan=family&gclid=click',
+        {
+          method: 'POST',
+          headers: { 'x-vercel-ip-country': 'CA' },
+          body: new URLSearchParams({ tap: TAP }).toString(),
+        },
+      ),
+    );
+    expect(familyAnnual.status).toBe(303);
     const sale = new URLSearchParams(bodies[2]);
-    expect(sale.get('line_items[0][price]')).toBe('price_plus_cad');
+    expect(sale.get('line_items[0][price]')).toBe('price_v2_year_cad');
+    expect(sale.get('metadata[sku]')).toBe('family_annual');
+    expect(sale.get('metadata[plan]')).toBe('family');
     expect(sale.get('metadata[interval]')).toBe('annual');
 
-    const stillMonthly = await POST(request('plus', 'CA', undefined, '&interval=monthly'));
-    expect(stillMonthly.status).toBe(303);
+    const familyMonthly = await POST(
+      new Request(
+        'https://preview.villagehale.com/api/checkout?plan=family&interval=monthly&gclid=click',
+        {
+          method: 'POST',
+          headers: { 'x-vercel-ip-country': 'CA' },
+          body: new URLSearchParams({ tap: TAP }).toString(),
+        },
+      ),
+    );
+    expect(familyMonthly.status).toBe(303);
     expect(new URLSearchParams(bodies[3]).get('line_items[0][price]')).toBe('price_v2_plus_cad');
+    expect(new URLSearchParams(bodies[3]).get('metadata[plan]')).toBe('family');
 
     vi.stubEnv('STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD', '');
-    const missing = await POST(request('plus', 'CA', undefined, '&interval=monthly'));
+    const missing = await POST(
+      new Request(
+        'https://preview.villagehale.com/api/checkout?plan=family&interval=monthly&gclid=click',
+        {
+          method: 'POST',
+          headers: { 'x-vercel-ip-country': 'CA' },
+          body: new URLSearchParams({ tap: TAP }).toString(),
+        },
+      ),
+    );
     expect(missing.status).toBe(501);
     expect(bodies).toHaveLength(4);
   });

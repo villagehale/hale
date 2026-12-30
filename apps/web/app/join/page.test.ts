@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PROMO_PREVIEW_COOKIE, signPromoPreviewCookie } from '~/lib/billing/promo-preview';
 import { PORTAL_TITLE, resolveDocumentTitle } from '~/lib/portal/document-title';
 
@@ -41,14 +41,22 @@ async function renderFounding(
 }
 
 describe('/join offer surface', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00-05:00'));
+  });
+
   afterEach(() => {
     cookieJar.value = undefined;
     sessionBox.userId = null;
+    vi.useRealTimers();
     vi.resetModules();
     vi.unstubAllEnvs();
   });
 
   it('during the window shows Text, Plus annual, and Max annual, not paid monthly or list annual', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00-05:00'));
     vi.stubEnv('HOLIDAY_PROMO_ENABLED', 'true');
     vi.stubEnv('PROMO_NEW_VISITOR_CHECKOUT_ENABLED', 'true');
     const html = await renderFounding();
@@ -70,6 +78,8 @@ describe('/join offer surface', () => {
   });
 
   it('the text-start door does not change the prices or the checkout a visitor sees', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00-05:00'));
     vi.stubEnv('HOLIDAY_PROMO_ENABLED', 'true');
     vi.stubEnv('PROMO_NEW_VISITOR_CHECKOUT_ENABLED', 'true');
     vi.stubEnv('TEXT_START_DOOR_ENABLED', undefined);

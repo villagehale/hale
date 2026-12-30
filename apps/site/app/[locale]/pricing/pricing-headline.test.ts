@@ -104,7 +104,7 @@ describe('a visit of the pricing page', () => {
 
   it.each([
     ['before it', '2026-11-15T17:00:00.000Z', 'What you pay.'],
-    ['after it', '2027-01-01T05:00:01.000Z', 'Plus, by the year.'],
+    ['after it', '2027-01-01T05:00:01.000Z', 'Family, by the year.'],
   ])('asks nothing outside the sale, %s', async (_when, now, line) => {
     expect(await heading(now)).toBe(line);
     expect(asked).toEqual([]);

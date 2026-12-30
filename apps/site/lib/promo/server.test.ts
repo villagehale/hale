@@ -12,6 +12,7 @@ vi.mock('next/headers', () => ({
 describe('requestHolidayPromo', () => {
   afterEach(() => {
     geo.country = null;
+    vi.useRealTimers();
     vi.unstubAllEnvs();
   });
 
@@ -24,6 +25,8 @@ describe('requestHolidayPromo', () => {
   });
 
   it('returns the same offer in French and Chinese once the switch is on', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00-05:00'));
     vi.stubEnv('HOLIDAY_PROMO_ENABLED', 'true');
     vi.stubEnv('VERCEL_ENV', 'development');
     const en = await requestHolidayPromo('en');

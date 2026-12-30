@@ -103,6 +103,8 @@ async function postJoin(body: unknown, country = 'CA') {
 
 describe('plan_v2 checkout routes', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00-05:00'));
     vi.resetModules();
     familyState.planTier = 'free';
     resolveFamilyMock.mockResolvedValue('fam-9');
@@ -111,6 +113,7 @@ describe('plan_v2 checkout routes', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
     vi.resetModules();
     createMock.mockReset();
@@ -165,15 +168,15 @@ describe('plan_v2 checkout routes', () => {
     expect(claimMock).not.toHaveBeenCalled();
   });
 
-  it('charges the founding price for a claimed slot and the list price for the 101st', async () => {
+  it('charges the Family annual price and does not claim a founding slot', async () => {
     armV2();
     claimMock.mockResolvedValue({ status: 'founding', foundingNumber: 7 });
     const founding = await postBilling({ tier: 'family', period: 'annual' });
     expect(founding.status).toBe(200);
     expect(await founding.json()).toEqual({ url: CHECKOUT_URL });
     expect(createMock.mock.calls.at(-1)?.[0]).toMatchObject({
-      priceId: 'price_founding_cad',
-      sku: 'founding_family_annual',
+      priceId: 'price_family_yr_cad',
+      sku: 'family_annual',
       planV2: true,
     });
 
@@ -198,8 +201,8 @@ describe('plan_v2 checkout routes', () => {
     expect(await sold.json()).toEqual({ url: CHECKOUT_URL });
     expect(createMock.mock.calls.at(-1)?.[0]).toMatchObject({
       familyId: 'fam-join',
-      priceId: 'price_founding_cad',
-      sku: 'founding_family_annual',
+      priceId: 'price_family_yr_cad',
+      sku: 'family_annual',
       cancelUrl: 'https://app.example.com/join?checkout=cancelled',
       planV2: true,
     });
@@ -220,6 +223,15 @@ describe('plan_v2 checkout routes', () => {
     expect(await join.json()).toEqual({ error: 'not_found' });
     expect(createMock).not.toHaveBeenCalled();
     expect(claimMock).not.toHaveBeenCalled();
+  });
+
+  it('hides Family+ after the cutoff even when its flag is on', async () => {
+    armV2({ FAMILY_PLUS_ENABLED: 'true' });
+    vi.setSystemTime(new Date('2027-01-01T00:00:00-05:00'));
+    const res = await postBilling({ tier: 'family_plus', period: 'monthly' });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'not_found' });
+    expect(createMock).not.toHaveBeenCalled();
   });
 
   it('does not take a founding slot when the family is already paid', async () => {

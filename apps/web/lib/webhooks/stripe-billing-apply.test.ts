@@ -19,6 +19,7 @@ const applyStripeBillingEvent = (...[event, database, map, options, deps]: Apply
   applyEvent(event, database, map, options, {
     ...deps,
     env: deps?.env ?? pinnedApplyEnv(),
+    now: deps?.now ?? new Date('2026-12-15T12:00:00-05:00'),
   });
 
 /** The all-flags job sets PLAN_V2_ENABLED and PRICING_V2_ENABLED. These cases are the off path. */
@@ -191,6 +192,76 @@ describe('applyStripeBillingEvent', () => {
       { ...MAP, [priceId]: 'family' },
       {},
       { env: { ...pinnedApplyEnv(), STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_CAD: priceId } },
+    );
+    expect(result).toEqual({ status: 'applied', tier: 'family' });
+    expect(rec.planWrites).toEqual([{ tier: 'family' }]);
+  });
+
+  it('grants family for a Family monthly price after the cutoff while pricing v2 is off', async () => {
+    const { db, rec } = fakeDb({ existingTier: 'free' });
+    const priceId = 'price_v2_family_monthly_cad';
+    const result = await applyStripeBillingEvent(
+      subscription('evt_family_month', 'customer.subscription.created', priceId),
+      db,
+      { [priceId]: 'family' },
+      {},
+      {
+        now: new Date('2027-01-01T00:00:00-05:00'),
+        env: {
+          ...pinnedApplyEnv(),
+          STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: priceId,
+          STRIPE_PRICE_V2_FAMILY_MONTHLY_USD: 'price_v2_family_monthly_usd',
+          STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD: 'price_v2_family_annual_cad',
+          STRIPE_PRICE_V2_FAMILY_ANNUAL_USD: 'price_v2_family_annual_usd',
+        },
+      },
+    );
+    expect(result).toEqual({ status: 'applied', tier: 'family' });
+    expect(rec.planWrites).toEqual([{ tier: 'family' }]);
+  });
+
+  it('still grants family for a Family monthly price after the cutoff when pricing v2 is killed', async () => {
+    const { db, rec } = fakeDb({ existingTier: 'free' });
+    const priceId = 'price_v2_family_monthly_cad';
+    const result = await applyStripeBillingEvent(
+      subscription('evt_family_month_killed', 'customer.subscription.created', priceId),
+      db,
+      { [priceId]: 'family' },
+      {},
+      {
+        now: new Date('2027-01-01T00:00:00-05:00'),
+        env: {
+          ...pinnedApplyEnv(),
+          PRICING_V2_ENABLED: 'false',
+          STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: priceId,
+          STRIPE_PRICE_V2_FAMILY_MONTHLY_USD: 'price_v2_family_monthly_usd',
+          STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD: 'price_v2_family_annual_cad',
+          STRIPE_PRICE_V2_FAMILY_ANNUAL_USD: 'price_v2_family_annual_usd',
+        },
+      },
+    );
+    expect(result).toEqual({ status: 'applied', tier: 'family' });
+    expect(rec.planWrites).toEqual([{ tier: 'family' }]);
+  });
+
+  it('grants family for a Family annual price after the cutoff while pricing v2 is off', async () => {
+    const { db, rec } = fakeDb({ existingTier: 'free' });
+    const priceId = 'price_v2_family_annual_cad';
+    const result = await applyStripeBillingEvent(
+      subscription('evt_family_year', 'customer.subscription.created', priceId),
+      db,
+      { [priceId]: 'family' },
+      {},
+      {
+        now: new Date('2027-01-01T00:00:00-05:00'),
+        env: {
+          ...pinnedApplyEnv(),
+          STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: 'price_v2_family_monthly_cad',
+          STRIPE_PRICE_V2_FAMILY_MONTHLY_USD: 'price_v2_family_monthly_usd',
+          STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD: priceId,
+          STRIPE_PRICE_V2_FAMILY_ANNUAL_USD: 'price_v2_family_annual_usd',
+        },
+      },
     );
     expect(result).toEqual({ status: 'applied', tier: 'family' });
     expect(rec.planWrites).toEqual([{ tier: 'family' }]);

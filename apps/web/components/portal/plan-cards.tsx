@@ -1,6 +1,7 @@
 import { type BillingCurrency, type PlanTier, regularAnnualLabel } from '@hale/types';
 import { Bell, Star } from 'lucide-react';
 import {
+  familyPriceLabels,
   maxListPriceLabel,
   plusListPriceLabels,
   promoPriceLabel,
@@ -36,8 +37,14 @@ export function FoundingPlan({ badge = 'Text' }: { badge?: string }) {
   );
 }
 
-export function PaidPlan({ tier }: { tier: Exclude<PlanTier, 'free'> }) {
-  const label = tier === 'family' ? 'Max' : 'Plus';
+export function PaidPlan({
+  tier,
+  familySale = false,
+}: {
+  tier: Exclude<PlanTier, 'free'>;
+  familySale?: boolean;
+}) {
+  const label = tier === 'family' ? (familySale ? 'Family' : 'Max') : 'Plus';
   return (
     <section className={`${styles.card} ${styles['fp-card']}`}>
       <div className={styles['fp-head']}>
@@ -106,10 +113,13 @@ export function PlanOffer({
   maxLabel,
 }: {
   currency: BillingCurrency;
-  surface: 'founding' | 'list';
+  surface: 'founding' | 'list' | 'family';
   plusLabel?: string;
   maxLabel?: string;
 }) {
+  if (surface === 'family') {
+    return <FamilyPlan currency={currency} />;
+  }
   if (surface === 'list') {
     return (
       <>
@@ -149,6 +159,33 @@ export function ListPlan({ currency }: { currency: BillingCurrency }) {
       <div className={styles['fp-rule']} />
       <PlanCheckoutButton period="monthly" label={`Continue · ${list.monthly}`} />
       <PlanCheckoutButton period="annual" label={`Continue · ${list.annual}`} />
+    </section>
+  );
+}
+
+/** Family monthly and annual from the cutoff. */
+export function FamilyPlan({ currency }: { currency: BillingCurrency }) {
+  const family = familyPriceLabels(currency);
+  return (
+    <section className={`${styles.card} ${styles['fp-card']}`}>
+      <div className={styles['fp-head']}>
+        <span className={styles['fp-seal']} aria-hidden="true">
+          <Star
+            className={styles['fp-star']}
+            aria-hidden="true"
+            fill="currentColor"
+            strokeWidth={0}
+          />
+        </span>
+        <span className={styles['fp-badge']}>Family</span>
+      </div>
+      <h2 className={styles['fp-title']}>
+        {family.monthly} or {family.annual}. <span className={styles['fp-currency']}>{currency}</span>
+      </h2>
+      <p className={styles['fp-body']}>Continue to checkout when you are ready.</p>
+      <div className={styles['fp-rule']} />
+      <PlanCheckoutButton tier="family" period="monthly" label={`Continue · ${family.monthly}`} />
+      <PlanCheckoutButton tier="family" period="annual" label={`Continue · ${family.annual}`} />
     </section>
   );
 }

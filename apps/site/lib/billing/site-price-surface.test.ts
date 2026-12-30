@@ -13,8 +13,8 @@ describe('sitePriceSurface', () => {
     ).toBe('legacy');
   });
 
-  it('leaves the founding window to the UI draft and shows list prices after the cutoff', () => {
+  it('leaves the founding window to the UI draft and shows Family after the cutoff', () => {
     expect(sitePriceSurface(new Date('2026-12-31T23:59:59-05:00'), ON)).toBe('legacy');
-    expect(sitePriceSurface(new Date('2027-01-01T00:00:00-05:00'), ON)).toBe('list');
+    expect(sitePriceSurface(new Date('2027-01-01T00:00:00-05:00'), ON)).toBe('family');
   });
 });

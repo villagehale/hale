@@ -248,58 +248,52 @@ describe('resolveCheckoutPrice', () => {
   it('never serves the Payment Link URL during the window', () => {
     const env = { STRIPE_PAYMENT_LINK_URL: 'https://buy.stripe.com/plus' };
     expect(paymentLinkUrlWhilePromoAllows(BEFORE, env)).toBeNull();
-    expect(paymentLinkUrlWhilePromoAllows(AFTER, env)).toBe('https://buy.stripe.com/plus');
+    expect(paymentLinkUrlWhilePromoAllows(AFTER, env)).toBeNull();
   });
 
-  it('keeps the holiday promo price just after 2027-01-01 00:00 America/Toronto', () => {
+  it('charges Family just after 2027-01-01 00:00 America/Toronto, and a kill does not reopen the sale', () => {
     expect(foundingPromoOpen(CUTOFF, PROMO)).toBe(true);
     expect(foundingPromoOpen(new Date('2026-12-31T23:59:59-05:00'), PROMO)).toBe(true);
     expect(foundingPromoOpen(AFTER, PROMO)).toBe(false);
     expect(foundingPromoOpen(JUST_AFTER, PROMO)).toBe(false);
-    const env = { ...WITH_LIST, PRICING_V2_ENABLED: 'false' as const };
+    const family = {
+      ...WITH_LIST,
+      STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: 'price_family_mo_cad',
+      STRIPE_PRICE_V2_FAMILY_MONTHLY_USD: 'price_family_mo_usd',
+      STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD: 'price_family_yr_cad',
+      STRIPE_PRICE_V2_FAMILY_ANNUAL_USD: 'price_family_yr_usd',
+    };
     expect(
-      resolveCheckoutPrice({ currency: 'USD', period: 'annual', now: JUST_AFTER, env }),
+      resolveCheckoutPrice({ currency: 'USD', period: 'annual', now: JUST_AFTER, env: family }),
     ).toEqual({
       status: 'selected',
       price: {
-        priceId: 'price_plus_usd',
-        sku: 'promo_plus_annual',
+        priceId: 'price_family_yr_usd',
+        sku: 'family_annual',
         currency: 'USD',
         period: 'annual',
       },
     });
     expect(
-      resolveCheckoutPrice({ currency: 'CAD', period: 'monthly', now: JUST_AFTER, env }),
-    ).toMatchObject({ price: { priceId: 'price_plus_cad', sku: 'promo_plus_annual' } });
-    expect(
-      resolveCheckoutPrice({ currency: 'USD', period: 'annual', now: JUST_AFTER, env: PROMO }),
-    ).toMatchObject({ price: { priceId: 'price_plus_usd', sku: 'promo_plus_annual' } });
+      resolveCheckoutPrice({ currency: 'CAD', period: 'monthly', now: JUST_AFTER, env: family }),
+    ).toMatchObject({ price: { priceId: 'price_family_mo_cad', sku: 'family_monthly' } });
     expect(
       resolveCheckoutPrice({
         currency: 'USD',
         period: 'monthly',
         now: JUST_AFTER,
         tier: 'family',
-        env: { ...env, STRIPE_PRICE_MAX_ANNUAL_USD: 'price_max_list_usd' },
+        env: family,
       }),
-    ).toEqual({
-      status: 'selected',
-      price: {
-        priceId: 'price_max_usd',
-        sku: 'promo_max_annual',
-        currency: 'USD',
-        period: 'annual',
-      },
-    });
+    ).toMatchObject({ price: { priceId: 'price_family_mo_usd', sku: 'family_monthly' } });
     expect(
       resolveCheckoutPrice({
         currency: 'CAD',
         period: 'annual',
         now: JUST_AFTER,
-        tier: 'family',
-        env: { ...env, STRIPE_PRICE_MAX_ANNUAL_CAD: 'price_max_list_cad' },
+        env: { ...family, PRICING_V2_ENABLED: 'false' },
       }),
-    ).toMatchObject({ price: { priceId: 'price_max_cad', sku: 'promo_max_annual' } });
+    ).toEqual({ status: 'unavailable', reason: 'flag_off' });
     expect(
       resolveCheckoutPrice({
         currency: 'USD',
@@ -309,7 +303,6 @@ describe('resolveCheckoutPrice', () => {
           HOLIDAY_PROMO_ENABLED: 'true',
           STRIPE_PRICE_PLUS_ANNUAL_USD: 'price_usd_yr',
           STRIPE_PRICE_PLUS_ANNUAL: 'price_cad_yr',
-          STRIPE_PRICE_MAX_ANNUAL_USD: 'price_max_list_usd',
         },
       }),
     ).toEqual({ status: 'unavailable', reason: 'no_price' });
@@ -379,10 +372,14 @@ describe('resolveCheckoutPrice', () => {
         currency: 'USD',
         period: 'monthly',
         now: JUST_AFTER,
-        env: { ...WITH_LIST, CHECKOUT_SERVER_CURRENCY_ENABLED: 'true' },
+        env: {
+          ...WITH_LIST,
+          CHECKOUT_SERVER_CURRENCY_ENABLED: 'true',
+          STRIPE_PRICE_V2_FAMILY_MONTHLY_USD: 'price_family_mo_usd',
+        },
       }),
     ).toMatchObject({
-      price: { priceId: 'price_plus_usd', currency: 'USD', sku: 'promo_plus_annual' },
+      price: { priceId: 'price_family_mo_usd', currency: 'USD', sku: 'family_monthly' },
     });
     expect(
       resolveCheckoutPrice({
@@ -484,7 +481,7 @@ describe('resolveCheckoutPrice', () => {
     ).toMatchObject({ price: { priceId: 'price_max_cad', sku: 'promo_max_annual' } });
   });
 
-  it('charges the USD promo id just after the cutoff and does not fall back to CAD list', () => {
+  it('charges the USD Family id just after the cutoff and does not fall back to CAD list', () => {
     expect(
       resolveCheckoutPrice({
         currency: 'USD',
@@ -492,13 +489,12 @@ describe('resolveCheckoutPrice', () => {
         now: JUST_AFTER,
         env: {
           HOLIDAY_PROMO_ENABLED: 'true',
-          PRICING_V2_ENABLED: 'false',
-          STRIPE_PRICE_PROMO_PLUS_ANNUAL_USD: 'price_plus_usd',
+          STRIPE_PRICE_V2_FAMILY_ANNUAL_USD: 'price_family_yr_usd',
           STRIPE_PRICE_PLUS_ANNUAL: 'price_cad_yr',
         },
       }),
     ).toMatchObject({
-      price: { priceId: 'price_plus_usd', currency: 'USD', sku: 'promo_plus_annual' },
+      price: { priceId: 'price_family_yr_usd', currency: 'USD', sku: 'family_annual' },
     });
   });
 });

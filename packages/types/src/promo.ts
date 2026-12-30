@@ -49,6 +49,31 @@ export const PLUS_LIST_PRICE_DISPLAY: Record<
 };
 
 /**
+ * Family display amounts from 2027-01-01 00:00 America/Toronto.
+ * USD $99/yr or $12/mo. CAD $129/yr or $15/mo.
+ * Labels are a plain "$" with no CAD/USD note. Callers pick the row from the
+ * visitor's country. Checkout charges the Stripe ids in
+ * STRIPE_PRICE_V2_FAMILY_{MONTHLY,ANNUAL}_{CAD,USD}, never these cents.
+ */
+export const FAMILY_PRICE_DISPLAY: Record<
+  BillingCurrency,
+  { monthlyLabel: string; annualLabel: string; monthlyCents: number; annualCents: number }
+> = {
+  CAD: {
+    monthlyLabel: '$15/mo',
+    annualLabel: '$129/yr',
+    monthlyCents: 1500,
+    annualCents: 12900,
+  },
+  USD: {
+    monthlyLabel: '$12/mo',
+    annualLabel: '$99/yr',
+    monthlyCents: 1200,
+    annualCents: 9900,
+  },
+};
+
+/**
  * Max list annual display for after the promo cutoff. CAD 32900 / USD 25900
  * match `STRIPE_PRICE_MAX_ANNUAL_{CAD,USD}` from create-founding-prices.
  * Not purchasable during the window. Labels are a plain "$" with no currency
@@ -156,6 +181,18 @@ export function isFoundingPromoWindowOpen(
   endsAt: Date = parseFoundingPromoEndsAt(undefined),
 ): boolean {
   return now.getTime() < endsAt.getTime();
+}
+
+/**
+ * True from the exclusive cutoff onward. `2026-12-31 23:59:59` America/Toronto
+ * is still the sale; `2027-01-01 00:00:00` is Family. Does not consult
+ * HOLIDAY_PROMO_ENABLED or PRICING_V2_ENABLED.
+ */
+export function isFamilySaleOpen(
+  now: Date,
+  endsAt: Date = parseFoundingPromoEndsAt(undefined),
+): boolean {
+  return !isFoundingPromoWindowOpen(now, endsAt);
 }
 
 /** First moment the founding offer shows: 2026-11-16 00:00 America/Toronto. */

@@ -7,6 +7,8 @@ import {
   PLUS_LIST_PRICE_DISPLAY,
   PROMO_PRICE_DISPLAY,
   currencyFromIpCountry,
+  FAMILY_PRICE_DISPLAY,
+  isFamilySaleOpen,
   isFoundingPromoWindowOpen,
   parseFoundingPromoEndsAt,
   promoPhaseAt,
@@ -66,6 +68,8 @@ describe('founding promo window', () => {
     const ends = parseFoundingPromoEndsAt(undefined);
     expect(isFoundingPromoWindowOpen(new Date(ends.getTime() - 1000), ends)).toBe(true);
     expect(isFoundingPromoWindowOpen(ends, ends)).toBe(false);
+    expect(isFamilySaleOpen(new Date(ends.getTime() - 1000), ends)).toBe(false);
+    expect(isFamilySaleOpen(ends, ends)).toBe(true);
   });
 
   it('is open before the cutoff', () => {
@@ -109,6 +113,23 @@ describe('Plus list display', () => {
       annualLabel: '$119/yr',
       monthlyCents: 1400,
       annualCents: 11900,
+    });
+  });
+});
+
+describe('Family display', () => {
+  it('pins Family annual and monthly amounts in CAD and USD with a plain $', () => {
+    expect(FAMILY_PRICE_DISPLAY.CAD).toEqual({
+      monthlyLabel: '$15/mo',
+      annualLabel: '$129/yr',
+      monthlyCents: 1500,
+      annualCents: 12900,
+    });
+    expect(FAMILY_PRICE_DISPLAY.USD).toEqual({
+      monthlyLabel: '$12/mo',
+      annualLabel: '$99/yr',
+      monthlyCents: 1200,
+      annualCents: 9900,
     });
   });
 });

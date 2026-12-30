@@ -78,7 +78,7 @@ describe('selectPlanV2Price', () => {
     ).toMatchObject({ priceId: 'price_family_yr_usd', sku: 'family_annual' });
   });
 
-  it('selects the founding Price for numbers 1 through 100, annual only', () => {
+  it('charges the Family annual price even when a founding number is present', () => {
     for (const foundingNumber of [1, 50, FOUNDING_FAMILY_LIMIT]) {
       expect(
         selectPlanV2Price({
@@ -89,7 +89,7 @@ describe('selectPlanV2Price', () => {
           familyPlusEnabled: false,
           env: ENV,
         }),
-      ).toMatchObject({ priceId: 'price_founding_cad', sku: 'founding_family_annual' });
+      ).toMatchObject({ priceId: 'price_family_yr_cad', sku: 'family_annual' });
       expect(
         selectPlanV2Price({
           tier: 'family',
@@ -99,7 +99,7 @@ describe('selectPlanV2Price', () => {
           familyPlusEnabled: false,
           env: ENV,
         }),
-      ).toMatchObject({ priceId: 'price_founding_usd', sku: 'founding_family_annual' });
+      ).toMatchObject({ priceId: 'price_family_yr_usd', sku: 'family_annual' });
     }
   });
 

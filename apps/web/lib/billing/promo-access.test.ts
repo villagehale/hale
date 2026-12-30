@@ -55,8 +55,17 @@ describe('unpaidPlanSurface', () => {
     );
   });
 
-  it('returns list monthly and annual after the cutoff when the live flag is on', () => {
-    expect(unpaidPlanSurface('fam-anyone', AFTER, { HOLIDAY_PROMO_ENABLED: 'true' })).toBe('list');
+  it('returns Family after the cutoff when the live flag is on', () => {
+    expect(unpaidPlanSurface('fam-anyone', AFTER, { HOLIDAY_PROMO_ENABLED: 'true' })).toBe('family');
+  });
+
+  it('does not bring Plus or Max back after the cutoff when pricing v2 is killed', () => {
+    expect(
+      unpaidPlanSurface('fam-anyone', AFTER, {
+        HOLIDAY_PROMO_ENABLED: 'true',
+        PRICING_V2_ENABLED: 'false',
+      }),
+    ).toBe('free');
   });
 });
 

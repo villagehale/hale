@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildHolidayPromo } from '~/lib/promo/holiday';
 import {
   PAID_PLANS_LINE,
@@ -6,6 +6,7 @@ import {
   maxAnnualLabel,
   orAnnualLabel,
   paidPlansCostAnswer,
+  familyYearlyAnswer,
   paidPlansYearlyAnswer,
   plusCloseSentence,
   plusMonthlyLabel,
@@ -16,6 +17,11 @@ import {
 const CURRENCY_LABEL = /\b(CAD|USD|C\$|US\$)\b/;
 
 describe('plain list price copy', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
   it('uses the visitor row and a plain dollar sign', () => {
     expect(plusMonthlyLabel('CAD')).toBe('$19/mo');
     expect(orAnnualLabel('CAD')).toBe('or $159/yr');
@@ -41,9 +47,14 @@ describe('plain list price copy', () => {
       'Plus is $14/mo or $119/yr, and Max is $259/yr. Full refund anytime if it’s not for you.',
     );
     expect(paidPlansCostAnswer('CAD')).not.toContain('Paid plans are Plus and Max.');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00-05:00'));
     expect(paidPlansYearlyAnswer('CAD')).toBe(
       'Plus is $159/yr, and Max is $329/yr. Full refund anytime if it’s not for you.',
     );
+    expect(
+      familyYearlyAnswer('CAD'),
+    ).toBe('Family is $129/yr. Full refund anytime if it’s not for you.');
     expect(paidPlansYearlyAnswer('USD')).toBe(
       'Plus is $119/yr, and Max is $259/yr. Full refund anytime if it’s not for you.',
     );

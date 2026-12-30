@@ -21,6 +21,7 @@ async function renderPlan(): Promise<string> {
 
 describe('Plan page offer surface', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.resetModules();
     vi.unstubAllEnvs();
     familyIdMock.mockReset();
@@ -30,6 +31,8 @@ describe('Plan page offer surface', () => {
   });
 
   it('during the window shows Text, Plus annual, and Max annual, not paid monthly or list annual', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00-05:00'));
     vi.stubEnv('HOLIDAY_PROMO_ENABLED', 'true');
     const html = await renderPlan();
     expect(html).toContain('Text');
@@ -49,6 +52,8 @@ describe('Plan page offer surface', () => {
   });
 
   it('shows the same three options for a listed preview family while the live flag is off', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00-05:00'));
     familyIdMock.mockResolvedValue('fam-preview');
     vi.stubEnv('PROMO_PREVIEW_FAMILY_IDS', 'fam-preview');
     const html = await renderPlan();
@@ -60,14 +65,14 @@ describe('Plan page offer surface', () => {
     expect(html).not.toContain('Continue ·');
   });
 
-  it('after the cutoff shows monthly and regular annual', async () => {
+  it('after the cutoff shows Family monthly and annual', async () => {
     vi.stubEnv('HOLIDAY_PROMO_ENABLED', 'true');
     vi.stubEnv('PROMO_FOUNDING_ENDS_AT', '2020-01-01T00:00:00Z');
     const html = await renderPlan();
-    expect(html).toContain('Continue · $19/mo');
-    expect(html).toContain('Continue · $159/yr');
-    expect(html).toContain('Continue · $329/yr');
+    expect(html).toContain('Family');
+    expect(html).toContain('Continue · $15/mo');
+    expect(html).toContain('Continue · $129/yr');
+    expect(html).not.toContain('$19/mo');
     expect(html).not.toContain('$59/yr');
-    expect(html).not.toContain('$99/yr');
   });
 });
