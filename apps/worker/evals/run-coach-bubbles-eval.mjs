@@ -197,7 +197,10 @@ function toolsFor(agent, linkRef, real, fixture, calls, turn, listed) {
     },
     // The real verbs: de-identification, the offer gate and its recompose loop all run.
     real.promiseActivityFollowUpTool({
-      reader: { householdNames: async () => [] },
+      reader: {
+        householdNames: async () => [],
+        ...(fixture.readerPlace ? { place: async () => fixture.readerPlace } : {}),
+      },
       onPromise(promise) {
         calls.push('promise_activity_followup');
         turn.promises.push(promise);

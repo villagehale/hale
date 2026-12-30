@@ -253,7 +253,7 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       });
       // No place is an outcome, not a subject to recompose: nothing was searched.
       if (!deidentified.ok && deidentified.refusal === 'no_place') {
-        return { found: false as const, reason: 'no_place' as const };
+        return { found: false as const, reason: 'no_place' as const, searched: false as const };
       }
       if (!deidentified.ok) {
         // The recompose loop, exactly as `offer_full_plan` runs it: the refusal is a
@@ -410,7 +410,7 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
  * tool learned the hard way.
  */
 export function promiseActivityFollowUpTool(args: {
-  reader: Pick<BoundActivityReader, 'householdNames'>;
+  reader: Pick<BoundActivityReader, 'householdNames' | 'place'>;
   onPromise(promise: ActivityPromise): void;
 }): RegisteredTool {
   return defineTool({
@@ -441,6 +441,15 @@ export function promiseActivityFollowUpTool(args: {
       const householdNames = await args.reader.householdNames(ctx.familyId);
       const subject = deidentifyActivitySubject(input.subject, householdNames);
       if (!subject.ok) throw new Error(refusalSentence(subject.refusal));
+
+      // The sweep searches the family's place a day later. A promise with no place
+      // cannot be kept, so it is not accepted (rule #11). Throw, the same way a
+      // de-identification refusal does: this tool is registersOnly, and a successful
+      // `{promised:false}` would still end the turn on the coming-back sentence.
+      const place = await args.reader.place(ctx.familyId);
+      if (place.status !== 'known') {
+        throw new Error(refusalSentence('no_place'));
+      }
 
       args.onPromise({ subject: subject.value, childId: input.childId ?? null });
       return { promised: true as const };

@@ -2419,7 +2419,13 @@ describe('friend voice onboarding', () => {
       countryCode: 'CA',
       province: 'Ontario',
     });
-    expect(fake.rows(schema.families)[0]).toMatchObject({ city: 'Toronto', countryCode: 'CA' });
+    expect(fake.rows(schema.families)[0]).toMatchObject({
+      city: 'Toronto',
+      country: 'Canada',
+      countryCode: 'CA',
+      province: 'Ontario',
+      provinceOrState: 'Ontario',
+    });
   });
 
   it('persists Toronto when a child is named for a US town, and does not let that name replace it', async () => {
@@ -2469,8 +2475,10 @@ describe('friend voice onboarding', () => {
     expect(leo.status).toBe('provisioned');
     expect(fake.rows(schema.families)[0]).toMatchObject({
       city: 'Toronto',
+      country: 'Canada',
       countryCode: 'CA',
       province: 'Ontario',
+      provinceOrState: 'Ontario',
     });
 
     const {
@@ -2495,8 +2503,10 @@ describe('friend voice onboarding', () => {
     expect(austin.status).toBe('provisioned');
     expect(austinDb.rows(schema.families)[0]).toMatchObject({
       city: 'Toronto',
+      country: 'Canada',
       countryCode: 'CA',
       province: 'Ontario',
+      provinceOrState: 'Ontario',
     });
   });
 });

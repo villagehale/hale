@@ -5,6 +5,7 @@ import {
   cityInCountry,
   coarsenPlace,
   healthPlaceOf,
+  placeColumnsOf,
   placeOf,
   provinceOfPostal,
   regionOfPostal,
@@ -182,6 +183,67 @@ describe('placeOf', () => {
       city: 'Toronto',
       country: 'Canada',
     });
+  });
+});
+
+/**
+ * Probe rows can hold city / country_code / province_or_state while country and
+ * province are still null. The older pair fills in only with a real location.
+ */
+describe('placeOf falls back to country_code and province_or_state', () => {
+  it('places Toronto from city, country_code CA and province_or_state ON when country and province are null', async () => {
+    expect(
+      await placeOf({
+        ...ROW,
+        city: 'Toronto',
+        countryCode: 'CA',
+        provinceOrState: 'ON',
+      }),
+    ).toEqual({ status: 'known', city: 'Toronto', country: 'Canada' });
+  });
+
+  it('uses province_or_state to pick a shared city name when province is null', async () => {
+    expect(
+      await placeOf({
+        ...ROW,
+        city: 'Windsor',
+        countryCode: 'CA',
+        provinceOrState: 'ON',
+      }),
+    ).toEqual({
+      status: 'known',
+      city: 'Windsor',
+      provinceOrState: 'Ontario',
+      country: 'Canada',
+    });
+  });
+
+  it('does not treat a bare default country_code CA with no city as a place', async () => {
+    expect(
+      await placeOf({
+        ...ROW,
+        countryCode: 'CA',
+        provinceOrState: 'ON',
+      }),
+    ).toEqual({ status: 'unknown', reason: 'no_country' });
+    expect(placeColumnsOf({ ...ROW, countryCode: 'CA', provinceOrState: 'ON' })).toEqual({
+      country: null,
+      province: null,
+      city: null,
+      postalCode: null,
+      areaCoarse: null,
+    });
+  });
+
+  it('keeps a stored country ahead of country_code', async () => {
+    expect(
+      await placeOf({
+        ...ROW,
+        country: 'United States',
+        city: 'Seattle',
+        countryCode: 'CA',
+      }),
+    ).toEqual({ status: 'known', city: 'Seattle', country: 'United States' });
   });
 });
 

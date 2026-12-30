@@ -64,6 +64,16 @@ describe('activityPlaceOf — the town a find searches, for US and Canadian fami
     ).toEqual({ status: 'known', town: 'Seattle, United States' });
   });
 
+  it('places Toronto from country_code and province_or_state when country and province are null', async () => {
+    expect(
+      await activityPlaceOf({
+        ...row({ city: 'Toronto' }),
+        countryCode: 'CA',
+        provinceOrState: 'ON',
+      }),
+    ).toEqual({ status: 'known', town: 'Toronto, Canada' });
+  });
+
   it('no resolvable place is a named reason, never a placeless town', async () => {
     expect(await activityPlaceOf(row({}))).toEqual({ status: 'unknown', reason: 'no_country' });
     expect(await activityPlaceOf(row({ country: 'Canada' }))).toEqual({

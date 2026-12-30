@@ -68,6 +68,8 @@ async function search(
   ) as Promise<{
     candidates: { title: string; when: string; url?: string; ref?: string }[];
     liveRead: string;
+    searched?: boolean;
+    reason?: string;
   }>;
 }
 
@@ -244,6 +246,8 @@ describe('search_village uses this operation’s live evidence', () => {
     const result = await search(familyId, { find });
     expect(find).not.toHaveBeenCalled();
     expect(result.liveRead).toBe('no_place');
+    expect(result.searched).toBe(false);
+    expect(result.reason).toBe('no_place');
   });
 });
 

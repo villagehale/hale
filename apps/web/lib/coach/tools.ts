@@ -383,6 +383,7 @@ export function searchVillageTool(
           },
         }));
 
+        const liveRead = (capped ? lastReason : found.reason) ?? 'verified';
         const offerableNow = await withoutPooledNegatives(database, ctx.familyId, offerable);
         // VIL-366 · this household's own verdicts, after the pooled #677 drop. A
         // worth_it floats; a not_worth_it is dropped when anything else remains.
@@ -418,7 +419,10 @@ export function searchVillageTool(
           candidates,
           inVerification: 0,
           standingOption: null,
-          liveRead: (capped ? lastReason : found.reason) ?? 'verified',
+          liveRead,
+          ...(liveRead === 'no_place'
+            ? { searched: false as const, reason: 'no_place' as const }
+            : {}),
           ...((capped ? lastPlace : found.place)
             ? { place: capped ? lastPlace : found.place }
             : {}),
