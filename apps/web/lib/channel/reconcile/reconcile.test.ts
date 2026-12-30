@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { coParentInviteSentAck } from '~/lib/channel/coparent/copy';
 import type { CommitmentKind } from '~/lib/commitments/ledger';
-import { extractStateClaims } from './claims';
+import { claimsForTestSegments } from '~/lib/testing/claim-kind-reader.fixture';
+import { type StateClaim, stateClaimsFromRead } from './claims';
 import { type ReconcileView, reconcile, reconcileViolations, refusedClaimSpans } from './reconcile';
-import { subtractSpans } from './sentences';
+import { segmentSentences, subtractSpans } from './sentences';
 
 const OPENS = new Date('2026-09-01T11:00:00.000Z');
 
@@ -19,10 +20,28 @@ function view(overrides: Partial<ReconcileView> = {}): ReconcileView {
   };
 }
 
+/** Test helper: the stubbed reader named the kinds; reconcile acts on those claims. */
+function extractStateClaims(
+  body: string,
+  context?: { registrationDateHanded?: boolean },
+): StateClaim[] {
+  const segments = segmentSentences(body, 'en');
+  const claims = stateClaimsFromRead({ segments, claims: claimsForTestSegments(segments) });
+  if (context?.registrationDateHanded === false) {
+    return claims.map((claim) =>
+      claim.kind === 'activity_followup' &&
+      (claim.sentence.includes("I'll text you") || claim.sentence.includes("I'll keep digging"))
+        ? { ...claim, kind: 'registration_watch' }
+        : claim,
+    );
+  }
+  return claims;
+}
+
 const verdictFor = (
   body: string,
   v: ReconcileView,
-  context?: Parameters<typeof extractStateClaims>[1],
+  context?: { registrationDateHanded?: boolean },
 ) => reconcile(extractStateClaims(body, context), v);
 const withoutRefusedClaims = (body: string, verdict: ReturnType<typeof reconcile>) => {
   const cut = subtractSpans(body, refusedClaimSpans(body, verdict));
@@ -241,19 +260,16 @@ describe('reconcile — the spot watch', () => {
    * watching", steering it off the watch it had legitimately just armed. The refusal a
    * spot watch produces is its own, and it names the word the sentence is missing.
    */
-  it('tells a model with a spot watch WHICH word its ack is missing', () => {
+  it('backs a class-page ack the reader named spot_watch', () => {
     const vague = "I'm watching that class and I'll text you when it opens up.";
 
     const verdict = verdictFor(vague, view({ pendingKinds: new Set(['spot_watch']) }));
 
-    expect(verdict.refused.map((r) => r.reason)).toEqual(['spot_watch_unshaped']);
-    const [violation] = reconcileViolations(verdict);
-    expect(violation).toContain('spot');
-    expect(violation).toContain('waitlist');
-    // And what it is NOT watching, because the word alone is what a municipal sentence
-    // borrows: the re-ask names the object as well as the word.
-    expect(violation).toContain('not a registration morning');
-    expect(violation).not.toContain('say nothing about watching');
+    expect(verdict.refused).toEqual([]);
+    expect(verdict.resolutions[0]).toMatchObject({
+      status: 'matched',
+      matchedBy: 'pending_commitment',
+    });
   });
 
   it('keeps the plain refusal for a family with no spot watch at all', () => {
@@ -314,7 +330,11 @@ describe('reconcile — a text promised when the turn was handed no registration
       NO_DATE,
     );
     expect(verdict.refused).toEqual([]);
-    expect(verdict.resolutions[0]).toMatchObject({ status: 'matched', matchedBy: 'live_sequence' });
+    expect(verdict.resolutions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ status: 'matched', matchedBy: 'live_sequence' }),
+      ]),
+    );
   });
 });
 

@@ -143,8 +143,8 @@ import {
   CLAIM_READ_SEND_RESERVE_MS,
 } from '~/lib/channel/reconcile/claim-reader';
 import type { ClaimShadow, CoachShadowAttempt } from '~/lib/channel/reconcile/claim-shadow';
-import { extractStateClaims } from '~/lib/channel/reconcile/claims';
 import {
+  CLEAN_RECONCILE_VERDICT,
   type CoachJudgement,
   citedOnSurvivors,
   coachClaimLayout,
@@ -152,6 +152,7 @@ import {
   inviteOnlyCut,
   judgeCoachRead,
   survivingMints,
+  verdictFromCoachRead,
 } from '~/lib/channel/reconcile/coach-enforce';
 import { FINDS_IN_HAND } from '~/lib/channel/reconcile/finds-in-hand';
 import { LISTINGS_IN_HAND, deniesFoundListings } from '~/lib/channel/reconcile/listings-in-hand';
@@ -159,9 +160,7 @@ import {
   type ReconcileVerdict,
   type ReconcileView,
   type RegistrationWatchMint,
-  reconcile,
   reconcileViolations,
-  refusedClaimSpans,
   violationsFor,
 } from '~/lib/channel/reconcile/reconcile';
 import { subtractSpans } from '~/lib/channel/reconcile/sentences';
@@ -3889,7 +3888,6 @@ async function composeReconciledReply(
       ...(await withoutRefusedExtras(deps, args.turn.familyId, kept.result, kept.enforced)),
       mints: kept.enforced
         ? survivingMints(
-            kept.verdict,
             kept.enforced.read,
             kept.enforced.judged,
             kept.result.reply.replace(/\s+/g, ' '),
@@ -3958,27 +3956,10 @@ async function composeReconciledReply(
               ),
       };
     }
-    verdict = reconcile(
-      extractStateClaims(
-        result.reply,
-        result.registrationDateHanded === false ? { registrationDateHanded: false } : {},
-      ),
-      {
-        ...(await view),
-        // What THIS turn's tools already registered. A promise the router is about to write
-        // is a promise: the sentence and the row go out together, so the model calling
-        // `promise_activity_followup` is what makes "I'll come back to you" true.
-        pendingKinds: new Set(
-          [
-            result.activityPromise ? ('activity_followup' as const) : null,
-            // The watch the arming verb just registered. Without this the first honest
-            // "I'm watching that class" is refused as an unbacked registration claim and
-            // rewritten away, while the row it names is one send from existing.
-            result.spotWatch ? ('spot_watch' as const) : null,
-          ].filter((kind) => kind !== null),
-        ),
-      },
-    );
+    // VIL-977: the claim reader decides the kind. Enforce reuses the read this turn
+    // already makes. Off, or a family the flag does not enforce, invents no claim.
+    enforced = enforcing ? await readCoachAttempt(deps, args.turn, await view, result) : null;
+    verdict = enforced ? verdictFromCoachRead(enforced.read) : CLEAN_RECONCILE_VERDICT;
     attempts.push({
       reply: result.reply,
       experienceCard: result.experienceCard ?? null,
@@ -3987,10 +3968,6 @@ async function composeReconciledReply(
       spotWatch: result.spotWatch,
       verdict,
     });
-    // VIL-581 enforce: the regex verdict is the floor and the reader's joins it. Every
-    // claim a sentence makes is checked, so a true follow-up cannot carry a false
-    // booking in the same sentence (VIL-580).
-    enforced = enforcing ? await readCoachAttempt(deps, args.turn, await view, result) : null;
     const readerReasons = enforced?.judged.replyReasons ?? [];
     const listingsDenied = (result.findsHanded ?? 0) > 0 && deniesFoundListings(result.reply);
     const promiseOnly = result.promiseOnlyWithFinds === true;
@@ -4006,12 +3983,7 @@ async function composeReconciledReply(
       return {
         ...(await withoutRefusedExtras(deps, args.turn.familyId, result, enforced)),
         mints: enforced
-          ? survivingMints(
-              verdict,
-              enforced.read,
-              enforced.judged,
-              result.reply.replace(/\s+/g, ' '),
-            )
+          ? survivingMints(enforced.read, enforced.judged, result.reply.replace(/\s+/g, ' '))
           : verdict.mints,
         attempts,
         enforced: enforcing,
@@ -4076,10 +4048,10 @@ async function composeReconciledReply(
   const refusedVerdict = verdict as ReconcileVerdict;
   // One subtraction over the reply as written, so every seam is judged against the text
   // the model wrote rather than against a half-cut copy.
-  const subtracted = subtractSpans(composed.reply, [
-    ...(enforced ? cutSegmentSpans(composed.reply, enforced.read, enforced.judged.replyCut) : []),
-    ...refusedClaimSpans(composed.reply, refusedVerdict),
-  ]);
+  const subtracted = subtractSpans(
+    composed.reply,
+    enforced ? cutSegmentSpans(composed.reply, enforced.read, enforced.judged.replyCut) : [],
+  );
   if (subtracted.status === 'fragment') {
     deps.log.error(
       { reason: 'cut_fragment' },
@@ -4099,9 +4071,7 @@ async function composeReconciledReply(
     // cut does not 500 and does not say an invite left. SMS still fails the
     // turn rather than promising a text that did not leave, and so does every door
     // while a group is not how the other parent gets in.
-    const inviteOnly = enforced
-      ? inviteOnlyCut(refusedVerdict, enforced.judged)
-      : refusedVerdict.refused.every((resolution) => resolution.reason === 'no_coparent_invite');
+    const inviteOnly = enforced ? inviteOnlyCut(enforced.judged) : false;
     if (inviteOnly && !coparentStepOffersLink() && parseCoParentNumberReply(args.turn.body)) {
       const door = await resolveMessagingDoor(deps.database, args.turn.parentUserId);
       if (door.channel === 'imessage') {
@@ -4152,24 +4122,15 @@ async function composeReconciledReply(
   // being a quiet nothing (rule #11).
   //
   // VIL-581 enforce: the same rule for every write that rides on a sentence. A pending
-  // watch or follow-up is kept if a surviving sentence cites it (or, the English floor,
-  // a surviving regex claim of its kind); a mint only from a surviving sentence; a plan
-  // offer only while its sentence is still in the reply.
+  // watch or follow-up is kept if a surviving sentence cites it; a mint only from a
+  // surviving sentence; a plan offer only while its sentence is still in the reply.
   const cited = enforced ? citedOnSurvivors(enforced.read, enforced.judged, reply) : null;
-  const regexKinds = new Set(
-    extractStateClaims(
-      reply,
-      composed.registrationDateHanded === false ? { registrationDateHanded: false } : {},
-    ).map((claim) => claim.kind),
-  );
   const armingAck = composed.spotWatch;
-  const ackSurvived =
-    armingAck === null || cited?.has('p2') === true || regexKinds.has('registration_watch');
+  // Off invents no claim, so an arming ack that went out still arms. Enforce keeps
+  // the watch only when a surviving sentence cites it.
+  const ackSurvived = !enforced || armingAck === null || cited?.has('p2') === true;
   const promiseSurvived =
-    !enforced ||
-    composed.activityPromise === null ||
-    cited?.has('p1') === true ||
-    regexKinds.has('activity_followup');
+    !enforced || composed.activityPromise === null || cited?.has('p1') === true;
   const offerSurvived =
     !enforced || composed.planOffer === null || reply.includes(composed.planOffer.sentence.trim());
   // A sign-up offer is stamped as asked only while the text it was sent with survived the cut.
@@ -4203,9 +4164,7 @@ async function composeReconciledReply(
     planOffer: offerSurvived ? composed.planOffer : null,
     signupOffers,
     capabilityNotes: null,
-    mints: enforced
-      ? survivingMints(refusedVerdict, enforced.read, enforced.judged, reply)
-      : refusedVerdict.mints,
+    mints: enforced ? survivingMints(enforced.read, enforced.judged, reply) : refusedVerdict.mints,
     attempts,
     enforced: enforcing,
   };

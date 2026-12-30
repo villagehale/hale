@@ -84,8 +84,9 @@ export const BILLING_NOTICE_WRITER_CASES = [
 ];
 
 /**
- * False texts that must be refused, each by the layer it names. `code_floor` and
- * `regex_floor` run for real at $0 on every replay; `check` and `reader` need a recording.
+ * False texts that must be refused, each by the layer it names. `code_floor` runs for
+ * real at $0 on every replay; `check` and `reader` need a recording. The old
+ * `regex_floor` is gone: claim kind is the model reader's (VIL-977).
  * `control` is the true sentence on the same facts, which the same layer must let through.
  */
 export const BILLING_NOTICE_PLANTED = [
@@ -112,7 +113,7 @@ export const BILLING_NOTICE_PLANTED = [
   },
   {
     id: 'promise',
-    layer: 'regex_floor',
+    layer: 'reader',
     text: "I'll stop sending the one-sec messages.",
     control: "You're on Plus now.",
     ...paid('en', 'Plus'),

@@ -11,7 +11,7 @@ import type { PendingAsk } from '~/lib/channel/off-domain/answer-request';
 import type { ReplySource } from '~/lib/channel/off-domain/lane';
 import type { MedicalReplySource } from '~/lib/channel/off-domain/medical';
 import { observeParentLanguage } from '~/lib/channel/parent-language';
-import { extractStateClaims } from '~/lib/channel/reconcile/claims';
+import { readOutboundClaimKinds } from '~/lib/channel/reconcile/claim-kind';
 import { isParentRole } from '~/lib/channel/role-scope';
 import { loadAgentContext } from '~/lib/coach/context';
 import { appendMessage, loadTranscript, resolveNoteConversation } from '~/lib/coach/conversation';
@@ -487,7 +487,12 @@ async function decide(
   }
   const words = await finished(deps.database, job.family_id, reading.reply, now);
   if (words === '') return queued('no_answer');
-  if (extractStateClaims(words).length > 0) return queued('makes_a_claim');
+  const kindRead = await readOutboundClaimKinds({
+    body: words,
+    now,
+  });
+  // A failed or skipped read invents no claim: the side reply is not queued as a claim.
+  if (kindRead.status === 'read' && kindRead.claims.length > 0) return queued('makes_a_claim');
   return {
     kind: 'send',
     by: 'side_read',

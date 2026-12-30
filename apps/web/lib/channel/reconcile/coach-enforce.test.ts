@@ -9,7 +9,7 @@ import {
   judgeCoachRead,
   survivingMints,
 } from './coach-enforce';
-import type { ReconcileVerdict, RegistrationWatchMint } from './reconcile';
+import type { RegistrationWatchMint } from './reconcile';
 import { segmentSentences, subtractSpans } from './sentences';
 
 type ReadOk = Extract<EnforcedRead, { status: 'read' }>;
@@ -18,8 +18,6 @@ const MINT: RegistrationWatchMint = {
   summary: 'Riverford registration: a text before it opens.',
   dueAt: new Date('2026-12-01T12:00:00Z'),
 };
-const CLEAN: ReconcileVerdict = { resolutions: [], refused: [], mints: [] };
-
 function cutSegments(reply: string, read: ReadOk, cut: ReadonlySet<number>): string {
   const out = subtractSpans(reply, cutSegmentSpans(reply, read, cut));
   if (out.status !== 'cut') throw new Error('the cut left a fragment');
@@ -120,25 +118,8 @@ describe('coach enforce', () => {
     };
     const read = readOf(reply, [minted, refused(1, 'scheduled_event')], [MINT]);
     const judged = judgeCoachRead(read, coachClaimLayout(reply, null, null));
-    const regex: ReconcileVerdict = {
-      resolutions: [
-        {
-          claim: {
-            sentence: 'I am watching Riverford registration.',
-            kind: 'registration_watch',
-            words: [],
-          },
-          status: 'minted',
-          mint: MINT,
-        },
-      ],
-      refused: [],
-      mints: [MINT],
-    };
-    expect(survivingMints(regex, read, judged, 'I am watching Riverford registration.')).toEqual([
-      MINT,
-    ]);
-    expect(survivingMints(CLEAN, read, judged, 'It is booked.')).toEqual([]);
+    expect(survivingMints(read, judged, 'I am watching Riverford registration.')).toEqual([MINT]);
+    expect(survivingMints(read, judged, 'It is booked.')).toEqual([]);
   });
 
   it('the empty cut is the invite only when every refused sentence holds a refused invite', () => {
@@ -148,12 +129,12 @@ describe('coach enforce', () => {
       readOf(reply, [refused(0, 'co_parent_invite'), refused(0, 'scheduled_event')]),
       layout,
     );
-    expect(inviteOnlyCut(CLEAN, both)).toBe(true);
+    expect(inviteOnlyCut(both)).toBe(true);
     const twoSentences = 'I sent an invite. Your visit is booked.';
     const apart = judgeCoachRead(
       readOf(twoSentences, [refused(0, 'co_parent_invite'), refused(1, 'scheduled_event')]),
       coachClaimLayout(twoSentences, null, null),
     );
-    expect(inviteOnlyCut(CLEAN, apart)).toBe(false);
+    expect(inviteOnlyCut(apart)).toBe(false);
   });
 });

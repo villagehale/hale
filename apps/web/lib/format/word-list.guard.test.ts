@@ -21,7 +21,6 @@ const ALLOWED: Readonly<Record<string, number>> = {
   // Sloane approved the send gate's signup-progress phrase check as an exception (VIL-961).
   'apps/web/lib/channel/parent-text-send-gate.ts': 2,
   'apps/web/lib/channel/rec-morning/match.ts': 1,
-  'apps/web/lib/channel/reconcile/claims.ts': 2,
   'apps/web/lib/channel/referral/share.ts': 1,
   'apps/web/lib/channel/stated-state.ts': 4,
   'apps/web/lib/coach/action-intent.ts': 1,

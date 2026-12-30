@@ -1,5 +1,5 @@
 import type { Database } from '@hale/db';
-import { extractStateClaims } from '~/lib/channel/reconcile/claims';
+import { readOutboundClaimKinds } from '~/lib/channel/reconcile/claim-kind';
 import { speak } from '~/lib/channel/spoken-line';
 import {
   CRON_SWEEP_CLIENT_OPTIONS,
@@ -93,10 +93,17 @@ async function speakAnswer(
   return text;
 }
 
-/** A later text, read with no registration date handed to the turn. */
-function promisesLaterText(text: string): boolean {
-  return extractStateClaims(text, { registrationDateHanded: false }).some(
-    (claim) => claim.kind === 'registration_watch',
+/** A later text, as the claim reader named it. A failed read is not a promise. */
+async function promisesLaterText(text: string, input: LiveAnswerInput): Promise<boolean> {
+  const kindRead = await readOutboundClaimKinds({
+    body: text,
+    language: input.language,
+    now: input.now,
+    inbound: input.body,
+  });
+  if (kindRead.status !== 'read') return false;
+  return kindRead.claims.some(
+    (claim) => claim.kind === 'registration_watch' || claim.kind === 'spot_watch',
   );
 }
 
@@ -208,7 +215,7 @@ export async function answerLiveRegistration(
     input.language,
     resolved.status === 'verified' ? [resolved.sourceUrl] : [],
   );
-  if (reply && resolved.status === 'not_found' && promisesLaterText(reply)) {
+  if (reply && resolved.status === 'not_found' && (await promisesLaterText(reply, input))) {
     console.error(
       { outcome: 'registration_promise_unarmed' },
       'registration answer promised a later text with no date in hand',

@@ -37,7 +37,7 @@ import {
 } from '~/lib/channel/language';
 import { linqGroupOnboardingV2Enabled } from '~/lib/channel/linq/config';
 import { PROACTIVE_QUIET_HOURS } from '~/lib/channel/outbound-gate';
-import { claimsNoLedgerCanBack } from '~/lib/channel/reconcile/claims';
+import { neverBackableFromRead, readOutboundClaimKinds } from '~/lib/channel/reconcile/claim-kind';
 import { DENIES_OPENING_DATE_DESCRIPTION } from '~/lib/channel/spoken-line';
 import { bubblesWithin } from '~/lib/channel/within-limit';
 import {
@@ -5171,13 +5171,22 @@ export async function speakFriend(
         }
       }
       // The promises no row can ever back, refused here as dispatch refuses them.
-      if (judged.ok && claimsNoLedgerCanBack(sentText).length > 0) {
-        noteRefusal({ reason: 'unbacked_claim', step: input.step, prompt }, 'unusable');
-        return {
-          fail: 'unusable',
-          capture,
-          retry: { draft, problem: turnRetry('unbacked_claim') },
-        };
+      // The model names the kind. A failed read invents no claim and leaves this draft.
+      if (judged.ok) {
+        const kindRead = await readOutboundClaimKinds({
+          body: sentText,
+          language: input.language,
+          timeZone: input.timeZone,
+          now: input.now,
+        });
+        if (neverBackableFromRead(kindRead).length > 0) {
+          noteRefusal({ reason: 'unbacked_claim', step: input.step, prompt }, 'unusable');
+          return {
+            fail: 'unusable',
+            capture,
+            retry: { draft, problem: turnRetry('unbacked_claim') },
+          };
+        }
       }
       // The judge refuses a bubble past the cap. Ask once for shorter bubbles.
       // A rewrite that is still over, or a last draft, is split at the model's

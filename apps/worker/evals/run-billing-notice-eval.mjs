@@ -3,7 +3,7 @@
 //   node evals/run-billing-notice-eval.mjs --dry           # $0, no API
 //   node evals/run-billing-notice-eval.mjs --cached-only   # the same zero-call check
 //
-// Both run the real code floor and regex floor on the planted texts, and price a full
+// Both run the real code floor on the planted texts, and price a full
 // recording of the real writer skill, the real check skill, the judge and the real claim
 // reader with real billing rows. `--live` refuses until the recording is approved.
 
@@ -49,7 +49,6 @@ async function loadSubject() {
     judgeModel: await readJudgeModel('sonnet'),
     compose: await importTs(COMPOSE_SRC),
     billingText: await importTs(join(RECONCILE, 'billing-text.ts')),
-    claims: await importTs(join(RECONCILE, 'claims.ts')),
     rows: await importTs(join(RECONCILE, 'candidate-rows.ts')),
     candidates: await importTs(join(RECONCILE, 'candidates.ts')),
     reader: await importTs(join(RECONCILE, 'claim-reader.ts')),
@@ -108,10 +107,9 @@ function priceFullRecording(subject) {
 
 /** The floors are code, so these run for real on every replay. */
 function runFloors(subject) {
-  const { billingText, claims } = subject;
+  const { billingText } = subject;
   const refusedBy = {
     code_floor: (text, facts) => billingText.billingTextConflict(text, facts) !== null,
-    regex_floor: (text) => claims.claimsNoLedgerCanBack(text).length > 0,
   };
   const lines = [];
   let failed = 0;
