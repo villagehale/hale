@@ -814,6 +814,12 @@ export interface SpeakOptions {
    */
   replyDiscardedWhen?: (capture: OnboardingCapture) => boolean | Promise<boolean>;
   /**
+   * The first speak of a find will be replaced. Keep the capture, skip
+   * prose-only checks, and still retry a missing model field. The caller
+   * must not send this draft.
+   */
+  proseHeldWhen?: (capture: OnboardingCapture) => boolean | Promise<boolean>;
+  /**
    * Real data appended under the prose after judging, as its own lines: the
    * co-parent join line and phrase. Never written by the model.
    */
@@ -3231,78 +3237,14 @@ function activityStem(token: string): string {
     );
 }
 
-function activitiesOutsideSlots(
-  text: string,
-  slots: readonly string[],
-  choiceSearch = false,
-): string[] {
-  // A new search may ask which of several activities they want. Any other
-  // sentence, including a question that names one invented class, still counts.
-  // Group bubbles call this without that exemption.
-  const said = choiceSearch
-    ? sentencesOf(text)
-        .filter((sentence) => !offersActivityChoices(sentence))
-        .join(' ')
-    : text;
-  const found = said.match(ACTIVITY_WORD) ?? [];
+function activitiesOutsideSlots(text: string, slots: readonly string[]): string[] {
+  const found = text.match(ACTIVITY_WORD) ?? [];
   const unique = [...new Set(found.map((token) => token.toLowerCase()))];
   const haystack = slots.map((slot) => slot.toLowerCase().replace(/[\s-]+/g, ''));
   return unique.filter((token) => {
     const stem = activityStem(token);
     return !haystack.some((slot) => slot.includes(token) || slot.includes(stem));
   });
-}
-
-/**
- * A question that is a short list of alternatives, and every activity word in
- * it is one of those listed items. A yes-or-no ("or not") is not that list.
- * A comma alone is not that list. One activity word is enough: skate and arts
- * are not activity words here.
- */
-function sentenceWords(sentence: string): string[] {
-  return sentence
-    .toLowerCase()
-    .split(/[^\p{L}]+/u)
-    .filter((word) => word.length > 0);
-}
-
-function offersActivityChoices(sentence: string): boolean {
-  if (questionMarks(sentence) === 0) return false;
-  const words = sentenceWords(sentence);
-  let sawChoice = false;
-  for (let i = 0; i < words.length; i += 1) {
-    const word = words[i];
-    if (word !== 'or' && word !== 'ou') continue;
-    const next = words[i + 1];
-    // A yes-or-no ("or not") is not a list of alternatives.
-    if (next === 'not' || next === 'no' || next === 'non' || next === 'pas') return false;
-    sawChoice = true;
-  }
-  if (!sawChoice) return false;
-  const parts = sentence
-    .replace(/[?\uFF1F\u061F]/gu, ' ')
-    .split(/\s*(?:,|\bor\b|\bou\b)\s*/i)
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0);
-  if (parts.length < 2) return false;
-  const items = parts.map((part) => {
-    const words = part.split(/\s+/).filter((word) => word.length > 0);
-    // A lead-in longer than a short item contributes the item at its end.
-    return (words.length > 3 ? (words.at(-1) ?? '') : part).toLowerCase();
-  });
-  if (items.some((item) => item.length === 0 || item.split(/\s+/).length > 3)) return false;
-  const found = sentence.match(ACTIVITY_WORD) ?? [];
-  return found.every((token) =>
-    items.some((item) => {
-      const word = token.toLowerCase();
-      return item === word || item.split(/\s+/).at(-1) === word;
-    }),
-  );
-}
-
-/** The reply itself started a new search. The stored find on the turn is not that. */
-function replyStartsFind(options: JudgeOptions): boolean {
-  return Boolean(options.findAsk?.trim()) || (options.findExclude?.length ?? 0) > 0;
 }
 
 const WEEKDAY_KEYS: Record<string, string[]> = {
@@ -3846,12 +3788,7 @@ export function judgeFriendReply(
     ['name', namesOutsideSlots(trimmed, slots)],
     ['phone', PHONE.test(trimmed) ? ['phone number'] : []],
     ['domain', domainLinks],
-    [
-      'activity',
-      input.step !== 'email'
-        ? activitiesOutsideSlots(trimmed, slots, replyStartsFind(options))
-        : [],
-    ],
+    ['activity', input.step !== 'email' ? activitiesOutsideSlots(trimmed, slots) : []],
   ];
   const invented = found.flatMap(([, matched]) => matched);
   if (invented.length > 0) {
@@ -4556,6 +4493,55 @@ export async function speakFriend(
         }
         return retryProblem(reason, detail, judgeInput);
       };
+      // A find's first speak is replaced. Keep the capture, skip prose-only
+      // checks, and still refuse a missing model field. Walk hand-off stays
+      // on replyDiscardedWhen below.
+      if (await options.proseHeldWhen?.(capture)) {
+        if (await options.replyDiscardedWhen?.(capture)) {
+          return {
+            prose: '',
+            bubbles: [],
+            capture,
+            step: input.step,
+            asks: marks.asks,
+            placeAsk: marks.placeAsk,
+          };
+        }
+        const heldDraft = composed.reply.trim();
+        if (friendVoiceModelFieldsEnabled() && modelFieldsMissing(composed)) {
+          noteRefusal({ reason: 'model_fields', step: input.step, prompt }, 'unusable');
+          return {
+            fail: 'unusable',
+            capture: captureKeepingNameSkip(capture, empty),
+            retry: { draft: heldDraft, problem: turnRetry('model_fields') },
+          };
+        }
+        const refusedAdds = countRejectedScheduleAdds(composed.capture, limits);
+        if (refusedAdds > 0) {
+          noteRefusal(
+            {
+              reason: 'schedule_add_refused',
+              refusedAdds,
+              step: input.step,
+              prompt,
+            },
+            'unusable',
+          );
+          return {
+            fail: 'unusable',
+            capture,
+            retry: { draft: heldDraft, problem: turnRetry('schedule') },
+          };
+        }
+        return {
+          prose: heldDraft,
+          bubbles: [],
+          capture,
+          step: input.step,
+          asks: marks.asks,
+          placeAsk: marks.placeAsk,
+        };
+      }
       if (composed.deniesCapability === true) {
         noteRefusal({ reason: 'denies_capability', step: input.step, prompt }, 'unusable');
         if (!last) {
@@ -5732,7 +5718,7 @@ function skippedNameAsksQuestionOrNext(
   detail?: string,
 ): boolean {
   if (reason === 'question') {
-    return detail !== 'asks_nothing' && detail !== 'unpriced_next';
+    return detail !== 'asks_nothing';
   }
   if (reason === 'topic') {
     return (
@@ -5787,10 +5773,7 @@ function skippedNameMixedCorrection(
     return "Leave the walk's next question out. A line labels or announces a step.";
   }
   if (reason === 'postal_opener') {
-    return 'The first text is two short bubbles: who you are. Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again.';
-  }
-  if (reason === 'question' && detail === 'unpriced_next') {
-    return 'They asked the price, and the find line has no price. Say that. Do not stall, and do not send them to villagehale.com. Write it again.';
+    return 'Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again.';
   }
   if (reason === 'topic' && detail === 'listings before they said what the kids do') {
     return 'It listed classes before they said what the kids do. Name only what facts or the parent gave.';

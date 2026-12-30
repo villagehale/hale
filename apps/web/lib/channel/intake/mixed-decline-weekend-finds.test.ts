@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { ActivityFindOptions, ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
+import type {
+  ActivityFindOptions,
+  ActivityFinder,
+  ActivityPick,
+} from '~/lib/channel/activity/lane';
 import { resetTorontoPlaceCache } from '~/lib/channel/activity/toronto-place';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import type { IntakeCollected } from './extract';
@@ -228,4 +232,126 @@ it('runs the weekend find on a decline that also asks a different question', asy
   const sent = transport.bodies().slice(sentBefore).join('\n');
   expect(sent).toMatch(/Indoor Play Gym/);
   expect(sent).toMatch(/won't sign Maya up|will not sign Maya up/i);
+});
+
+const SWIM_CHOICE =
+  'No worries, nothing is booked or paid for. For indoor weekend ideas in Toronto, is Maya into swim, skate, or arts?';
+
+function mixedVoiceWithDiscardedFirstSpeak(
+  second: (input: FriendVoiceInput) => ReturnType<typeof mixedVoice> | Promise<never>,
+) {
+  let mixedSpeaks = 0;
+  return async (input: FriendVoiceInput) => {
+    if (input.parentWords === MIXED) {
+      mixedSpeaks += 1;
+      if (mixedSpeaks === 1) {
+        const capture: OnboardingCapture = {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          language: 'en',
+          findExclude: ['gymnastics'],
+          findWindow: 'weekend',
+          findKeywords: [],
+        };
+        return withModelFields(input, {
+          reply: SWIM_CHOICE,
+          asks: true,
+          parentQuestion: true,
+          capture,
+        });
+      }
+    }
+    return second(input);
+  };
+}
+
+it('never sends the discarded first speak on the normal find path', async () => {
+  const calls: FindCall[] = [];
+  const { fake, transport, deps } = harness(recordingFinder(calls));
+  deps.friendVoice = { compose: mixedVoiceWithDiscardedFirstSpeak(mixedVoice) };
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+
+  await say('Hey Hale');
+  await say('Toronto, Maya is 6');
+  await say('Can you find a gymnastics class?');
+  const sentBefore = transport.bodies().length;
+  await say(MIXED);
+
+  const sent = transport.bodies().slice(sentBefore).join('\n');
+  expect(sent).not.toContain('swim, skate, or arts');
+  expect(sent).toMatch(/Indoor Play Gym/);
+});
+
+it('never sends the discarded first speak when the search fails', async () => {
+  const { fake, transport, deps } = harness({
+    async find() {
+      throw new Error('search down');
+    },
+  });
+  deps.friendVoice = { compose: mixedVoiceWithDiscardedFirstSpeak(mixedVoice) };
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+
+  await say('Hey Hale');
+  await say('Toronto, Maya is 6');
+  await say('Can you find a gymnastics class?');
+  const sentBefore = transport.bodies().length;
+  await say(MIXED).catch(() => undefined);
+
+  const sent = transport.bodies().slice(sentBefore).join('\n');
+  expect(sent).not.toContain('swim, skate, or arts');
+});
+
+it('never sends the discarded first speak when the second speak fails', async () => {
+  const calls: FindCall[] = [];
+  const { fake, transport, deps } = harness(recordingFinder(calls));
+  deps.friendVoice = {
+    compose: mixedVoiceWithDiscardedFirstSpeak(async () => {
+      throw new Error('second speak down');
+    }),
+  };
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+
+  await say('Hey Hale');
+  await say('Toronto, Maya is 6');
+  await say('Can you find a gymnastics class?');
+  const sentBefore = transport.bodies().length;
+  await say(MIXED).catch(() => undefined);
+
+  const sent = transport.bodies().slice(sentBefore).join('\n');
+  expect(sent).not.toContain('swim, skate, or arts');
+});
+
+it('still judges the second speak, including an invented activity', async () => {
+  const calls: FindCall[] = [];
+  const { fake, transport, deps } = harness(recordingFinder(calls));
+  deps.friendVoice = {
+    compose: mixedVoiceWithDiscardedFirstSpeak(async (input) => {
+      const capture: OnboardingCapture = {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        language: 'en',
+        findExclude: ['gymnastics'],
+        findWindow: 'weekend',
+      };
+      return withModelFields(input, {
+        reply: 'Want the swim class on Tuesday?',
+        asks: true,
+        parentQuestion: true,
+        capture,
+      });
+    }),
+  };
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+
+  await say('Hey Hale');
+  await say('Toronto, Maya is 6');
+  await say('Can you find a gymnastics class?');
+  const sentBefore = transport.bodies().length;
+  await say(MIXED);
+
+  const sent = transport.bodies().slice(sentBefore).join('\n');
+  expect(sent).not.toContain('swim, skate, or arts');
+  expect(sent).not.toMatch(/Want the swim class on Tuesday/);
 });

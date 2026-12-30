@@ -214,6 +214,15 @@ describe('google answer grading', () => {
     );
     const next = THREAD_V2_FIXTURES.find((fixture) => fixture.id === 'kat-find-opener-next');
     expect(next?.appendAfter).toBe('kat-find-opener');
+    const mixedFound = THREAD_V2_FIXTURES.find(
+      (fixture) => fixture.id === 'mixed-decline-weekend-found',
+    );
+    expect(mixedFound?.appendAfter).toBe('mixed-decline-weekend');
+    expect(mixedFound?.sendable).toBe(true);
+    expect(mixedFound?.over?.search?.ran).toBe(true);
+    const mixedFirst = THREAD_V2_FIXTURES.find((fixture) => fixture.id === 'mixed-decline-weekend');
+    expect(mixedFirst?.over?.search).toBeUndefined();
+    expect(mixedFirst?.sendable).toBe(true);
     expect(
       promiseOnlyFindReply(
         ['{"name":"Light Circuit"}'],

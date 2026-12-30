@@ -1217,7 +1217,7 @@ describe('friend-voice judge', () => {
     ).toMatchObject({ ok: false, reason: 'invented', kinds: ['price_talk'] });
   });
 
-  it('lets a new-search choice question list activities, and still refuses one invented class', () => {
+  it('refuses an invented activity on a sent reply, including a new-search choice question', () => {
     const indoor = blank({
       step: 'activities',
       parentWords: 'any fun indoor ideas for Maya this weekend?',
@@ -1235,7 +1235,11 @@ describe('friend-voice judge', () => {
         findAsk: 'indoor',
         findExclude: ['Gymnastics Level 1'],
       }),
-    ).toEqual({ ok: true });
+    ).toMatchObject({
+      ok: false,
+      reason: 'invented',
+      kinds: expect.arrayContaining(['activity']),
+    });
     expect(judgeFriendReply(choice, indoor)).toMatchObject({
       ok: false,
       reason: 'invented',
@@ -5071,7 +5075,7 @@ describe('kat walk', () => {
         continue;
       }
       if (
-        (row.reason === 'question' && row.detail !== 'unpriced_next') ||
+        row.reason === 'question' ||
         (row.reason === 'topic' &&
           row.detail !== 'too_many_bubbles' &&
           row.detail !== 'bubble_length' &&
@@ -5090,11 +5094,9 @@ describe('kat walk', () => {
       `Leave the walk's next question out. A line labels or announces a step. ${skip}`,
     );
     expect(skippedNameRetry('postal_opener', undefined, input).problem).toBe(
-      `The first text is two short bubbles: who you are. Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again. ${skip}`,
+      `Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again. ${skip}`,
     );
-    expect(skippedNameRetry('question', 'unpriced_next', input).problem).toBe(
-      `They asked the price, and the find line has no price. Say that. Do not stall, and do not send them to villagehale.com. Write it again. ${skip}`,
-    );
+    expect(skippedNameRetry('question', 'unpriced_next', input).problem).toBe(skip);
     expect(
       skippedNameRetry('topic', 'listings before they said what the kids do', input).problem,
     ).toBe(
@@ -5118,8 +5120,14 @@ describe('kat walk', () => {
     expect(skippedNameRetry('postal_opener', undefined, input).problem).not.toContain(
       'which city and how old the kids are',
     );
+    expect(skippedNameRetry('postal_opener', undefined, input).problem).not.toContain(
+      'The first text is two short bubbles',
+    );
     expect(skippedNameRetry('question', 'unpriced_next', input).problem).not.toContain(
       'ask one question',
+    );
+    expect(skippedNameRetry('question', 'unpriced_next', input).problem).not.toContain(
+      'They asked the price',
     );
     expect(
       skippedNameRetry('topic', 'listings before they said what the kids do', input).problem,
@@ -5267,6 +5275,123 @@ describe('kat walk', () => {
     expect(skipCalls).toBeGreaterThan(1);
     expect(seen[1]?.holdOffers).not.toBe(true);
     expect(seen[1]?.retry?.problem ?? '').toMatch(/question|Gmail|calendar|watch/i);
+  });
+
+  it('keeps a held first-speak capture without judging invented activity prose', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const input = blank({
+      step: 'activities',
+      parentWords:
+        "Please don't sign Maya up or pay for the gymnastics class. Different question: any fun indoor ideas for Maya this weekend?",
+      children: [{ name: 'Maya', ageMonths: 72 }],
+      ageMonths: [72],
+      placeLabel: 'Toronto',
+      findLines: [
+        '{"name":"Gymnastics Level 1","when":"Saturdays 10:00 AM - 11:00 AM","venue":"East York Cmty Centre","price":"$42.00","openings":4,"ref":"link-b2c3d4"}',
+      ],
+    });
+    const choice =
+      'No worries, nothing is booked or paid for. For indoor weekend ideas in Toronto, is Maya into swim, skate, or arts?';
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          calls += 1;
+          return {
+            reply: choice,
+            asks: true,
+            capture: { findExclude: ['gymnastics'], findWindow: 'weekend' },
+          };
+        },
+      },
+      input,
+      {
+        page: async () => undefined,
+        proseHeldWhen: () => true,
+      },
+    );
+    expect(calls).toBe(1);
+    expect(spoken.capture.findWindow).toBe('weekend');
+    expect(spoken.capture.findExclude).toEqual(['gymnastics']);
+    expect(spoken.body).toContain('swim');
+  });
+
+  it('still retries a held first speak that left out a model field', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', 'true');
+    const input = blank({
+      step: 'activities',
+      parentWords: 'any fun indoor ideas for Maya this weekend?',
+      children: [{ name: 'Maya', ageMonths: 72 }],
+      ageMonths: [72],
+      placeLabel: 'Toronto',
+    });
+    const fields = {
+      asksCount: 1,
+      asksName: false,
+      speaksAsParent: false,
+      joinInProse: false,
+      messageIsYes: false,
+      messageOnlyName: null,
+      questionBeforeList: false,
+    };
+    const seen: FriendVoiceInput[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn);
+          if (seen.length === 1) {
+            return {
+              reply: 'Indoor play this weekend. Want a class?',
+              asks: true,
+              capture: { findWindow: 'weekend' },
+            };
+          }
+          return {
+            reply: 'Indoor play this weekend. Want a class?',
+            asks: true,
+            capture: { findWindow: 'weekend' },
+            ...fields,
+          };
+        },
+      },
+      input,
+      {
+        page: async () => undefined,
+        proseHeldWhen: () => true,
+      },
+    );
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen[1]?.retry?.problem ?? '').toMatch(/decision field/i);
+    expect(spoken.capture.findWindow).toBe('weekend');
+  });
+
+  it('still discards a walk hand-off before model fields, the way replyDiscardedWhen already does', async () => {
+    vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', 'true');
+    const input = blank({
+      step: 'names',
+      parentWords: 'stop',
+    });
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          calls += 1;
+          return { reply: 'Leaving the walk.', asks: false, capture: { stopAsking: true } };
+        },
+      },
+      input,
+      {
+        page: async () => undefined,
+        replyDiscardedWhen: (capture) => capture.stopAsking === true,
+      },
+    );
+    expect(calls).toBe(1);
+    expect(spoken.body).toBe('');
+    expect(spoken.prose).toBe('');
+    expect(spoken.capture.stopAsking).toBe(true);
   });
 });
 

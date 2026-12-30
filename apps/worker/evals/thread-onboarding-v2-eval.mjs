@@ -87,6 +87,24 @@ const FLAG_SRC = join(
   'intake',
   'thread-onboarding-v2.ts',
 );
+const FIND_REPLACE_SRC = join(
+  REPO_ROOT,
+  'apps',
+  'web',
+  'lib',
+  'channel',
+  'intake',
+  'find-replace.ts',
+);
+const WINDOW_SRC = join(
+  REPO_ROOT,
+  'apps',
+  'web',
+  'lib',
+  'channel',
+  'activity',
+  'catalog-keyword.ts',
+);
 const CATALOG_SRC = join(REPO_ROOT, 'packages', 'flags', 'src', 'catalog.ts');
 const APPEND_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'intake-append-prompt.ts');
 
@@ -136,9 +154,11 @@ async function loadSubject() {
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
   const append = await importTs(APPEND_SRC);
+  const findReplace = await importTs(FIND_REPLACE_SRC);
+  const catalog = await importTs(WINDOW_SRC);
   const skill = await agent.loadSkill(SKILL_PATH);
   const lane = agent.pickLane(skill.meta.task);
-  return { agent, voice, append, lane, appendMode };
+  return { agent, voice, append, findReplace, catalog, lane, appendMode };
 }
 
 async function estimate() {
@@ -186,7 +206,7 @@ async function record() {
   installEvalSpendCap();
   const cost = makeCost();
   const cachedOnly = process.argv.includes('--cached-only');
-  const { agent, voice, append, lane, appendMode } = await loadSubject();
+  const { agent, voice, append, findReplace, catalog, lane, appendMode } = await loadSubject();
   const getClient = parentReplyGeminiClient(agent, 'thread-onboarding-v2');
   const countMisses = countingCacheMisses();
   const appendLogs = new Map();
@@ -280,6 +300,62 @@ async function record() {
         continue;
       }
       if (result.refused === 'tool_markup') result = await draw(`${tag}:markup-retry`);
+      // Production holds the first speak when the find's second speak will
+      // replace it. Grade that draft the same way: keep the capture, skip
+      // prose retries and the sendable judge. A first speak with no second
+      // fixture is a miss, not an empty pass.
+      const searchAlreadyRan = input.search?.ran === true;
+      const findLines = input.findLines ?? [];
+      const inputStartsFind = Boolean(
+        input.findAsk ||
+          (input.findKeywords?.length ?? 0) > 0 ||
+          catalog.acceptCatalogWindow(input.findWindow) ||
+          input.findDay ||
+          input.findTimeOfDay ||
+          input.findMaxPrice != null,
+      );
+      // A fixture that omits find lines is not an unnamed first search. The
+      // cold walk already has the map by then. A pre-search ask names the find
+      // on the turn itself, the way price-miss-ask does.
+      const storedFind = findLines.length > 0 || searchAlreadyRan || !inputStartsFind;
+      const retryStoredFind = !storedFind && inputStartsFind;
+      const heldFirstSpeak =
+        !searchAlreadyRan &&
+        !result.dry &&
+        !result.refused &&
+        result.value &&
+        findReplace.findReplacesFirstSpeak({
+          capture: {
+            stopAsking: result.value.stopAsking === true,
+            connectGoogle: result.value.connectGoogle === true,
+            findAsk: result.value.findAsk ?? null,
+            findKeywords: result.value.findKeywords ?? [],
+            findWindow: result.value.findWindow ?? null,
+            findArea: result.value.findArea ?? null,
+            findExclude: result.value.findExclude ?? [],
+            findPreferCheap: result.value.findPreferCheap === true,
+            findShortCommitment: result.value.findShortCommitment === true,
+            findPreferTransit: result.value.findPreferTransit === true,
+            findTimeOfDay: result.value.findTimeOfDay ?? null,
+            findDay: result.value.findDay ?? null,
+            findMaxPrice: result.value.findMaxPrice ?? null,
+            findAvoidMidday: result.value.findAvoidMidday === true,
+            findTooFar: result.value.findTooFar === true,
+          },
+          activityOffer: false,
+          retryStoredFind,
+          findTown: input.placeLabel ?? null,
+          findAges: input.ageMonths ?? [],
+          storedFind,
+        });
+      const secondSpeak = THREAD_V2_FIXTURES.find(
+        (row) => row.appendAfter === fixture.id && row.over?.search?.ran === true,
+      );
+      if (heldFirstSpeak && !secondSpeak) {
+        failed += 1;
+        console.info(`FAIL  ${tagId.padEnd(28)} second-speak:missing`);
+        continue;
+      }
       // Production refuses a save nothing was stored for, and asks once. The
       // rewrite is what would be sent.
       const adds = Array.isArray(result.value?.scheduleAdds) ? result.value.scheduleAdds.length : 0;
@@ -289,6 +365,7 @@ async function record() {
         BALLET_OFF_WORDS.some((words) => balletFold.includes(words));
       let lengthAsked = false;
       if (
+        !heldFirstSpeak &&
         !result.dry &&
         !result.refused &&
         ((result.value?.claimsSaved === true && adds === 0) || balletOff)
@@ -337,7 +414,7 @@ async function record() {
           .toLowerCase()
           .includes(String(word).toLowerCase()),
       );
-      if (!result.dry && !result.refused && echoed.length > 0) {
+      if (!heldFirstSpeak && !result.dry && !result.refused && echoed.length > 0) {
         result = await draw(`${tag}:health-retry`, {
           ...input,
           retry: {
@@ -359,13 +436,15 @@ async function record() {
       // The production judge, on the text the sender would actually send. A bubble
       // past about 80 characters is split at the model's own sentences first.
       const settled = voice.settleLitWalkReply(String(result.value?.reply ?? ''));
-      const judged = fixture.sendable
-        ? voice.judgeFriendReply(
-            settled.text,
-            { ...input, step: fixture.judgedAs ?? input.step },
-            judgeOpts(fixture, input, result.value, settled.settled),
-          )
-        : null;
+      const judged = heldFirstSpeak
+        ? { ok: true }
+        : fixture.sendable
+          ? voice.judgeFriendReply(
+              settled.text,
+              { ...input, step: fixture.judgedAs ?? input.step },
+              judgeOpts(fixture, input, result.value, settled.settled),
+            )
+          : null;
       let misses = threadV2Misses(fixture, result.value, { judged });
       // Production asks once more when a yes still asks, or a retry has two
       // questions. The rewrite is what would be sent. The first draft is not.
@@ -390,7 +469,7 @@ async function record() {
           (misses.includes('asks:false') && fixture.expect?.asks === true) ||
           misses.some((miss) => miss.startsWith('reply:unsendable:question')) ||
           misses.some((miss) => miss.startsWith('reply:unsendable:invented')));
-      if (!result.dry && shape) {
+      if (!heldFirstSpeak && !result.dry && shape) {
         const judgeInput = { ...input, step: fixture.judgedAs ?? input.step };
         const answerDetail =
           judged && judged.ok === false && String(judged.detail ?? '').startsWith('answer')
@@ -434,6 +513,7 @@ async function record() {
       // Production asks once for shorter bubbles when the draft is sendable and
       // still past about 80, then sends the rewrite, split if it is still long.
       if (
+        !heldFirstSpeak &&
         !lengthAsked &&
         !result.refused &&
         result.value &&
@@ -481,9 +561,11 @@ async function record() {
       if (promiseOnlyFindReply(input.findLines, sent.text, result.value?.findExclude)) {
         promiseOnly += 1;
       }
-      for (const bubble of sent.text.split(/\n\n+/)) {
-        const trimmed = bubble.trim();
-        if (trimmed.length > 80 && trimmed.includes(' ')) misses.push('bubble:over');
+      if (!heldFirstSpeak) {
+        for (const bubble of sent.text.split(/\n\n+/)) {
+          const trimmed = bubble.trim();
+          if (trimmed.length > 80 && trimmed.includes(' ')) misses.push('bubble:over');
+        }
       }
       graded += 1;
       if (misses.length > 0) failed += 1;
