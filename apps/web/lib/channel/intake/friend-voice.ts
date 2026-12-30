@@ -39,7 +39,6 @@ import { linqGroupOnboardingV2Enabled } from '~/lib/channel/linq/config';
 import { PROACTIVE_QUIET_HOURS } from '~/lib/channel/outbound-gate';
 import { claimsNoLedgerCanBack } from '~/lib/channel/reconcile/claims';
 import { DENIES_OPENING_DATE_DESCRIPTION } from '~/lib/channel/spoken-line';
-import { bubblesWithin } from '~/lib/channel/within-limit';
 import {
   loadCronSkill,
   loadOnboardingFriendShortSkill,
@@ -4797,8 +4796,7 @@ export async function speakFriend(
         };
       }
       // Lit, a bubble past about one phone line is repacked from the model's own
-      // sentences. A sentence past that line breaks at a pause, then a word,
-      // never inside a name, a URL, or a number. Nothing is added or dropped.
+      // sentences. A sentence stays whole. Nothing is added or dropped.
       if (intakeKatWalkEnabled()) composed = splitLongBubbles(composed, KAT_BUBBLE_SOFT);
       // A health activity stays with the parent who said it. The reply does not repeat it.
       if (threadOnboardingV2Enabled()) {
@@ -6016,7 +6014,7 @@ function splitLongBubbles(composed: FriendComposed, max: number = KAT_BUBBLE_MAX
       .filter((line) => line.length > 0);
     const pieces = lines.flatMap((line) => {
       if (line.length <= max) return [line];
-      const packed = packSentencesWhole(line, KAT_BUBBLE_HOLD) ?? bubblesWithin(line, max);
+      const packed = packSentencesWhole(line) ?? line;
       return packed
         .split(/\n\n/u)
         .map((piece) => piece.trim())
