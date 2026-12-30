@@ -726,8 +726,6 @@ describe('the addendum for this turn', () => {
     expect(skill.instructions).toContain("I couldn't confirm the age fit");
     expect(skill.instructions).toContain("I couldn't find the price");
     expect(skill.instructions).toContain('Never "Hale has used"');
-    expect(skill.instructions).toContain('say you are starting now');
-    expect(skill.instructions).toContain('registration is already open');
   });
 
   it('stays off the requests the cached recordings send', async () => {
