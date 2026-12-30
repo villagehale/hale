@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   paymentHandoffEnabled,
   paymentHandoffSwitchOn,
+  paymentSessionKeepAliveEnabled,
   phoneViewportEnabled,
   withPaymentHandoffBrowser,
 } from './flag';
@@ -30,6 +31,16 @@ describe('payment handoff flags are env-only', () => {
     expect(paymentHandoffEnabled(FAMILY_A, { PAYMENT_HANDOFF_ENABLED: '1' })).toBe(false);
     expect(phoneViewportEnabled({ BROWSER_USE_PHONE_VIEWPORT: 'true' })).toBe(true);
     expect(phoneViewportEnabled({ BROWSER_USE_PHONE_VIEWPORT: 'true\n' })).toBe(false);
+    expect(
+      paymentSessionKeepAliveEnabled(FAMILY_A, { PAYMENT_SESSION_KEEPALIVE_ENABLED: 'true' }),
+    ).toBe(true);
+    expect(paymentSessionKeepAliveEnabled(FAMILY_A, {})).toBe(false);
+    expect(
+      paymentSessionKeepAliveEnabled(FAMILY_A, { PAYMENT_SESSION_KEEPALIVE_ENABLED: 'TRUE' }),
+    ).toBe(false);
+    expect(
+      paymentSessionKeepAliveEnabled(FAMILY_A, { PAYMENT_SESSION_KEEPALIVE_ENABLED: 'true\n' }),
+    ).toBe(false);
   });
 
   it('narrows to PAYMENT_HANDOFF_FAMILIES and never lets the list turn it on', () => {

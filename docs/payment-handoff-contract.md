@@ -12,6 +12,7 @@ The page is bearer-auth: the code in `/l/:code` is the credential. Nothing here 
 | `PAYMENT_HANDOFF_FAMILIES` | empty, every family | When set, only those family ids. It never turns the flag on. A family off the list is the same as the flag being off. A route looks the family up from the code, then applies the list. |
 | `BROWSER_USE_PHONE_VIEWPORT` | off, exact `true` | `POST /live` adds `fit=1` and `ui=false` to the live view. `GET /state` reports it as `phoneViewport`. |
 | `PAYMENT_HANDOFF_PAGE_ENABLED` | off | The page only. These routes do not read it. |
+| `PAYMENT_SESSION_KEEPALIVE_ENABLED` | off, exact `true` | The minute pass only. While a handoff is `ready` or `paying`, the remote browser refreshes the provider login session. On ActiveNet it answers only the stay-signed-in dialog's Yes button. It never pays and never types card data. |
 
 While `PAYMENT_HANDOFF_ENABLED` is off, or the card's family is off `PAYMENT_HANDOFF_FAMILIES` when that list is set, every route below answers `404` `{ "error": "gone" }`. A takeover card on `POST /live` is unchanged.
 

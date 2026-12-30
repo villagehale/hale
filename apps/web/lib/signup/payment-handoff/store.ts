@@ -1,5 +1,5 @@
 import { type Database, type PaymentAttempt, schema } from '@hale/db';
-import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { paymentHandoffFamilyIds } from './flag';
 import { NUDGE_LEAD_MAX_MS, NUDGE_LEAD_MIN_MS, type PaymentStatus } from './machine';
 
@@ -172,6 +172,25 @@ export async function claimPageRead(database: Database, now: Date): Promise<Paym
     if (claimed) return claimed;
   }
   return null;
+}
+
+/**
+ * Open checkouts whose remote browser can still be kept on the provider.
+ * Does not claim a page-read slot: every listed row is visited this tick.
+ */
+export async function openAttemptsForKeepAlive(database: Database): Promise<PaymentAttempt[]> {
+  return database
+    .select()
+    .from(schema.paymentAttempts)
+    .where(
+      and(
+        inArray(schema.paymentAttempts.status, OPEN),
+        isNotNull(schema.paymentAttempts.browserId),
+        onHandoffList(),
+      ),
+    )
+    .orderBy(asc(schema.paymentAttempts.createdAt))
+    .limit(8);
 }
 
 /** One mailbox per tick. The slot is spent before the fetch, so a crash does not burst. */

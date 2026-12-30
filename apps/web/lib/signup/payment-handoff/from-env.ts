@@ -13,6 +13,7 @@ import { type PaymentPollReport, pollPaymentHandoffs } from './poll';
 import { createPaymentReader } from './read';
 import { type PaymentReplyTurn, answerPaymentHandoff } from './reply';
 import { createPaymentReplyReader } from './reply-read';
+import { keepPaymentSessionAlive } from './session-keepalive';
 
 export async function pollPaymentHandoffsFromEnv(
   database: Database,
@@ -32,6 +33,13 @@ export async function pollPaymentHandoffsFromEnv(
             input,
           )
         : Promise.resolve({ ...EMPTY_PAGE, read: 'no_reader' }),
+    keepAlive: (input) =>
+      api
+        ? keepPaymentSessionAlive(
+            { getCdpUrl: async (browserId) => (await api.getBrowser(browserId)).cdpUrl },
+            input,
+          )
+        : Promise.resolve('no_reader'),
     readMail: (input) => readPaymentMail(database, input),
     classify: (input) => reader.read(input),
     recordBooking: (attempt, at) => recordPaidBooking(database, attempt, at),
