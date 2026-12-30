@@ -5691,8 +5691,9 @@ export type SkippedNameRetryAction = 'kept' | 'replaced' | 'left';
 /**
  * This-turn name skip, and the parent did not ask. Decide by reason and detail.
  * Keep a correction that does not ask for a question, and add the skip note.
- * Replace a correction that asks for a question or the next step. Leave answer
- * retries alone.
+ * Where a correction mixes a real fix with a question or next-step ask, keep
+ * the fix and drop the ask. Replace a correction that is only that ask. Leave
+ * answer retries alone.
  */
 export function skippedNameRetry(
   reason: Parameters<typeof retryProblem>[0],
@@ -5731,17 +5732,16 @@ function skippedNameAsksQuestionOrNext(
   detail?: string,
 ): boolean {
   if (reason === 'question') {
-    return detail !== 'asks_nothing';
+    return detail !== 'asks_nothing' && detail !== 'unpriced_next';
   }
   if (reason === 'topic') {
-    return detail !== 'negative_frame' && detail !== 'too_many_bubbles';
+    return (
+      detail !== 'negative_frame' &&
+      detail !== 'too_many_bubbles' &&
+      detail !== 'listings before they said what the kids do'
+    );
   }
-  return (
-    reason === 'labels_step' ||
-    reason === 'other_connector' ||
-    reason === 'premature' ||
-    reason === 'postal_opener'
-  );
+  return false;
 }
 
 /** A real fix mixed with a question or next-step ask. Keep the fix. Drop the ask. */
@@ -5776,6 +5776,27 @@ function skippedNameMixedCorrection(
   }
   if (reason === 'identity' && detail === 'price' && threadOnboardingV2Enabled()) {
     return 'They asked what Hale itself costs. Do not quote a Hale price. Say villagehale.com has those details. A class or camp price is not this: say the price from the find line when it is there, and when it is not, say that. Write it again.';
+  }
+  if (reason === 'premature') {
+    return 'It says the connector is already on. It is not until they tap the link.';
+  }
+  if (reason === 'other_connector') {
+    return "The draft offered to connect the connector this step is not (Gmail on the calendar step, the calendar on the Gmail step), but the link under it connects only this step's.";
+  }
+  if (reason === 'labels_step') {
+    return "Leave the walk's next question out. A line labels or announces a step.";
+  }
+  if (reason === 'postal_opener') {
+    return 'The first text is two short bubbles: who you are. Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again.';
+  }
+  if (reason === 'question' && detail === 'unpriced_next') {
+    return 'They asked the price, and the find line has no price. Say that. Do not stall, and do not send them to villagehale.com. Write it again.';
+  }
+  if (reason === 'topic' && detail === 'listings before they said what the kids do') {
+    return 'It listed classes before they said what the kids do. Name only what facts or the parent gave.';
+  }
+  if (reason === 'invented' && detail === 'listings before they said what the kids do') {
+    return 'It listed classes before they said what the kids do. Name only what facts or the parent gave.';
   }
   if (reason === 'argued_name' && input && offeredKidName(input)) {
     const name = offeredKidName(input);

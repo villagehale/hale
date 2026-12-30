@@ -147,3 +147,89 @@ describe('intent word lists from parent words', () => {
     expect(intentShapes(note)).toEqual([]);
   });
 });
+
+/**
+ * A keyword list written without a regex: a loop that compares one value to
+ * plain words, or the same value compared to those words one by one. The
+ * regex allowlist above does not cover these, and this scan has no allowlist.
+ * They stay at zero. A list already on main is reported by the failing scan.
+ */
+const WORD_COMPARE =
+  /\b([A-Za-z_][\w]*)\s*(?:===|!==)\s*['"][A-Za-z]{2,}['"](?:\s*(?:&&|\|\|)\s*\1\s*(?:===|!==)\s*['"][A-Za-z]{2,}['"])+/g;
+
+function loopBodies(source: string): string[] {
+  const bodies: string[] = [];
+  const start = /for\s*\(/g;
+  for (const match of source.matchAll(start)) {
+    const open = source.indexOf('{', match.index ?? 0);
+    if (open < 0) continue;
+    let depth = 0;
+    for (let i = open; i < source.length; i += 1) {
+      if (source[i] === '{') depth += 1;
+      else if (source[i] === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          bodies.push(source.slice(open, i + 1));
+          break;
+        }
+      }
+    }
+  }
+  return bodies;
+}
+
+function keywordListShapes(source: string): string[] {
+  const text = stripComments(source);
+  const found = [...text.matchAll(WORD_COMPARE)].map((hit) => hit[0].replace(/\s+/g, ' '));
+  const compare = /\b([A-Za-z_][\w]*)\s*(?:===|!==)\s*['"]([A-Za-z]{2,})['"]/g;
+  for (const body of loopBodies(text)) {
+    const words = new Map<string, Set<string>>();
+    for (const hit of body.matchAll(compare)) {
+      const ident = hit[1] ?? '';
+      const word = hit[2] ?? '';
+      const set = words.get(ident) ?? new Set<string>();
+      set.add(word);
+      words.set(ident, set);
+    }
+    for (const [ident, set] of words) {
+      if (set.size >= 2) found.push(`loop ${ident}: ${[...set].sort().join('|')}`);
+    }
+  }
+  return found;
+}
+
+describe('keyword lists written as loops or string comparisons', () => {
+  it('are not in production source', () => {
+    const found: Record<string, string[]> = {};
+    for (const root of ['apps', 'packages']) {
+      for (const file of sourceFiles(join(REPO_ROOT, root))) {
+        const hits = keywordListShapes(readFileSync(file, 'utf8'));
+        if (hits.length > 0) found[relative(REPO_ROOT, file)] = hits;
+      }
+    }
+    expect(found).toEqual({});
+  });
+
+  it('positive control: the 1b4de4981 loop and separate comparisons fail the scan', () => {
+    const loop = `
+function offersActivityChoices(sentence: string): boolean {
+  const words = sentenceWords(sentence);
+  let sawChoice = false;
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i];
+    if (word !== 'or' && word !== 'ou') continue;
+    const next = words[i + 1];
+    if (next === 'not' || next === 'no' || next === 'non' || next === 'pas') return false;
+    sawChoice = true;
+  }
+  return sawChoice;
+}
+`;
+    expect(keywordListShapes(loop).length).toBeGreaterThan(0);
+    expect(
+      keywordListShapes("if (word === 'or' || word === 'ou') return true;").length,
+    ).toBeGreaterThan(0);
+    expect(keywordListShapes("if (step === 'google') return true;")).toEqual([]);
+    expect(keywordListShapes('const n = /(yes|no)/;')).toEqual([]);
+  });
+});

@@ -4914,8 +4914,9 @@ describe('kat walk', () => {
       }
       if (item.name === 'labels_step') {
         expect(problem).toBe(
-          'They skipped a name. Accept that in a few words. This reply asks nothing: not that name, not the next item. Set asksCount to 0. Write it again.',
+          "Leave the walk's next question out. A line labels or announces a step. They skipped a name. Accept that in a few words. This reply asks nothing: not that name, not the next item. Set asksCount to 0. Write it again.",
         );
+        expect(problem).not.toContain('Ask the question itself');
       }
       if (item.name !== 'question') {
         expect(problem, item.name).not.toMatch(/Gmail|calendar|Google/i);
@@ -5010,6 +5011,11 @@ describe('kat walk', () => {
       { reason: 'question', detail: 'asks_name_missing', action: 'replaced' },
       { reason: 'invented', action: 'kept' },
       { reason: 'invented', detail: 'Zorblax', action: 'kept' },
+      {
+        reason: 'invented',
+        detail: 'listings before they said what the kids do',
+        action: 'replaced',
+      },
       { reason: 'invented', detail: 'more than two picks', action: 'kept' },
       { reason: 'invented', detail: 'registration_unposted', action: 'kept' },
       { reason: 'invented', detail: 'bare_nothing', action: 'replaced' },
@@ -5065,18 +5071,62 @@ describe('kat walk', () => {
         continue;
       }
       if (
-        row.reason === 'question' ||
-        row.reason === 'labels_step' ||
-        row.reason === 'other_connector' ||
-        row.reason === 'premature' ||
-        row.reason === 'postal_opener' ||
+        (row.reason === 'question' && row.detail !== 'unpriced_next') ||
         (row.reason === 'topic' &&
           row.detail !== 'too_many_bubbles' &&
-          row.detail !== 'bubble_length')
+          row.detail !== 'bubble_length' &&
+          row.detail !== 'listings before they said what the kids do')
       ) {
         expect(result.problem, label).toBe(skip);
       }
     }
+    expect(skippedNameRetry('premature', undefined, input).problem).toBe(
+      `It says the connector is already on. It is not until they tap the link. ${skip}`,
+    );
+    expect(skippedNameRetry('other_connector', undefined, input).problem).toBe(
+      `The draft offered to connect the connector this step is not (Gmail on the calendar step, the calendar on the Gmail step), but the link under it connects only this step's. ${skip}`,
+    );
+    expect(skippedNameRetry('labels_step', undefined, input).problem).toBe(
+      `Leave the walk's next question out. A line labels or announces a step. ${skip}`,
+    );
+    expect(skippedNameRetry('postal_opener', undefined, input).problem).toBe(
+      `The first text is two short bubbles: who you are. Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again. ${skip}`,
+    );
+    expect(skippedNameRetry('question', 'unpriced_next', input).problem).toBe(
+      `They asked the price, and the find line has no price. Say that. Do not stall, and do not send them to villagehale.com. Write it again. ${skip}`,
+    );
+    expect(
+      skippedNameRetry('topic', 'listings before they said what the kids do', input).problem,
+    ).toBe(
+      `It listed classes before they said what the kids do. Name only what facts or the parent gave. ${skip}`,
+    );
+    expect(
+      skippedNameRetry('invented', 'listings before they said what the kids do', input).problem,
+    ).toBe(
+      `It listed classes before they said what the kids do. Name only what facts or the parent gave. ${skip}`,
+    );
+    expect(skippedNameRetry('premature', undefined, input).problem).toContain(
+      'It is not until they tap the link',
+    );
+    expect(skippedNameRetry('premature', undefined, input).problem).not.toContain('just ask');
+    expect(skippedNameRetry('labels_step', undefined, input).problem).not.toContain(
+      'Ask the question itself',
+    );
+    expect(skippedNameRetry('other_connector', undefined, input).problem).not.toContain(
+      "Ask about this step's connector only",
+    );
+    expect(skippedNameRetry('postal_opener', undefined, input).problem).not.toContain(
+      'which city and how old the kids are',
+    );
+    expect(skippedNameRetry('question', 'unpriced_next', input).problem).not.toContain(
+      'ask one question',
+    );
+    expect(
+      skippedNameRetry('topic', 'listings before they said what the kids do', input).problem,
+    ).not.toContain('One short question');
+    expect(
+      skippedNameRetry('invented', 'listings before they said what the kids do', input).problem,
+    ).not.toContain('One short question');
     expect(skippedNameRetry('expecting_age', undefined, input).problem).not.toContain(
       'then one question',
     );
