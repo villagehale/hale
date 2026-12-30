@@ -140,6 +140,180 @@ it('offers the finder pick closest above the max when no returned class fits the
   expect(row.misses).toEqual(['price']);
 });
 
+it('prefers a pricier in-area finder alternative over a cheaper one outside the stated area', async () => {
+  const finder: ActivityFinder = {
+    async find() {
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'West Studio',
+            ageFit: 'Age at least 6 yrs but less than 13 yrs',
+            when: 'Saturdays 10:30 AM - 11:30 AM',
+            price: '$5.52',
+            openings: 6,
+            venue: 'Weston Lions Arena',
+            area: 'Weston',
+            distanceKm: 16.4,
+            sourceName: 'City of Toronto',
+            source: 'web',
+          },
+          {
+            name: 'East Studio',
+            ageFit: 'Age at least 6 yrs but less than 13 yrs',
+            when: 'Saturdays 10:00 AM - 11:00 AM',
+            price: '$63.72',
+            openings: 4,
+            venue: 'Beaches Rec Centre',
+            area: 'The Beaches',
+            distanceKm: 2.1,
+            sourceName: 'City of Toronto',
+            source: 'web',
+          },
+        ],
+      };
+    },
+  };
+  const found = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    near: 'east end',
+    keyword: null,
+    keywords: [],
+    window: 'saturday',
+    day: 'saturday',
+    timeOfDay: 'morning',
+    maxPrice: 1,
+    ageMonths: [84],
+    now: new Date('2026-12-29T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(found.search?.empty).toBe(true);
+  expect(found.lines).toHaveLength(1);
+  const row = JSON.parse(found.lines[0] ?? '{}') as { name?: string; price?: string };
+  expect(row.name).toBe('East Studio');
+  expect(row.price).toBe('$63.72');
+});
+
+it('puts the out-of-area alternative area or venue on the line the model sees', async () => {
+  const finder: ActivityFinder = {
+    async find() {
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'West Studio',
+            ageFit: 'Age at least 6 yrs but less than 13 yrs',
+            when: 'Saturdays 10:30 AM - 11:30 AM',
+            price: '$5.52',
+            openings: 6,
+            venue: 'Weston Lions Arena',
+            area: 'Weston',
+            distanceKm: 16.4,
+            sourceName: 'City of Toronto',
+            source: 'web',
+          },
+          {
+            name: 'Farther West Studio',
+            ageFit: 'Age at least 6 yrs but less than 13 yrs',
+            when: 'Saturdays 11:00 AM - 12:00 PM',
+            price: '$8.10',
+            openings: 3,
+            venue: 'Etobicoke Olympium',
+            area: 'Etobicoke',
+            distanceKm: 18.2,
+            sourceName: 'City of Toronto',
+            source: 'web',
+          },
+        ],
+      };
+    },
+  };
+  const found = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    near: 'east end',
+    keyword: null,
+    keywords: [],
+    window: 'saturday',
+    day: 'saturday',
+    timeOfDay: 'morning',
+    maxPrice: 1,
+    ageMonths: [84],
+    now: new Date('2026-12-29T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(found.search?.empty).toBe(true);
+  expect(found.lines).toHaveLength(1);
+  const row = JSON.parse(found.lines[0] ?? '{}') as {
+    name?: string;
+    venue?: string;
+    area?: string;
+    misses?: string[];
+  };
+  expect(row.name).toBe('West Studio');
+  expect(row.misses).toEqual(['price']);
+  expect(Boolean(row.area?.trim() || row.venue?.trim())).toBe(true);
+  expect(row.area).toBe('Weston');
+  expect(row.venue).toBe('Weston Lions Arena');
+});
+
+it('keeps the cheapest finder alternative when the area is unknown', async () => {
+  const finder: ActivityFinder = {
+    async find() {
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'West Studio',
+            ageFit: 'Age at least 6 yrs but less than 13 yrs',
+            when: 'Saturdays 10:30 AM - 11:30 AM',
+            price: '$5.52',
+            openings: 6,
+            venue: 'Weston Lions Arena',
+            area: 'Weston',
+            distanceKm: 16.4,
+            sourceName: 'City of Toronto',
+            source: 'web',
+          },
+          {
+            name: 'East Studio',
+            ageFit: 'Age at least 6 yrs but less than 13 yrs',
+            when: 'Saturdays 10:00 AM - 11:00 AM',
+            price: '$63.72',
+            openings: 4,
+            venue: 'Beaches Rec Centre',
+            area: 'The Beaches',
+            distanceKm: 2.1,
+            sourceName: 'City of Toronto',
+            source: 'web',
+          },
+        ],
+      };
+    },
+  };
+  const found = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    keyword: null,
+    keywords: [],
+    window: 'saturday',
+    day: 'saturday',
+    timeOfDay: 'morning',
+    maxPrice: 1,
+    ageMonths: [84],
+    now: new Date('2026-12-29T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(found.lines).toHaveLength(1);
+  const row = JSON.parse(found.lines[0] ?? '{}') as { name?: string; price?: string };
+  expect(row.name).toBe('West Studio');
+  expect(row.price).toBe('$5.52');
+});
+
 it('keeps an already-shown closer alternative when Saturday under $1 fits nothing', async () => {
   const finder: ActivityFinder = {
     async find() {
