@@ -3259,10 +3259,26 @@ function activitiesOutsideSlots(
  * A comma alone is not that list. One activity word is enough: skate and arts
  * are not activity words here.
  */
+function sentenceWords(sentence: string): string[] {
+  return sentence
+    .toLowerCase()
+    .split(/[^\p{L}]+/u)
+    .filter((word) => word.length > 0);
+}
+
 function offersActivityChoices(sentence: string): boolean {
   if (questionMarks(sentence) === 0) return false;
-  if (!/\b(?:or|ou)\b/i.test(sentence)) return false;
-  if (/\b(?:or|ou)\s+(?:not|no|non|pas)\b/i.test(sentence)) return false;
+  const words = sentenceWords(sentence);
+  let sawChoice = false;
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i];
+    if (word !== 'or' && word !== 'ou') continue;
+    const next = words[i + 1];
+    // A yes-or-no ("or not") is not a list of alternatives.
+    if (next === 'not' || next === 'no' || next === 'non' || next === 'pas') return false;
+    sawChoice = true;
+  }
+  if (!sawChoice) return false;
   const parts = sentence
     .replace(/[?\uFF1F\u061F]/gu, ' ')
     .split(/\s*(?:,|\bor\b|\bou\b)\s*/i)
