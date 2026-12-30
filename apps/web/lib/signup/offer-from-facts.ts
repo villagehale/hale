@@ -177,6 +177,7 @@ export async function offerSignupFromFacts(
       ? await writePlanOffer(database, request, deps, {
           mode,
           opensAt: planOpensAt,
+          runsNow: alreadyOpen,
           childName: input.facts.childFirstName ?? aged.name,
           registrationUrl: allowed.href,
         })
@@ -266,6 +267,7 @@ async function offerWithTerms(
   const text = await writePlanOffer(database, pageOnly, deps, {
     mode: known.mode,
     opensAt: ask.opensAt,
+    runsNow: ask.alreadyOpen,
     childName: input.facts.childFirstName ?? known.child.name,
     registrationUrl: known.href,
     terms: ask.writer,
@@ -360,6 +362,7 @@ async function writePlanOffer(
   known: {
     mode: 'auto' | 'assisted';
     opensAt: Date;
+    runsNow?: boolean;
     childName: string | null;
     registrationUrl: string;
     terms?: PlanReplyTerms;
@@ -367,6 +370,7 @@ async function writePlanOffer(
 ): Promise<string | null> {
   const writer = deps.planWriter ?? createPlanReplyWriter(() => resolveReplyClient(undefined));
   const words = latestParentWords([input.parentWords]);
+  const runsNow = known.runsNow === true || known.terms?.runsNow === true;
   const text = await writer.write(
     withActivityLabel(
       {
@@ -374,12 +378,15 @@ async function writePlanOffer(
         mode: known.mode,
         paymentEnabled: browserUseSignupPaymentEnabled(input.familyId),
         childFirstName: known.childName,
-        opensAt: noticeOpensAt(
-          known.opensAt,
-          await parentTimeZone(database, input.parentUserId),
-          known.registrationUrl,
-          new URL(known.registrationUrl).hostname,
-        ),
+        opensAt: runsNow
+          ? null
+          : noticeOpensAt(
+              known.opensAt,
+              await parentTimeZone(database, input.parentUserId),
+              known.registrationUrl,
+              new URL(known.registrationUrl).hostname,
+            ),
+        ...(runsNow ? { runsNow: true } : {}),
         sessions: replySessions(input.facts.sessions),
         maxPriceCents: input.facts.approvedPriceCents,
         waiverAccepted: null,

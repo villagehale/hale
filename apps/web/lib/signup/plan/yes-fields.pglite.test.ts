@@ -24,7 +24,7 @@ import { REGISTRATION_PLAN_RUN_ENABLED_ENV } from './flag';
 import type { PlanReader, PlanReading } from './reader';
 import { runDueSignupPlans } from './run';
 import { approveSignupPlan, claimDuePlan } from './store';
-import type { PlanReplyFacts, PlanReplyWriter } from './writer';
+import { type PlanReplyFacts, type PlanReplyWriter, planReplyUserMessage } from './writer';
 
 const KEY = Buffer.alloc(32, 4).toString('base64');
 const NOW = new Date('2026-12-29T18:11:22.000Z');
@@ -836,6 +836,14 @@ describe('a plan yes that still needs a field', () => {
     expect(result.outcome).toBe('plan_approved');
     expect(result.reply).toBe('reply for approved');
     expect(models.written.map((row) => row.moment)).toContain('approved');
+    const approved = models.written.find((row) => row.moment === 'approved');
+    expect(approved?.runsNow).toBe(true);
+    expect(approved?.terms?.runsNow).toBe(true);
+    expect(approved?.opensAt).toBeNull();
+    const message = JSON.parse(planReplyUserMessage(approved as PlanReplyFacts, null));
+    expect(message.facts.alsoQueueing).toBeUndefined();
+    expect(message.facts.opensAt).toBeUndefined();
+    expect(message.facts.terms.runsNow).toBe(true);
     const [terms] = await db.database
       .select({
         approved: schema.authorizedSignupTerms.approved,

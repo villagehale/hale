@@ -564,6 +564,12 @@ describe('the yes', () => {
     });
     expect(terms?.approved?.hold).toBeNull();
     expect(turn.written.at(-1)?.terms?.runsNow).toBe(false);
+    const approved = turn.written.at(-1);
+    expect(approved?.moment).toBe('approved');
+    expect(approved?.opensAt).not.toBeNull();
+    const message = JSON.parse(planReplyUserMessage(approved as PlanReplyFacts, null));
+    expect(message.facts.alsoQueueing).toBe(true);
+    expect(message.facts.opensAt).toEqual(approved?.opensAt);
   });
 
   it('a yes typed in a group reads nothing and moves nothing; 1:1 it binds', async () => {
@@ -870,6 +876,11 @@ describe('the yes', () => {
     expect(row.planAlreadyOpen).toBe(true);
     expect(row.planOpensAt?.toISOString()).toBe(later.toISOString());
     expect(turn.written.at(-1)?.terms?.runsNow).toBe(true);
+    expect(turn.written.at(-1)?.opensAt).toBeNull();
+    const approved = turn.written.at(-1);
+    const message = JSON.parse(planReplyUserMessage(approved as PlanReplyFacts, null));
+    expect(message.facts.alsoQueueing).toBeUndefined();
+    expect(message.facts.opensAt).toBeUndefined();
   });
 
   it('a one-shot ask from before the flag never reaches a browser', async () => {
