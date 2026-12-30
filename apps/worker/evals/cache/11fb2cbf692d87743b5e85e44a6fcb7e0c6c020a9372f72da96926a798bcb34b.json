@@ -1,0 +1,23 @@
+{
+  "value": {
+    "questionAnswer": "",
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "reply": "Great, just tap the link above whenever you're ready.",
+    "claimsSaved": false,
+    "asks": false,
+    "language": "en",
+    "parentQuestion": false,
+    "joinPointer": null,
+    "connectGoogle": true
+  },
+  "latencyMs": 7219,
+  "usage": {
+    "input_tokens": 10410,
+    "output_tokens": 426,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

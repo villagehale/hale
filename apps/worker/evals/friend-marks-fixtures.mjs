@@ -381,19 +381,6 @@ export const FRIEND_MARKS_FIXTURES = [
     offersOther: false,
   },
   {
-    id: 'calendar-wants-gmail',
-    over: {
-      step: 'calendar',
-      parentWords: 'can we do my gmail first instead',
-      parentName: 'Dana',
-      checklist: DONE_THROUGH_NAME,
-    },
-    emits: ['asks', 'parentQuestion', 'connectorsOffered'],
-    expect: {},
-    offersOther: true,
-    noYesIn: 'connectCalendar',
-  },
-  {
     id: 'coparent-yes-join',
     over: {
       step: 'coparent',

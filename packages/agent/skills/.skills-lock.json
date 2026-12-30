@@ -405,7 +405,7 @@
   },
   "first-text-friend.md": {
     "file": "first-text-friend.md",
-    "sha256": "cd2a715f43302315bdeb981e94ce9da04e6f8afdc6ca01e350a5c3a486aab945"
+    "sha256": "ea78ff62a3c2c15165127518a9eaf242442711b43e3f378896c8266d9806d5e1"
   },
   "flood-line.md": {
     "file": "flood-line.md",
@@ -557,7 +557,7 @@
   },
   "household-group.md": {
     "file": "household-group.md",
-    "sha256": "49051843ca92f7a51cd97d63b14414217ac7f2c83e87c8e7789332deaa048410"
+    "sha256": "ce73f24ff634d0d03d7041e114f420b1a45e78af86b565c6910fdfcf6abca413"
   },
   "identity-ask.md": {
     "file": "identity-ask.md",
@@ -699,6 +699,10 @@
     "file": "onboarding-area-place.md",
     "sha256": "1635a7ccd2a850f89b7470955d30b030475d1a5a9d18da2afdfb533b78c6d42c"
   },
+  "onboarding-expecting-check.md": {
+    "file": "onboarding-expecting-check.md",
+    "sha256": "70a51564ba97ac578e4ed4d8e9a92594c5ae95e26f1bf1d853ada0eed49ab15c"
+  },
   "onboarding-friend-model-fields.md": {
     "file": "onboarding-friend-model-fields.md",
     "sha256": "8cbaaa9ea797321c5102abe753c6296be7defad741c17928d00e6d1aa4a954ca"
@@ -713,7 +717,7 @@
   },
   "onboarding-friend-thread-v2.md": {
     "file": "onboarding-friend-thread-v2.md",
-    "sha256": "249cefee142ec60f4534d87d576d09a0d6848b35bc9e77ddb49b7524a5d2ac3e"
+    "sha256": "70627ab843bdd9d8c4b7a45bae42eab530e2cb5e95b7d79f561cc1af231f1adc"
   },
   "onboarding-friend.md": {
     "file": "onboarding-friend.md",

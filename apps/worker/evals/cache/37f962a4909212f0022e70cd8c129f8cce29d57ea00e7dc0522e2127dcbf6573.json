@@ -1,0 +1,19 @@
+{
+  "value": {
+    "claimsSaved": false,
+    "reply": "Great, Dana. Do you already have an iMessage group with Mia's other parent that you'd like to add me to, or would you rather I start a new one?",
+    "coparentGroup": true,
+    "joinPointer": "missing",
+    "parentQuestion": false,
+    "asks": true,
+    "connectorsOffered": [],
+    "coparentGroupMode": null
+  },
+  "latencyMs": 8654,
+  "usage": {
+    "input_tokens": 8522,
+    "output_tokens": 1144,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

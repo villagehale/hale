@@ -1,0 +1,20 @@
+{
+  "value": {
+    "connectorsOffered": [],
+    "handOff": null,
+    "asks": true,
+    "parentQuestion": false,
+    "claimsSaved": false,
+    "scheduleDone": false,
+    "reply": "Got it, Saturdays at 10:00 for Maya's swim at the rec centre.\n\nWant that as a weekly reminder?",
+    "joinPointer": null,
+    "scheduleAdds": []
+  },
+  "latencyMs": 8255,
+  "usage": {
+    "input_tokens": 10134,
+    "output_tokens": 1028,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

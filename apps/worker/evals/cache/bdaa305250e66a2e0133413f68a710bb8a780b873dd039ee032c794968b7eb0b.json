@@ -1,0 +1,21 @@
+{
+  "value": {
+    "claimsSaved": false,
+    "reply": "No problem at all. If you'd like, I can watch your Gmail for school and kid updates and only keep what's about the kids—want to connect it with this link?",
+    "connectorsOffered": [
+      "gmail"
+    ],
+    "asks": true,
+    "nameDeclined": true,
+    "language": "en",
+    "parentQuestion": false,
+    "joinPointer": null
+  },
+  "latencyMs": 6966,
+  "usage": {
+    "input_tokens": 4699,
+    "output_tokens": 614,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

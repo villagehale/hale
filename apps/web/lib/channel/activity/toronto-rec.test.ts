@@ -1593,6 +1593,64 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.picks[0]?.price).toBe('$18.00');
   });
 
+  it('keeps an already-shown closer swim alternative when Saturday under $1 fits nothing', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          {
+            id: 11,
+            name: 'Ultra Swim 1',
+            age_description: 'Age at least 5 yrs but less than 17 yrs',
+            days_of_week: 'Sat',
+            time_range: '9:00 AM - 9:30 AM',
+            date_range: 'January 9, 2027 to March 6, 2027',
+            date_range_end: '2027-03-06',
+            detail_url:
+              'https://ca.apm.activecommunities.com/toronto/Activity_Search/ultra-swim-1/11?locale=en-US',
+            fee: { label: '$18.00' },
+            location: { label: 'East York Cmty Centre' },
+          },
+          {
+            id: 12,
+            name: 'Guardian Swim 1',
+            age_description: 'Age at least 5 yrs but less than 17 yrs',
+            days_of_week: 'Sat',
+            time_range: '10:00 AM - 10:30 AM',
+            date_range: 'January 9, 2027 to March 6, 2027',
+            date_range_end: '2027-03-06',
+            detail_url:
+              'https://ca.apm.activecommunities.com/toronto/Activity_Search/guardian-swim-1/12?locale=en-US',
+            fee: { label: '$53.76' },
+            location: { label: 'St. Lawrence Cmty Rec Centre' },
+          },
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [84],
+      client,
+      program: 'swim',
+      day: 'saturday',
+      time: 'morning',
+      maxPrice: 1,
+      offered: ['Ultra Swim 1 @ East York Cmty Centre'],
+    });
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks).toHaveLength(1);
+    expect(read.picks[0]?.name).toBe('Ultra Swim 1');
+    expect(read.picks[0]?.price).toBe('$18.00');
+    expect(read.picks[0]?.misses).toEqual(['price']);
+    expect(read.picks[0]?.alreadyShown).toBe(true);
+    expect(read.picks.some((pick) => pick.name === 'Guardian Swim 1')).toBe(false);
+  });
+
   it('resolves a View fee details row before ranking against a max price', async () => {
     const seen: number[] = [];
     const client: TorontoRecClient = {
@@ -1868,6 +1926,74 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.picks[0]?.misses).toEqual(['price']);
   });
 
+  it('keeps an already-shown closer alternative when Saturday under $1 fits nothing', async () => {
+    const basketball = catalogRow({
+      id: 208197,
+      name: 'Basketball',
+      day: 'Sat',
+      time: '10:00 AM - 11:00 AM',
+      age: 'Age at least 6 yrs but less than 13 yrs,',
+      fee: '$27.78',
+      open: 5,
+      enrolled: 1,
+      venue: 'East York Cmty Centre',
+    });
+    const client = pagedCatalogClient([basketball, lightCircuit()]);
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'kids week drop-ins', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keywords: [],
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 1,
+        offered: ['Workshop: Light Circuit (Lewis Latimer) @ Toronto Pan Am Sports Centre'],
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks).toHaveLength(1);
+    expect(read.picks[0]?.name).toBe('Workshop: Light Circuit (Lewis Latimer)');
+    expect(read.picks[0]?.price).toBe('$5.52');
+    expect(read.picks[0]?.misses).toEqual(['price']);
+    expect(read.picks[0]?.alreadyShown).toBe(true);
+    expect(read.picks.some((pick) => pick.name === 'Basketball')).toBe(false);
+  });
+
+  it('still skips an already-shown class when an unused Saturday class fits', async () => {
+    const drawing = catalogRow({
+      id: 204611,
+      name: 'Art Studio Drawing',
+      day: 'Sat',
+      time: '10:00 AM - 11:00 AM',
+      age: 'Age at least 6 yrs but less than 13 yrs,',
+      fee: '$12.00',
+      open: 4,
+      enrolled: 1,
+      venue: 'East York Cmty Centre',
+    });
+    const client = pagedCatalogClient([lightCircuit(), drawing]);
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'class', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'class',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+        offered: ['Workshop: Light Circuit (Lewis Latimer) @ Toronto Pan Am Sports Centre'],
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.name)).toEqual(['Art Studio Drawing']);
+    expect(read.picks[0]?.alreadyShown).toBeUndefined();
+  });
+
   it('returns one open age-fit alternative when no Saturday morning class fits the budget', async () => {
     const client = pagedCatalogClient([textureArt(), youngArtistOverBudget()]);
     const read = await readTorontoRec(
@@ -2123,7 +2249,9 @@ describe('City of Toronto recreation catalogs', () => {
     if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
     expect(read.picks).toHaveLength(1);
     expect(read.picks[0]?.name).toBe('Art Club');
+    expect(read.picks[0]?.price).toBe('$48.00');
     expect(read.picks[0]?.misses).toEqual(['price']);
+    expect(read.picks[0]?.alreadyShown).toBeUndefined();
   });
 
   it('resolves unknown fees only for open age-fit rows, a few at a time', async () => {

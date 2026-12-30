@@ -1,0 +1,20 @@
+{
+  "value": {
+    "stopAsking": false,
+    "asks": true,
+    "claimsSaved": false,
+    "googleLater": true,
+    "joinPointer": null,
+    "questionAnswer": "",
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "reply": "No problem at all.\n\nWould you like a reminder for Maya's Saturday swim at the rec centre?"
+  },
+  "latencyMs": 5575,
+  "usage": {
+    "input_tokens": 10329,
+    "output_tokens": 728,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

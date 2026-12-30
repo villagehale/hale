@@ -1,0 +1,24 @@
+{
+  "value": {
+    "reasked": false,
+    "placeAsk": "none",
+    "parentQuestion": false,
+    "arguedName": false,
+    "stillAsksAge": true,
+    "joinPointer": null,
+    "language": "en",
+    "reply": "Hey! I'm Hale, here to help keep track of kids' activities and plans.\n\nWhich city are you in, and how old are your kids?",
+    "expecting": false,
+    "placeReacted": false,
+    "claimsSaved": false,
+    "connectorsOffered": [],
+    "asks": true
+  },
+  "latencyMs": 5771,
+  "usage": {
+    "input_tokens": 6769,
+    "output_tokens": 619,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

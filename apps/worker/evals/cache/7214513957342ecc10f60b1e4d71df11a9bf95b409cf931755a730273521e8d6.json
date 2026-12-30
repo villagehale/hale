@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reply": "No worries, nothing to undo on my end. What should I call you?",
+    "joinPointer": null,
+    "nameTakenBack": true,
+    "language": "en",
+    "claimsSaved": false,
+    "nameDeclined": false,
+    "connectorsOffered": [],
+    "parentName": null,
+    "asks": true,
+    "parentQuestion": false
+  },
+  "latencyMs": 5792,
+  "usage": {
+    "input_tokens": 4692,
+    "output_tokens": 564,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

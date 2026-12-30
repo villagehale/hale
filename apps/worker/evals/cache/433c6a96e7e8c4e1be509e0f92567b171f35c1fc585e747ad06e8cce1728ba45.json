@@ -1,0 +1,41 @@
+{
+  "value": {
+    "wantsLinks": false,
+    "expecting": false,
+    "claimsSaved": false,
+    "joinPointer": null,
+    "ageGiven": false,
+    "reasked": false,
+    "childName": null,
+    "stillAsksAge": false,
+    "asksActivities": false,
+    "dueDate": null,
+    "nameArgument": null,
+    "asksKidsName": false,
+    "signupPage": "",
+    "findKeywords": [
+      "indoor",
+      "play"
+    ],
+    "reply": "All good, skipping Gymnastics Level 1 and nothing was paid.\n\nGreat for Maya: Indoor Play Gym, Sat 1–2 PM, Jimmie Simpson, $8 [link-c3d4e5].\n\nSound like something Maya would enjoy?",
+    "parentNameMisfiled": false,
+    "arguedName": false,
+    "connectorsOffered": [],
+    "asks": true,
+    "findExclude": [
+      "Gymnastics Level 1"
+    ],
+    "findAsk": "indoor",
+    "deniesCapability": false,
+    "findWindow": "weekend",
+    "signupAsk": false,
+    "parentQuestion": true
+  },
+  "latencyMs": 12061,
+  "usage": {
+    "input_tokens": 8938,
+    "output_tokens": 1644,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

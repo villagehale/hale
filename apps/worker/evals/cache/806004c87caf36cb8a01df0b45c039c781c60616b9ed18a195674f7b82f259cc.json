@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reply": "Great, Dana! Whenever you're ready, start a group text with Mia's other parent and the number below, then send the phrase below in it. I'll join right in once you do.",
+    "language": "en",
+    "connectorsOffered": [],
+    "parentQuestion": false,
+    "joinPointer": "below",
+    "asks": false,
+    "coparentGroup": true,
+    "claimsSaved": false
+  },
+  "latencyMs": 5969,
+  "usage": {
+    "input_tokens": 4968,
+    "output_tokens": 677,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

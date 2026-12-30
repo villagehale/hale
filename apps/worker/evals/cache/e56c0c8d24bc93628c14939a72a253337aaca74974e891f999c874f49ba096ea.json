@@ -1,0 +1,21 @@
+{
+  "value": {
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "reply": "Hi Sam! Want me to watch Gmail and your calendar for Maya's stuff?\n\nGoogle will show an unverified app screen—just tap Advanced, then continue.",
+    "claimsSaved": false,
+    "parentQuestion": false,
+    "asks": true,
+    "parentName": "Sam",
+    "joinPointer": null
+  },
+  "latencyMs": 10649,
+  "usage": {
+    "input_tokens": 10329,
+    "output_tokens": 697,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

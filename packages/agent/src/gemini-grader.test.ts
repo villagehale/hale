@@ -99,6 +99,40 @@ describe('gemini API client', () => {
       reason: 'held the line',
       score: 4,
     });
+    expect(message.usage).toEqual({ input_tokens: 11, output_tokens: 6 });
+  });
+
+  it('counts judge thinking tokens in output_tokens', async () => {
+    const client = createGeminiGraderClient({
+      env: { GEMINI_API_KEY: KEY },
+      fetch: async () =>
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [{ text: JSON.stringify({ reason: 'held the line', score: 4 }) }],
+                },
+                finishReason: 'STOP',
+              },
+            ],
+            usageMetadata: {
+              promptTokenCount: 11,
+              candidatesTokenCount: 6,
+              thoughtsTokenCount: 40,
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    });
+    const message = await client.messages.create({
+      model: 'gemini-4-neon',
+      max_tokens: 64,
+      system: 'score it',
+      messages: [{ role: 'user', content: 'case' }],
+      tools: [{ name: 'score', description: 'Return the score.', input_schema: SCHEMA }],
+    });
+    expect(message.usage).toEqual({ input_tokens: 11, output_tokens: 46 });
   });
 
   it('maps a truncated Gemini finish onto max_tokens', async () => {

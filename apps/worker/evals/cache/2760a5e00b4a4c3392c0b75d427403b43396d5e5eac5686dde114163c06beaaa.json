@@ -1,0 +1,20 @@
+{
+  "value": {
+    "claimsSaved": false,
+    "joinPointer": null,
+    "reply": "That's totally fine. The first three characters just give me the general area, not your street—would you be okay sharing those?",
+    "asks": true,
+    "language": "en",
+    "connectorsOffered": [],
+    "parentQuestion": false,
+    "placeAsk": "coarse",
+    "placeDeclined": false
+  },
+  "latencyMs": 6275,
+  "usage": {
+    "input_tokens": 5013,
+    "output_tokens": 547,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

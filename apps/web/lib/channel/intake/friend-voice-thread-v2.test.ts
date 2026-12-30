@@ -337,6 +337,24 @@ describe('lit: the in-thread walk', () => {
     expect(schema.properties.findMaxPrice).toBeTruthy();
   });
 
+  it('puts the due-date fact on the compose context only after the model captured expecting', () => {
+    lit();
+    const open = blank({
+      step: 'place',
+      parentWords: "Hasn't come yet",
+      checklist: LIT_CHECKLIST,
+    });
+    const waiting = friendVoiceContext(open) as { facts: { expecting?: string } };
+    const captured = friendVoiceContext({ ...open, expecting: true }) as {
+      facts: { expecting?: string };
+    };
+    expect(waiting.facts.expecting).toBeUndefined();
+    expect(captured.facts.expecting).toMatch(/due date/);
+    expect(captured.facts.expecting).toMatch(/before the city/);
+    expect(captured.facts.expecting).toMatch(/wins on this turn/);
+    expect(captured.facts.expecting).toMatch(/placeLabel is empty/);
+  });
+
   it('keeps the neighbourhood the model set for a find', () => {
     lit();
     const schema = onboardingReplyToolSchema({ step: 'activities' });

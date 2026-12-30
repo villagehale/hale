@@ -1,0 +1,28 @@
+{
+  "value": {
+    "reply": "Added a weekly Saturday 11:00 reminder for Mia's Swim Kids 3, starting November 7.",
+    "language": "en",
+    "parentQuestion": false,
+    "claimsSaved": true,
+    "joinPointer": null,
+    "scheduleAdds": [
+      {
+        "cadence": "weekly",
+        "date": "2026-11-07",
+        "time": "11:00",
+        "weeks": 8,
+        "line": 1,
+        "child": "Mia"
+      }
+    ],
+    "asks": false,
+    "connectorsOffered": []
+  },
+  "latencyMs": 7685,
+  "usage": {
+    "input_tokens": 5292,
+    "output_tokens": 827,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "value": {
+    "asks": true,
+    "joinPointer": null,
+    "parentQuestion": true,
+    "reply": "Full inbox & calendar. Kid stuff only, never send or edit, disconnect anytime.\n\nWant me to watch your Gmail and calendar for Maya's stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "saysNothing": false,
+    "asksHalePrice": false,
+    "questionAnswer": "Full inbox & calendar. Kid stuff only, never send or edit, disconnect anytime.",
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "claimsSaved": false,
+    "connectGoogle": null
+  },
+  "latencyMs": 11251,
+  "usage": {
+    "input_tokens": 7826,
+    "output_tokens": 1567,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

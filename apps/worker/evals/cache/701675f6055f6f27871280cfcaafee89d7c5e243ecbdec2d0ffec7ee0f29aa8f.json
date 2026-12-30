@@ -1,0 +1,12 @@
+{
+  "value": {
+    "asksDueOrNewbornBeforeCity": false
+  },
+  "latencyMs": 3691,
+  "usage": {
+    "input_tokens": 363,
+    "output_tokens": 230,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

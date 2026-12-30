@@ -1,0 +1,31 @@
+{
+  "value": {
+    "claimsSaved": false,
+    "language": "en",
+    "asks": true,
+    "reply": "Maya's Saturday swim lessons and Leo starting soccer sound like a great mix.\n\nWhat should I call you?",
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "parentQuestion": false,
+    "activities": [
+      {
+        "when": "Saturdays",
+        "child": "Maya",
+        "activity": "swim lessons"
+      },
+      {
+        "child": "Leo",
+        "when": null,
+        "activity": "soccer"
+      }
+    ],
+    "activitiesNone": false
+  },
+  "latencyMs": 6368,
+  "usage": {
+    "input_tokens": 10117,
+    "output_tokens": 731,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

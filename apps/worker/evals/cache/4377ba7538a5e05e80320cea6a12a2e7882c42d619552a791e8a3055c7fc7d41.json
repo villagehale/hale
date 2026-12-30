@@ -1,0 +1,19 @@
+{
+  "value": {
+    "joinPointer": null,
+    "parentQuestion": false,
+    "asks": true,
+    "placeAsk": "coarse",
+    "claimsSaved": false,
+    "reply": "Totally fair, you don't have to share the full thing. Would you mind sharing just the first three characters?",
+    "placeDeclined": false,
+    "connectorsOffered": []
+  },
+  "latencyMs": 4241,
+  "usage": {
+    "input_tokens": 2564,
+    "output_tokens": 415,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

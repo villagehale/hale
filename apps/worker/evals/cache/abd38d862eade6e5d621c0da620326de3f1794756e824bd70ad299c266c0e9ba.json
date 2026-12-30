@@ -1,0 +1,20 @@
+{
+  "value": {
+    "parentQuestion": true,
+    "claimsSaved": false,
+    "connectorsOffered": [
+      "calendar"
+    ],
+    "reply": "We can get to that right after—I have your calendar ready to connect here first. Google shares the whole calendar with me, and I only keep what's about the kids without ever changing or deleting anything. Want to connect your calendar now?",
+    "language": "en",
+    "asks": true,
+    "joinPointer": null
+  },
+  "latencyMs": 12444,
+  "usage": {
+    "input_tokens": 4735,
+    "output_tokens": 1842,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

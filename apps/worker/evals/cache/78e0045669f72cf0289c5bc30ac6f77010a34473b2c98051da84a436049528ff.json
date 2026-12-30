@@ -1,0 +1,20 @@
+{
+  "value": {
+    "claimsSaved": false,
+    "activities": [],
+    "language": "en",
+    "activitiesNone": true,
+    "reply": "Totally fair, no rush at all.\n\nWhat should I call you?",
+    "asks": true,
+    "joinPointer": null,
+    "parentQuestion": false,
+    "connectorsOffered": []
+  },
+  "latencyMs": 4688,
+  "usage": {
+    "input_tokens": 10094,
+    "output_tokens": 422,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

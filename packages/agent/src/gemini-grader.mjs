@@ -127,7 +127,9 @@ export function anthropicMessageFromGemini(request, payload) {
   const stop = finish === 'MAX_TOKENS' ? 'max_tokens' : 'end_turn';
   const usage = {
     input_tokens: payload?.usageMetadata?.promptTokenCount ?? 0,
-    output_tokens: payload?.usageMetadata?.candidatesTokenCount ?? 0,
+    output_tokens:
+      (payload?.usageMetadata?.candidatesTokenCount ?? 0) +
+      (payload?.usageMetadata?.thoughtsTokenCount ?? 0),
   };
   const { toolName } = responseSchema(request);
   if (toolName) {

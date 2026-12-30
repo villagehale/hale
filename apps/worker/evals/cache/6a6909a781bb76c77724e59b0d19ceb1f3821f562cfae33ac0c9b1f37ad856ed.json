@@ -1,0 +1,42 @@
+{
+  "value": {
+    "stillAsksAge": false,
+    "asksKidsName": false,
+    "parentNameMisfiled": false,
+    "parentQuestion": false,
+    "childName": null,
+    "asks": true,
+    "wantsLinks": false,
+    "claimsSaved": false,
+    "arguedName": false,
+    "dueDate": null,
+    "joinPointer": null,
+    "deniesCapability": false,
+    "signupAsk": false,
+    "language": "en",
+    "children": [
+      {
+        "agePrecision": "years",
+        "corrects": "Maya",
+        "ageMonths": 72,
+        "theirs": true,
+        "name": "Ada"
+      }
+    ],
+    "reply": "Got it, Ada!\n\nDoes Ada have any classes, lessons, or sports she already goes to?",
+    "expecting": false,
+    "connectorsOffered": [],
+    "signupPage": "",
+    "nameArgument": null,
+    "asksActivities": true,
+    "reasked": false,
+    "ageGiven": false
+  },
+  "latencyMs": 6703,
+  "usage": {
+    "input_tokens": 11242,
+    "output_tokens": 803,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "value": {
+    "asks": true,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "questionAnswer": "All mail & calendar shared. I only keep kid stuff, no send/edit, disconnect anytime.",
+    "parentQuestion": true,
+    "reply": "All mail & calendar shared. I only keep kid stuff, no send/edit, disconnect anytime.\n\nWant me to watch Gmail and your calendar for Maya's stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue."
+  },
+  "latencyMs": 13067,
+  "usage": {
+    "input_tokens": 7828,
+    "output_tokens": 1506,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

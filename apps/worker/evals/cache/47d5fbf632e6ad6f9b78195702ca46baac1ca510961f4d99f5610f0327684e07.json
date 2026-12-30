@@ -1,0 +1,20 @@
+{
+  "value": {
+    "joinPointer": null,
+    "asks": false,
+    "connectorsOffered": [
+      "calendar"
+    ],
+    "connectCalendar": true,
+    "claimsSaved": false,
+    "parentQuestion": false,
+    "reply": "Great, Dana — just tap the link above to connect your calendar whenever you're ready."
+  },
+  "latencyMs": 5265,
+  "usage": {
+    "input_tokens": 4729,
+    "output_tokens": 448,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

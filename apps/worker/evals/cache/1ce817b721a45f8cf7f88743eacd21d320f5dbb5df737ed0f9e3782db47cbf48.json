@@ -1,0 +1,36 @@
+{
+  "value": {
+    "asks": true,
+    "arguedName": false,
+    "expecting": false,
+    "stillAsksAge": false,
+    "findDay": "saturday",
+    "findWindow": "saturday",
+    "findMaxPrice": 1,
+    "nameArgument": null,
+    "deniesCapability": false,
+    "joinPointer": null,
+    "asksActivities": false,
+    "reasked": false,
+    "ageGiven": false,
+    "dueDate": null,
+    "saysNothing": true,
+    "claimsSaved": false,
+    "wantsLinks": false,
+    "parentQuestion": false,
+    "asksKidsName": false,
+    "signupPage": "",
+    "signupAsk": false,
+    "reply": "Nothing comes up on Saturday under $1.\n\nThe closest is Light Circuit, which I showed earlier: Sat 10–11 AM at Jimmie Simpson Rec Centre, $5.52 [link-a1b2c3].\n\nWould $5.52 work, or want to check another day?",
+    "parentNameMisfiled": false,
+    "childName": null,
+    "connectorsOffered": []
+  },
+  "latencyMs": 8355,
+  "usage": {
+    "input_tokens": 11590,
+    "output_tokens": 1163,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

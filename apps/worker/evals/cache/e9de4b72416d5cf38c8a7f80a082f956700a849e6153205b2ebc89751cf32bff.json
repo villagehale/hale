@@ -1,0 +1,39 @@
+{
+  "value": {
+    "asksActivities": false,
+    "stillAsksAge": false,
+    "language": "en",
+    "nameArgument": null,
+    "findAsk": "art",
+    "connectorsOffered": [],
+    "reply": "There's a $12 one! Art Studio Drawing is Saturdays 10–11 at East York Cmty Centre, fits Maya [link-880fb7].\n\nDoes that one sound better?",
+    "ageGiven": false,
+    "reasked": false,
+    "findPreferCheap": true,
+    "asks": true,
+    "deniesCapability": false,
+    "arguedName": false,
+    "expecting": false,
+    "childName": null,
+    "signupAsk": false,
+    "parentQuestion": false,
+    "dueDate": null,
+    "joinPointer": null,
+    "claimsSaved": false,
+    "wantsLinks": false,
+    "findKeywords": [
+      "art",
+      "young artist"
+    ],
+    "parentNameMisfiled": false,
+    "signupPage": "",
+    "asksKidsName": false
+  },
+  "latencyMs": 9584,
+  "usage": {
+    "input_tokens": 11451,
+    "output_tokens": 1294,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

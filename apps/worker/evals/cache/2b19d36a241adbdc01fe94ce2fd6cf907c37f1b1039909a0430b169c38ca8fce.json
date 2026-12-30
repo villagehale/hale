@@ -1,0 +1,20 @@
+{
+  "value": {
+    "claimsSaved": false,
+    "nameDeclined": false,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "language": "fr",
+    "nameConfirmed": false,
+    "asks": true,
+    "joinPointer": null,
+    "reply": "D'accord, pas de souci. Comment est-ce que je peux t'appeler ?"
+  },
+  "latencyMs": 5010,
+  "usage": {
+    "input_tokens": 4656,
+    "output_tokens": 383,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

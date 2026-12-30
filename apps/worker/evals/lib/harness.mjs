@@ -379,6 +379,41 @@ export function priceRates(model) {
   return p;
 }
 
+/** Bill every prompt token at the neon input rate, including a cache read. */
+export function billedNeonMessage(message) {
+  const usage = message?.usage;
+  if (!usage) return message;
+  const cached = usage.cache_read_input_tokens ?? 0;
+  if (!cached) return message;
+  return {
+    ...message,
+    usage: {
+      ...usage,
+      input_tokens: (usage.input_tokens ?? 0) + cached,
+      cache_read_input_tokens: 0,
+    },
+  };
+}
+
+export function billedNeonClient(client) {
+  const messages = client.messages;
+  return {
+    ...client,
+    messages: {
+      countTokens: (request) => messages.countTokens(request),
+      create: async (request, options) =>
+        billedNeonMessage(await messages.create(request, options)),
+      stream: (request, options) => {
+        const stream = messages.stream(request, options);
+        return {
+          ...stream,
+          finalMessage: async () => billedNeonMessage(await stream.finalMessage()),
+        };
+      },
+    },
+  };
+}
+
 export function totalUsd(cost) {
   let usd = 0;
   for (const [model, b] of Object.entries(cost.byModel)) {
@@ -723,6 +758,7 @@ async function replayThroughGuard(opts, value) {
     ...(opts.systemExtras?.length ? { systemExtras: opts.systemExtras } : {}),
     ...(opts.cacheTtl ? { cacheTtl: opts.cacheTtl } : {}),
     userMessage: opts.userMessage,
+    ...(opts.priorMessages?.length ? { priorMessages: opts.priorMessages } : {}),
     toolName: opts.toolName,
     toolDescription: opts.toolDescription ?? 'Return the result.',
     inputJsonSchema: opts.toolSchema,
@@ -760,6 +796,11 @@ export async function cachedToolCall(opts) {
     ...(opts.systemExtras?.length ? { systemExtras: opts.systemExtras } : {}),
     ...(opts.cacheTtl ? { cacheTtl: opts.cacheTtl } : {}),
     userMessage: canonicalEvalUserContent(userMessage),
+    // Earlier append-prompt contents. Keyed only when present, so a first-turn
+    // recording keeps its key.
+    ...(opts.priorMessages?.length
+      ? { priorMessages: canonicalEvalMessages(opts.priorMessages) }
+      : {}),
     // Image and document blocks ride after the text (VIL-413). Keyed only when present,
     // so every recording made without them keeps its key.
     ...(opts.attachments?.length ? { attachments: opts.attachments } : {}),
@@ -796,7 +837,11 @@ export async function cachedToolCall(opts) {
   }
 
   if (cachedOnly) {
-    if (opts.allowMiss) {
+    if (
+      opts.allowMiss ||
+      process.argv.includes('--count-misses') ||
+      process.env.EVAL_COUNT_MISSES === '1'
+    ) {
       return { value: null, miss: true, latencyMs: 0, cached: false, usage: null };
     }
     failCachedMiss(tag, key);
@@ -834,6 +879,7 @@ export async function cachedToolCall(opts) {
       ...(opts.systemExtras?.length ? { systemExtras: opts.systemExtras } : {}),
       ...(opts.cacheTtl ? { cacheTtl: opts.cacheTtl } : {}),
       userMessage,
+      ...(opts.priorMessages?.length ? { priorMessages: opts.priorMessages } : {}),
       ...(opts.attachments?.length ? { attachments: opts.attachments } : {}),
       toolName,
       toolDescription: opts.toolDescription ?? 'Return the result.',
@@ -860,7 +906,10 @@ export async function cachedToolCall(opts) {
       tool_choice: opts.toolChoice ?? { type: 'tool', name: toolName },
       ...(opts.thinking ? { thinking: opts.thinking } : {}),
       ...(opts.effort ? { output_config: { effort: opts.effort } } : {}),
-      messages: [{ role: 'user', content: userMessage }],
+      messages: [
+        ...(opts.priorMessages?.length ? opts.priorMessages : []),
+        { role: 'user', content: userMessage },
+      ],
     });
     const response = await getClient().messages.create(request);
     if (response.stop_reason === 'max_tokens') {
@@ -958,7 +1007,15 @@ export function dryRequestPlanEntry(tag, request, plan = DRY_SUBJECT_PLAN) {
  * reach a model needs an explicit `--live`. `--cached-only` and `--dry` never call one.
  */
 export function assertRunFlags(known, argv = process.argv.slice(2)) {
-  const allowed = new Set([...known, '--live', '--dry', '--cached-only']);
+  const allowed = new Set([
+    ...known,
+    '--live',
+    '--dry',
+    '--cached-only',
+    '--count-misses',
+    '--append-on',
+    '--append-off',
+  ]);
   const unknown = argv.filter((a) => a.startsWith('--') && !allowed.has(a.split('=')[0]));
   if (unknown.length > 0) {
     console.error(`unknown flag(s): ${unknown.join(' ')} - nothing run`);
@@ -1100,7 +1157,13 @@ export async function cachedTextCall(opts) {
   }
 
   if (cachedOnly) {
-    if (opts.allowMiss) return { text: null, miss: true, latencyMs: 0, cached: false };
+    if (
+      opts.allowMiss ||
+      process.argv.includes('--count-misses') ||
+      process.env.EVAL_COUNT_MISSES === '1'
+    ) {
+      return { text: null, miss: true, latencyMs: 0, cached: false };
+    }
     failCachedMiss(tag, key);
   }
   requireLane(tag, model, opts);
@@ -1528,10 +1591,17 @@ export function makeJudge(
         timeout: options?.timeout,
         maxRetries: options?.maxRetries,
         log: options?.log,
+        ...(options?.failover === false ? { failover: false } : {}),
       });
+      const neon = model === 'gemini-4-neon';
+      const priced = neon ? billedNeonClient(built) : built;
       routedGrader = capEnabled()
-        ? capSdkClient(built, { rates: priceRates, tag: `${tagPrefix}:grader` })
-        : built;
+        ? capSdkClient(priced, {
+            rates: neon ? () => priceRates('gemini-4-neon') : priceRates,
+            tag: `${tagPrefix}:grader`,
+            ...(neon ? { flatInput: true } : {}),
+          })
+        : priced;
     }
     return routedGrader;
   };
@@ -1621,7 +1691,12 @@ export function makeJudge(
       if (hit) return cached.parsed;
       return { dry: true, score: Number.NaN, reason: '(dry: not scored)' };
     }
-    if (cachedOnly) failCachedMiss(sampleTag, key);
+    if (cachedOnly) {
+      if (process.argv.includes('--count-misses') || process.env.EVAL_COUNT_MISSES === '1') {
+        return { miss: true, score: Number.NaN, reason: 'cache miss' };
+      }
+      failCachedMiss(sampleTag, key);
+    }
 
     // A score-first suite keeps a draw whose reason was cut off. That path reads the
     // tool call itself: forceToolJson refuses a max_tokens stop before the score can

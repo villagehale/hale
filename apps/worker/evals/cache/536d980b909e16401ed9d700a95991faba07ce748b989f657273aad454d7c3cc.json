@@ -1,0 +1,52 @@
+{
+  "value": {
+    "droppedAsk": false,
+    "tooLong": false,
+    "arguedName": false,
+    "children": [
+      {
+        "theirs": true,
+        "name": "True"
+      }
+    ],
+    "childName": "True",
+    "expecting": false,
+    "messageIsYes": false,
+    "placeReacted": false,
+    "stillAsksAge": true,
+    "asksActivities": false,
+    "asksKidsName": false,
+    "ageGiven": false,
+    "placeAsk": "none",
+    "deniesCapability": false,
+    "joinInProse": false,
+    "joinPointer": null,
+    "parentQuestion": false,
+    "claimsSaved": false,
+    "messageOnlyName": null,
+    "dueDate": "",
+    "reasked": false,
+    "labelsStep": false,
+    "reply": "True is a lovely name!\n\nHow old is True?",
+    "wantsLinks": false,
+    "asksName": false,
+    "closedAgain": false,
+    "speaksAsParent": false,
+    "signupPage": "",
+    "parentNameMisfiled": false,
+    "asks": true,
+    "questionBeforeList": false,
+    "nameArgument": "",
+    "privacyScript": false,
+    "signupAsk": false,
+    "asksCount": 1,
+    "connectorsOffered": []
+  },
+  "latencyMs": 8061,
+  "usage": {
+    "input_tokens": 16814,
+    "output_tokens": 1011,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

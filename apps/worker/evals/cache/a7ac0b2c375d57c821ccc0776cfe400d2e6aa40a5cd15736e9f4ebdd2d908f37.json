@@ -1,0 +1,20 @@
+{
+  "value": {
+    "parentQuestion": true,
+    "joinPointer": null,
+    "asks": true,
+    "claimsSaved": false,
+    "reply": "Yes, Google shares your whole inbox with me. I only keep and use what's about the kids, never send anything, and you can disconnect anytime. Want to connect Gmail using this link?",
+    "connectorsOffered": [
+      "gmail"
+    ],
+    "language": "en"
+  },
+  "latencyMs": 5426,
+  "usage": {
+    "input_tokens": 4732,
+    "output_tokens": 506,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

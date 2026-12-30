@@ -1,0 +1,48 @@
+{
+  "value": {
+    "asksActivities": false,
+    "stillAsksAge": false,
+    "findArea": "east end",
+    "findKeywords": [],
+    "expecting": false,
+    "claimsSaved": false,
+    "findMaxPrice": 20,
+    "findTimeOfDay": "morning",
+    "asksKidsName": false,
+    "saysNothing": true,
+    "children": [
+      {
+        "agePrecision": "years",
+        "name": "Ada",
+        "theirs": true,
+        "ageMonths": 84
+      }
+    ],
+    "childName": "Ada",
+    "reply": "Nothing fits Saturday morning under $20 for Ada.\n\nClosest is Young Artist [link-3a0041], Sat 9:30-10:30 AM, $63.72.\n\nIt's at Jenner Jean-Marie Community Centre, ages 6 to 12.\n\nWould another day or a higher budget work?",
+    "asks": true,
+    "dueDate": null,
+    "findAsk": null,
+    "findDay": "saturday",
+    "reasked": false,
+    "signupPage": "",
+    "joinPointer": null,
+    "nameArgument": null,
+    "ageGiven": true,
+    "parentQuestion": false,
+    "signupAsk": false,
+    "wantsLinks": false,
+    "findWindow": "saturday",
+    "arguedName": false,
+    "deniesCapability": false,
+    "parentNameMisfiled": false,
+    "connectorsOffered": []
+  },
+  "latencyMs": 10904,
+  "usage": {
+    "input_tokens": 8978,
+    "output_tokens": 1601,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

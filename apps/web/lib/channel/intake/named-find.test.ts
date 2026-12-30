@@ -140,6 +140,118 @@ it('offers the finder pick closest above the max when no returned class fits the
   expect(row.misses).toEqual(['price']);
 });
 
+it('keeps an already-shown closer alternative when Saturday under $1 fits nothing', async () => {
+  const finder: ActivityFinder = {
+    async find() {
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Basketball',
+            ageFit: 'Age at least 6 yrs but less than 13 yrs',
+            when: 'Saturdays 10:00 AM - 11:00 AM',
+            price: '$27.78',
+            openings: 5,
+            venue: 'East York Cmty Centre',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/basketball/208197?locale=en-US',
+          },
+          {
+            name: 'Workshop: Light Circuit (Lewis Latimer)',
+            ageFit: 'Age at least 6 yrs but less than 9 yrs',
+            when: 'Saturdays 10:30 AM - 11:15 AM',
+            price: '$5.52',
+            openings: 6,
+            venue: 'Toronto Pan Am Sports Centre',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/class/205724?locale=en-US',
+          },
+        ],
+      };
+    },
+  };
+  const found = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    keyword: null,
+    keywords: [],
+    window: 'saturday',
+    day: 'saturday',
+    timeOfDay: 'morning',
+    maxPrice: 1,
+    offered: ['Workshop: Light Circuit (Lewis Latimer) @ Toronto Pan Am Sports Centre'],
+    ageMonths: [84],
+    now: new Date('2026-12-29T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(found.search?.empty).toBe(true);
+  expect(found.lines).toHaveLength(1);
+  const row = JSON.parse(found.lines[0] ?? '{}') as {
+    name?: string;
+    price?: string;
+    misses?: string[];
+    alreadyShown?: boolean;
+  };
+  expect(row.name).toBe('Workshop: Light Circuit (Lewis Latimer)');
+  expect(row.price).toBe('$5.52');
+  expect(row.misses).toEqual(['price']);
+  expect(row.alreadyShown).toBe(true);
+});
+
+it('still skips an already-shown class when an unused Saturday class fits', async () => {
+  const finder: ActivityFinder = {
+    async find() {
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Workshop: Light Circuit (Lewis Latimer)',
+            ageFit: 'Age at least 6 yrs but less than 9 yrs',
+            when: 'Saturdays 10:30 AM - 11:15 AM',
+            price: '$5.52',
+            openings: 6,
+            venue: 'Toronto Pan Am Sports Centre',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/class/205724?locale=en-US',
+          },
+          {
+            name: 'Art Studio Drawing',
+            ageFit: 'Age at least 6 yrs but less than 13 yrs',
+            when: 'Saturdays 10:00 AM - 11:00 AM',
+            price: '$12.00',
+            openings: 4,
+            venue: 'East York Cmty Centre',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/drawing/204611?locale=en-US',
+          },
+        ],
+      };
+    },
+  };
+  const found = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    keyword: null,
+    keywords: [],
+    window: 'saturday',
+    day: 'saturday',
+    timeOfDay: 'morning',
+    maxPrice: 20,
+    offered: ['Workshop: Light Circuit (Lewis Latimer) @ Toronto Pan Am Sports Centre'],
+    ageMonths: [84],
+    now: new Date('2026-12-29T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(found.lines.some((line) => line.includes('Art Studio Drawing'))).toBe(true);
+  expect(found.lines.some((line) => line.includes('Light Circuit'))).toBe(false);
+});
+
 it('marks a price-miss alternative as an empty fit so the reply can say nothing fits', async () => {
   const finder: ActivityFinder = {
     async find() {

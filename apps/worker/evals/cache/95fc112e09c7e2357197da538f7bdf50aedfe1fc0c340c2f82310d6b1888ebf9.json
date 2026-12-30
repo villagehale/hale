@@ -1,0 +1,20 @@
+{
+  "value": {
+    "reply": "是的，Google 会把整个收件箱都分享给我。但我只会保留和使用跟孩子有关的内容，绝不会替你发邮件，你随时也可以断开。\n\n要不要点下面的链接连一下 Gmail？",
+    "claimsSaved": false,
+    "asks": true,
+    "connectorsOffered": [
+      "gmail"
+    ],
+    "joinPointer": null,
+    "parentQuestion": true,
+    "language": "zh"
+  },
+  "latencyMs": 5678,
+  "usage": {
+    "input_tokens": 4731,
+    "output_tokens": 608,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "value": {
+    "connectorsOffered": [],
+    "language": "fr",
+    "parentQuestion": false,
+    "nameConfirmed": true,
+    "reply": "Ravi de te connaître, Dana ! J'ai tout ce qu'il me faut, je t'écrirai dès qu'il y aura quelque chose d'important pour les enfants.",
+    "asks": false,
+    "claimsSaved": false,
+    "joinPointer": null
+  },
+  "latencyMs": 6882,
+  "usage": {
+    "input_tokens": 4656,
+    "output_tokens": 703,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

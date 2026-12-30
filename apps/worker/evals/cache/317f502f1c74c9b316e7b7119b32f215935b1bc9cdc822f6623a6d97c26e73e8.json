@@ -1,0 +1,26 @@
+{
+  "value": {
+    "joinPointer": null,
+    "expecting": false,
+    "connectorsOffered": [
+      "gmail"
+    ],
+    "nameDeclined": true,
+    "arguedName": false,
+    "reply": "Totally fine. Want to connect Gmail for school and camp emails?",
+    "asks": true,
+    "claimsSaved": false,
+    "stillAsksAge": false,
+    "placeReacted": false,
+    "language": "en",
+    "parentQuestion": false,
+    "reasked": false
+  },
+  "latencyMs": 5515,
+  "usage": {
+    "input_tokens": 6356,
+    "output_tokens": 667,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

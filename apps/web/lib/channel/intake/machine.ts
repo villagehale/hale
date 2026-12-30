@@ -204,6 +204,7 @@ import type { EmailHandleOutcome, EmailHandlePorts } from './email-handle';
 import { emailHandleIntakeEnabled } from './email-handle-flag';
 import type { ExtractedChild, IntakeCollected, IntakeExtractor } from './extract';
 import { FIND_LEAD_BUDGET_MS, type FindLeadClock, runFindLead } from './find-lead';
+import { findReplacesFirstSpeak, withoutHeldProse } from './find-replace';
 import { findOneThisWeek } from './first-touch-find';
 import { firstTouchLocationCardEnabled } from './first-touch-flag';
 import {
@@ -3085,6 +3086,14 @@ function kidActivitiesFor(
 }
 
 /**
+ * The model already captured that the baby has not arrived. Absent until that
+ * capture is stored, so earlier turns keep their prompt bytes.
+ */
+function expectingFor(given: { expecting?: boolean } | null | undefined): { expecting?: true } {
+  return given?.expecting === true ? { expecting: true } : {};
+}
+
+/**
  * VIL-721. The two lit checklist items from what the session holds. Dark adds nothing.
  * A group turn holds the Google item as settled so the walk moves past it: its link signs
  * the holder in, so the ask waits for this parent's own thread.
@@ -3869,6 +3878,7 @@ async function friendOnboardingTurn(
         ...(priorGiven?.coarseCodeAsked ? { coarseCodeAsked: true } : {}),
         ...(priorGiven?.placeDeclined ? { placeDeclined: true } : {}),
         ...kidActivitiesFor(priorGiven, ctx.pipe.isGroup),
+        ...expectingFor(priorGiven),
         ...registrationVoice(registrationOpening),
         ...walkAskFields(priorGiven, {
           lastAsk: session.firstTouch?.lastAsk ?? session.firstTouch?.coldStart?.lastAsk,
@@ -5379,11 +5389,19 @@ async function friendColdTurn(
     checklist,
     householdGroup,
     ...kidActivitiesFor(given, ctx.pipe.isGroup),
+    ...expectingFor(given),
     ...registrationVoice(registrationOpening),
     ...walkAskFields(given, progress),
     ...(progress.holdOffers === true ? { holdOffers: true } : {}),
     ...statedFindFacts(given),
   };
+  const retryStoredFind = storedNamedFindUnfinished(given, findSearched);
+  const findTown = session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null;
+  const findAges = session.collected.children.flatMap((child) =>
+    child.ageMonths == null ? [] : [child.ageMonths],
+  );
+  const storedFind = latestFindBody.trim().length > 0 || progress.findSearched === true;
+  const findTurn = { retryStoredFind, findTown, findAges, storedFind };
   const speakOptions = {
     // A card rides only the ask for its own connector, and only the first time.
     linkFollows: (judged: FriendStep) =>
@@ -5409,7 +5427,12 @@ async function friendColdTurn(
     deps,
     { transcript: heardTranscript, door: ctx.pipe, session, database },
     friendFields(step, language, friendAddress(ctx), coldFields),
-    speakOptions,
+    {
+      ...speakOptions,
+      // First speak only. The second speak is judged in full.
+      proseHeldWhen: (capture) =>
+        findReplacesFirstSpeak({ ...findTurn, capture, activityOffer: false }),
+    },
   );
   let spoken = await withLinkedActivity(database, drafted, {
     parentWords: inbound.body,
@@ -5468,7 +5491,52 @@ async function friendColdTurn(
     }
   }
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
-  const retryStoredFind = storedNamedFindUnfinished(given, findSearched);
+  // A yes to the one Google link is that card. The activity is kept, and the
+  // find waits, so this turn still sends the card instead of a second draft.
+  let runsFind = findReplacesFirstSpeak({
+    ...findTurn,
+    capture: spoken.capture,
+    activityOffer: spoken.activityOffer === true,
+  });
+  // Hold asked with activityOffer false, before withLinkedActivity. If an offer
+  // did not take the turn and the find will not replace this draft, judge it
+  // before anything can send it.
+  if (
+    !runsFind &&
+    spoken.activityOffer !== true &&
+    findReplacesFirstSpeak({
+      ...findTurn,
+      capture: drafted.capture,
+      activityOffer: false,
+    })
+  ) {
+    const judged = await friendSpeak(
+      deps,
+      { transcript: heardTranscript, door: ctx.pipe, session, database },
+      friendFields(step, language, friendAddress(ctx), coldFields),
+      speakOptions,
+    );
+    spoken = await withLinkedActivity(database, judged, {
+      parentWords: inbound.body,
+      earlier: [],
+      offeredPages: officialPages(progress.findBody),
+      familyId,
+      parentUserId: userId,
+      language: judged.capture.language ?? language,
+      now,
+      timeZone: timeZone ?? null,
+      childName:
+        judged.capture.children.find((child) => child.name)?.name ??
+        session.collected.children.find((child) => child.name)?.name ??
+        null,
+    });
+    runsFind = findReplacesFirstSpeak({
+      ...findTurn,
+      capture: spoken.capture,
+      activityOffer: spoken.activityOffer === true,
+    });
+  }
+  if (runsFind) spoken = withoutHeldProse(spoken);
   const firstNamed = acceptCatalogKeywords([
     ...(spoken.capture.findAsk ? [spoken.capture.findAsk] : []),
     ...(spoken.capture.findKeywords ?? []),
@@ -5476,33 +5544,6 @@ async function friendColdTurn(
   let findKeywords = keywordsForFind(spoken.capture, given, retryStoredFind);
   let findAsk = findKeywords[0] ?? null;
   const findWindow = findWindowFor(spoken.capture, given, retryStoredFind);
-  const findTown = session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null;
-  const findAges = session.collected.children.flatMap((child) =>
-    child.ageMonths == null ? [] : [child.ageMonths],
-  );
-  const storedFind = latestFindBody.trim().length > 0 || progress.findSearched === true;
-  const refinedThisTurn =
-    findRefinedThisTurn(spoken.capture) ||
-    spoken.capture.findPreferTransit === true ||
-    Boolean(spoken.capture.findTimeOfDay) ||
-    Boolean(spoken.capture.findDay) ||
-    spoken.capture.findMaxPrice != null ||
-    spoken.capture.findAvoidMidday === true ||
-    spoken.capture.findTooFar === true;
-  const askedThisTurn =
-    Boolean(spoken.capture.findAsk?.trim()) || (spoken.capture.findKeywords?.length ?? 0) > 0;
-  // A yes to the one Google link is that card. The activity is kept, and the
-  // find waits, so this turn still sends the card instead of a second draft.
-  const connectorYes = spoken.capture.connectGoogle === true;
-  const runsFind =
-    threadOnboardingV2Enabled() &&
-    spoken.capture.stopAsking !== true &&
-    !connectorYes &&
-    !spoken.activityOffer &&
-    (askedThisTurn ||
-      Boolean(acceptCatalogWindow(spoken.capture.findWindow)) ||
-      retryStoredFind ||
-      (Boolean(findTown) && findAges.length > 0 && (!storedFind || refinedThisTurn)));
   // Clear only when the first speak of a new search left the interest empty.
   // An off-topic turn, a pending retry, and the second speak keep what is stored.
   const clearFindInterest =
@@ -6761,6 +6802,7 @@ async function provision(
               parentName: given?.parentName ?? null,
               parentRole: given?.parentRole ?? null,
               checklist,
+              ...expectingFor(given),
               parentWords: inbound.body,
               findLines: [],
               listKind: 'none',
@@ -7008,6 +7050,7 @@ async function provision(
       ...(location?.timezone ? { now, timeZone: location.timezone } : {}),
       ...(coparentLink === null ? {} : { coparentLink }),
       ...kidActivitiesFor(given, ctx.pipe.isGroup),
+      ...expectingFor(given),
       ...registrationVoice(registrationOpening),
       ...statedFindFacts(given),
     };
@@ -7971,6 +8014,7 @@ async function helpBody(
       parentName: given?.parentName ?? null,
       checklist,
       ...kidActivitiesFor(given, inGroup),
+      ...expectingFor(given),
     }),
     pageTrace ? { pageTrace } : undefined,
   );

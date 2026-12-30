@@ -12,6 +12,7 @@ import {
   isSpendCapStop,
   readCapUsd,
   readLedger,
+  usageUsd,
   worstCaseUsd,
 } from '../../../web/lib/testing/spend-cap.mjs';
 
@@ -483,5 +484,31 @@ describe('cache-aware reservation', () => {
     const log = readLedger().log;
     expect(log.map((e) => e.projected)).toContainEqual(expect.closeTo(FULL, 10));
     expect(log.filter((e) => e.projected > WARM_800 + 1e-9)).toHaveLength(2);
+  });
+
+  it('prices gemini-4-neon cache reads at the full input rate', async () => {
+    const neonRates = () => ({ input: 3, output: 15 });
+    expect(
+      usageUsd(
+        neonRates,
+        'gemini-4-neon',
+        { input_tokens: 200, cache_read_input_tokens: 800, output_tokens: 100 },
+        { flatInput: true },
+      ),
+    ).toBeCloseTo((1000 * 3 + 100 * 15) / 1e6, 10);
+
+    const client = capSdkClient(
+      seqClient([
+        { input_tokens: 200, cache_creation_input_tokens: 800, output_tokens: 100 },
+        { input_tokens: 200, cache_read_input_tokens: 800, output_tokens: 100 },
+      ]),
+      { rates: neonRates, flatInput: true },
+    );
+    await client.messages.create({ ...cachedRequest, model: 'gemini-4-neon' });
+    await client.messages.create({ ...cachedRequest, model: 'gemini-4-neon' });
+    const full = (1000 * 3 + 1000 * 15) / 1e6;
+    expect(projections()[0]).toBeCloseTo(full, 10);
+    expect(projections()[1]).toBeCloseTo(full, 10);
+    expect(readLedger().log[1].actual).toBeCloseTo((1000 * 3 + 100 * 15) / 1e6, 10);
   });
 });

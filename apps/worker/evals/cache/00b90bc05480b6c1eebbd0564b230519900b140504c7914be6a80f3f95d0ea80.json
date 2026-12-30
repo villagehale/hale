@@ -1,0 +1,40 @@
+{
+  "value": {
+    "wantsLinks": false,
+    "reply": "Fun for Maya: Light Circuit, Sat 10-11am, Jimmie Simpson, $5.52 [link-a1b2c3]\n\nWhat classes or activities is Maya doing now?",
+    "children": [
+      {
+        "name": "Maya",
+        "ageMonths": 72,
+        "agePrecision": "years",
+        "theirs": true
+      }
+    ],
+    "signupPage": "",
+    "childName": null,
+    "asksActivities": true,
+    "nameArgument": null,
+    "asks": true,
+    "deniesCapability": false,
+    "connectorsOffered": [],
+    "dueDate": null,
+    "parentQuestion": false,
+    "joinPointer": null,
+    "signupAsk": false,
+    "asksKidsName": false,
+    "stillAsksAge": false,
+    "ageGiven": true,
+    "expecting": false,
+    "claimsSaved": false,
+    "parentNameMisfiled": false,
+    "reasked": false,
+    "arguedName": false
+  },
+  "latencyMs": 9523,
+  "usage": {
+    "input_tokens": 8869,
+    "output_tokens": 1428,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

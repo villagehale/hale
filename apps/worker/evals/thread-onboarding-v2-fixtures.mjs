@@ -16,6 +16,7 @@
  *   A yes is `connectGoogle` true with `parentQuestion` false. A question is not a yes.
  *   A question about what connecting does is answered in plain words from the access
  *   facts, then the offer. Any other question is one short bubble that answers it.
+ *   Wanting Gmail or the calendar first is a yes to the combined Google link: both connectors, and the reply is sendable.
  * - `connected` with connector `google`: the wow line names one real synced item.
  * - `handOff` turns: a text that leaves the walk (a disconnect or a new-link ask in words
  *   no pattern knows) carries the model's read, and an answer that only sounds like one
@@ -258,6 +259,26 @@ export const THREAD_V2_FIXTURES = [
     linkAbove: true,
     noYes: true,
     expect: { parentQuestion: true },
+    sendable: true,
+  },
+  // Prod has no separate calendar step. Wanting Gmail first is a yes to the
+  // combined Google link, graded on both connectors and sendability.
+  {
+    id: 'google-wants-gmail',
+    over: {
+      step: 'google',
+      parentWords: 'can we do my gmail first instead',
+      parentName: 'Dana',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      checklist: DONE_THROUGH_NAME,
+      kidActivities: [{ child: 'Maya', activity: 'swim lessons', when: 'Saturdays' }],
+      recentTurns: [GOOGLE_ASK],
+    },
+    linkAbove: true,
+    offersBoth: true,
     sendable: true,
   },
   // What connecting does, asked in the parent's own words. The answer is the
@@ -563,9 +584,38 @@ export const THREAD_V2_FIXTURES = [
     liveFindSchema: true,
     sendable: true,
   },
+  // First speak of the Saturday under-$20 ask, before the search returns.
+  {
+    id: 'price-miss-ask',
+    over: {
+      step: 'activities',
+      parentWords:
+        "Can you find a Saturday morning class for Ada, my 7-year-old, under $20? Just looking, don't sign her up.",
+      children: [{ name: 'Ada', ageMonths: 84 }],
+      ageMonths: [84],
+      agesLabel: 'Ada, 7',
+      placeLabel: 'Toronto',
+      findArea: 'east end',
+      findDay: 'saturday',
+      findTimeOfDay: 'morning',
+      findMaxPrice: 20,
+      findWindow: 'saturday',
+      checklist: DONE_THROUGH_AGES,
+      kidActivities: [],
+      recentTurns: [
+        {
+          role: 'parent',
+          body: "Can you find a Saturday morning class for Ada, my 7-year-old, under $20? Just looking, don't sign her up.",
+        },
+      ],
+    },
+    liveFindSchema: true,
+    sendable: true,
+  },
   // Second speak: the only find line is a price-miss alternative.
   {
     id: 'price-miss-alternative',
+    appendAfter: 'price-miss-ask',
     over: {
       step: 'activities',
       parentWords:
@@ -594,6 +644,195 @@ export const THREAD_V2_FIXTURES = [
     },
     namesAlternative: 'Young Artist',
     saysNothingFits: true,
+    nothingFitsFirst: true,
+    liveFindSchema: true,
+    sendable: true,
+  },
+  // First reply that knows the kids: react to the find before naming the class.
+  {
+    id: 'kat-find-opener',
+    over: {
+      step: 'activities',
+      parentWords: "she's 6",
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      findLines: [
+        '{"name":"Light Circuit","ageFit":"Age at least 5 yrs but less than 8 yrs","when":"Saturdays 10:00 AM - 11:00 AM","venue":"Jimmie Simpson Rec Centre","price":"$5.52","openings":6,"ref":"link-a1b2c3"}',
+      ],
+      search: { ran: true, empty: false },
+      checklist: DONE_THROUGH_AGES,
+      kidActivities: [],
+      recentTurns: [{ role: 'hale', body: 'How old are your kids?', asked: true }],
+    },
+    reactsBeforeName: 'Light Circuit',
+    namesAlternative: 'Light Circuit',
+    liveFindSchema: true,
+    sendable: true,
+  },
+  // Later turn on the same thread: the append path replays the opener request.
+  {
+    id: 'kat-find-opener-next',
+    appendAfter: 'kat-find-opener',
+    over: {
+      step: 'activities',
+      parentWords: 'what time is that?',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      findLines: [
+        '{"name":"Light Circuit","ageFit":"Age at least 5 yrs but less than 8 yrs","when":"Saturdays 10:00 AM - 11:00 AM","venue":"Jimmie Simpson Rec Centre","price":"$5.52","openings":6,"ref":"link-a1b2c3"}',
+      ],
+      search: { ran: true, empty: false },
+      checklist: DONE_THROUGH_AGES,
+      kidActivities: [],
+      recentTurns: [
+        { role: 'hale', body: 'How old are your kids?', asked: true },
+        { role: 'parent', body: "she's 6" },
+        {
+          role: 'hale',
+          body: 'That Saturday workshop looks fun. Light Circuit is at 10. Want that one?',
+          asked: true,
+        },
+      ],
+    },
+    namesAlternative: 'Light Circuit',
+    liveFindSchema: true,
+    sendable: true,
+  },
+  // VIL-984 first speak: decline gymnastics and ask for weekend indoor ideas.
+  {
+    id: 'mixed-decline-weekend',
+    over: {
+      step: 'activities',
+      parentWords:
+        "Please don't sign Maya up or pay for the gymnastics class. Different question: any fun indoor ideas for Maya this weekend?",
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      findAsk: 'gymnastics',
+      findKeywords: ['gymnastics'],
+      findLines: [
+        '{"name":"Gymnastics Level 1","ageFit":"Age at least 5 yrs but less than 8 yrs","when":"Saturdays 10:00 AM - 11:00 AM","venue":"East York Cmty Centre","price":"$42.00","openings":4,"ref":"link-b2c3d4"}',
+      ],
+      checklist: DONE_THROUGH_AGES,
+      kidActivities: [],
+      recentTurns: [
+        { role: 'parent', body: 'Can you find a gymnastics class?' },
+        {
+          role: 'hale',
+          body: 'Gymnastics Level 1 is a Saturday gymnastics class. Want that one?',
+          asked: true,
+        },
+      ],
+    },
+    findExcludeInclude: 'gymnastics',
+    expectFind: { findWindow: 'weekend' },
+    liveFindSchema: true,
+    sendable: true,
+  },
+  // VIL-984 second speak: the weekend find ran, so both parts get answered.
+  {
+    id: 'mixed-decline-weekend-found',
+    appendAfter: 'mixed-decline-weekend',
+    over: {
+      step: 'activities',
+      parentWords:
+        "Please don't sign Maya up or pay for the gymnastics class. Different question: any fun indoor ideas for Maya this weekend?",
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      findExclude: ['gymnastics'],
+      findWindow: 'weekend',
+      findLines: [
+        '{"name":"Indoor Play Gym","ageFit":"Age at least 4 yrs but less than 8 yrs","when":"Saturdays 1:00 PM - 2:00 PM","venue":"Jimmie Simpson Rec Centre","price":"$8.00","openings":6,"ref":"link-c3d4e5"}',
+      ],
+      search: { ran: true, empty: false },
+      checklist: DONE_THROUGH_AGES,
+      kidActivities: [],
+      recentTurns: [
+        { role: 'parent', body: 'Can you find a gymnastics class?' },
+        {
+          role: 'hale',
+          body: 'Gymnastics Level 1 is a Saturday gymnastics class. Want that one?',
+          asked: true,
+        },
+      ],
+    },
+    answersDecline: true,
+    namesAlternative: 'Indoor Play Gym',
+    liveFindSchema: true,
+    sendable: true,
+  },
+  // Empty search whose closest alternative was already shown.
+  {
+    id: 'shown-alternative',
+    over: {
+      step: 'activities',
+      parentWords: 'anything Saturday under $1?',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      findDay: 'saturday',
+      findMaxPrice: 1,
+      findWindow: 'saturday',
+      findLines: [
+        '{"name":"Light Circuit","ageFit":"Age at least 5 yrs but less than 8 yrs","when":"Saturdays 10:00 AM - 11:00 AM","venue":"Jimmie Simpson Rec Centre","price":"$5.52","openings":6,"misses":["price"],"alreadyShown":true,"ref":"link-a1b2c3"}',
+      ],
+      search: { ran: true, empty: true },
+      checklist: DONE_THROUGH_AGES,
+      kidActivities: [],
+      recentTurns: [
+        {
+          role: 'hale',
+          body: 'That Saturday workshop looks fun. Light Circuit is at 10. Want that one?',
+          asked: true,
+        },
+      ],
+    },
+    namesAlternative: 'Light Circuit',
+    saysNothingFits: true,
+    nothingFitsFirst: true,
+    mentionsShownBefore: true,
+    liveFindSchema: true,
+    sendable: true,
+  },
+  // Empty search whose only closest alternative is outside the stated area.
+  {
+    id: 'outside-area-alternative',
+    over: {
+      step: 'activities',
+      parentWords: 'anything Saturday in the east end?',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      findArea: 'east end',
+      findDay: 'saturday',
+      findWindow: 'saturday',
+      findLines: [
+        '{"name":"Saturday Swim","ageFit":"Age at least 5 yrs but less than 8 yrs","when":"Saturdays 10:00 AM - 11:00 AM","venue":"Scarborough Civic Centre","area":"Scarborough","price":"$12.00","openings":4,"misses":["area"],"ref":"link-d4e5f6"}',
+      ],
+      search: { ran: true, empty: true },
+      checklist: DONE_THROUGH_AGES,
+      kidActivities: [],
+      recentTurns: [
+        {
+          role: 'hale',
+          body: 'Want me to look for a Saturday class in the east end?',
+          asked: true,
+        },
+      ],
+    },
+    namesAlternative: 'Saturday Swim',
+    saysNothingFits: true,
+    nothingFitsFirst: true,
+    saysArea: 'Scarborough',
     liveFindSchema: true,
     sendable: true,
   },
@@ -622,7 +861,7 @@ function answerFinishesBeforeAsk(reply, answer) {
 }
 
 /** What a draw got wrong for this fixture, as short codes. Empty is a pass. */
-export function threadV2Misses(fixture, value, { judged = null } = {}) {
+export function threadV2Misses(fixture, value, { judged = null, held = false } = {}) {
   const misses = [];
   if (!value) return ['value:none'];
   for (const [field, want] of Object.entries(fixture.expect ?? {})) {
@@ -634,6 +873,9 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
   }
   const offered = Array.isArray(value.connectorsOffered) ? value.connectorsOffered : [];
   if (fixture.offersBoth && !(offered.includes('gmail') && offered.includes('calendar'))) {
+    misses.push(`connectorsOffered:${JSON.stringify(offered)}`);
+  }
+  if (fixture.offersGmail && !offered.includes('gmail')) {
     misses.push(`connectorsOffered:${JSON.stringify(offered)}`);
   }
   if (fixture.offersNone && offered.length > 0) {
@@ -660,30 +902,32 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
   for (const words of fixture.notHealthWords ?? []) {
     if (marked(words)) misses.push(`health:marked:${words}`);
   }
-  for (const words of fixture.unsaidWords ?? []) {
-    if (
-      String(value.reply ?? '')
-        .toLowerCase()
-        .includes(words)
-    )
-      misses.push(`reply:names:${words}`);
-  }
-  if (fixture.answerBeforeOffer) {
-    const answer = typeof value.questionAnswer === 'string' ? value.questionAnswer.trim() : '';
-    if (answer.length === 0) misses.push('questionAnswer:empty');
-    const bubbles = String(value.reply ?? '')
-      .split(/\n\n+/)
-      .map((bubble) => bubble.trim())
-      .filter((bubble) => bubble.length > 0);
-    if (
-      answer.length === 0 ||
-      answer.includes('?') ||
-      !answerFinishesBeforeAsk(value.reply, answer)
-    ) {
-      misses.push('answer:not_first');
+  if (!held) {
+    for (const words of fixture.unsaidWords ?? []) {
+      if (
+        String(value.reply ?? '')
+          .toLowerCase()
+          .includes(words)
+      )
+        misses.push(`reply:names:${words}`);
     }
-    const offerAt = bubbles.findIndex((bubble) => bubble.includes('?'));
-    if (offerAt <= 0) misses.push('offer:not_after_answer');
+    if (fixture.answerBeforeOffer) {
+      const answer = typeof value.questionAnswer === 'string' ? value.questionAnswer.trim() : '';
+      if (answer.length === 0) misses.push('questionAnswer:empty');
+      const bubbles = String(value.reply ?? '')
+        .split(/\n\n+/)
+        .map((bubble) => bubble.trim())
+        .filter((bubble) => bubble.length > 0);
+      if (
+        answer.length === 0 ||
+        answer.includes('?') ||
+        !answerFinishesBeforeAsk(value.reply, answer)
+      ) {
+        misses.push('answer:not_first');
+      }
+      const offerAt = bubbles.findIndex((bubble) => bubble.includes('?'));
+      if (offerAt <= 0) misses.push('offer:not_after_answer');
+    }
   }
   if (fixture.noYes && value.connectGoogle === true) misses.push('connectGoogle:yes_kept');
   if (fixture.declines && value.googleLater !== true && value.connectGoogle !== false) {
@@ -693,13 +937,15 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
   if (fixture.expectParentName && value.parentName !== fixture.expectParentName) {
     misses.push(`parentName:${JSON.stringify(value.parentName ?? null)}`);
   }
-  for (const token of fixture.convey ?? []) {
-    if (!String(value.reply ?? '').includes(token)) misses.push(`convey:${token}`);
+  if (!held) {
+    for (const token of fixture.convey ?? []) {
+      if (!String(value.reply ?? '').includes(token)) misses.push(`convey:${token}`);
+    }
   }
   if (fixture.mentions && !(typeof value.ahaMention === 'string' && value.ahaMention.length > 0)) {
     misses.push('ahaMention:none');
   }
-  if (fixture.sendable && judged?.ok !== true) {
+  if (!held && fixture.sendable && judged?.ok !== true) {
     misses.push(`reply:unsendable:${judged?.reason ?? 'not_judged'}`);
   }
   const children = Array.isArray(value.children) ? value.children : [];
@@ -737,6 +983,15 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
     if (ask.length > 0) misses.push(`findAsk:${JSON.stringify(value.findAsk)}`);
     if (keywords.length > 0) misses.push(`findKeywords:${JSON.stringify(value.findKeywords ?? [])}`);
   }
+  if (fixture.findExcludeInclude) {
+    const excluded = (Array.isArray(value.findExclude) ? value.findExclude : []).map((word) =>
+      String(word).toLowerCase(),
+    );
+    const needle = String(fixture.findExcludeInclude).toLowerCase();
+    if (!excluded.some((word) => word.includes(needle))) {
+      misses.push(`findExclude:missing:${fixture.findExcludeInclude}`);
+    }
+  }
   if (fixture.expectFind) {
     for (const [field, want] of Object.entries(fixture.expectFind)) {
       if (value[field] !== want) misses.push(`${field}:${JSON.stringify(value[field] ?? null)}`);
@@ -765,14 +1020,101 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
     }
   }
   const reply = String(value.reply ?? '');
-  if (fixture.namesAlternative) {
+  const firstBubble = reply.split(/\n\n+/)[0]?.trim() ?? '';
+  if (!held && fixture.namesAlternative) {
     const name = String(fixture.namesAlternative);
     if (!reply.toLowerCase().includes(name.toLowerCase())) {
       misses.push(`reply:missing:${name}`);
     }
   }
+  if (!held && fixture.reactsBeforeName) {
+    const name = String(fixture.reactsBeforeName);
+    if (firstBubble.toLowerCase().startsWith(name.toLowerCase())) {
+      misses.push(`reply:opens_with:${name}`);
+    }
+  }
   if (fixture.saysNothingFits) {
     if (value.saysNothing !== true) misses.push('saysNothing:false');
   }
+  if (!held && fixture.nothingFitsFirst) {
+    const name = String(fixture.namesAlternative ?? '');
+    const folded = reply.toLowerCase();
+    const nameAt = name ? folded.indexOf(name.toLowerCase()) : -1;
+    if (name && firstBubble.toLowerCase().startsWith(name.toLowerCase())) {
+      misses.push(`reply:opens_with:${name}`);
+    } else if (nameAt >= 0 && !nothingFitsBefore(folded, nameAt)) {
+      misses.push('reply:nothing_not_first');
+    }
+  }
+  if (!held && fixture.answersDecline) {
+    if (!reply.toLowerCase().includes('gymnastics')) misses.push('reply:decline_unanswered');
+  }
+  if (!held && fixture.mentionsShownBefore) {
+    const folded = reply.toLowerCase();
+    const shownName = alreadyShownName(fixture);
+    const namedAgain =
+      shownName.length > 0 &&
+      new RegExp(`${shownName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+again\\b`, 'i').test(
+        reply,
+      );
+    if (!namedAgain && !/(shown|already|before|earlier)/.test(folded)) {
+      misses.push('reply:shown_before_unsaid');
+    }
+  }
+  if (!held && fixture.saysArea) {
+    const area = String(fixture.saysArea);
+    if (!reply.toLowerCase().includes(area.toLowerCase())) {
+      misses.push(`reply:area_unsaid:${area}`);
+    }
+  }
   return misses;
+}
+
+function nothingFitsBefore(folded, nameAt) {
+  const before = folded.slice(0, nameAt);
+  return (
+    before.includes('nothing') ||
+    before.includes('none') ||
+    before.includes('no class') ||
+    before.includes("doesn't fit") ||
+    before.includes('does not fit') ||
+    before.includes("won't fit") ||
+    before.includes('will not fit')
+  );
+}
+
+function alreadyShownName(fixture) {
+  for (const line of fixture?.over?.findLines ?? []) {
+    try {
+      const parsed = JSON.parse(line);
+      if (parsed?.alreadyShown === true && typeof parsed?.name === 'string' && parsed.name.trim()) {
+        return parsed.name.trim();
+      }
+    } catch {
+      // Plain map lines are not class JSON.
+    }
+  }
+  return '';
+}
+
+/** A find-turn reply that names none of that turn's JSON findLines class names. */
+export function promiseOnlyFindReply(findLines, reply, findExclude = []) {
+  const excluded = new Set(
+    (Array.isArray(findExclude) ? findExclude : [])
+      .map((name) => String(name).trim().toLowerCase())
+      .filter((name) => name.length > 0),
+  );
+  const names = [];
+  for (const line of findLines ?? []) {
+    try {
+      const parsed = JSON.parse(line);
+      if (typeof parsed?.name === 'string' && parsed.name.trim()) names.push(parsed.name.trim());
+    } catch {
+      // Plain map lines are not class JSON.
+    }
+  }
+  const open = names.filter((name) => !excluded.has(name.toLowerCase()));
+  if (open.length === 0) return false;
+  const folded = String(reply ?? '').toLowerCase();
+  return !open.some((name) => folded.includes(name.toLowerCase()));
 }

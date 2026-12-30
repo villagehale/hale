@@ -1,0 +1,26 @@
+{
+  "value": {
+    "children": [
+      {
+        "ageMonths": 72,
+        "name": "Maya",
+        "theirs": true,
+        "agePrecision": "years"
+      }
+    ],
+    "claimsSaved": false,
+    "saysNothing": false,
+    "parentQuestion": false,
+    "asks": true,
+    "joinPointer": null,
+    "connectorsOffered": [],
+    "reply": "Found a good fit for Maya — Swim at the rec centre (6-8), Saturdays at 10:00.\n\nWhat classes or activities is Maya already doing right now?"
+  },
+  "latencyMs": 8468,
+  "usage": {
+    "input_tokens": 10110,
+    "output_tokens": 984,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

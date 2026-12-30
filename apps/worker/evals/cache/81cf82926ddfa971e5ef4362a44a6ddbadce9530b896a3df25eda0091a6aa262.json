@@ -1,0 +1,19 @@
+{
+  "value": {
+    "coparentGroup": true,
+    "parentQuestion": false,
+    "asks": false,
+    "claimsSaved": false,
+    "language": "en",
+    "joinPointer": "below",
+    "connectorsOffered": [],
+    "reply": "Great, the number and phrase are right below whenever you're ready. Start a group text with Mia's other parent and the number below, then send the phrase below in it."
+  },
+  "latencyMs": 5840,
+  "usage": {
+    "input_tokens": 5177,
+    "output_tokens": 694,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

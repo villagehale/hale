@@ -1,0 +1,40 @@
+{
+  "value": {
+    "asks": true,
+    "arguedName": false,
+    "saysNothing": false,
+    "wantsLinks": false,
+    "expecting": false,
+    "dueDate": null,
+    "signupAsk": false,
+    "parentQuestion": true,
+    "findAsk": "art",
+    "signupPage": "",
+    "reply": "Yes, there's a $12 one for Maya.\n\nArt Studio Drawing, Sat 10-11 at East York Cmty Centre [link-880fb7].\n\nDoes that one sound better?",
+    "stillAsksAge": false,
+    "childName": null,
+    "asksActivities": false,
+    "reasked": false,
+    "asksKidsName": false,
+    "findKeywords": [
+      "art",
+      "young artist"
+    ],
+    "findPreferCheap": true,
+    "claimsSaved": false,
+    "nameArgument": null,
+    "joinPointer": null,
+    "deniesCapability": false,
+    "connectorsOffered": [],
+    "asksHalePrice": false,
+    "parentNameMisfiled": false,
+    "ageGiven": false
+  },
+  "latencyMs": 7485,
+  "usage": {
+    "input_tokens": 8980,
+    "output_tokens": 938,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

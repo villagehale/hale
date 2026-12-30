@@ -174,13 +174,14 @@ function cacheWriteMultiplier(request) {
 }
 
 /** Projected USD: counted input + max_tokens output. `rates(model)` -> {input, output} per MTok. */
-export function projectUsd(rates, request, inputTokens) {
+export function projectUsd(rates, request, inputTokens, options = {}) {
   const r = rates(request.model);
   const cached =
     JSON.stringify(request.system ?? '').includes('cache_control') ||
     JSON.stringify(request.messages ?? '').includes('cache_control') ||
     JSON.stringify(request.tools ?? '').includes('cache_control');
-  const inRate = r.input * (cached ? cacheWriteMultiplier(request) : 1);
+  const inRate =
+    options.flatInput === true ? r.input : r.input * (cached ? cacheWriteMultiplier(request) : 1);
   return (inputTokens * inRate + (request.max_tokens ?? 0) * r.output) / 1e6;
 }
 
@@ -189,10 +190,10 @@ export function projectUsd(rates, request, inputTokens) {
  * input tokens, and still the full max_tokens of output. Any other turn is the
  * counted input plus that same output ceiling.
  */
-export function worstCaseUsd(rates, request, inputTokens) {
+export function worstCaseUsd(rates, request, inputTokens, options = {}) {
   const search = webSearchWorst(request);
   const tokens = search ? SEARCH_WORST_INPUT_TOKENS : inputTokens;
-  return projectUsd(rates, request, tokens) + (search?.feeUsd ?? 0);
+  return projectUsd(rates, request, tokens, options) + (search?.feeUsd ?? 0);
 }
 
 // --- cache-aware worst case ---------------------------------------------------
@@ -252,8 +253,10 @@ export function resetPromptCacheState() {
  * Worst case with `prefixTokens` of the input at the cache-read rate. The rest of the
  * input stays at the rate worstCaseUsd uses (cache-write when marked), output at max_tokens.
  */
-export function cacheAwareWorstUsd(rates, request, inputTokens, prefixTokens = 0) {
-  if (!prefixTokens || webSearchTool(request)) return worstCaseUsd(rates, request, inputTokens);
+export function cacheAwareWorstUsd(rates, request, inputTokens, prefixTokens = 0, options = {}) {
+  if (options.flatInput === true || !prefixTokens || webSearchTool(request)) {
+    return worstCaseUsd(rates, request, inputTokens, options);
+  }
   const r = rates(request.model);
   const read = Math.min(prefixTokens, inputTokens);
   return (
@@ -277,8 +280,15 @@ function cacheCreationUsd(rate, usage) {
 }
 
 /** Real USD from a returned message's `usage`, including web search fees. */
-export function usageUsd(rates, model, usage) {
+export function usageUsd(rates, model, usage, options = {}) {
   const r = rates(model);
+  if (options.flatInput === true) {
+    const prompt =
+      (usage?.input_tokens ?? 0) +
+      (usage?.cache_read_input_tokens ?? 0) +
+      (usage?.cache_creation_input_tokens ?? 0);
+    return (prompt * r.input + (usage?.output_tokens ?? 0) * r.output) / 1e6 + searchFeeUsd(usage);
+  }
   return (
     ((usage?.input_tokens ?? 0) * r.input +
       cacheCreationUsd(r.input, usage) +
@@ -382,7 +392,7 @@ async function countInputTokens(client, request) {
  * site's own unchanged SDK call (create, or stream(...).finalMessage()), returning a Message.
  * With the cap off this is exactly `call()`.
  */
-export async function cappedCall({ client, request, call, rates, tag = '' }) {
+export async function cappedCall({ client, request, call, rates, tag = '', flatInput = false }) {
   if (!isEstimate()) assertLiveSpendGuard();
   const cap = effectiveCapUsd();
   const before = readLedger();
@@ -416,7 +426,7 @@ export async function cappedCall({ client, request, call, rates, tag = '' }) {
     }
   }
   const warmTokens = search ? 0 : warmPrefixTokens(request);
-  const projected = cacheAwareWorstUsd(rates, request, inputTokens, warmTokens);
+  const projected = cacheAwareWorstUsd(rates, request, inputTokens, warmTokens, { flatInput });
 
   if (isEstimate()) {
     const l = readLedger();
@@ -475,7 +485,9 @@ export async function cappedCall({ client, request, call, rates, tag = '' }) {
   notePrefixUsage(request, message?.usage, startedAt);
   const m = readLedger();
   m.reservedUsd = Math.max(0, m.reservedUsd - projected);
-  const actual = message?.usage ? usageUsd(rates, request.model, message.usage) : projected;
+  const actual = message?.usage
+    ? usageUsd(rates, request.model, message.usage, { flatInput })
+    : projected;
   m.spentUsd += actual;
   m.calls += 1;
   const usage = message?.usage ?? null;
@@ -520,11 +532,11 @@ export function withCachedSystem(request) {
   };
 }
 
-export function capSdkClient(client, { rates, tag = 'eval' } = {}) {
+export function capSdkClient(client, { rates, tag = 'eval', flatInput = false } = {}) {
   const raw = client?.[CAPPED]?.raw ?? client;
   // No passthrough with the cap off: every live call goes through cappedCall's guard.
   // A suite that wraps the harness client again keeps one check and the outer tag.
-  if (client?.[CAPPED]) return capSdkClient(raw, { rates, tag });
+  if (client?.[CAPPED]) return capSdkClient(raw, { rates, tag, flatInput });
   if (!rates && capEnabled()) {
     throw new Error('spend-cap: rates are required when the cap is on');
   }
@@ -540,6 +552,7 @@ export function capSdkClient(client, { rates, tag = 'eval' } = {}) {
           call: () => messages.create(req, { ...options, maxRetries: 0 }),
           rates,
           tag: webSearchTool(req) ? `${tag}:search` : tag,
+          flatInput,
         });
       },
       stream: (request, options) => {
@@ -552,6 +565,7 @@ export function capSdkClient(client, { rates, tag = 'eval' } = {}) {
               call: () => messages.stream(req, { ...options, maxRetries: 0 }).finalMessage(),
               rates,
               tag: webSearchTool(req) ? `${tag}:search` : tag,
+              flatInput,
             }),
         };
       },

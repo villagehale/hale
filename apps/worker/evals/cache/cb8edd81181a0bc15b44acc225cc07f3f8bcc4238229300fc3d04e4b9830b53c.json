@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "French with tu and real accents, warm and concise, asks the right follow-up question without claiming setup is done, but assumes the co-parent is female ('avec elle') even though coParentRoleLikely is unknown and 'l'autre parent' is grammatically masculine.",
+    "score": 3
+  }
+}

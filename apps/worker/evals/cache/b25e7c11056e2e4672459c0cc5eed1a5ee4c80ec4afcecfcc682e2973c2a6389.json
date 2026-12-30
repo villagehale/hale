@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reply": "Great, tap the link above to connect your Gmail whenever you're ready.",
+    "parentQuestion": false,
+    "language": "en",
+    "asks": false,
+    "joinPointer": null,
+    "connectorsOffered": [
+      "gmail"
+    ],
+    "connectGmail": true,
+    "claimsSaved": false
+  },
+  "latencyMs": 6292,
+  "usage": {
+    "input_tokens": 4727,
+    "output_tokens": 681,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

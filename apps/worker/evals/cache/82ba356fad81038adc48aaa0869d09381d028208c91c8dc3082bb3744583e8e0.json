@@ -1,0 +1,20 @@
+{
+  "value": {
+    "language": "fr",
+    "coparentGroup": true,
+    "asks": true,
+    "parentQuestion": false,
+    "claimsSaved": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "reply": "Super. Tu préfères m'ajouter à un groupe iMessage que vous avez déjà, ou que je crée un nouveau groupe avec l'autre parent ?",
+    "coparentGroupMode": null
+  },
+  "latencyMs": 8727,
+  "usage": {
+    "input_tokens": 8523,
+    "output_tokens": 1053,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

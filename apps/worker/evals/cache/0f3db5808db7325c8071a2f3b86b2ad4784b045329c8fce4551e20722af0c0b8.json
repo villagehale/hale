@@ -1,0 +1,48 @@
+{
+  "value": {
+    "findWindow": "saturday",
+    "dueDate": null,
+    "signupPage": "",
+    "stillAsksAge": false,
+    "language": "en",
+    "nameArgument": null,
+    "saysNothing": true,
+    "findTimeOfDay": "morning",
+    "reasked": false,
+    "reply": "Nothing fits Saturday morning under $20 for Ada—just looking, no sign-up.\nClosest is Young Artist [link-3a0041], Sat 9:30–10:30 AM at Jenner Jean-Marie, $63.72.\n\nWould another day or a higher budget work?",
+    "expecting": false,
+    "asksActivities": false,
+    "childName": null,
+    "deniesCapability": false,
+    "findMaxPrice": 20,
+    "ageGiven": true,
+    "signupAsk": false,
+    "claimsSaved": false,
+    "parentQuestion": false,
+    "asksKidsName": false,
+    "findArea": "east end",
+    "findDay": "saturday",
+    "asksHalePrice": false,
+    "arguedName": false,
+    "connectorsOffered": [],
+    "wantsLinks": false,
+    "asks": true,
+    "children": [
+      {
+        "ageMonths": 84,
+        "agePrecision": "years",
+        "name": "Ada",
+        "theirs": true
+      }
+    ],
+    "joinPointer": null,
+    "parentNameMisfiled": false
+  },
+  "latencyMs": 13305,
+  "usage": {
+    "input_tokens": 11425,
+    "output_tokens": 1979,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

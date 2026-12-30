@@ -30,14 +30,19 @@ function run(args, env = {}) {
 
 describe('thread-onboarding-v2 eval subject', () => {
   it('calls Gemini through the routed parent-reply client, not Claude', () => {
-    expect(SOURCE).toContain('createRoutedClient');
-    expect(SOURCE).toContain("taskClass: 'parent_reply'");
-    expect(SOURCE).toContain('gemini-4-neon');
-    expect(SOURCE).toContain('gemini-4-carbon');
-    expect(SOURCE).toContain('gemini-3.8-flash is not a recording route');
-    expect(SOURCE).toContain('failover: false');
+    const helper = readFileSync(join(DIR, 'lib/parent-reply-gemini.mjs'), 'utf8');
+    expect(SOURCE).toContain('parentReplyGeminiClient');
+    expect(helper).toContain('createRoutedClient');
+    expect(helper).toContain("taskClass: 'parent_reply'");
+    expect(helper).toContain('gemini-4-neon');
+    expect(helper).toContain('gemini-4-carbon');
+    expect(helper).toContain('gemini-3.8-flash is not a recording route');
+    expect(helper).toContain('failover: false');
     expect(SOURCE).not.toContain('lazyAnthropic');
     expect(SOURCE).not.toContain('evalGatewayOptions');
+    expect(SOURCE).not.toContain('second-speak:missing');
+    expect(SOURCE).toContain('held: heldFirstSpeak');
+    expect(SOURCE).toContain('!heldFirstSpeak &&');
   });
 
   it('--estimate prices the Gemini parent reply and writes nothing', () => {
