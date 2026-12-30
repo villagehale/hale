@@ -46,6 +46,7 @@ import {
   parseReplyTool,
   readGroupLeads,
   retryProblem,
+  skippedNameRetry,
   speakFriend,
   splitAtSentences,
   splitFindShowText,
@@ -4681,7 +4682,12 @@ describe('kat walk', () => {
     );
     expect(seen.length).toBeGreaterThan(1);
     expect(seen[1]?.holdOffers).not.toBe(true);
-    expect(seen[1]?.retry?.problem ?? '').not.toMatch(/Gmail|calendar|Google|next thing/i);
+    const problem = seen[1]?.retry?.problem ?? '';
+    expect(problem).toContain('This reply only accepts what they just closed');
+    expect(problem).toContain('They skipped a name.');
+    expect(problem).not.toContain('They said yes to the Google link');
+    expect(problem).not.toContain('This message should');
+    expect(seen[1]?.step).toBe('names');
     expect(retried.source).not.toBe('unsent');
     expect(retried.body).not.toMatch(/\?/);
   });
@@ -4796,9 +4802,12 @@ describe('kat walk', () => {
     );
     expect(seen.length).toBeGreaterThan(1);
     const problem = seen[1]?.retry?.problem ?? '';
-    expect(problem).toBe(
+    expect(problem).toContain('about 80 characters');
+    expect(problem).toContain(
       'They skipped a name. Accept that in a few words. This reply asks nothing: not that name, not the next item. Set asksCount to 0. Write it again.',
     );
+    expect(problem).not.toContain('This message should');
+    expect(seen[1]?.step).toBe('names');
   });
 
   it('other skipped-name refusals retry by accepting the skip and asking nothing', async () => {
@@ -4886,8 +4895,220 @@ describe('kat walk', () => {
       expect(problem, item.name).toMatch(/skipped a name/i);
       expect(problem, item.name).toMatch(/asks nothing/i);
       expect(problem, item.name).not.toMatch(/one short question|Ask the question itself/i);
-      expect(problem, item.name).not.toMatch(/Gmail|calendar|Google/i);
+      expect(problem, item.name).not.toContain('They said yes to the Google link');
+      expect(problem, item.name).not.toContain('This message should');
+      if (item.name === 'invented') {
+        expect(problem).toContain('It named something not in facts (Zorblax)');
+      }
+      if (item.name === 'model_fields') {
+        expect(problem).toContain('The reply left out a decision field');
+      }
+      if (item.name === 'privacy_script') {
+        expect(problem).toContain('This reply describes what is shared or kept');
+      }
+      if (item.name === 'too_long') {
+        expect(problem).toContain('about 80 characters');
+      }
+      if (item.name === 'question') {
+        expect(problem).toContain('This reply only accepts what they just closed');
+      }
+      if (item.name === 'labels_step') {
+        expect(problem).toBe(
+          'They skipped a name. Accept that in a few words. This reply asks nothing: not that name, not the next item. Set asksCount to 0. Write it again.',
+        );
+      }
+      if (item.name !== 'question') {
+        expect(problem, item.name).not.toMatch(/Gmail|calendar|Google/i);
+      }
     }
+  });
+
+  it('leaves a dropped ask alone on a skipped-name turn with no question of their own', async () => {
+    stubProdWalk();
+    const input = blank({
+      step: 'names',
+      parentWords: "we'd rather not share names",
+      checklist: prodNameOpen,
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    });
+    const seen: FriendVoiceInput[] = [];
+    await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn);
+          if (seen.length === 1) {
+            return katDraft('No problem at all.', {
+              droppedAsk: true,
+              parentQuestion: false,
+              capture: { nameDeclined: true },
+            });
+          }
+          return katDraft('No problem at all.', { capture: { nameDeclined: true } });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen[1]?.retry?.problem ?? '').toBe(retryProblem('dropped_ask'));
+    expect(seen[1]?.retry?.problem ?? '').not.toContain('They skipped a name.');
+    expect(seen[1]?.retry?.problem ?? '').not.toContain('This message should');
+    expect(seen[1]?.step).toBe('names');
+  });
+
+  it('covers every skipped-name retry reason and detail', () => {
+    stubProdWalk();
+    const skip =
+      'They skipped a name. Accept that in a few words. This reply asks nothing: not that name, not the next item. Set asksCount to 0. Write it again.';
+    const input = blank({
+      step: 'names',
+      parentWords: "we'd rather not share names",
+      checklist: prodNameOpen,
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    });
+    const named = blank({
+      step: 'place',
+      parentWords: 'True',
+      checklist: { ...prodNameOpen, kids: false, name: false },
+    });
+    const rows: Array<{
+      reason: Parameters<typeof retryProblem>[0];
+      detail?: string;
+      action: 'kept' | 'replaced' | 'left';
+      input?: FriendVoiceInput;
+    }> = [
+      { reason: 'empty', action: 'kept' },
+      { reason: 'banned', action: 'kept' },
+      { reason: 'compliance', action: 'kept' },
+      { reason: 'registration_claim', action: 'kept' },
+      { reason: 'privacy', action: 'kept' },
+      { reason: 'privacy', detail: 'name_declined', action: 'kept' },
+      { reason: 'link', action: 'kept' },
+      { reason: 'identity', action: 'kept' },
+      { reason: 'identity', detail: 'unknown_name', action: 'kept' },
+      { reason: 'identity', detail: 'speaks_as_parent_missing', action: 'kept' },
+      { reason: 'identity', detail: 'price', action: 'replaced' },
+      { reason: 'premature', action: 'replaced' },
+      { reason: 'topic', action: 'replaced' },
+      { reason: 'topic', detail: 'name_skipped', action: 'replaced' },
+      { reason: 'topic', detail: 'listings before they said what the kids do', action: 'replaced' },
+      { reason: 'topic', detail: 'parent_asked', action: 'left' },
+      { reason: 'topic', detail: 'negative_frame', action: 'kept' },
+      { reason: 'topic', detail: 'bubble_length', action: 'kept' },
+      { reason: 'topic', detail: 'too_many_bubbles', action: 'replaced' },
+      { reason: 'question', action: 'replaced' },
+      { reason: 'question', detail: 'parent_asked', action: 'left' },
+      { reason: 'question', detail: 'answer_missing', action: 'left' },
+      { reason: 'question', detail: 'answer_not_first', action: 'left' },
+      { reason: 'question', detail: 'answer_asks', action: 'left' },
+      { reason: 'question', detail: 'needs_next', action: 'replaced' },
+      { reason: 'question', detail: 'unpriced_next', action: 'replaced' },
+      { reason: 'question', detail: 'name_skipped', action: 'replaced' },
+      { reason: 'question', detail: 'asks_nothing', action: 'kept' },
+      { reason: 'question', detail: 'asks_count_missing', action: 'replaced' },
+      { reason: 'question', detail: 'question_before_list_missing', action: 'replaced' },
+      { reason: 'question', detail: 'asks_name_missing', action: 'replaced' },
+      { reason: 'invented', action: 'kept' },
+      { reason: 'invented', detail: 'Zorblax', action: 'kept' },
+      { reason: 'invented', detail: 'more than two picks', action: 'kept' },
+      { reason: 'invented', detail: 'registration_unposted', action: 'kept' },
+      { reason: 'invented', detail: 'bare_nothing', action: 'replaced' },
+      { reason: 'invented', detail: 'unsearched_nothing', action: 'replaced' },
+      { reason: 'schedule', action: 'kept' },
+      { reason: 'join', action: 'kept' },
+      { reason: 'join', detail: 'page', action: 'kept' },
+      { reason: 'join', detail: 'card', action: 'kept' },
+      { reason: 'other_connector', action: 'replaced' },
+      { reason: 'unbacked_save', action: 'kept' },
+      { reason: 'health_echo', action: 'kept' },
+      { reason: 'unbacked_claim', action: 'kept' },
+      { reason: 'no_group_bubble', action: 'kept' },
+      { reason: 'stop_still_asking', action: 'replaced' },
+      { reason: 'place_closed', action: 'replaced' },
+      { reason: 'model_fields', action: 'kept' },
+      { reason: 'argued_name', action: 'kept' },
+      { reason: 'argued_name', action: 'replaced', input: named },
+      { reason: 'reasked', action: 'replaced' },
+      { reason: 'reasked', action: 'replaced', input: named },
+      { reason: 'dropped_ask', action: 'left' },
+      { reason: 'privacy_script', action: 'kept' },
+      { reason: 'too_long', action: 'replaced' },
+      { reason: 'closed_again', action: 'kept' },
+      { reason: 'labels_step', action: 'replaced' },
+      { reason: 'connect_with_answer', action: 'left' },
+      { reason: 'connector_closed', action: 'kept' },
+      { reason: 'expecting_age', action: 'replaced' },
+      { reason: 'denies_capability', action: 'kept' },
+      { reason: 'zip_unreacted', action: 'kept' },
+      { reason: 'postal_opener', action: 'replaced' },
+      { reason: 'activities_again', action: 'replaced' },
+      { reason: 'kids_name_again', action: 'replaced' },
+      { reason: 'kids_name_again', detail: 'continue', action: 'kept' },
+    ];
+    for (const row of rows) {
+      const turn = row.input ?? input;
+      const label = `${row.reason}${row.detail ? `/${row.detail}` : ''}${row.input ? '/named' : ''}`;
+      const original = retryProblem(row.reason, row.detail, turn);
+      const result = skippedNameRetry(row.reason, row.detail, turn);
+      expect(result.action, label).toBe(row.action);
+      expect(result.problem, label).not.toContain('This message should');
+      if (row.action === 'left') {
+        expect(result.problem, label).toBe(original);
+        continue;
+      }
+      expect(result.problem, label).toContain(skip);
+      if (row.reason === 'too_long' || row.detail === 'bubble_length') {
+        expect(result.problem, label).toContain('about 80 characters');
+      }
+      if (row.action === 'kept') {
+        expect(result.problem, label).toBe(`${original} ${skip}`);
+        continue;
+      }
+      if (
+        row.reason === 'question' ||
+        row.reason === 'labels_step' ||
+        row.reason === 'other_connector' ||
+        row.reason === 'premature' ||
+        row.reason === 'postal_opener' ||
+        (row.reason === 'topic' &&
+          row.detail !== 'too_many_bubbles' &&
+          row.detail !== 'bubble_length')
+      ) {
+        expect(result.problem, label).toBe(skip);
+      }
+    }
+    expect(skippedNameRetry('expecting_age', undefined, input).problem).not.toContain(
+      'then one question',
+    );
+    expect(skippedNameRetry('activities_again', undefined, input).problem).not.toContain(
+      'ends with one question',
+    );
+    expect(skippedNameRetry('kids_name_again', undefined, input).problem).not.toContain(
+      'exactly one question',
+    );
+    expect(skippedNameRetry('place_closed', undefined, input).problem).not.toContain('ask `next`');
+    expect(skippedNameRetry('topic', 'too_many_bubbles', input).problem).not.toContain(
+      'and one question',
+    );
+    expect(skippedNameRetry('invented', 'bare_nothing', input).problem).not.toContain(
+      'End with exactly one question',
+    );
+    expect(skippedNameRetry('invented', 'unsearched_nothing', input).problem).not.toContain(
+      'and ask one question',
+    );
+    expect(skippedNameRetry('stop_still_asking', undefined, input).problem).not.toContain(
+      'and ask.',
+    );
+    expect(skippedNameRetry('identity', 'price', input).problem).not.toContain(
+      'closest real next step',
+    );
+    expect(skippedNameRetry('reasked', undefined, input).problem).not.toContain('Move on');
+    expect(skippedNameRetry('argued_name', undefined, named).problem).not.toContain(
+      'Pick up one opener item',
+    );
+    expect(skippedNameRetry('reasked', undefined, named).problem).not.toContain(
+      'Pick up one opener item',
+    );
   });
 
   it('with model fields on, a skipped-name reply sends from asksCount and a missing field retries the skip', async () => {

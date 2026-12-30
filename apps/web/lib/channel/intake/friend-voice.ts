@@ -4537,8 +4537,10 @@ export async function speakFriend(
       if (firstTextFriendReadEnabled() && composed.expecting === true) capture.expecting = true;
       // The model's fields, not the parent's words. An omitted field changes nothing.
       if (input.parentWords.trim().length > 0) capture = applyModelAnswer(capture, composed);
-      // A this-turn name skip with no question of their own: every retry accepts
-      // the skip and asks nothing. When they also asked, answering stays first.
+      // A this-turn name skip with no question of their own keeps the correction
+      // and adds the skip note. A correction that asks for a question or the next
+      // step is replaced. Answer retries stay as they are. When they also asked,
+      // answering stays first.
       const turnRetry = (
         reason: Parameters<typeof retryProblem>[0],
         detail?: string,
@@ -4548,7 +4550,9 @@ export async function speakFriend(
           nameSkippedThisTurn(input, capture) &&
           !parentAskedThisTurn(input, composed.parentQuestion === true)
         ) {
-          return NAME_SKIPPED_RETRY;
+          // The open name turn, not the step the skip would advance to. A
+          // google-step correction would tell Hale they said yes to the link.
+          return skippedNameRetry(reason, detail, input).problem;
         }
         return retryProblem(reason, detail, judgeInput);
       };
@@ -5255,9 +5259,6 @@ export async function speakFriend(
           },
           'unusable',
         );
-        const skippedName =
-          nameSkippedThisTurn(input, capture) &&
-          !parentAskedThisTurn(input, judgeOptions.parentAsked === true);
         const nameDecline =
           firstTextFriendReadEnabled() &&
           judged.reason === 'privacy' &&
@@ -5273,13 +5274,7 @@ export async function speakFriend(
             draft,
             problem: turnRetry(
               judged.reason,
-              skippedName && (judged.reason === 'question' || judged.reason === 'topic')
-                ? 'name_skipped'
-                : nameDecline
-                  ? 'name_declined'
-                  : parentAsked
-                    ? 'parent_asked'
-                    : judged.detail,
+              nameDecline ? 'name_declined' : parentAsked ? 'parent_asked' : judged.detail,
               judgeInput,
             ),
           },
@@ -5453,7 +5448,7 @@ export async function speakFriend(
   const holdAsk =
     intakeKatWalkEnabled() &&
     (first.retry?.problem.includes("Leave the walk's next question out") === true ||
-      first.retry?.problem.startsWith('They skipped a name.') === true ||
+      first.retry?.problem.includes('They skipped a name.') === true ||
       connectorJustClosed(first.capture) ||
       nameSkippedThisTurn(input, first.capture));
   const advanced =
@@ -5690,6 +5685,114 @@ export function nameSkippedThisTurn(
 /** Retry text for a this-turn name skip. Accept the skip. Ask nothing. */
 const NAME_SKIPPED_RETRY =
   'They skipped a name. Accept that in a few words. This reply asks nothing: not that name, not the next item. Set asksCount to 0. Write it again.';
+
+export type SkippedNameRetryAction = 'kept' | 'replaced' | 'left';
+
+/**
+ * This-turn name skip, and the parent did not ask. Decide by reason and detail.
+ * Keep a correction that does not ask for a question, and add the skip note.
+ * Replace a correction that asks for a question or the next step. Leave answer
+ * retries alone.
+ */
+export function skippedNameRetry(
+  reason: Parameters<typeof retryProblem>[0],
+  detail?: string,
+  input?: FriendVoiceInput,
+): { action: SkippedNameRetryAction; problem: string } {
+  const original = retryProblem(reason, detail, input);
+  if (
+    reason === 'dropped_ask' ||
+    reason === 'connect_with_answer' ||
+    detail === 'parent_asked' ||
+    detail === 'answer_missing' ||
+    detail === 'answer_not_first' ||
+    detail === 'answer_asks'
+  ) {
+    return { action: 'left', problem: original };
+  }
+  if (reason === 'too_long' || (reason === 'topic' && detail === 'bubble_length')) {
+    const length = retryProblem('topic', 'bubble_length', input);
+    return {
+      action: reason === 'too_long' ? 'replaced' : 'kept',
+      problem: `${length} ${NAME_SKIPPED_RETRY}`,
+    };
+  }
+  const mixed = skippedNameMixedCorrection(reason, detail, input);
+  if (mixed) return { action: 'replaced', problem: `${mixed} ${NAME_SKIPPED_RETRY}` };
+  if (skippedNameAsksQuestionOrNext(reason, detail)) {
+    return { action: 'replaced', problem: NAME_SKIPPED_RETRY };
+  }
+  return { action: 'kept', problem: `${original} ${NAME_SKIPPED_RETRY}` };
+}
+
+/** Corrections that ask for a question or the next walk step, with no separate fix to keep. */
+function skippedNameAsksQuestionOrNext(
+  reason: Parameters<typeof retryProblem>[0],
+  detail?: string,
+): boolean {
+  if (reason === 'question') {
+    return detail !== 'asks_nothing';
+  }
+  if (reason === 'topic') {
+    return detail !== 'negative_frame' && detail !== 'too_many_bubbles';
+  }
+  return (
+    reason === 'labels_step' ||
+    reason === 'other_connector' ||
+    reason === 'premature' ||
+    reason === 'postal_opener'
+  );
+}
+
+/** A real fix mixed with a question or next-step ask. Keep the fix. Drop the ask. */
+function skippedNameMixedCorrection(
+  reason: Parameters<typeof retryProblem>[0],
+  detail: string | undefined,
+  input: FriendVoiceInput | undefined,
+): string | null {
+  if (reason === 'expecting_age') {
+    return 'They are expecting, and that answers ages. One warm short line in your own words. Do not ask how old the baby is. Do not invent an age or a birth date. Write the reply again.';
+  }
+  if (reason === 'activities_again') {
+    return 'You already asked what activities, lessons, or sports they do, or they already asked to find a class. Do not ask that again. When facts.findLines has lines, name up to two of them. Keep the activity in facts.findAsk. Do not answer a drum or piano ask with a different activity. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, name the nearest alternative in the lines. Write the reply again.';
+  }
+  if (reason === 'kids_name_again' && detail !== 'continue') {
+    return "You already asked the child's name. Do not ask it again. When facts.findLines has lines, name up to two of them. Write the reply again.";
+  }
+  if (reason === 'place_closed') {
+    return 'They turned the place down twice, so it is settled, and the draft asked for it again. Accept the no, with no code, ZIP or town in it.';
+  }
+  if (reason === 'topic' && detail === 'too_many_bubbles') {
+    return 'Too many bubbles. At most two picks, one line each. A blank line between bubbles. Write it again.';
+  }
+  if (reason === 'invented' && detail === 'bare_nothing') {
+    return 'The search came back empty. Do not stop at nothing. Say first that nothing fits, then name the nearest alternative in facts.findLines. Set saysNothing only when facts.search.empty is true. Write it again.';
+  }
+  if (reason === 'invented' && detail === 'unsearched_nothing') {
+    return 'Do not say nothing. Nothing is allowed only when facts.search ran and facts.search.empty is true. When facts.findLines has lines, name up to two. When the only lines have misses, say first that nothing fits, then name that alternative. Write it again.';
+  }
+  if (reason === 'stop_still_asking') {
+    return 'It set stopAsking and still asked a question. stopAsking ends the conversation, so that question would never be answered. If the parent asked Hale to stop, write a close that asks nothing; if not, set stopAsking false.';
+  }
+  if (reason === 'identity' && detail === 'price' && threadOnboardingV2Enabled()) {
+    return 'They asked what Hale itself costs. Do not quote a Hale price. Say villagehale.com has those details. A class or camp price is not this: say the price from the find line when it is there, and when it is not, say that. Write it again.';
+  }
+  if (reason === 'argued_name' && input && offeredKidName(input)) {
+    const name = offeredKidName(input);
+    return `parentWords is one word (${name}). If it is a greeting, it is not a name. Otherwise accept it the first time, including an unusual name, and put it in children. Warmly acknowledge it as the child's name. Do not ask the child's name again, and do not ask what to call the parent. Write the reply again.`;
+  }
+  if (reason === 'reasked') {
+    const again =
+      input && offeredKidName(input)
+        ? "You asked again for something they already gave, or you asked the opener again. Say the child's name back. Do not ask the child's name again, and do not ask what to call the parent. Write the reply again."
+        : 'You acknowledged an answer and asked the same thing again. Write the reply again.';
+    if (input && input.findLines.length > 0) {
+      return `${again} Name a class from the find lines. Do not ask the name in place of naming the class.`;
+    }
+    return again;
+  }
+  return null;
+}
 
 /** A refused draft still carries a this-turn name skip, so the retry does not advance. */
 function captureKeepingNameSkip(
