@@ -66,7 +66,9 @@ describe('trailVerb — every verb the app writes maps to a human sentence', () 
       verb === 'billing_subscription_ended' ||
       // VIL-684 · a stored last-known opening date is internal state, never a parent sentence.
       verb === 'registration_window_remembered' ||
-      verb === 'registration_reminder_armed'
+      verb === 'registration_reminder_armed' ||
+      // VIL-977. Which memory rows a coach turn loaded is ops proof, never a parent sentence.
+      verb === 'coach_memory_brief_loaded'
     ) {
       expect(isInternalTrailVerb(verb)).toBe(true);
       return;

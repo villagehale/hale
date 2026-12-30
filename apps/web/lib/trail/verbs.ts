@@ -657,6 +657,9 @@ export const AUDIT_VERBS = [
   'memory_digest_planned',
   'memory_ephemeral_retired',
   'memory_aliases_indexed',
+  // VIL-977. Which family_memory_facts rows the coach brief rendered this turn.
+  // Ids and a count only. Hidden from History.
+  'coach_memory_brief_loaded',
   // ── same-activity meet / join-group (VIL-394) ───────────────────────────
   // This household's own yes. The trail sentence names no other household.
   'same_activity_opt_in_recorded',
@@ -2030,6 +2033,11 @@ const VERBS: Record<AuditVerb, Verb> = {
   memory_digest_planned: { sentence: 'prepared a memory summary', family: 'note' },
   memory_ephemeral_retired: { sentence: 'let go of a temporary detail', family: 'note' },
   memory_aliases_indexed: { sentence: 'indexed how it looks memories up', family: 'note' },
+  // Hidden from the trail via INTERNAL_TRAIL_VERBS; the neutral token below is never rendered.
+  coach_memory_brief_loaded: {
+    sentence: 'noted which memories this turn loaded',
+    family: 'note',
+  },
   health_checkpoint_marked_done: {
     sentence: 'you confirmed a health checkpoint is done',
     family: 'done',
@@ -2715,6 +2723,8 @@ export const INTERNAL_TRAIL_VERBS = [
   'google_connect_confirmed',
   'google_connect_declined',
   'google_connect_unavailable',
+  // VIL-977. Ops proof of which memory rows a coach turn loaded. Ids only.
+  'coach_memory_brief_loaded',
 ] as const satisfies readonly AuditVerb[];
 
 export function isInternalTrailVerb(actionTaken: string): boolean {
