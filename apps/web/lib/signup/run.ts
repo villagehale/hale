@@ -134,6 +134,7 @@ import {
   runPlanTakeBack,
 } from './plan/conversation';
 import { decideFieldsAfterClaim, sendApprovedAfterLastField } from './plan/fill-ask';
+import { signupPendingTurnRecoveryEnabled } from './plan/flag';
 import type { PlanPrepWriter } from './plan/prep';
 import { bindProviderEmailSender } from './plan/provider-email';
 import { untrustedActivityLabel } from './plan/reader';
@@ -732,6 +733,15 @@ async function runAuthorizedSignupTurn(
       if (turn !== 'unrelated') return turn;
     }
   }
+  // Flag on: the login-save model reads the turn before a yes/no reader can claim
+  // it as unclear. A yes that also mentions the login stays a go-ahead: that
+  // reader returns false, and the plan reader still sees the yes.
+  const recovered =
+    !structured && asks.length > 0 && signupPendingTurnRecoveryEnabled(input.familyId);
+  if (recovered) {
+    const early = await pendingLoginSaveTurn(database, input, deps, structured);
+    if (early) return early;
+  }
   const scoped = input.offerId ? asks.filter((ask) => ask.offerId === input.offerId) : asks;
   for (const ask of scoped) {
     const turn =
@@ -749,14 +759,14 @@ async function runAuthorizedSignupTurn(
       // Yes/no readers already left this turn unclaimed. A save-or-update login
       // ask can still mint a link; a yes that also mentions the login never
       // reaches here.
-      if (!turn.claimed) {
+      if (!turn.claimed && !recovered) {
         const saved = await pendingLoginSaveTurn(database, input, deps, structured);
         if (saved) return saved;
       }
       return turn;
     }
   }
-  const saved = await pendingLoginSaveTurn(database, input, deps, structured);
+  const saved = recovered ? null : await pendingLoginSaveTurn(database, input, deps, structured);
   return handoffAfterOffer(saved ?? UNCLAIMED);
 }
 

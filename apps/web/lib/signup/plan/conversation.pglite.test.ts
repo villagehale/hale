@@ -88,6 +88,8 @@ beforeEach(() => {
   vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', '');
   vi.stubEnv('BROWSER_USE_SIGNUP_ENABLED', '');
   vi.stubEnv(AUTHORIZED_SIGNUP_ENABLED_ENV, 'on');
+  // These proofs keep today's unwritten-reply path. The recovery flag has its own tests.
+  vi.stubEnv('SIGNUP_PENDING_TURN_RECOVERY_ENABLED', '');
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -753,6 +755,18 @@ describe('the day-before plan conversation', () => {
       planWriter: { write: async () => null },
     });
     expect(result).toMatchObject({ claimed: true, reply: null, unsent: 'reply_unwritten' });
+  });
+
+  it('a reply the model could not write is left for the coach when recovery is on', async () => {
+    vi.stubEnv('SIGNUP_PENDING_TURN_RECOVERY_ENABLED', 'true');
+    const f = await family();
+    const { planReader } = fakes({ verdict: 'unclear', question: 'Which day?', named: null });
+    const result = await runAuthorizedSignup(db.database, await turn(f), {
+      planReader,
+      planWriter: { write: async () => null },
+    });
+    expect(result).toMatchObject({ claimed: false, reply: null, outcome: 'not_claimed' });
+    expect(result.unsent).toBeUndefined();
   });
 
   it('the one-shot sign-up never reads a pending plan offer, even when the plan read is unrelated', async () => {

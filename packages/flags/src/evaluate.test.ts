@@ -531,6 +531,25 @@ describe('an env-only flag, read before any family is known', () => {
     ).toBe(true);
     expect(FLAG_BY_KEY['signup-pending-approval'].envOnly).toBe(true);
   });
+
+  it('pending-turn recovery: PostHog cannot light or darken the login-save and coach fallthrough', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('signup-pending-turn-recovery', undefined, ON)).toBe(false);
+    expect(
+      isEnabled('signup-pending-turn-recovery', undefined, {
+        ...ON,
+        SIGNUP_PENDING_TURN_RECOVERY_ENABLED: 'true\n',
+      }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('signup-pending-turn-recovery', undefined, {
+        ...ON,
+        SIGNUP_PENDING_TURN_RECOVERY_ENABLED: 'true',
+      }),
+    ).toBe(true);
+    expect(FLAG_BY_KEY['signup-pending-turn-recovery'].envOnly).toBe(true);
+  });
 });
 
 describe('VIL-871 · a signup family list narrows its flag and never lights it', () => {

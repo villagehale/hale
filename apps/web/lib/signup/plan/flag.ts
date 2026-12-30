@@ -79,3 +79,17 @@ export function registrationPlanAtOpenEnabled(
 ): boolean {
   return env[REGISTRATION_PLAN_AT_OPEN_ENABLED_ENV] === 'true';
 }
+
+/**
+ * A login-save ask on a pending offer is read before the plan reader can claim
+ * it as unclear, and a plan reply the writer cannot write is left for the coach.
+ * Off unless SIGNUP_PENDING_TURN_RECOVERY_ENABLED is exactly `true`. Env-only.
+ */
+export const SIGNUP_PENDING_TURN_RECOVERY_ENABLED_ENV = 'SIGNUP_PENDING_TURN_RECOVERY_ENABLED';
+
+export function signupPendingTurnRecoveryEnabled(
+  familyId: string | undefined,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('signup-pending-turn-recovery', familyId, env);
+}
