@@ -9,6 +9,7 @@ import {
 import { CLAIM_READ_MAX_BUDGET_MS } from '~/lib/channel/reconcile/claim-reader';
 import type { ReconcileView } from '~/lib/channel/reconcile/reconcile';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
+import { passportAckSeesReplyEnabled } from './ack-sees-reply';
 import { composePassportLine, interpretPassportReply } from './copy';
 import { interestPassportEnabled } from './flag';
 import {
@@ -124,8 +125,8 @@ export async function foldPassportIntoOutbound(args: {
             forbiddenActivityKeys: [],
           })
         : null;
-    const line = await composePassportLine(client, {
-      job: applied.acknowledgment ? 'acknowledge' : 'confirm',
+    const lineFacts = {
+      job: applied.acknowledgment ? ('acknowledge' as const) : ('confirm' as const),
       acknowledgment: applied.acknowledgment,
       language: await readParentLanguage(args.database, {
         familyId: args.familyId,
@@ -159,7 +160,12 @@ export async function foldPassportIntoOutbound(args: {
           })
         : null,
       nextStep: next,
-    });
+    };
+    // Flag off: the composer is called with the facts alone, so the request bytes stay
+    // today's. Flag on: the writer sees the reply already going out and may decline.
+    const line = passportAckSeesReplyEnabled(args.familyId)
+      ? await composePassportLine(client, lineFacts, { outboundReply: args.outboundBody })
+      : await composePassportLine(client, lineFacts);
     const appended = appendPassportLine(args.outboundBody, line.ok ? line.text : null, true);
     if (!appended.included) return args.outboundBody;
     if (line.ok) {

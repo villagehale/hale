@@ -255,6 +255,10 @@ export const FLAGS = [
   exact('orphan-user-sweep', 'ORPHAN_USER_SWEEP_ENABLED'),
   exact('parent-calendar-mirror', 'PARENT_CALENDAR_MIRROR_ENABLED'),
   exact('party-guest-model-copy', 'PARTY_GUEST_MODEL_COPY_ENABLED', { envOnly: true }),
+  // A passport acknowledgement may see the reply already going out, and the model
+  // may decline the extra line. Exact `true`. Unset stays off, and the composer
+  // keeps today's prompt bytes.
+  exact('passport-ack-sees-reply', 'HALE_PASSPORT_ACK_SEES_REPLY'),
   exact('registration-assisted-run', 'REGISTRATION_ASSISTED_RUN_ENABLED'),
   exact('registration-ladder', 'REGISTRATION_LADDER_ENABLED'),
   // VIL-870. A monthly cap on what Browser Use registrations may spend, in place of the
