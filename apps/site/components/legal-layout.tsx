@@ -6,6 +6,7 @@ import { SiteHeader } from '~/components/site-header';
 import { localeHref } from '~/i18n/navigation';
 import type { Locale } from '~/i18n/routing';
 import { getTranslator, isoToDate } from '~/i18n/server';
+import { siteJan1RedesignEnabled } from '~/lib/flags/jan1-redesign';
 
 /**
  * The long-form shell for /terms and /privacy on the marketing domain
@@ -51,6 +52,55 @@ export function LegalLayout({
   source?: string | null;
 }) {
   const t = getTranslator(locale, 'Legal');
+
+  if (siteJan1RedesignEnabled()) {
+    const art =
+      crossLinkHref === '/terms'
+        ? '/jan1/assets/photos/stamp-library.jpg'
+        : '/jan1/assets/photos/library.jpg';
+    return (
+      <div className="subpage">
+        <SiteHeader locale={locale} chrome="legal" source={source} />
+        <main id="main" className="sub-main sub-main-v4">
+          <section className="sub-hero sub-hero-v4 band-cream">
+            <div className="wrap sub-hero-grid">
+              <div className="sub-hero-copy">
+                <p className="hand-note">{t('eyebrow')}</p>
+                <h1>{title}</h1>
+                <p className="sub-lead">{t('lastUpdated', { date: isoToDate(lastUpdatedIso) })}</p>
+              </div>
+              <div className="sub-art" aria-hidden="true">
+                <figure className="sa-photo sa-main">
+                  <img src={art} alt="" />
+                </figure>
+              </div>
+            </div>
+          </section>
+          <section className="sub-section">
+            <div className="wrap guide-layout legal-layout">
+              <nav className="faq-jump" aria-label={t('onThisPage')}>
+                <span className="hand-note">{t('onThisPage')}</span>
+                {sections.map((section) => (
+                  <a key={section.id} href={`#${section.id}`}>
+                    {section.title}
+                  </a>
+                ))}
+              </nav>
+              <article className="doc legal-doc">
+                <div className="legal-intro">{intro}</div>
+                {children}
+                <p>
+                  {t('seeAlsoPre')} <a href={localeHref(locale, crossLinkHref)}>{crossLinkLabel}</a>
+                  .
+                </p>
+              </article>
+            </div>
+          </section>
+        </main>
+        <SiteFooter locale={locale} />
+      </div>
+    );
+  }
 
   return (
     <>

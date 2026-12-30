@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Jan1Pricing } from '~/components/jan1/pages';
 import { RedesignPricing } from '~/components/redesign/pricing';
 import { assertLocale } from '~/i18n/known-locale';
 import { absolutePageUrl, buildAlternates, ogLocale } from '~/i18n/metadata';
@@ -8,6 +9,7 @@ import { checkoutWasCancelled } from '~/lib/billing/checkout-success';
 import { PAID_PLANS_LINE } from '~/lib/billing/plain-price';
 import { sitePriceSurface } from '~/lib/billing/site-price-surface';
 import { visitorCheckoutCurrency } from '~/lib/billing/visitor-currency';
+import { siteJan1RedesignEnabled } from '~/lib/flags/jan1-redesign';
 import { openSitePlanV2 } from '~/lib/flags/plan-v2';
 import { intakePrefill } from '~/lib/intake-prefill';
 import { pageSource } from '~/lib/page-source';
@@ -71,22 +73,32 @@ export default async function PricingPage({ params, searchParams }: PageProps) {
         // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD is a serialized in-repo data object (no user input).
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <RedesignPricing
-        regionBlocked={checkoutCurrency === null}
-        noChargeLine={
-          checkoutWasCancelled(search) ? getTranslator(locale, 'Pricing')('noCharge') : null
-        }
-        locale={locale}
-        smsNumber={readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER)}
-        prefill={intakePrefill(locale)}
-        source={await pageSource(searchParams)}
-        promo={await requestHolidayPromo(locale, searchParams)}
-        blackFriday={await requestBlackFridayOffer(locale, searchParams)}
-        priceSurface={priceSurface}
-        paidPlansLine={paidPlansLine}
-        currency={currency}
-        headlineTest={await requestPricingHeadline()}
-      />
+      {siteJan1RedesignEnabled() ? (
+        <Jan1Pricing
+          locale={locale}
+          smsNumber={readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER)}
+          prefill={intakePrefill(locale)}
+          source={await pageSource(searchParams)}
+          currency={currency}
+        />
+      ) : (
+        <RedesignPricing
+          regionBlocked={checkoutCurrency === null}
+          noChargeLine={
+            checkoutWasCancelled(search) ? getTranslator(locale, 'Pricing')('noCharge') : null
+          }
+          locale={locale}
+          smsNumber={readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER)}
+          prefill={intakePrefill(locale)}
+          source={await pageSource(searchParams)}
+          promo={await requestHolidayPromo(locale, searchParams)}
+          blackFriday={await requestBlackFridayOffer(locale, searchParams)}
+          priceSurface={priceSurface}
+          paidPlansLine={paidPlansLine}
+          currency={currency}
+          headlineTest={await requestPricingHeadline()}
+        />
+      )}
     </>
   );
 }

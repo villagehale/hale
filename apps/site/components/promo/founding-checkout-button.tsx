@@ -96,7 +96,7 @@ function markTapReady(link: HTMLAnchorElement | null): void {
 
 export interface FoundingCheckoutLinkProps {
   placement: string;
-  phase: PromoPhase;
+  phase: PromoPhase | 'regular';
   currency: 'CAD' | 'USD';
   /** Which paid tier the visitor picked. It is the checkout query, and the analytics event. */
   plan: PromoTier;
@@ -105,6 +105,11 @@ export interface FoundingCheckoutLinkProps {
   query?: string;
   /** Annual is the sale. Monthly uses the v2 monthly price. */
   interval?: 'annual' | 'monthly';
+  /**
+   * Family checkout href from the Jan 1 redesign. When set, the tap posts here
+   * instead of the Plus/Max tier query. Attribution still rides on the click.
+   */
+  checkoutPath?: string;
   children: ReactNode;
 }
 
@@ -120,13 +125,24 @@ export function FoundingCheckoutButton({
   className,
   query = '',
   interval = 'annual',
+  checkoutPath,
   children,
   needsTap,
 }: FoundingCheckoutLinkProps & { needsTap: boolean }) {
   const capture = useAnalytics();
   const consentedIds = useConsentedIds();
-  const href = pricingCheckoutTarget(plan, query, interval);
-  const tapPlan = interval === 'monthly' ? `${plan}:monthly` : plan;
+  const href = checkoutPath
+    ? query
+      ? `${checkoutPath}&${query}`
+      : checkoutPath
+    : pricingCheckoutTarget(plan, query, interval);
+  const tapPlan = checkoutPath
+    ? interval === 'monthly'
+      ? 'family:monthly'
+      : 'family'
+    : interval === 'monthly'
+      ? `${plan}:monthly`
+      : plan;
   const openedAt = useRef(0);
   const resetTimer = useRef(0);
   const [opening, setOpening] = useState(false);
@@ -175,7 +191,7 @@ export function FoundingCheckoutButton({
           cta_placement: placement,
           promo_phase: phase,
           currency,
-          plan,
+          plan: checkoutPath ? tapPlan : plan,
         });
         let stored: string | null = null;
         let sourceCode: string | null = null;
@@ -191,7 +207,11 @@ export function FoundingCheckoutButton({
         const ids = consentedIds();
         const attributionQuery = pricingCheckoutQuery({ stored, search, sourceCode });
         const merged = [query, attributionQuery].filter(Boolean).join('&');
-        const target = pricingCheckoutTarget(plan, merged, interval);
+        const target = checkoutPath
+          ? merged
+            ? `${checkoutPath}&${merged}`
+            : checkoutPath
+          : pricingCheckoutTarget(plan, merged, interval);
         const fbq = (window as Window & { fbq?: (...args: unknown[]) => void }).fbq;
         if (needsTap) {
           event.preventDefault();

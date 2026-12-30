@@ -470,6 +470,10 @@ export const FLAGS = [
   // its pages are read one by one. Exact `true`. Env-only: the lookup is a city's, with no
   // family on the call.
   exact('site-agent-search', 'SITE_AGENT_SEARCH_ENABLED', { envOnly: true }),
+  // VIL-994. Jan 1 marketing-site redesign. Exact `true`, default off.
+  // Env-only: PostHog must not light a public site redesign. Production stays
+  // on the current site until the switch. The review preview sets the env.
+  exact('site-jan1-redesign', 'SITE_JAN1_REDESIGN_ENABLED', { envOnly: true }),
   // VIL-763. Intake stores a child name only when the parent gave one. Exact `true`
   // only; anything else keeps the previous stand-in write.
   exact('stated-child-name', 'STATED_CHILD_NAME_ENABLED', { envOnly: true }),

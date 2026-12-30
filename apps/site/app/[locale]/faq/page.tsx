@@ -1,18 +1,20 @@
 import type { Metadata } from 'next';
+import { Jan1Faq } from '~/components/jan1/pages';
 import { RedesignFaq } from '~/components/redesign/faq';
 import { tx } from '~/components/redesign/tx';
+import { assertLocale } from '~/i18n/known-locale';
 import { absolutePageUrl, buildAlternates, ogLocale } from '~/i18n/metadata';
 import type { Locale } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
 import { paidPlansYearlyAnswer } from '~/lib/billing/plain-price';
 import { visitorCurrency } from '~/lib/billing/visitor-currency';
 import { FAQ, faqJsonLd } from '~/lib/faq/index';
+import { siteJan1RedesignEnabled } from '~/lib/flags/jan1-redesign';
 import { intakePrefill } from '~/lib/intake-prefill';
 import { pageSource } from '~/lib/page-source';
 import { requestHolidayPromo } from '~/lib/promo/server';
 import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
 import { readSmsNumber } from '~/lib/text-entry';
-import { assertLocale } from '~/i18n/known-locale';
 
 interface PageProps {
   params: Promise<{ locale: Locale }>;
@@ -65,14 +67,24 @@ export default async function FaqPage({ params, searchParams }: PageProps) {
         // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD is a serialized in-repo data object (no user input).
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd(items, locale)) }}
       />
-      <RedesignFaq
-        locale={locale}
-        smsNumber={readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER)}
-        prefill={intakePrefill(locale)}
-        source={source}
-        currency={currency}
-        promo={promo}
-      />
+      {siteJan1RedesignEnabled() ? (
+        <Jan1Faq
+          locale={locale}
+          smsNumber={readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER)}
+          prefill={intakePrefill(locale)}
+          source={source}
+          currency={currency}
+        />
+      ) : (
+        <RedesignFaq
+          locale={locale}
+          smsNumber={readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER)}
+          prefill={intakePrefill(locale)}
+          source={source}
+          currency={currency}
+          promo={promo}
+        />
+      )}
     </>
   );
 }

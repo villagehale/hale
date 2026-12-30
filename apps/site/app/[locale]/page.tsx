@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { HomepagePricingClick } from '~/components/homepage-pricing-click';
+import { Jan1Home } from '~/components/jan1/pages';
 import { RedesignHome } from '~/components/redesign/home';
 import { assertLocale } from '~/i18n/known-locale';
 import type { Locale } from '~/i18n/routing';
@@ -7,6 +8,7 @@ import { homepagePricingClick } from '~/lib/analytics/homepage-pricing-click-env
 import { PAID_PLANS_LINE } from '~/lib/billing/plain-price';
 import { sitePriceSurface } from '~/lib/billing/site-price-surface';
 import { visitorCurrency } from '~/lib/billing/visitor-currency';
+import { siteJan1RedesignEnabled } from '~/lib/flags/jan1-redesign';
 import { holdSiteMetadata, openSitePlanV2 } from '~/lib/flags/plan-v2';
 import { intakePrefill } from '~/lib/intake-prefill';
 import { pageSource } from '~/lib/page-source';
@@ -74,18 +76,28 @@ export default async function LandingPage({
         // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD is a serialized in-repo data object (no user input).
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <RedesignHome
-        locale={locale}
-        smsNumber={smsNumber}
-        prefill={intakePrefill(locale)}
-        source={source}
-        promo={promo}
-        blackFriday={blackFriday}
-        priceSurface={priceSurface}
-        paidPlansLine={paidPlansLine}
-        heroSub={heroSub}
-        currency={currency}
-      />
+      {siteJan1RedesignEnabled() ? (
+        <Jan1Home
+          locale={locale}
+          smsNumber={smsNumber}
+          prefill={intakePrefill(locale)}
+          source={source}
+          currency={currency}
+        />
+      ) : (
+        <RedesignHome
+          locale={locale}
+          smsNumber={smsNumber}
+          prefill={intakePrefill(locale)}
+          source={source}
+          promo={promo}
+          blackFriday={blackFriday}
+          priceSurface={priceSurface}
+          paidPlansLine={paidPlansLine}
+          heroSub={heroSub}
+          currency={currency}
+        />
+      )}
       {pricingClick ? <HomepagePricingClick sendTo={pricingClick.sendTo} /> : null}
     </>
   );

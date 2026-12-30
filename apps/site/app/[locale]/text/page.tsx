@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
+import { Jan1Text } from '~/components/jan1/pages';
 import { RedesignText } from '~/components/redesign/text';
 import { assertLocale } from '~/i18n/known-locale';
 import { buildAlternates, socialMetadata } from '~/i18n/metadata';
 import type { Locale } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
+import { siteJan1RedesignEnabled } from '~/lib/flags/jan1-redesign';
 import { intakePrefill } from '~/lib/intake-prefill';
 import { shareQueryForRequest } from '~/lib/site/share-cards';
 import { readSmsNumber, textStartSource } from '~/lib/text-entry';
@@ -54,7 +56,14 @@ export default async function TextEntryPage({
   // `?s=` then `?code=`, folded to lowercase. Absent, repeated, or not a
   // source code → null, and the door stays the bare hello.
   const source = textStartSource(await searchParams);
-  return (
+  return siteJan1RedesignEnabled() ? (
+    <Jan1Text
+      locale={locale}
+      smsNumber={readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER)}
+      prefill={intakePrefill(locale)}
+      source={source}
+    />
+  ) : (
     <RedesignText
       locale={locale}
       smsNumber={readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER)}

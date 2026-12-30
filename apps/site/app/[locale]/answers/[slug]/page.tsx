@@ -1,16 +1,18 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { Jan1Guide } from '~/components/jan1/guide';
 import { RedesignGuide } from '~/components/redesign/guide';
+import { assertLocale } from '~/i18n/known-locale';
 import { absolutePageUrl, buildAlternates, ogLocale } from '~/i18n/metadata';
 import type { Locale } from '~/i18n/routing';
 import { allAnswers, getAnswer } from '~/lib/answers/index';
 import { answerJsonLd } from '~/lib/answers/structured-data';
+import { siteJan1RedesignEnabled } from '~/lib/flags/jan1-redesign';
 import { intakePrefill } from '~/lib/intake-prefill';
 import { pageSource } from '~/lib/page-source';
 import { notFoundMetadata } from '~/lib/site/not-found-copy';
 import { answerShareImage, shareQueryForRequest } from '~/lib/site/share-cards';
 import { readSmsNumber } from '~/lib/text-entry';
-import { assertLocale } from '~/i18n/known-locale';
 
 interface PageProps {
   params: Promise<{ locale: Locale; slug: string }>;
@@ -71,13 +73,23 @@ export default async function AnswerRoute({ params, searchParams }: PageProps) {
         // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD is a serialized in-repo data object (no user input) — the standard way to emit SEO structured data.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(answerJsonLd(page)) }}
       />
-      <RedesignGuide
-        locale={locale}
-        page={page}
-        smsNumber={readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER)}
-        prefill={intakePrefill(locale)}
-        source={await pageSource(searchParams)}
-      />
+      {siteJan1RedesignEnabled() ? (
+        <Jan1Guide
+          locale={locale}
+          page={page}
+          smsNumber={readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER)}
+          prefill={intakePrefill(locale)}
+          source={await pageSource(searchParams)}
+        />
+      ) : (
+        <RedesignGuide
+          locale={locale}
+          page={page}
+          smsNumber={readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER)}
+          prefill={intakePrefill(locale)}
+          source={await pageSource(searchParams)}
+        />
+      )}
     </>
   );
 }

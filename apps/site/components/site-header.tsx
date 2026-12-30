@@ -1,10 +1,12 @@
 import { ChooserLink } from '~/components/chooser-link';
+import { Jan1Header } from '~/components/jan1/header';
 import { LogoMark } from '~/components/logo-mark';
 import { Wordmark } from '~/components/wordmark';
 import { localeHref } from '~/i18n/navigation';
 import { type Locale, routing } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
 import { APP_URL } from '~/lib/app-url';
+import { siteJan1RedesignEnabled } from '~/lib/flags/jan1-redesign';
 import { intakePrefill } from '~/lib/intake-prefill';
 import { CONTACT_EMAIL, readSmsNumber } from '~/lib/text-entry';
 
@@ -38,6 +40,16 @@ export function SiteHeader({
   /** A `?s=` code this page already validated. The no-JS pill carries it. */
   source?: string | null;
 }) {
+  if (siteJan1RedesignEnabled()) {
+    return (
+      <Jan1Header
+        locale={locale}
+        smsNumber={readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER)}
+        prefill={intakePrefill(locale)}
+        source={source}
+      />
+    );
+  }
   const t = getTranslator(locale, 'Header');
   const common = getTranslator(locale, 'Common');
   const copied = getTranslator(locale, 'CheckoutSuccess');
