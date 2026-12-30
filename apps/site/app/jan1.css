@@ -2995,6 +2995,11 @@ html.jan1 .starter-spacer{ visibility: hidden; }
 @media (max-width: 700px){ html.jan1 .starter-spacer{ display: none; } }
 
 /* Jan 1 foundation overrides. Production stays on the current site while the flag is off. */
+/* The current site keeps Chinese words unsplit. Jan 1 headlines have no spaces, so they wrap. */
+html.jan1:lang(zh) {
+  word-break: normal;
+  line-break: auto;
+}
 html.jan1 { color-scheme: light; }
 html.jan1 body { background: var(--cream, #FCF8EE); }
 html.jan1 .skip-link { z-index: 80; }

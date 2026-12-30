@@ -77,6 +77,18 @@ describe('Jan 1 redesign flag', () => {
       );
       expect(answers.match(/guide-card/g)?.length).toBe(publishedAnswers.length);
       expect(publishedAnswers).toHaveLength(15);
+      const guide = renderToStaticMarkup(
+        await AnswerRoute({
+          params: Promise.resolve({ locale, slug }),
+          searchParams: Promise.resolve({}),
+        }),
+      );
+      if (locale === 'fr') {
+        expect(guide).toContain('Pourquoi mon nouveau-né veut-il boire sans arrêt le soir?');
+      }
+      if (locale === 'zh') {
+        expect(guide).toContain('为什么我家新生儿晚上总想吃？');
+      }
       const text = renderToStaticMarkup(
         await TextPage({ params, searchParams: Promise.resolve({}) }),
       );

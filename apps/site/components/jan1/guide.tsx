@@ -51,7 +51,7 @@ export function Jan1Guide({
               <p className="hand-note">
                 <a href={localeHref(locale, '/answers')}>{c('parenting guides')}</a>
               </p>
-              <h1>{page.question}</h1>
+              <h1>{c(page.question)}</h1>
               {stage ? (
                 <p className="sub-lead">
                   <span className="guide-meta">
