@@ -1,0 +1,69 @@
+{
+  "comment": "Replay of registration run 29071187-c45e-4090-b6f5-7e809fdf0568. No secret values. The agent typed an invented email, then the username alias while the password field still held the password, then the invented email again.",
+  "events": [
+    {
+      "id": 1,
+      "type": "run.created",
+      "data": {
+        "secret_bindings": [
+          { "alias": "provider_username", "allowed_domains": ["anc.ca.apm.activecommunities.com"] },
+          { "alias": "provider_password", "allowed_domains": ["anc.ca.apm.activecommunities.com"] }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "type": "core.event",
+      "data": {
+        "type": "tool_use",
+        "part": {
+          "type": "tool",
+          "tool": "browser_execute",
+          "state": {
+            "status": "completed",
+            "input": {
+              "code": "await page.fill('input[type=email]', 'x@example.invalid')"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "secret.typed",
+      "data": {
+        "secret": {
+          "alias": "provider_password",
+          "origin": "https://anc.ca.apm.activecommunities.com"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "secret.typed",
+      "data": {
+        "secret": {
+          "alias": "provider_username",
+          "origin": "https://anc.ca.apm.activecommunities.com"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "core.event",
+      "data": {
+        "type": "tool_use",
+        "part": {
+          "type": "tool",
+          "tool": "browser_execute",
+          "state": {
+            "status": "completed",
+            "input": {
+              "code": "await page.fill('input[type=email]', 'x@example.invalid')"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

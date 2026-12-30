@@ -21,9 +21,9 @@ import {
   credentialSecretBindings,
 } from '../credentials/bindings';
 import { providerAccountCreateEnabled } from '../credentials/flag';
-import { withPaymentHandoffBrowser } from '../payment-handoff/flag';
 import { LINK_SPEND_CEILING_CENTS, LinkApiError, type LinkCard } from '../link/client';
 import type { SignupPaymentWallet } from '../link/wallet';
+import { withPaymentHandoffBrowser } from '../payment-handoff/flag';
 import type { SiteChoice, SiteFees } from '../site-choices';
 import { takeoverLinkEnabled } from '../takeover/flag';
 import type { SignupIdentity } from '../types';
@@ -54,6 +54,12 @@ import {
 } from './outcome';
 import type { PageWitnessPorts } from './page-witness';
 import type { BrowserUsePlanResult } from './plan-engine';
+import {
+  emptySavedSignInWatch,
+  noteSavedSignInEvent,
+  watchingSavedSignIn,
+  withSavedSignIn,
+} from './saved-signin';
 import { type ProviderSessionSeeder, holdsNothing, portalSessionOnly } from './seed';
 import type { ProviderStorageState } from './vault';
 import { signupRunModel } from './worker-model';
@@ -467,6 +473,17 @@ export async function withControl(
   return `${skillBody}\n\n${await deps.loadTask(CONTROL_SKILL)}`;
 }
 
+export { withSavedSignIn };
+
+/** The one-shot signup skill, fill lines, and, when armed, the saved-sign-in lines. */
+export async function oneShotSignupTask(
+  deps: Pick<BrowserUseEngineDeps, 'loadTask'>,
+  credentials: BrowserUseSignupInput['credentials'],
+): Promise<string> {
+  const body = `${await withControl(deps, await deps.loadTask(SIGNUP_SKILL))}\n\n${await deps.loadTask(FILL_SKILL)}`;
+  return withSavedSignIn(deps, body, credentials);
+}
+
 export function taskWithFacts(skillBody: string, facts: Record<string, unknown>): string {
   return `${skillBody.trim()}\n\n## This registration\n\n\`\`\`json\n${JSON.stringify(facts, null, 2)}\n\`\`\`\n`;
 }
@@ -515,16 +532,55 @@ export class BrowserUseEngineThrew extends Error {
   }
 }
 
+export async function waitForSavedSignIn(
+  deps: BrowserUseEngineDeps,
+  runId: string,
+  deadline: number,
+  tracker: BrowserTracker = { browserId: null },
+  signIn?: {
+    credentials?: BrowserUseSignupInput['credentials'];
+    parentEmail?: string | null;
+  },
+): Promise<RunWait & { inventedCredentials: boolean }> {
+  const watch = emptySavedSignInWatch();
+  const watching = watchingSavedSignIn(signIn?.credentials);
+  const allowed = signIn?.parentEmail ? [signIn.parentEmail] : [];
+  const waited = await waitForRunUntil(
+    deps,
+    runId,
+    deadline,
+    tracker,
+    watching
+      ? {
+          onEvent: (event) => {
+            noteSavedSignInEvent(watch, event, allowed);
+          },
+          halt: () => watch.inventedEmail,
+        }
+      : undefined,
+  );
+  if (watch.inventedEmail) {
+    await deps.api.cancelRun(runId).catch(() => undefined);
+    console.warn({ runId, detail: 'invented_credentials' }, 'browser use: invented sign-in');
+  }
+  return { ...waited, inventedCredentials: watch.inventedEmail };
+}
+
 export async function waitForRun(
   deps: BrowserUseEngineDeps,
   runId: string,
   tracker: BrowserTracker = { browserId: null },
-): Promise<RunWait> {
-  const waited = await waitForRunUntil(
+  signIn?: {
+    credentials?: BrowserUseSignupInput['credentials'];
+    parentEmail?: string | null;
+  },
+): Promise<RunWait & { inventedCredentials: boolean }> {
+  const waited = await waitForSavedSignIn(
     deps,
     runId,
     deps.now().getTime() + RUN_DEADLINE_MS,
     tracker,
+    signIn,
   );
   if (waited.kind === 'timeout') await deps.api.cancelRun(runId).catch(() => undefined);
   return waited;
@@ -1020,7 +1076,7 @@ async function followActivationLink(
   if (!opened.ok && opened.detail === 'account_approved') {
     if (!sessionId) return opened;
     const task = taskWithFacts(
-      `${await withControl(deps, await deps.loadTask(SIGNUP_SKILL))}\n\n${await deps.loadTask(FILL_SKILL)}`,
+      await oneShotSignupTask(deps, input.credentials),
       signupFacts({ ...input, generatedAccountSignIn: true }),
     );
     const started = await startGeneratedAccountSignIn({
@@ -1041,7 +1097,7 @@ async function followActivationLink(
   if (!sessionId) return { ok: false, detail: 'activation_link_unopened' };
   const { resumeSessionRun } = await import('./session-resume');
   const task = taskWithFacts(
-    `${await withControl(deps, await deps.loadTask(SIGNUP_SKILL))}\n\n${await deps.loadTask(FILL_SKILL)}`,
+    await oneShotSignupTask(deps, input.credentials),
     signupFacts({ ...input, activationOpened: true }),
   );
   const bindings = activationFollowBindings(secretBindingsFor(input));
@@ -1077,7 +1133,7 @@ async function driveSignup(
     if (!profile.ok) return failure(profile.outcome, profile.detail);
 
     const task = taskWithFacts(
-      `${await withControl(deps, await deps.loadTask(SIGNUP_SKILL))}\n\n${await deps.loadTask(FILL_SKILL)}`,
+      await oneShotSignupTask(deps, input.credentials),
       signupFacts(input),
     );
     const run = await deps.api.createRun({
@@ -1102,7 +1158,13 @@ async function driveSignup(
     tracker.runId = run.id;
     tracker.sessionId = run.sessionId || null;
 
-    const waited = await waitForRun(deps, run.id, tracker);
+    const waited = await waitForRun(deps, run.id, tracker, {
+      credentials: input.credentials,
+      parentEmail: input.identity.parentEmail,
+    });
+    if (waited.inventedCredentials) {
+      return failure('needs_login', 'login_wall', { runId, sessionId });
+    }
     if (waited.kind === 'timeout') return failure('error', 'timeout', { runId, sessionId });
     const summary = await deps.api.getRun(run.id);
     ids = { runId, sessionId: summary.sessionId || sessionId, costUsd: summary.totalCostUsd };
@@ -1130,7 +1192,16 @@ async function driveSignup(
         return failure('error', followed.detail, ids);
       }
       runId = followed.runId;
-      const nextWait = await waitForRun(deps, followed.runId, tracker);
+      const nextWait = await waitForRun(deps, followed.runId, tracker, {
+        credentials: input.credentials,
+        parentEmail: input.identity.parentEmail,
+      });
+      if (nextWait.inventedCredentials) {
+        return failure('needs_login', 'login_wall', {
+          runId: followed.runId,
+          sessionId: ids.sessionId,
+        });
+      }
       if (nextWait.kind === 'timeout') {
         return failure('error', 'timeout', { runId: followed.runId, sessionId: ids.sessionId });
       }
@@ -1161,7 +1232,7 @@ async function driveSignup(
       ids.sessionId
     ) {
       const task = taskWithFacts(
-        `${await withControl(deps, await deps.loadTask(SIGNUP_SKILL))}\n\n${await deps.loadTask(FILL_SKILL)}`,
+        await oneShotSignupTask(deps, input.credentials),
         signupFacts({ ...input, activationOpened: true, generatedAccountSignIn: true }),
       );
       const started = await startGeneratedAccountSignIn({
@@ -1177,7 +1248,16 @@ async function driveSignup(
       });
       if (started.started) {
         runId = started.runId;
-        const signedWait = await waitForRun(deps, started.runId, tracker);
+        const signedWait = await waitForRun(deps, started.runId, tracker, {
+          credentials: input.credentials,
+          parentEmail: input.identity.parentEmail,
+        });
+        if (signedWait.inventedCredentials) {
+          return failure('needs_login', 'login_wall', {
+            runId: started.runId,
+            sessionId: ids.sessionId,
+          });
+        }
         if (signedWait.kind === 'timeout') {
           await deps.api.cancelRun(started.runId).catch(() => undefined);
         }
