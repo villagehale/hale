@@ -200,37 +200,30 @@ export function prefixSentencesToBubbles(
   return bubbles.join('\n\n');
 }
 
+/** Same ceiling the Linq transport enforces on a text part. */
+const CARRIER_TEXT_MAX = 10_000;
+
 /**
- * Keep each sentence whole through `holdTo`. A sentence past that breaks at a
- * space, and a piece does not end on a hyphen. Commas stay inside the sentence:
- * a break there is the mid-sentence bubble the parent reads as a cut-off text.
- * Nothing is added or dropped. Null only when the text is empty.
+ * One bubble per sentence the model wrote. A sentence over a soft pack stays
+ * whole. Past the carrier cap it breaks only at a clause the model already
+ * wrote. A sentence with no such pause stays whole. Nothing is added or
+ * dropped. Null only when the text is empty.
  */
-export function packSentencesWhole(text: string, holdTo: number): string | null {
+export function packSentencesWhole(text: string): string | null {
   const sentences = sentencePieces(text.replace(/\n+/gu, ' '));
-  if (sentences.length === 0 || holdTo < 1) return null;
+  if (sentences.length === 0) return null;
   const pieces: string[] = [];
   for (const sentence of sentences) {
-    if (sentence.length <= holdTo) {
+    if (sentence.length <= CARRIER_TEXT_MAX) {
       pieces.push(sentence);
       continue;
     }
-    let rest = sentence.trim();
-    while (rest.length > holdTo) {
-      let cut = rest.lastIndexOf(' ', holdTo);
-      while (cut > 0 && /[-–—]$/u.test(rest.slice(0, cut).trim())) {
-        cut = rest.lastIndexOf(' ', cut - 1);
-      }
-      if (cut <= 0) {
-        pieces.push(rest);
-        rest = '';
-        break;
-      }
-      const piece = rest.slice(0, cut).trim();
-      if (piece.length > 0) pieces.push(piece);
-      rest = rest.slice(cut + 1).trim();
+    const paused = clausesUnder(sentence, CARRIER_TEXT_MAX);
+    if (paused.length > 1 && paused.every((part) => part.length <= CARRIER_TEXT_MAX)) {
+      pieces.push(...paused);
+      continue;
     }
-    if (rest.length > 0) pieces.push(rest);
+    pieces.push(sentence);
   }
   if (pieces.length === 0) return null;
   return pieces.join('\n\n');
