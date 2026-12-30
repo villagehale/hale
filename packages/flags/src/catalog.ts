@@ -309,6 +309,10 @@ export const FLAGS = [
   // A staff-approval mail with no activation link parks the signup. Exact `true`.
   // Env-only: PostHog must not decide a parent-visible wait or a later sign-in.
   exact('signup-pending-approval', 'SIGNUP_PENDING_APPROVAL_ENABLED', { envOnly: true }),
+  // A pending-offer login-save ask is read before the yes/no readers can claim it
+  // as unclear, and a plan reply the writer cannot write falls through to the
+  // coach. Exact `true`. Env-only: PostHog must not change what a parent is sent.
+  exact('signup-pending-turn-recovery', 'SIGNUP_PENDING_TURN_RECOVERY_ENABLED', { envOnly: true }),
   exact('signup-sandbox-runtime', 'SIGNUP_SANDBOX_RUNTIME_ENABLED'),
   exact('travel-brief', 'TRAVEL_BRIEF_ENABLED', {
     allowlistEnv: 'TRAVEL_BRIEF_FAMILY_ALLOWLIST',

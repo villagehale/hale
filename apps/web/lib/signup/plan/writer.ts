@@ -231,28 +231,89 @@ function clockMinutes(hour: number, minute: number, mer: string | undefined): nu
   return h * 60 + minute;
 }
 
-export function clocksIn(text: string): number[] {
-  const out: number[] = [];
+type ClockHit = {
+  start: number;
+  end: number;
+  hour: number;
+  minute: number;
+  mer: string | undefined;
+};
+
+function meridiemToken(mer: string | undefined): 'am' | 'pm' | undefined {
+  const ap = mer?.replace(/\./g, '').toLowerCase();
+  return ap === 'am' || ap === 'pm' ? ap : undefined;
+}
+
+function clockHits(text: string): ClockHit[] {
+  const hits: ClockHit[] = [];
   for (const match of text.matchAll(CLOCK)) {
+    const start = match.index ?? 0;
+    const end = start + match[0].length;
     if (match[1] !== undefined) {
-      const mins = clockMinutes(Number(match[1]), Number(match[2]), match[3]);
-      if (mins !== null) out.push(mins);
+      hits.push({
+        start,
+        end,
+        hour: Number(match[1]),
+        minute: Number(match[2]),
+        mer: match[3],
+      });
       continue;
     }
     if (match[4] !== undefined) {
-      const mins = clockMinutes(Number(match[4]), 0, match[5]);
-      if (mins !== null) out.push(mins);
+      hits.push({ start, end, hour: Number(match[4]), minute: 0, mer: match[5] });
       continue;
     }
     if (match[6] !== undefined) {
-      const mins = clockMinutes(Number(match[6]), 0, match[7]);
-      if (mins !== null) out.push(mins);
+      hits.push({ start, end, hour: Number(match[6]), minute: 0, mer: match[7] });
       continue;
     }
     if (match[8] !== undefined) {
-      const mins = clockMinutes(Number(match[8]), Number(match[9]), undefined);
-      if (mins !== null) out.push(mins);
+      hits.push({
+        start,
+        end,
+        hour: Number(match[8]),
+        minute: Number(match[9]),
+        mer: undefined,
+      });
     }
+  }
+  return hits;
+}
+
+/** Hyphen, en dash, or em dash, with optional spaces: the range marks session labels use. */
+const RANGE_GAP = /^\s*[-–—]\s*$/;
+
+/**
+ * A trailing am/pm on a range applies to the start too, unless the start already
+ * has its own meridiem. When that shared reading would put the start after the
+ * end (`11:30-12:30pm`), the start takes the other half of the day.
+ */
+function applyRangeMeridiem(hits: ClockHit[], text: string): void {
+  for (let i = 0; i < hits.length - 1; i += 1) {
+    const start = hits[i];
+    const end = hits[i + 1];
+    if (!start || !end) continue;
+    if (meridiemToken(start.mer) || !meridiemToken(end.mer) || start.hour > 12) continue;
+    if (!RANGE_GAP.test(text.slice(start.end, end.start))) continue;
+    const trailing = meridiemToken(end.mer);
+    if (!trailing) continue;
+    let mer: 'am' | 'pm' = trailing;
+    const applied = clockMinutes(start.hour, start.minute, mer);
+    const endMins = clockMinutes(end.hour, end.minute, end.mer);
+    if (applied !== null && endMins !== null && applied > endMins) {
+      mer = mer === 'pm' ? 'am' : 'pm';
+    }
+    start.mer = mer;
+  }
+}
+
+export function clocksIn(text: string): number[] {
+  const hits = clockHits(text);
+  applyRangeMeridiem(hits, text);
+  const out: number[] = [];
+  for (const hit of hits) {
+    const mins = clockMinutes(hit.hour, hit.minute, hit.mer);
+    if (mins !== null) out.push(mins);
   }
   return out;
 }

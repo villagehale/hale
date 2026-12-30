@@ -55,6 +55,7 @@ import {
 import type { SignupTermsShown } from '../terms/types';
 import type { SignupSession } from '../types';
 import { decideFieldsAfterClaim, fieldAskAfterPlanYes } from './fill-ask';
+import { signupPendingTurnRecoveryEnabled } from './flag';
 import { type MismatchReader, createMismatchReader } from './mismatch-reader';
 import { noticeOpensAt } from './open-clock';
 import { hasPlanNotice } from './prep';
@@ -1400,6 +1401,16 @@ async function reply(
         facts: { moment: moment === 'offer' ? 'offer' : 'reply' },
         ref: plan.offerId,
       });
+    }
+    // The writer already retried with the violation fed back. Flag on: leave the
+    // turn unclaimed so the coach can still answer. Nothing canned is sent.
+    if (signupPendingTurnRecoveryEnabled(input.familyId)) {
+      return {
+        claimed: false,
+        outcome: 'not_claimed',
+        reply: null,
+        deliverOnThread: false,
+      };
     }
     return {
       claimed: true,

@@ -9,6 +9,7 @@ import {
   SIGNUP_PLAN_HARDENING_SKILL,
   SIGNUP_PLAN_REPLY_SKILL,
   SIGNUP_PLAN_THIS_TURN_SKILL,
+  clocksIn,
   createPlanReplyWriter,
   latestParentWords,
   planReplyBody,
@@ -99,6 +100,42 @@ describe('the plan reply gate', () => {
       'invented figure: a time that is not in the facts',
     );
     expect(planReplyViolations('It opens at 7:00 a.m. Which day first?', FACTS)).toEqual([]);
+  });
+
+  it('reads a trailing pm on the Prod gymnastics range as evening, including the start', () => {
+    // Prod, 2026-12-30: session label `Tue 6:45-7:45pm, Jan 5–Mar 2`. The parser
+    // used to take 6:45 as morning, so a correct 6:45 PM draft was refused as an
+    // invented figure and the parent got nothing.
+    const label = 'Tue 6:45-7:45pm, Jan 5–Mar 2';
+    expect(clocksIn(label)).toEqual([18 * 60 + 45, 19 * 60 + 45]);
+    const facts: PlanReplyFacts = {
+      ...FACTS,
+      sessions: [
+        {
+          label,
+          startsAt: '2027-01-05T23:45:00.000Z',
+          endsAt: '2027-01-06T00:45:00.000Z',
+          priceCents: 6210,
+        },
+      ],
+      maxPriceCents: 6210,
+    };
+    expect(
+      planReplyViolations('Gymnastics is Tuesday 6:45 PM to 7:45 PM. Want the link?', facts),
+    ).toEqual([]);
+    expect(planReplyViolations('I will text you at 6:30 PM.', facts)).toContain(
+      'invented figure: a time that is not in the facts',
+    );
+  });
+
+  it.each([
+    ['6:45-7:45pm', [18 * 60 + 45, 19 * 60 + 45]],
+    ['6:45pm-7:45pm', [18 * 60 + 45, 19 * 60 + 45]],
+    ['11:30am-12:30pm', [11 * 60 + 30, 12 * 60 + 30]],
+    ['11:30-12:30pm', [11 * 60 + 30, 12 * 60 + 30]],
+    ['18:45', [18 * 60 + 45]],
+  ] as const)('reads the common session clock %s', (label, expected) => {
+    expect(clocksIn(label)).toEqual([...expected]);
   });
 
   it('allows a fee that is in the bound listing facts', () => {
