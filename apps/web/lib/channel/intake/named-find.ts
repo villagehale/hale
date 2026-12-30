@@ -11,6 +11,7 @@ import {
   windowWeekdayName,
 } from '~/lib/channel/activity/catalog-keyword';
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
+import { statedFindArea } from '~/lib/channel/activity/find-constraints';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { locateTorontoPlace } from '~/lib/channel/activity/toronto-place';
 import {
@@ -515,12 +516,14 @@ export async function runNamedFind(input: {
       !dropNameOnlyReplyVenue(pick, input.offered, input.priorFindLines, input.priorReply),
   );
   // Unused fits still skip a class already shown. When nothing unused fits, the
-  // closest alternative may be a class this family already saw.
+  // closest alternative may be a class this family already saw. A stated area
+  // ranks ahead of the fee; the town fallback is not a stated area.
   const ranked = rankClassPicksAfterOffered(eligible, offered, {
     day,
     time: input.timeOfDay,
     maxPrice: input.maxPrice,
     ageMonths: input.ageMonths,
+    statedArea: statedFindArea(input.near, town),
   });
   return fromPicks(ranked, query.query.subject, keywords[0] ?? null);
 }

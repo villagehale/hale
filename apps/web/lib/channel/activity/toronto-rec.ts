@@ -17,6 +17,7 @@ import {
   catalogFeeFitsMax,
   hasClassFindConstraints,
   rankPicksByConstraints,
+  statedFindArea,
 } from '~/lib/channel/activity/find-constraints';
 import type { ActivityPick } from '~/lib/channel/activity/lane';
 import { torontoNeighbourhoodAt } from '~/lib/channel/activity/toronto-place';
@@ -655,6 +656,45 @@ function comparePrice(left: ActivityPick, right: ActivityPick): number {
   if (leftPrice == null) return 1;
   if (rightPrice == null) return -1;
   return leftPrice - rightPrice;
+}
+
+/**
+ * Venue distance and neighbourhood, from the same locator distance ranking uses.
+ * Alternative ranking needs these facts before it picks the one closest miss.
+ */
+export async function attachPickPlaceFacts(
+  picks: readonly ActivityPick[],
+  near: string | null | undefined,
+  locate: ((label: string) => Promise<{ lat: number; lng: number } | null>) | undefined,
+): Promise<ActivityPick[]> {
+  if (!near?.trim() || !locate || picks.length === 0) return [...picks];
+  const cached = memoLocate(locate);
+  const home = await cached(near.trim());
+  const labels = [
+    ...new Set(
+      picks.flatMap((pick) => {
+        const label = pick.venue?.trim();
+        return label ? [label] : [];
+      }),
+    ),
+  ];
+  const points = new Map<string, { lat: number; lng: number } | null>();
+  const queue = [...labels];
+  const workers = Array.from({ length: Math.min(8, queue.length) }, async () => {
+    while (queue.length > 0) {
+      const label = queue.shift();
+      if (!label) return;
+      points.set(label, await cached(label));
+    }
+  });
+  await Promise.all(workers);
+  return Promise.all(
+    picks.map(async (pick) => {
+      const label = pick.venue?.trim() || null;
+      const point = label ? (points.get(label) ?? null) : null;
+      return withPlaceFacts(pick, home, point);
+    }),
+  );
 }
 
 /** Nearest first. A pick the locator cannot place stays behind the ones it can. */
@@ -1348,6 +1388,7 @@ async function readKeywordCatalog(
   near?: string | null,
   locate?: (label: string) => Promise<{ lat: number; lng: number } | null>,
   offered?: readonly string[] | null,
+  town?: string | null,
 ): Promise<TorontoRecRead> {
   const words = acceptCatalogKeywords([...keywords]);
   // An empty word is the city class catalog: age and a city, with no activity named.
@@ -1380,6 +1421,7 @@ async function readKeywordCatalog(
     maxPrice: constraints?.maxPrice,
     ageMonths,
     openSpots: Boolean(constraints?.day || constraints?.time || constraints?.maxPrice != null),
+    statedArea: statedFindArea(near, town),
   };
   const classConstrained = hasClassFindConstraints(constraintInput);
   const candidates = classConstrained
@@ -1393,8 +1435,13 @@ async function readKeywordCatalog(
         maxPrice: null,
       }).map((row) => row.pick)
     : [];
+  // Place facts before the alternative pick: area is a stated constraint, and
+  // the fee ranker cannot see it until the venue is placed.
+  const placedCandidates = classConstrained
+    ? await attachPickPlaceFacts(candidates, near, locate)
+    : candidates;
   const fitted = classConstrained
-    ? rankClassPicksAfterOffered(candidates, offered, constraintInput)
+    ? rankClassPicksAfterOffered(placedCandidates, offered, constraintInput)
     : chooseKeywordPicks(items, ageMonths, window, constraints);
   // Name order is a catalog concern. The ranker keeps the caller's fit order.
   const namedFits = classConstrained
@@ -1538,6 +1585,7 @@ export async function readTorontoRec(
       options.near,
       options.locate,
       options.offered,
+      query.town,
     );
   }
   if (intent === 'weekend') {
@@ -1553,6 +1601,7 @@ export async function readTorontoRec(
         options.near,
         options.locate,
         options.offered,
+        query.town,
       );
     }
     const weekend = await readWeekendDropIn(
@@ -1612,34 +1661,52 @@ export async function readTorontoRec(
     maxPrice: constraints.maxPrice,
     ageMonths: options.ageMonths,
     openSpots: Boolean(constraints.day || constraints.time || constraints.maxPrice != null),
+    statedArea: statedFindArea(options.near, query.town),
   };
+  const placedSwimFits = await attachPickPlaceFacts(swimFits, options.near, options.locate);
+  const placedSwimCandidates = await attachPickPlaceFacts(
+    swimCandidates,
+    options.near,
+    options.locate,
+  );
   // Rank fits here, before distance. runNamedFind ranks again and keeps fit order.
   const swimPicks = hasClassFindConstraints(swimConstraintInput)
-    ? rankPicksByConstraints(swimFits.length > 0 ? swimFits : swimCandidates, swimConstraintInput)
+    ? rankPicksByConstraints(
+        placedSwimFits.length > 0 ? placedSwimFits : placedSwimCandidates,
+        swimConstraintInput,
+      )
     : swimFits.length > 0
       ? swimFits
-      : rankPicksByConstraints(swimCandidates, {
+      : rankPicksByConstraints(placedSwimCandidates, {
           day: constraints.day,
           time: constraints.time,
           maxPrice: constraints.maxPrice,
           ageMonths: options.ageMonths,
+          statedArea: swimConstraintInput.statedArea,
         });
   const skateCandidates = preferCaregiver(skateRead.picks);
   const skateFits = skateCandidates
     .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths))
     .filter((pick) => skateMatchesConstraints(pick, constraints));
+  const placedSkateFits = await attachPickPlaceFacts(skateFits, options.near, options.locate);
+  const placedSkateCandidates = await attachPickPlaceFacts(
+    skateCandidates,
+    options.near,
+    options.locate,
+  );
   const skatePicks = hasClassFindConstraints(swimConstraintInput)
     ? rankPicksByConstraints(
-        skateFits.length > 0 ? skateFits : skateCandidates,
+        placedSkateFits.length > 0 ? placedSkateFits : placedSkateCandidates,
         swimConstraintInput,
       )
     : skateFits.length > 0
       ? skateFits
-      : rankPicksByConstraints(skateCandidates, {
+      : rankPicksByConstraints(placedSkateCandidates, {
           day: constraints.day,
           time: constraints.time,
           maxPrice: constraints.maxPrice,
           ageMonths: options.ageMonths,
+          statedArea: swimConstraintInput.statedArea,
         });
 
   const picks = await rankPicksByDistance(

@@ -12,6 +12,27 @@ export interface FindConstraintInput {
   ageMonths?: readonly number[] | null;
   /** When set, a full class is not a fit. A later alternative still prefers an open spot. */
   openSpots?: boolean | null;
+  /**
+   * Neighbourhood or part of the city the parent named. When set, a closest
+   * alternative in that area ranks ahead of a cheaper one outside it. The town
+   * alone is not a stated area.
+   */
+  statedArea?: string | null;
+}
+
+/**
+ * The parent named a neighbourhood or part of the city. The town fallback from
+ * findAreaFor is ranking-from, not a stated area, so alternative order stays.
+ */
+export function statedFindArea(
+  near: string | null | undefined,
+  town: string | null | undefined,
+): string | null {
+  const area = near?.trim() ?? '';
+  if (!area) return null;
+  const city = town?.trim() ?? '';
+  if (city && area.toLowerCase() === city.toLowerCase()) return null;
+  return area;
 }
 
 const DAY_TOKEN: Record<FindDay, string> = {
@@ -149,6 +170,77 @@ function alternativePrice(pick: ActivityPick): number {
   return catalogFeeCeiling(pick.price) ?? Number.POSITIVE_INFINITY;
 }
 
+function foldAreaLabel(label: string): string {
+  const lower = label.toLowerCase();
+  let folded = '';
+  let pendingSpace = false;
+  for (const ch of lower) {
+    const code = ch.charCodeAt(0);
+    const letterOrDigit = (code >= 97 && code <= 122) || (code >= 48 && code <= 57);
+    if (!letterOrDigit) {
+      pendingSpace = folded.length > 0;
+      continue;
+    }
+    if (pendingSpace) folded += ' ';
+    pendingSpace = false;
+    folded += ch;
+  }
+  return folded;
+}
+
+/** Catalog area or venue names the stated place. Not a scan of a parent's message. */
+function areaLabelFits(label: string | null | undefined, statedArea: string): boolean {
+  const left = foldAreaLabel(label ?? '');
+  const right = foldAreaLabel(statedArea);
+  if (!left || !right) return false;
+  return (
+    left === right ||
+    left.startsWith(`${right} `) ||
+    left.endsWith(` ${right}`) ||
+    left.includes(` ${right} `)
+  );
+}
+
+function pickDistanceKm(pick: ActivityPick): number {
+  return typeof pick.distanceKm === 'number' && Number.isFinite(pick.distanceKm)
+    ? pick.distanceKm
+    : Number.POSITIVE_INFINITY;
+}
+
+/**
+ * Kilometres past the nearest placed alternative that still count as the same
+ * stated area. A part of the city is wider than one hall; a class across town
+ * is not.
+ */
+const STATED_AREA_CLUSTER_KM = 5;
+
+function pickNamesStatedArea(pick: ActivityPick, statedArea: string): boolean {
+  return areaLabelFits(pick.area, statedArea) || areaLabelFits(pick.venue, statedArea);
+}
+
+/**
+ * Alternatives in the parent's stated area. A catalog area or venue that names
+ * that place wins. Otherwise the placed classes nearest that area, within one
+ * local cluster, are in it. When nothing can be placed, the pool is unchanged.
+ */
+function alternativesInStatedArea<T extends { pick: ActivityPick }>(
+  pool: readonly T[],
+  statedArea: string | null | undefined,
+): T[] {
+  const stated = statedArea?.trim() ?? '';
+  if (!stated) return [...pool];
+  const named = pool.filter((entry) => pickNamesStatedArea(entry.pick, stated));
+  if (named.length > 0) return named;
+  const placed = pool.filter((entry) => Number.isFinite(pickDistanceKm(entry.pick)));
+  if (placed.length === 0) return [...pool];
+  const nearest = Math.min(...placed.map((entry) => pickDistanceKm(entry.pick)));
+  const clustered = pool.filter((entry) => {
+    const km = pickDistanceKm(entry.pick);
+    return Number.isFinite(km) && km <= nearest + STATED_AREA_CLUSTER_KM;
+  });
+  return clustered.length > 0 ? clustered : [...pool];
+}
+
 /**
  * Fits stay unmarked. When none fit, one closest open alternative keeps its
  * miss keys so the model can say what is closest. A miss is never returned as
@@ -156,6 +248,8 @@ function alternativePrice(pick: ActivityPick): number {
  * open age-fit row is there. An adapted catalog program is not the fit or the
  * alternative when a general program is still there. When the remaining miss
  * is price, the alternative is the open age-fit row closest above the max.
+ * When the parent named an area, an alternative in that area ranks ahead of
+ * the fee. Fits keep their current order.
  */
 export function rankPicksByConstraints(
   picks: readonly ActivityPick[],
@@ -178,7 +272,10 @@ export function rankPicksByConstraints(
   });
   if (fits.length > 0) return fits.map((entry) => entry.pick);
   const open = scored.filter((entry) => entry.open);
-  const pool = preferGeneralPrograms(open.length > 0 ? open : scored);
+  const pool = alternativesInStatedArea(
+    preferGeneralPrograms(open.length > 0 ? open : scored),
+    constraints.statedArea,
+  );
   const ranked = [...pool].sort((left, right) => {
     if (left.ageFit !== right.ageFit) return left.ageFit ? -1 : 1;
     if (left.misses.length !== right.misses.length) return left.misses.length - right.misses.length;

@@ -1926,6 +1926,156 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.picks[0]?.misses).toEqual(['price']);
   });
 
+  it('prefers a pricier in-area Saturday alternative over a cheaper one outside the stated area', async () => {
+    const east = catalogRow({
+      id: 210101,
+      name: 'East Studio',
+      day: 'Sat',
+      time: '10:00 AM - 11:00 AM',
+      age: 'Age at least 6 yrs but less than 13 yrs,',
+      fee: '$63.72',
+      open: 4,
+      enrolled: 1,
+      venue: 'Beaches Rec Centre',
+    });
+    const west = catalogRow({
+      id: 210102,
+      name: 'West Studio',
+      day: 'Sat',
+      time: '10:30 AM - 11:30 AM',
+      age: 'Age at least 6 yrs but less than 13 yrs,',
+      fee: '$5.52',
+      open: 6,
+      enrolled: 1,
+      venue: 'Weston Lions Arena',
+    });
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'class', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client: pagedCatalogClient([west, east]),
+        program: 'keyword',
+        keyword: 'class',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 1,
+        near: 'east end',
+        locate: async (label) => {
+          if (label === 'east end') return { lat: 43.67, lng: -79.3 };
+          if (label === 'Beaches Rec Centre') return { lat: 43.67, lng: -79.3 };
+          if (label === 'Weston Lions Arena') return { lat: 43.7, lng: -79.52 };
+          return null;
+        },
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks).toHaveLength(1);
+    expect(read.picks[0]?.name).toBe('East Studio');
+    expect(read.picks[0]?.price).toBe('$63.72');
+    expect(read.picks[0]?.misses).toEqual(['price']);
+  });
+
+  it('keeps the out-of-area alternative venue when only far Saturday classes miss the max', async () => {
+    const west = catalogRow({
+      id: 210102,
+      name: 'West Studio',
+      day: 'Sat',
+      time: '10:30 AM - 11:30 AM',
+      age: 'Age at least 6 yrs but less than 13 yrs,',
+      fee: '$5.52',
+      open: 6,
+      enrolled: 1,
+      venue: 'Weston Lions Arena',
+    });
+    const farther = catalogRow({
+      id: 210103,
+      name: 'Farther West Studio',
+      day: 'Sat',
+      time: '11:00 AM - 12:00 PM',
+      age: 'Age at least 6 yrs but less than 13 yrs,',
+      fee: '$8.10',
+      open: 3,
+      enrolled: 1,
+      venue: 'Etobicoke Olympium',
+    });
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'class', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client: pagedCatalogClient([west, farther]),
+        program: 'keyword',
+        keyword: 'class',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 1,
+        near: 'east end',
+        locate: async (label) => {
+          if (label === 'east end') return { lat: 43.67, lng: -79.3 };
+          if (label === 'Weston Lions Arena') return { lat: 43.7, lng: -79.52 };
+          if (label === 'Etobicoke Olympium') return { lat: 43.65, lng: -79.57 };
+          return null;
+        },
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks).toHaveLength(1);
+    expect(read.picks[0]?.name).toBe('West Studio');
+    expect(read.picks[0]?.misses).toEqual(['price']);
+    expect(Boolean(read.picks[0]?.area?.trim() || read.picks[0]?.venue?.trim())).toBe(true);
+    expect(read.picks[0]?.venue).toBe('Weston Lions Arena');
+  });
+
+  it('keeps the cheapest Saturday alternative when the named area is only the town', async () => {
+    const east = catalogRow({
+      id: 210101,
+      name: 'East Studio',
+      day: 'Sat',
+      time: '10:00 AM - 11:00 AM',
+      age: 'Age at least 6 yrs but less than 13 yrs,',
+      fee: '$63.72',
+      open: 4,
+      enrolled: 1,
+      venue: 'Beaches Rec Centre',
+    });
+    const west = catalogRow({
+      id: 210102,
+      name: 'West Studio',
+      day: 'Sat',
+      time: '10:30 AM - 11:30 AM',
+      age: 'Age at least 6 yrs but less than 13 yrs,',
+      fee: '$5.52',
+      open: 6,
+      enrolled: 1,
+      venue: 'Weston Lions Arena',
+    });
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'class', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client: pagedCatalogClient([west, east]),
+        program: 'keyword',
+        keyword: 'class',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 1,
+        near: 'Toronto',
+        locate: async (label) => {
+          if (label === 'Toronto') return { lat: 43.65, lng: -79.38 };
+          if (label === 'Beaches Rec Centre') return { lat: 43.67, lng: -79.3 };
+          if (label === 'Weston Lions Arena') return { lat: 43.7, lng: -79.52 };
+          return null;
+        },
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks).toHaveLength(1);
+    expect(read.picks[0]?.name).toBe('West Studio');
+    expect(read.picks[0]?.price).toBe('$5.52');
+  });
+
   it('keeps an already-shown closer alternative when Saturday under $1 fits nothing', async () => {
     const basketball = catalogRow({
       id: 208197,
