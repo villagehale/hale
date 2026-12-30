@@ -24,7 +24,7 @@ export function Jan1TextMain({
   const composerHref = smsNumber ? buildSmsHref(smsNumber, source, prefill, 'cross') : undefined;
   return (
     <main id="main" className="sub-main sub-main-v4">
-      <section className="sub-hero sub-hero-v4 band-yellow">
+      <section className="sub-hero sub-hero-v4 band-yellow text-hero">
         <div className="wrap sub-hero-grid">
           <div className="sub-hero-copy">
             <p className="hand-note">{c('text hale')}</p>

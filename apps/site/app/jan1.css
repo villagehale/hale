@@ -3882,3 +3882,11 @@ html.jan1 .sub-hero-v4 .wrap.sub-hero-grid:has(.sub-art-chat){ gap: 64px; }
 html.jan1 .sub-hero-v4 .wrap.sub-hero-grid:has(.sub-art-chat){ gap: 104px; }
 }
 
+/* The English text headline has a desktop line break. Longer translations stay on the same two-column layout by wrapping inside the copy column. */
+@media (min-width: 961px) {
+  html.jan1:lang(fr) .text-hero .wrap.sub-hero-grid:has(.sub-art-chat),
+  html.jan1:lang(zh) .text-hero .wrap.sub-hero-grid:has(.sub-art-chat) {
+    grid-template-columns: minmax(0, 560px) 300px;
+  }
+}
+
