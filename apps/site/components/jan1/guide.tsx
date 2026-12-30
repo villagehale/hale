@@ -5,10 +5,28 @@ import type { Locale } from '~/i18n/routing';
 import { getTranslator, isoToDate } from '~/i18n/server';
 import { FRAMEWORK_SOURCES } from '~/lib/answers/frameworks';
 import { guideStageFilter, headingSlug } from '~/lib/answers/guide-stage';
-import { getAnswer } from '~/lib/answers/index';
 import type { AnswerPage } from '~/lib/answers/types';
 import { jan1Copy } from './copy';
 import { TextCta } from './text-cta';
+
+/** Hero photo for each published guide, matching the v10 mockup. */
+const GUIDE_PHOTOS: Record<string, string> = {
+  'newborn-cluster-feeding': 'library.jpg',
+  'newborn-sleep-fragmented': 'stamp-music.jpg',
+  'newborn-safe-sleep-basics': 'stamp-library.jpg',
+  'introducing-peanuts-to-baby': 'stamp-library.jpg',
+  'starting-solids-when-ready': 'library.jpg',
+  'toddler-tantrums-how-to-handle': 'craft.jpg',
+  'toddler-biting-what-to-do': 'art.jpg',
+  'toddler-separation-anxiety-daycare': 'stamp-music.jpg',
+  'potty-training-readiness-signs': 'swim-boy.jpg',
+  'toddler-screen-time-guidelines': 'dance.jpg',
+  'child-homework-battles': 'library.jpg',
+  'child-sibling-fighting': 'camp.jpg',
+  'child-managing-screen-time': 'skate.jpg',
+  'teen-mental-health-warning-signs': 'swim-boy.jpg',
+  'teen-setting-boundaries-autonomy': 'soccer.jpg',
+};
 
 /** One template for every parenting guide. The article body is the existing answer content. */
 export function Jan1Guide({
@@ -27,9 +45,8 @@ export function Jan1Guide({
   const c = (english: string) => jan1Copy(locale, english);
   const article = getTranslator(locale, 'AnswerArticle');
   const stage = guideStageFilter(page.stage);
-  const related = page.related
-    .map(getAnswer)
-    .filter((item): item is AnswerPage => Boolean(item?.published));
+  const photo = GUIDE_PHOTOS[page.slug];
+  if (!photo) throw new Error(`No Jan 1 guide photo for ${page.slug}`);
   const toc = [
     { id: 'short-answer', title: article('shortAnswer') },
     { id: 'key-takeaways', title: article('keyTakeaways') },
@@ -62,7 +79,7 @@ export function Jan1Guide({
             </div>
             <div className="sub-art" aria-hidden="true">
               <figure className="sa-photo sa-main">
-                <img src="/jan1/assets/photos/craft.jpg" alt="" />
+                <img src={`/jan1/assets/photos/${photo}`} alt="" />
               </figure>
             </div>
           </div>
@@ -158,35 +175,6 @@ export function Jan1Guide({
             </article>
           </div>
         </section>
-        {related.length > 0 ? (
-          <section className="sub-section">
-            <div className="wrap">
-              <div className="center-head">
-                <p className="hand-note">{article('relatedGuides')}</p>
-              </div>
-              <div className="guide-grid">
-                {related.map((item, index) => {
-                  const itemStage = guideStageFilter(item.stage);
-                  return (
-                    <a
-                      key={item.slug}
-                      className={index % 2 === 1 ? 'guide-card tilt-r' : 'guide-card'}
-                      href={localeHref(locale, `/answers/${item.slug}`)}
-                    >
-                      <span className="guide-meta">
-                        <b>{itemStage ? c(itemStage.label) : item.stage}</b>
-                        {itemStage ? ` ${c(itemStage.range)}` : ''}
-                      </span>
-                      <h3>{c(item.question)}</h3>
-                      <p>{c(item.description)}</p>
-                      <span className="guide-read">{c('Read the guide →')}</span>
-                    </a>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-        ) : null}
         <section className="sub-cta">
           <div className="wrap">
             <p className="hand-note">{c('say hi to hale')}</p>

@@ -89,6 +89,15 @@ describe('Jan 1 redesign flag', () => {
       if (locale === 'zh') {
         expect(guide).toContain('为什么我家新生儿晚上总想吃？');
       }
+      expect(guide).toContain('/jan1/assets/photos/library.jpg');
+      expect(guide).not.toContain('guide-card');
+      const tantrums = renderToStaticMarkup(
+        await AnswerRoute({
+          params: Promise.resolve({ locale, slug: 'toddler-tantrums-how-to-handle' }),
+          searchParams: Promise.resolve({}),
+        }),
+      );
+      expect(tantrums).toContain('/jan1/assets/photos/craft.jpg');
       const text = renderToStaticMarkup(
         await TextPage({ params, searchParams: Promise.resolve({}) }),
       );
