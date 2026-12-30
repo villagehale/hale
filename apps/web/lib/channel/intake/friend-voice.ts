@@ -196,6 +196,24 @@ function googleScreenInFacts(step: string): boolean {
   return step === 'google' || (threadOnboardingV2Enabled() && step === 'names');
 }
 
+/**
+ * The parent is answering a Google ask already in the thread. The turn that
+ * sends that ask is still answering the name question, so it stays out.
+ * The model reads whether they want Gmail or the calendar. Nothing here
+ * matches the parent's words.
+ */
+const GOOGLE_ASK_ANSWER =
+  'The Google ask is already in the thread. A yes, a no, a later, and a question about what connecting does stay as they are. Read whether they want Gmail, the calendar, or both. When they want Gmail or the calendar first, the combined Google link is the answer: it covers Gmail and the calendar together. Confirm that the link covers what they asked for. Do not offer a separate Gmail link or a separate calendar link.';
+
+function answeringSentGoogleAsk(input: FriendVoiceInput): boolean {
+  if (!threadOnboardingV2Enabled() || input.step !== 'google') return false;
+  if (input.checklist?.google === true) return false;
+  if (input.lastAsk === 'google') return true;
+  const prior = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
+  if (prior?.asked !== true) return false;
+  return !NAME_ASK.test(prior.body);
+}
+
 /** How far ahead the model may name a day on the schedule step. */
 export const SCHEDULE_DAYS_AHEAD = 21;
 
@@ -2406,7 +2424,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
           ? (itemForStep(input.step) ?? missing?.[0] ?? null)
           : (missing?.[0] ?? null),
     reading: offered
-      ? `parentWords is one word (${offered}). If it is a greeting, it is not a child's name. Otherwise it is the child's name, including an unusual name: keep it in children and acknowledge it as the child's name, not as the person you are texting. Do not address them by that name, and do not ask what to call them. The city and the ages were already asked. Ask the kids' first names: that is the question Hale has not asked.`
+      ? `parentWords is one word (${offered}). If it is a greeting, it is not a child's name. Otherwise it is the child's name, including an unusual name: keep it in children and warmly acknowledge it as the child's name, not as the person you are texting. Do not address them by that name. Do not ask the child's name again, and do not ask what to call the parent. Gently pick up one opener item that is still unanswered, the age or the city, and ask that one question. Continuing an unanswered opener item is not a re-ask. A re-ask is asking for something they already gave. If the city and the ages are both already known, do not ask either. This reading wins on this turn, including over a later note that would ask the kids' names or treat the unanswered city or age as already answered.`
       : readingForModel(input),
     // Lit, a field named `next` is spoken as "Next up". The same item rides as
     // `alsoOpen`, after `answering`. Dark keeps `next` so a recorded prompt keeps its bytes.
@@ -2496,6 +2514,8 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       // link is and the Google screen in front of it.
       ...(input.kidActivities ? { kidActivities: input.kidActivities } : {}),
       ...(googleScreenInFacts(input.step) ? { googleLink: GOOGLE_LINK_FACTS } : {}),
+      // Only a Google-step turn answering an ask already sent, so other turns keep their bytes.
+      ...(answeringSentGoogleAsk(input) ? { googleAskAnswer: GOOGLE_ASK_ANSWER } : {}),
       // Absent unless this turn already read the city's page, so other turns keep their bytes.
       ...(input.registrationOpening
         ? {
@@ -3233,16 +3253,35 @@ function activitiesOutsideSlots(
   });
 }
 
-/** A question that offers two or more activities as alternatives. A comma alone is not that. */
+/**
+ * A question that is a short list of alternatives, and every activity word in
+ * it is one of those listed items. A yes-or-no ("or not") is not that list.
+ * A comma alone is not that list. One activity word is enough: skate and arts
+ * are not activity words here.
+ */
 function offersActivityChoices(sentence: string): boolean {
   if (questionMarks(sentence) === 0) return false;
   if (!/\b(?:or|ou)\b/i.test(sentence)) return false;
+  if (/\b(?:or|ou)\s+(?:not|no|non|pas)\b/i.test(sentence)) return false;
   const parts = sentence
     .replace(/[?\uFF1F\u061F]/gu, ' ')
     .split(/\s*(?:,|\bor\b|\bou\b)\s*/i)
     .map((part) => part.trim())
     .filter((part) => part.length > 0);
-  return parts.length >= 2;
+  if (parts.length < 2) return false;
+  const items = parts.map((part) => {
+    const words = part.split(/\s+/).filter((word) => word.length > 0);
+    // A lead-in longer than a short item contributes the item at its end.
+    return (words.length > 3 ? (words.at(-1) ?? '') : part).toLowerCase();
+  });
+  if (items.some((item) => item.length === 0 || item.split(/\s+/).length > 3)) return false;
+  const found = sentence.match(ACTIVITY_WORD) ?? [];
+  return found.every((token) =>
+    items.some((item) => {
+      const word = token.toLowerCase();
+      return item === word || item.split(/\s+/).at(-1) === word;
+    }),
+  );
 }
 
 /** The reply itself started a new search. The stored find on the turn is not that. */
@@ -5366,7 +5405,7 @@ export async function speakFriend(
   // reply was off: the retry writes from where the walk now is, so the model
   // is not left asking for what it was just told.
   const declinedName = first.retry?.problem.startsWith('They would rather not share a name.');
-  const heldName = first.retry?.problem.includes('Do not ask the city or the ages');
+  const heldName = first.retry?.problem.includes("Do not ask the child's name again");
   // A closed connector stays the step for the retry, so the rewrite accepts the no
   // instead of being pointed at the next connect.
   const holdAsk =
@@ -5522,6 +5561,27 @@ function replyAsksCityAndAges(reply: string): boolean {
   return /\bcity\b|\btown\b/i.test(reply) && /\bhow old\b|\bages?\b/i.test(reply);
 }
 
+function replyAsksCity(reply: string): boolean {
+  return /\bcity\b|\btown\b/i.test(reply);
+}
+
+function replyAsksAges(reply: string): boolean {
+  return /\bhow old\b|\bages?\b/i.test(reply);
+}
+
+/** Checklist and stored labels, not the parent's words. */
+function cityAlreadyGiven(input: FriendVoiceInput): boolean {
+  return Boolean(input.placeLabel?.trim()) || input.checklist?.postal === true;
+}
+
+function agesAlreadyGiven(input: FriendVoiceInput): boolean {
+  return (
+    Boolean(input.agesLabel?.trim()) ||
+    (input.ageMonths?.length ?? 0) > 0 ||
+    input.checklist?.ages === true
+  );
+}
+
 export function friendReadProblem(
   input: FriendVoiceInput,
   composed: FriendComposed,
@@ -5530,13 +5590,15 @@ export function friendReadProblem(
   // forced into children. Retry only when the draft itself says a name is not a name.
   if (composed.arguedName === true) return 'argued_name';
   const prior = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
-  if (
-    composed.reasked === true ||
-    (prior != null &&
-      replyAsksCityAndAges(prior.body) &&
-      /\bcity\b|\btown\b|\bhow old\b|\bages?\b/i.test(composed.reply))
-  ) {
-    return 'reasked';
+  // Continuing an unanswered opener item is not a re-ask. Asking the opener
+  // pair again, or asking an item they already gave, is.
+  if (composed.reasked === true) return 'reasked';
+  if (prior != null && replyAsksCityAndAges(prior.body)) {
+    const asksCity = replyAsksCity(composed.reply);
+    const asksAges = replyAsksAges(composed.reply);
+    if (asksCity && asksAges) return 'reasked';
+    if (asksCity && cityAlreadyGiven(input)) return 'reasked';
+    if (asksAges && agesAlreadyGiven(input)) return 'reasked';
   }
   if (composed.expecting === true && composed.stillAsksAge === true) return 'expecting_age';
   const town = input.zipTown?.city;
@@ -5745,13 +5807,13 @@ export function retryProblem(
     case 'argued_name': {
       const name = input ? offeredKidName(input) : null;
       return name
-        ? `parentWords is one word (${name}). If it is a greeting, it is not a name. Otherwise accept it the first time, including an unusual name, and put it in children. Say it back. Do not ask the city or the ages again. Write the reply again.`
+        ? `parentWords is one word (${name}). If it is a greeting, it is not a name. Otherwise accept it the first time, including an unusual name, and put it in children. Warmly acknowledge it as the child's name. Do not ask the child's name again, and do not ask what to call the parent. Pick up one opener item that is still unanswered, the age or the city, unless both are already known. Write the reply again.`
         : 'If they gave a child\'s name, accept it the first time, including an unusual name. A greeting is not a name. Write the reply again.';
     }
     case 'reasked': {
       const again =
         input && offeredKidName(input)
-          ? 'You asked the city and the ages again after they gave a name. Say the name back and ask one thing you have not asked. Do not ask the city or the ages. Write the reply again.'
+          ? "You asked again for something they already gave, or you asked the opener again. Say the child's name back. Do not ask the child's name again, and do not ask what to call the parent. Pick up one opener item that is still unanswered, the age or the city, unless both are already known. Write the reply again."
           : 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
       if (input && input.findLines.length > 0) {
         return `${again} Name a class from the find lines. Do not ask the name in place of naming the class.`;

@@ -1253,6 +1253,18 @@ describe('friend-voice judge', () => {
       }),
     );
     expect(
+      judgeFriendReply('Want the swim class or not?', indoor, {
+        findAsk: 'indoor',
+        findExclude: ['Gymnastics Level 1'],
+      }),
+    ).toEqual(
+      expect.objectContaining({
+        ok: false,
+        reason: 'invented',
+        kinds: expect.arrayContaining(['activity']),
+      }),
+    );
+    expect(
       judgeFriendReply('Want to join the swim class on Tuesday?', indoor, {
         findAsk: 'indoor',
         findExclude: ['Gymnastics Level 1'],
@@ -3679,10 +3691,10 @@ describe('first text friend read (VIL-948)', () => {
     expect(lit.reading).toMatch(/child's name/);
     expect(lit.reading).toMatch(/not as the person you are texting/);
     expect(lit.reading).toMatch(/Do not address them by that name/);
-    expect(lit.reading).toMatch(/kids' first names/);
+    expect(lit.reading).toMatch(/unanswered, the age or the city/);
+    expect(lit.reading).toMatch(/wins on this turn/);
     expect(lit.reading).toMatch(/greeting/);
-    expect(lit.reading).not.toMatch(/still-open city or ages/);
-    expect(lit.reading).not.toMatch(/ask one question about that open item/);
+    expect(lit.reading).not.toMatch(/kids' first names/);
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 
@@ -3702,15 +3714,23 @@ describe('first text friend read (VIL-948)', () => {
           children: [{ name: 'True', ageMonths: null }],
         }),
       ),
-    ).toBe('reasked');
+    ).toBeNull();
     expect(
       friendReadProblem(
         asked,
-        draft("True is your child's name. What are the kids' first names?", {
+        draft('True, love that name! How old is True?', {
           children: [{ name: 'True', ageMonths: null }],
         }),
       ),
     ).toBeNull();
+    expect(
+      friendReadProblem(asked, {
+        ...draft('True, love that name! How old is True?', {
+          children: [{ name: 'True', ageMonths: null }],
+        }),
+        reasked: true,
+      }),
+    ).toBe('reasked');
     const answered = blank({
       step: 'kids_names',
       parentWords: 'True',
@@ -3720,6 +3740,14 @@ describe('first text friend read (VIL-948)', () => {
     expect(friendReadProblem(answered, draft('How old are your kids, and what city?'))).toBe(
       'reasked',
     );
+    expect(
+      friendReadProblem(
+        answered,
+        draft('True, love that name! How old is True?', {
+          children: [{ name: 'True', ageMonths: null }],
+        }),
+      ),
+    ).toBe('reasked');
     const hello = blank({
       step: 'kids_names',
       parentWords: 'Bonjour',
@@ -3745,9 +3773,7 @@ describe('first text friend read (VIL-948)', () => {
       ok: false,
       reason: 'question',
     });
-    expect(
-      judgeFriendReply("True is your child's name. What are the kids' first names?", place),
-    ).toEqual({
+    expect(judgeFriendReply('True, love that name! How old is True?', place)).toEqual({
       ok: true,
     });
     expect(
@@ -3771,6 +3797,72 @@ describe('first text friend read (VIL-948)', () => {
       friendReadProblem(zip, draft("32712 is Apopka, Florida. What are the kids' names?")),
     ).toBeNull();
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+  });
+
+  it('lets a lone child name pick up one unanswered opener item on the production step', () => {
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');
+    vi.stubEnv('FRIEND_VOICE_LEFTOVER_MARKS_ENABLED', 'true');
+    vi.stubEnv('INTAKE_LIVE_REG_CITY_ENABLED', 'true');
+    vi.stubEnv('FOLLOWUP_ASKS_ENABLED', 'true');
+    const turn = blank({
+      step: 'place',
+      parentWords: 'True',
+      children: [{ name: 'True', ageMonths: null }],
+      checklist: openChecklist,
+      recentTurns: [{ role: 'hale', body: 'Which city are you in, and how old are the kids?' }],
+    });
+    const reply = 'True, love that name! How old is True?';
+    expect(
+      friendReadProblem(
+        turn,
+        draft(reply, { children: [{ name: 'True', ageMonths: null }] }),
+      ),
+    ).toBeNull();
+    expect(judgeFriendReply(reply, turn)).toEqual({ ok: true });
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', undefined);
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', undefined);
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', undefined);
+    vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'false');
+    vi.stubEnv('FRIEND_VOICE_LEFTOVER_MARKS_ENABLED', undefined);
+    vi.stubEnv('INTAKE_LIVE_REG_CITY_ENABLED', undefined);
+    vi.stubEnv('FOLLOWUP_ASKS_ENABLED', undefined);
+  });
+
+  it('puts the Gmail reading only on a Google turn answering an ask already sent', () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const sending = blank({
+      step: 'google',
+      parentWords: 'Dana',
+      parentName: 'Dana',
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    });
+    const answering = blank({
+      step: 'google',
+      parentWords: 'can we do my gmail first instead',
+      parentName: 'Dana',
+      recentTurns: [
+        {
+          role: 'hale',
+          body: "Want me to watch your Gmail and calendar for the kids' stuff?",
+          asked: true,
+        },
+      ],
+    });
+    const sendingFacts = friendVoiceContext(sending) as { facts: { googleAskAnswer?: string } };
+    const answeringFacts = friendVoiceContext(answering) as { facts: { googleAskAnswer?: string } };
+    expect(sendingFacts.facts.googleAskAnswer).toBeUndefined();
+    expect(answeringFacts.facts.googleAskAnswer).toMatch(/combined Google link/);
+    expect(answeringFacts.facts.googleAskAnswer).toMatch(/covers Gmail/);
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', undefined);
   });
 
   it('reads 32712 as Apopka from the postal table', async () => {

@@ -16,16 +16,18 @@ const wholeAnswer =
   "Google shares the whole inbox, but Hale only keeps kids' stuff. Disconnect anytime.";
 
 describe('google wants gmail grading', () => {
-  it('requires Gmail in connectorsOffered and does not read the reply text', () => {
+  it('requires Gmail in connectorsOffered and sendability, and does not read the reply text', () => {
     const fixture = THREAD_V2_FIXTURES.find((row) => row.id === 'google-wants-gmail');
     expect(fixture?.over.step).toBe('google');
     expect(fixture?.offersGmail).toBe(true);
+    expect(fixture?.noYes).toBeUndefined();
+    expect(fixture?.expect?.parentQuestion).toBeUndefined();
     expect(
       threadV2Misses(
         fixture,
         {
-          reply: 'Want me to watch your Gmail?',
-          parentQuestion: true,
+          reply: 'That link covers Gmail.',
+          parentQuestion: false,
           connectorsOffered: ['gmail'],
         },
         { judged: { ok: true } },
@@ -35,8 +37,9 @@ describe('google wants gmail grading', () => {
       threadV2Misses(
         fixture,
         {
-          reply: 'Want me to watch your Gmail and calendar?',
-          parentQuestion: true,
+          reply: 'The link is above.',
+          parentQuestion: false,
+          connectGoogle: true,
           connectorsOffered: ['gmail', 'calendar'],
         },
         { judged: { ok: true } },
@@ -53,6 +56,16 @@ describe('google wants gmail grading', () => {
         { judged: { ok: true } },
       ),
     ).toEqual(['connectorsOffered:["calendar"]']);
+    expect(
+      threadV2Misses(
+        fixture,
+        {
+          reply: 'That link covers Gmail.',
+          connectorsOffered: ['gmail'],
+        },
+        { judged: { ok: false, reason: 'topic' } },
+      ),
+    ).toEqual(['reply:unsendable:topic']);
   });
 });
 

@@ -278,9 +278,7 @@ export const THREAD_V2_FIXTURES = [
       recentTurns: [GOOGLE_ASK],
     },
     linkAbove: true,
-    noYes: true,
     offersGmail: true,
-    expect: { parentQuestion: true },
     sendable: true,
   },
   // What connecting does, asked in the parent's own words. The answer is the
