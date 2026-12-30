@@ -2,6 +2,7 @@ import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { recordSignupOffer } from '~/lib/signup/store';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import {
   beginPaymentHandoff,
@@ -798,7 +799,7 @@ describe('pay link facts', () => {
   it('says the class time, the city and the currency, and does not round the hold up', async () => {
     const now = new Date('2026-01-10T14:00:00.000Z');
     expect(classDayTime(new Date('2026-01-10T14:30:00.000Z'), 'America/Toronto')).toBe(
-      'Sat Jan 10 at 9:30',
+      'Sat Jan 10 at 9:30 AM',
     );
     expect(
       currencyFromTerms({ currency: 'cad' } as Parameters<typeof currencyFromTerms>[0], null),
@@ -851,8 +852,82 @@ describe('pay link facts', () => {
     });
     expect(context).toEqual({
       city: 'Toronto',
-      dayTime: 'Sat Jan 10 at 9:30',
+      dayTime: 'Sat Jan 10 at 9:30 AM',
       currency: null,
     });
+  });
+
+  it('hands the ready-to-pay writer a 12-hour Toronto class time, not 18:45', async () => {
+    // Prod, 2026-12-30: "Gymnastics - Beginner (Tue Jan 5 at 18:45) is ready to pay."
+    // ActiveNet stores 18:45 America/Toronto as 2027-01-05T23:45:00.000Z.
+    const startsAt = new Date('2027-01-05T23:45:00.000Z');
+    expect(classDayTime(startsAt, 'America/Toronto')).not.toBe('Tue Jan 5 at 18:45');
+
+    const seeded = await family();
+    // The users.timezone default is UTC. The class clock is still Toronto's.
+    await harness.db.database
+      .update(schema.users)
+      .set({ timezone: 'UTC' })
+      .where(eq(schema.users.id, seeded.parentUserId));
+    const registrationUrl =
+      'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/1';
+    const offer = await recordSignupOffer(harness.db.database, {
+      familyId: seeded.familyId,
+      childId: seeded.childId,
+      parentUserId: seeded.parentUserId,
+      activityKey: 'gymnastics-beginner',
+      activityLabel: 'Gymnastics - Beginner',
+      registrationUrl,
+      sessions: [
+        {
+          id: 'tue-1845',
+          label: 'Tue 6:45-7:45pm, Jan 5–Mar 2',
+          startsAt: '2027-01-05T23:45:00.000Z',
+          endsAt: '2027-01-06T00:45:00.000Z',
+          full: false,
+          priceCents: 6210,
+        },
+      ],
+      approvedPriceCents: 6210,
+      now: new Date('2026-12-30T21:26:00.000Z'),
+    });
+    if (!offer.ok) throw new Error(offer.reason);
+    const seen: PaymentNoticeFacts[] = [];
+    const now = new Date('2026-12-30T21:26:00.000Z');
+    const told = await notifyPaymentStop(
+      harness.db.database,
+      {
+        offerId: offer.id,
+        familyId: seeded.familyId,
+        parentUserId: seeded.parentUserId,
+        childId: seeded.childId,
+        providerHost: 'anc.ca.apm.activecommunities.com',
+        programLabel: 'Gymnastics - Beginner',
+        registrationUrl,
+        quotedCents: 6210,
+        liveViewUrl: LIVE,
+        browserId: 'browser-gym',
+        sessionId: 'session-gym',
+        runId: 'run-gym',
+        holdExpiresAt: new Date(now.getTime() + 15 * 60_000),
+        sessionStartsAt: startsAt,
+        sessionEndsAt: new Date('2027-01-06T00:45:00.000Z'),
+        childFirstName: 'Ada',
+        language: null,
+        now,
+      },
+      {
+        write: async (facts) => {
+          seen.push(facts);
+          return { status: 'written', text: 'Pay when you can.' };
+        },
+        deliver: async () => 'sent',
+        page: async () => undefined,
+      },
+    );
+    expect(told).toBe('sent');
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.dayTime).toBe('Tue Jan 5 at 6:45 PM');
+    expect(seen[0]?.dayTime).not.toContain('18:45');
   });
 });

@@ -6,9 +6,11 @@ import {
   schema,
 } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
+import { formatRegistrationOpen } from '~/lib/format/datetime';
 import { liveViewUrl } from '../browser-use/live-view';
 import { signupProviderHost } from '../consent';
 import { markLoginLinkSent, mintPaymentLink } from '../login-link/store';
+import { providerNoticeZone } from '../plan/open-clock';
 import { loadSignupTerms } from '../terms/store';
 import { paymentHandoffEnabled } from './flag';
 import {
@@ -243,28 +245,12 @@ export async function notifyPaymentStop(
   return went;
 }
 
-/** "Sat Jan 10 at 9:30" in the parent's zone. Null when the zone or the instant is unusable. */
+/** "Sat Jan 10 at 9:30 AM" in the provider's zone. Null when the zone or the instant is unusable. */
 export function classDayTime(startsAt: Date, timeZone: string): string | null {
   if (Number.isNaN(startsAt.getTime())) return null;
   try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).formatToParts(startsAt);
-    const part = (type: Intl.DateTimeFormatPartTypes) =>
-      parts.find((item) => item.type === type)?.value ?? '';
-    const weekday = part('weekday');
-    const month = part('month');
-    const day = part('day');
-    const minute = part('minute');
-    const hour = part('hour');
-    if (!weekday || !month || !day || !minute || hour === '') return null;
-    return `${weekday} ${month} ${day} at ${Number(hour)}:${minute}`;
+    // Same 12-hour label signup notices already hand the writer (`formatRegistrationOpen`).
+    return formatRegistrationOpen(startsAt, timeZone, timeZone);
   } catch {
     return null;
   }
@@ -309,6 +295,8 @@ export async function readPayLinkContext(
     parentUserId: string;
     offerId: string | null;
     sessionStartsAt: Date | null;
+    registrationUrl?: string | null;
+    providerHost?: string | null;
   },
 ): Promise<{ city: string | null; dayTime: string | null; currency: 'cad' | 'usd' | null }> {
   const [family] = await database
@@ -322,11 +310,15 @@ export async function readPayLinkContext(
     .where(eq(schema.users.id, input.parentUserId))
     .limit(1);
   let starts = input.sessionStartsAt;
-  if (!starts && input.offerId) {
+  let registrationUrl = input.registrationUrl ?? null;
+  let providerHost = input.providerHost ?? null;
+  if ((!starts || !providerHost) && input.offerId) {
     const [offer] = await database
       .select({
         planChoiceIds: schema.authorizedSignupOffers.planChoiceIds,
         sessions: schema.authorizedSignupOffers.sessions,
+        registrationUrl: schema.authorizedSignupOffers.registrationUrl,
+        providerHost: schema.authorizedSignupOffers.providerHost,
       })
       .from(schema.authorizedSignupOffers)
       .where(
@@ -336,9 +328,15 @@ export async function readPayLinkContext(
         ),
       )
       .limit(1);
-    starts = chosenSessionStart(offer ?? null);
+    if (!starts) starts = chosenSessionStart(offer ?? null);
+    registrationUrl = registrationUrl ?? offer?.registrationUrl ?? null;
+    providerHost = providerHost ?? offer?.providerHost ?? null;
   }
-  const dayTime = starts && parent?.timezone ? classDayTime(starts, parent.timezone) : null;
+  // Class time is the provider's local clock, the same zone signup notices already use.
+  const zone = providerHost
+    ? providerNoticeZone(registrationUrl, providerHost)
+    : (parent?.timezone ?? null);
+  const dayTime = starts && zone ? classDayTime(starts, zone) : null;
   let currency: 'cad' | 'usd' | null = null;
   if (input.offerId) {
     const terms = await loadSignupTerms(database, {
