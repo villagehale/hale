@@ -108,6 +108,11 @@ describe('Jan 1 redesign flag', () => {
         expect(home).toContain('Hale signs your kids up.');
         expect(home).toContain('You just say yes.');
         expect(home).not.toContain('hero-paper');
+        expect(home).toContain('hero-decor');
+        expect(home).toContain('hd-sun');
+        expect(home).toContain('hd-wave');
+        expect(home).toContain('hd-ring');
+        expect(home).toContain('hd-skate');
         expect(home).toContain('phone-stage');
         expect(home.indexOf('class="polaroid"')).toBeGreaterThan(home.indexOf('phone-stage'));
       }

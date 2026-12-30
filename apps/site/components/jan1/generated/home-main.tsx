@@ -54,6 +54,90 @@ export function Jan1HomeMain({
             </div>
           </div>
           <div className="hero-stage">
+            <div className="hero-decor" aria-hidden="true">
+              <svg
+                className="hd hd-sun"
+                data-doodle="sun"
+                viewBox="0 0 120 120"
+                fill="none"
+                stroke="#031756"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="M60 35c16-1 26 11 25 26-1 16-12 26-27 25-15-1-25-12-24-27 1-14 11-23 26-24Z"
+                  fill="#f7d44c"
+                />
+                <path d="M59 10l1 13M61 98l-1 13M10 61l13-1M97 59l13 1M24 23l9 10M88 88l10 9M22 96l11-10M88 33l10-11" />
+              </svg>
+              <svg
+                className="hd hd-wave"
+                data-doodle="wave"
+                viewBox="0 0 120 120"
+                fill="none"
+                stroke="#031756"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M8 83c6-8 17-5 24-17 9-16 17-37 40-43 22-6 39 9 34 26-4 15-24 17-31 6-5-9 3-18 10-13" />
+                <path d="M65 60c-8 13-5 22 13 23 15 1 22-10 34-7" />
+                <path d="M6 99c12-9 20 7 33-1s21 7 33-1 21 7 33-1c5-3 9-2 12-1" />
+                <path d="M23 113c12-6 21 5 33 0s22 5 34-1" />
+              </svg>
+              <svg
+                className="hd hd-ring"
+                data-doodle="swim-ring"
+                viewBox="0 0 120 120"
+                fill="none"
+                stroke="#031756"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="60" cy="60" r="47" fill="#fffdf8" />
+                <path
+                  d="M43 15.2A47 47 0 0 1 77 15.2L67 40.3A21 21 0 0 0 53 40.3Z"
+                  fill="#f7d44c"
+                />
+                <path
+                  d="M104.8 43A47 47 0 0 1 104.8 77L79.7 67A21 21 0 0 0 79.7 53Z"
+                  fill="#f7d44c"
+                />
+                <path
+                  d="M77 104.8A47 47 0 0 1 43 104.8L53 79.7A21 21 0 0 0 67 79.7Z"
+                  fill="#f7d44c"
+                />
+                <path
+                  d="M15.2 77A47 47 0 0 1 15.2 43L40.3 53A21 21 0 0 0 40.3 67Z"
+                  fill="#f7d44c"
+                />
+                <circle cx="60" cy="60" r="21" fill="#faf0c9" />
+              </svg>
+              <svg
+                className="hd hd-skate"
+                data-doodle="skate"
+                viewBox="0 0 120 120"
+                fill="none"
+                stroke="#031756"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="M34 15l38 2 1 37c2 11 12 15 25 19 10 3 13 9 12 20H26l3-28 5-50Z"
+                  fill="#fffdf8"
+                />
+                <path d="M33 29l39 1M53 40l18-1M50 51l21-1M48 62l20 2M43 75l4 18M88 86v7" />
+                <path d="M15 94h91c10-1 12-8 11-14M15 101h89c15 0 17-14 13-21" />
+                <path d="M27 85h85" />
+              </svg>
+            </div>
             <div className="phone-wrap">
               <div className="phone-stage">
                 <div

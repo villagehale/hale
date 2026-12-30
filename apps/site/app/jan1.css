@@ -219,10 +219,7 @@ html.jan1 .hero{
   margin-top: -76px;
   padding: 124px 0 64px;
   background-color: var(--cream);
-  background-image:
-    linear-gradient(90deg, rgba(252, 248, 238, 0.62) 0%, rgba(252, 248, 238, 0.42) 34%, rgba(252, 248, 238, 0.05) 60%, rgba(252, 248, 238, 0) 100%),
-    linear-gradient(180deg, rgba(252, 248, 238, 0.2) 0%, rgba(252, 248, 238, 0.04) 50%, rgba(252, 248, 238, 0.86) 88%, var(--cream) 100%),
-    url('/jan1/assets/hale-shore-hero.webp');
+  background-image: none;
   background-size: cover;
   background-position: center 22%;
   overflow: hidden;
@@ -1581,9 +1578,7 @@ html.jan1 .footer-legal{
     margin-top: -66px;
     padding: 84px 0 40px;
     background-position: center 14%;
-    background-image:
-      linear-gradient(180deg, rgba(252, 248, 238, 0.5) 0%, rgba(252, 248, 238, 0.34) 40%, rgba(252, 248, 238, 0.8) 80%, var(--cream) 100%),
-      url('/jan1/assets/hale-shore-hero.webp');
+    background-image: none;
   }
   html.jan1 .hero .hand-note{ font-size: 22px; margin-bottom: 4px; }
   html.jan1 .hero h1{ font-size: 43px; line-height: 0.96; margin-bottom: 12px; }
@@ -3888,5 +3883,329 @@ html.jan1 .sub-hero-v4 .wrap.sub-hero-grid:has(.sub-art-chat){ gap: 104px; }
   html.jan1:lang(zh) .text-hero .wrap.sub-hero-grid:has(.sub-art-chat) {
     grid-template-columns: minmax(0, 560px) 300px;
   }
+}
+
+
+/* v13 homepage hero: v11 centered composition, v12 softened shore, hero-alt paper and doodles. */
+
+/* v11.css */
+/* v11: centered homepage hero, with the phone continuing into the activities panel. */
+@media (min-width: 768px) {
+  html.jan1 main > .hero{
+    --hw: 320px;
+    --hh: calc(var(--hw) * 898 / 426);
+    --overlap: calc(var(--hh) * .62);
+    --bgh: max(560px, 47vw);
+    --bgy: 220px;
+    position: relative;
+    z-index: 2;
+    isolation: isolate;
+    overflow: visible;
+    padding: 108px 0 0;
+    background: linear-gradient(180deg, #fed99b 0%, #fde2af 340px, #fcebd0 580px, #fdf0d9 100%);
+    background-color: var(--cream);
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+  html.jan1 main > .hero::before{
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+    background:
+      none center bottom / auto var(--bgh) no-repeat;
+    background-position: center var(--bgy);
+    -webkit-mask-image: linear-gradient(180deg, transparent var(--bgy), #000 calc(var(--bgy) + var(--bgh) * .29));
+    mask-image: linear-gradient(180deg, transparent var(--bgy), #000 calc(var(--bgy) + var(--bgh) * .29));
+  }
+
+  html.jan1 main > .hero .hero-grid{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    align-items: center;
+    gap: 44px;
+    max-width: 1640px;
+  }
+
+  html.jan1 main > .hero .hero-copy{
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    margin: 0;
+  }
+  html.jan1 main > .hero .hero-copy .hand-note{
+    display: block;
+    font-size: 27px;
+    margin: 0 0 10px;
+    transform: rotate(-2deg);
+    transform-origin: center;
+    text-align: center;
+  }
+  html.jan1 main > .hero .hero-copy h1{
+    font-size: clamp(76px, 10.8vw, 204px);
+    line-height: .94;
+    letter-spacing: -.015em;
+    max-width: 100%;
+    width: 100%;
+    margin: 0 0 30px;
+    text-align: center;
+    white-space: nowrap;
+    text-wrap: nowrap;
+  }
+  html.jan1 main > .hero .hero-copy .hero-sub{
+    max-width: 1200px;
+    width: 100%;
+    margin: 0 auto 22px;
+    font-size: 18px;
+    line-height: 1.45;
+    text-align: center;
+    text-wrap: balance;
+  }
+  html.jan1 main > .hero .hero-copy .hero-cta-row{
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    margin: 0;
+  }
+  html.jan1 main > .hero .hero-cta-row .btn{ flex: 0 0 auto; }
+
+  html.jan1 main > .hero .hero-stage{
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    padding: 0;
+    margin: 0 0 calc(-1 * var(--overlap));
+  }
+  html.jan1 main > .hero .phone-wrap{ margin: 0 auto; }
+  html.jan1 main > .hero .phone-stage{
+    width: var(--hw);
+    height: var(--hh);
+    aspect-ratio: 426 / 898;
+    margin: 0 auto;
+    isolation: isolate;
+  }
+  html.jan1 main > .hero .phone-stage > .iphone{
+    transform: scale(calc(var(--hw) / 426px));
+    transform-origin: 0 0;
+    z-index: 2;
+  }
+
+  /* Paper cards fanned behind the front phone. */
+  html.jan1 main > .hero .phone-stage::before,
+html.jan1 main > .hero .phone-stage::after{
+    content: "";
+    position: absolute;
+    top: 4%;
+    left: 8%;
+    width: 84%;
+    height: 59%;
+    border: 9px solid var(--paper);
+    border-radius: calc(var(--hw) * .14);
+    box-shadow: 0 0 0 1px rgba(20,35,60,.13), 0 16px 30px -14px rgba(20,35,60,.38);
+    background-color: var(--paper);
+    background-position: center;
+    background-size: cover;
+    pointer-events: none;
+    transform-origin: 30% 85%;
+  }
+  html.jan1 main > .hero .phone-stage::before{
+    background-image: url('/jan1/assets/photos/camp.jpg');
+    transform: translateX(22%) translateY(-2%) rotate(9deg);
+    z-index: 1;
+  }
+  html.jan1 main > .hero .phone-stage::after{
+    background-image: url('/jan1/assets/photos/soccer.jpg');
+    transform: translateX(36%) translateY(3%) rotate(17deg);
+    z-index: 0;
+    opacity: .96;
+  }
+
+  html.jan1 main > .hero .polaroid{
+    display: block;
+    left: calc(100% + 1px);
+    right: auto;
+    top: auto;
+    bottom: 32px;
+    width: 154px;
+    margin: 0;
+    padding: 8px 8px 10px;
+    transform: rotate(4deg);
+    z-index: 5;
+  }
+  html.jan1 main > .hero .polaroid img{ display: block; height: 108px; }
+  html.jan1 main > .hero .polaroid figcaption{ font-size: 15px; white-space: nowrap; }
+
+  html.jan1 main > .hero + .maggie-band{
+    --hw: 320px;
+    --overlap: calc(var(--hw) * 898 / 426 * .62);
+    position: relative;
+    background: linear-gradient(180deg, #a8ddeb 0, #dcebe0 45%, var(--cream) calc(var(--overlap) + 100px));
+    padding-top: calc(var(--overlap) + 76px);
+  }
+  html.jan1 main > .hero + .maggie-band::before{
+    content: "";
+    position: absolute;
+    inset: 0 12px 0;
+    background: var(--yellow);
+    border-radius: 48px 48px 0 0;
+    pointer-events: none;
+  }
+  html.jan1 main > .hero + .maggie-band > .maggie-inner{ position: relative; z-index: 1; }
+}
+
+@media (min-width: 1024px) {
+  html.jan1 main > .hero{ --hw: 340px; padding-top: 112px; }
+  html.jan1 main > .hero + .maggie-band{ --hw: 340px; }
+}
+@media (min-width: 1280px) {
+  html.jan1 main > .hero{ --hw: 360px; }
+  html.jan1 main > .hero + .maggie-band{ --hw: 360px; }
+  html.jan1 main > .hero .hero-copy .hero-sub{ font-size: 20px; }
+  html.jan1 main > .hero .polaroid{ width: 184px; bottom: 54px; padding: 9px 9px 12px; }
+  html.jan1 main > .hero .polaroid img{ height: 126px; }
+  html.jan1 main > .hero .polaroid figcaption{ font-size: 18px; }
+}
+@media (min-width: 1600px) {
+  html.jan1 main > .hero{ --hw: 402px; padding-top: 120px; }
+  html.jan1 main > .hero + .maggie-band{ --hw: 402px; }
+  html.jan1 main > .hero .hero-copy .hero-sub{ font-size: 21px; }
+  html.jan1 main > .hero .polaroid{ width: 208px; }
+  html.jan1 main > .hero .polaroid img{ height: 142px; }
+}
+
+@media (min-width: 768px) and (max-height: 820px) {
+  html.jan1 main > .hero{ padding-top: 96px; }
+  html.jan1 main > .hero .hero-grid{ gap: 36px; }
+  html.jan1 main > .hero .hero-copy h1{
+    font-size: clamp(76px, 10.3vw, 192px);
+    margin-bottom: 28px;
+  }
+  html.jan1 main > .hero .hero-copy .hero-sub{ margin-bottom: 18px; }
+}
+
+
+/* Keep the mountain and skyline below the centered copy. */
+@media (min-width: 768px) {
+  html.jan1 main > .hero{ --bgh: 560px; --bgy: 270px; }
+}
+@media (min-width: 900px) {
+  html.jan1 main > .hero{ --bgh: max(580px, 47vw); --bgy: calc(15vw + 120px); }
+}
+@media (min-width: 1280px) {
+  html.jan1 main > .hero{ --bgh: 47vw; --bgy: calc(35vw - 100px); }
+  html.jan1 main > .hero{ --bgy: clamp(330px, calc(22vw + 75px), 510px); }
+}
+@media (min-width: 1280px) and (max-height: 820px) {
+  html.jan1 main > .hero{ --bgy: clamp(320px, calc(21vw + 65px), 490px); }
+}
+
+@media (min-width: 1600px) {
+  html.jan1 main > .hero{ --bgy: clamp(410px, calc(10vw + 250px), 500px); }
+  html.jan1 main > .hero .hero-copy h1{ margin-bottom: 38px; }
+}
+
+
+/* v12.css */
+/* v12: softer Diamond Head background (Barton 12/29 7:06 PM) */
+html.jan1 .hero{ background-image: none; }
+@media (min-width: 768px) {
+  html.jan1 main > .hero::before{ opacity: .3 !important; filter: saturate(.6) !important; }
+}
+html.jan1 .sub-hero-v4.band-shore{
+  background-image: linear-gradient(90deg, rgba(252,248,238,.93), rgba(252,248,238,.72)), linear-gradient(180deg, transparent 65%, var(--cream)), url('/jan1/assets/hale-shore-hero.webp');
+}
+
+
+/* hero-alt.css */
+
+/* Homepage hero alternative A; no shoreline photograph. */
+html.jan1 body main > section.hero{
+ background: #faf0c9;
+ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .12 0 0 0 .13 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+ isolation: isolate;
+}
+html.jan1 body main > section.hero::before{
+ content: none;
+ display: none;
+ background: none;
+ -webkit-mask-image: none;
+ mask-image: none;
+}
+html.jan1 body main > .hero h1,
+html.jan1 body main > .hero .hero-sub{ text-shadow: none; }
+html.jan1 .hero .hero-decor{
+ position:absolute; inset:0; pointer-events:none; z-index:-1;
+}
+html.jan1 .hero .hero-decor svg{ display:block; }
+html.jan1 .hero .hd{ position:absolute; height:auto; }
+@media(min-width:768px) {
+ html.jan1 body main > .hero + .maggie-band{ background:#faf0c9; }
+}
+
+html.jan1 body main > section.hero{
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .12 0 0 0 .13 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"), repeating-linear-gradient(180deg, transparent 0 35px, rgba(130,91,39,.13) 35px 36px);
+ background-position:0 0,0 12px;
+}
+html.jan1 .hero .hd-sun{width:54px;right:-12px;top:-61px;transform:rotate(12deg);}
+html.jan1 .hero .hd-wave{width:76px;left:-32px;top:170px;transform:rotate(-12deg);}
+html.jan1 .hero .hd-ring{width:66px;right:-32px;top:90px;transform:rotate(14deg);}
+html.jan1 .hero .hd-skate{width:67px;right:-32px;top:340px;transform:rotate(12deg);}
+html.jan1 .hero .hd-arrow{display:none;}
+@media(min-width:768px) {
+ html.jan1 .hero .hd-sun{width:132px;right:auto;left:10%;top:38px;transform:rotate(-10deg);}
+ html.jan1 .hero .hd-wave{width:174px;left:22%;top:100px;transform:rotate(-5deg);}
+ html.jan1 .hero .hd-ring{width:132px;right:10%;top:28px;transform:rotate(18deg);}
+ html.jan1 .hero .hd-skate{width:124px;right:23%;top:142px;transform:rotate(-10deg);}
+ html.jan1 .hero .hd-arrow{display:block;width:82px;left:calc(50% - 292px);top:70px;transform:rotate(-8deg);}
+}
+@media(min-width:768px) and (max-width:1199px) {
+ html.jan1 .hero .hd-sun{width:90px;left:3%;}
+ html.jan1 .hero .hd-ring{width:90px;right:3%;}
+ html.jan1 .hero .hd-wave, html.jan1 .hero .hd-skate, html.jan1 .hero .hd-arrow{display:none;}
+}
+
+@media(max-width:767px){
+ html.jan1 .hero .hd-sun{width:46px;right:0;top:-53px;}
+ html.jan1 .hero .hd-wave{width:49px;left:-18px;top:150px;transform:none;stroke-width:4.5;}
+ html.jan1 .hero .hd-ring{width:42px;right:-15px;top:100px;}
+ html.jan1 .hero .hd-skate{width:47px;right:-17px;top:330px;transform:rotate(-8deg);stroke-width:4.2;}
+}
+@media(min-width:768px){
+ html.jan1 .hero .hd{left:auto;right:auto;}
+ html.jan1 .hero .hd-sun{width:112px;left:8%;top:-260px;transform:rotate(-10deg);}
+ html.jan1 .hero .hd-skate{display:block;width:126px;right:7%;top:-260px;transform:rotate(-10deg);}
+ html.jan1 .hero .hd-wave{width:160px;left:19%;top:94px;transform:rotate(-5deg);}
+ html.jan1 .hero .hd-ring{width:126px;right:8%;top:62px;transform:rotate(18deg);}
+}
+@media(min-width:768px) and (max-width:1199px){
+ html.jan1 .hero .hd-sun, html.jan1 .hero .hd-skate{display:none;}
+ html.jan1 .hero .hd-wave{width:110px;left:4%;}
+ html.jan1 .hero .hd-ring{width:90px;right:3%;}
+}
+
+@media(max-width:767px){
+ html.jan1 .hero .hd-wave{width:43px;left:-16px;top:155px;}
+}
+@media(min-width:1200px){
+ html.jan1 .hero .hd-sun{left:5.5%;top:-285px;}
+ html.jan1 .hero .hd-skate{right:4.5%;top:-285px;}
+}
+
+@media(max-width:767px){html.jan1 .hero .hd-wave{left:-12px;}}
+@media(min-width:768px) and (max-width:1199px){
+ html.jan1 body main > .hero .hd-sun,
+html.jan1 body main > .hero .hd-skate{display:none !important;}
+ html.jan1 body main > .hero .hd-wave{left:2%;top:110px;width:90px;}
+ html.jan1 body main > .hero .hd-ring{display:none;}
+}
+@media(min-width:1024px) and (max-width:1199px){
+ html.jan1 body main > .hero .hd-ring{display:block;right:12px;top:-64px;width:64px;}
 }
 
