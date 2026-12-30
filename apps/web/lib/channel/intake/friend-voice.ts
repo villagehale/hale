@@ -203,7 +203,7 @@ function googleScreenInFacts(step: string): boolean {
  * matches the parent's words.
  */
 const GOOGLE_ASK_ANSWER =
-  'The Google ask is already in the thread. A yes, a no, a later, and a question about what connecting does stay as they are. Read whether they want Gmail, the calendar, or both. When they want Gmail or the calendar first, the combined Google link is the answer: it covers Gmail and the calendar together. Confirm that the link covers what they asked for. Do not offer a separate Gmail link or a separate calendar link.';
+  'The Google ask is already in the thread. A yes, a no, a later, and a question about what connecting does stay as they are. Wanting Gmail or the calendar first is a yes to the combined Google link. That reply is one short bubble with no question mark. Set connectGoogle true, parentQuestion false, asks false, and connectorsOffered to gmail and calendar. The bubble confirms that the link above covers what they asked for. This overrides the note that leaves connectorsOffered empty. Do not offer Gmail alone or the calendar alone.';
 
 function answeringSentGoogleAsk(input: FriendVoiceInput): boolean {
   if (!threadOnboardingV2Enabled() || input.step !== 'google') return false;

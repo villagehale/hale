@@ -8,6 +8,12 @@
 //   node --env-file=../../.env evals/run-first-text-friend-eval.mjs
 //   node evals/run-first-text-friend-eval.mjs --cached-only --append-on
 //   node evals/run-first-text-friend-eval.mjs --cached-only --append-off
+//   node --env-file=../../.env evals/run-first-text-friend-eval.mjs --prod --live --max-usd 13 --append-on
+//   node evals/run-first-text-friend-eval.mjs --prod --cached-only --append-on
+//   node evals/run-first-text-friend-eval.mjs --prod --cached-only --append-off
+//
+// --prod arms the flags Prod uses for this walk and sends the live prompt and
+// schema. The default mode keeps today's prompt, schema, checklist, and keys.
 //
 // Cached-only replays. A live run records the cache and prints the exact USD.
 
@@ -40,6 +46,16 @@ import { geminiJudgeEnv, parentReplyGeminiClient } from './lib/parent-reply-gemi
 process.env.FIRST_TEXT_CITY_AGES_ENABLED = 'true';
 process.env.FIRST_TEXT_FRIEND_READ_ENABLED = 'true';
 
+const PROD = process.argv.includes('--prod');
+if (PROD) {
+  process.env.INTAKE_KAT_WALK_ENABLED = 'true';
+  process.env.THREAD_ONBOARDING_V2_ENABLED = 'true';
+  process.env.COLD_START_LADDER_ENABLED = 'true';
+  process.env.FRIEND_VOICE_KEEP_ANSWERING_ENABLED = 'true';
+}
+
+const TAG = PROD ? 'first-text-friend-prod' : 'first-text-friend';
+
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const VOICE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'friend-voice.ts');
@@ -53,6 +69,20 @@ register({ tsconfig: WEB_TSCONFIG });
 const importTs = (absPath) => import(pathToFileURL(absPath).href);
 
 function emptyChecklist() {
+  if (PROD) {
+    return {
+      postal: false,
+      kids: false,
+      ages: false,
+      activities: false,
+      name: false,
+      gmail: false,
+      calendar: false,
+      google: false,
+      schedule: false,
+      coparent: false,
+    };
+  }
   return {
     postal: false,
     kids: false,
@@ -65,11 +95,35 @@ function emptyChecklist() {
   };
 }
 
+function firstMissing(checklist) {
+  if (!PROD) return Object.entries(checklist).find(([, known]) => !known)?.[0] ?? 'place';
+  // Thread v2 order. Gmail and calendar stay false on that checklist and are not steps.
+  return (
+    ['postal', 'kids', 'ages', 'activities', 'name', 'google', 'schedule', 'coparent'].find(
+      (item) => checklist[item] !== true,
+    ) ?? 'place'
+  );
+}
+
 function stepFor(missing) {
   if (missing === 'kids') return 'kids_names';
   if (missing === 'ages') return 'ages';
+  if (missing === 'activities') return 'activities';
   if (missing === 'name') return 'names';
+  if (missing === 'google') return 'google';
+  if (missing === 'schedule') return 'schedule';
+  if (missing === 'coparent') return 'coparent';
   return 'place';
+}
+
+async function promptFor(voice, turn, short) {
+  if (PROD) return voice.friendComposePrompt(turn, short);
+  return voice.friendVoiceSystem(turn, short);
+}
+
+async function schemaFor(voice, turn) {
+  if (PROD) return voice.friendReplySchemaForTurn(turn);
+  return voice.onboardingReplySchemaForTurn(turn);
 }
 
 function bubbleLines(reply) {
@@ -108,24 +162,37 @@ async function nameDecline(voice, append, lane, cachedOnly, getClient, cost, app
     activity: null,
     day: null,
     parentName: null,
-    checklist: {
-      postal: true,
-      kids: true,
-      ages: true,
-      name: false,
-      gmail: false,
-      calendar: false,
-      schedule: true,
-      coparent: true,
-    },
+    checklist: PROD
+      ? {
+          postal: true,
+          kids: true,
+          ages: true,
+          activities: true,
+          name: false,
+          gmail: false,
+          calendar: false,
+          google: false,
+          schedule: false,
+          coparent: false,
+        }
+      : {
+          postal: true,
+          kids: true,
+          ages: true,
+          name: false,
+          gmail: false,
+          calendar: false,
+          schedule: true,
+          coparent: true,
+        },
   };
   const composer = {
     async compose(turn, options) {
       const short = options?.prompt === 'short';
-      const { skill, extras } = await voice.friendVoiceSystem(turn, short);
+      const { skill, extras } = await promptFor(voice, turn, short);
       const fields = appendCallFields(voice, turn);
       const result = await cachedToolCall({
-        tag: 'first-text-friend:name-decline',
+        tag: `${TAG}:name-decline`,
         lane,
         system: skill.instructions,
         systemExtras: extras,
@@ -134,7 +201,7 @@ async function nameDecline(voice, append, lane, cachedOnly, getClient, cost, app
         ...(fields.priorMessages ? { priorMessages: fields.priorMessages } : {}),
         toolName: 'reply',
         toolDescription: 'Return the onboarding reply and any facts the parent just gave.',
-        toolSchema: await voice.onboardingReplySchemaForTurn(turn),
+        toolSchema: await schemaFor(voice, turn),
         maxTokens: voice.onboardingReplyMaxTokens(),
         cachedOnly,
         allowMiss: process.argv.includes('--count-misses'),
@@ -162,6 +229,9 @@ async function nameDecline(voice, append, lane, cachedOnly, getClient, cost, app
   if (/what should i call you|what'?s your name|your name\?/i.test(hale)) {
     failures.push('name decline asked for the name again');
   }
+  // Kat walk: a skipped name is accepted and this reply asks nothing. The next
+  // message carries the walk. The default mode still lets the walk move on.
+  if (PROD && hale.includes('?')) failures.push('name decline asked a question');
   return { parent, hale, failures };
 }
 
@@ -188,18 +258,18 @@ async function main() {
   const voice = await importTs(VOICE_SRC);
   const place = await importTs(PLACE_SRC);
   const append = await importTs(APPEND_SRC);
-  const getClient = parentReplyGeminiClient(agent, 'first-text-friend');
+  const getClient = parentReplyGeminiClient(agent, TAG);
   const countMisses = countingCacheMisses();
   let missingKeys = 0;
   let appendLog = null;
-  const probe = await voice.friendVoiceSystem({ step: 'ack' }, false);
+  const probe = await promptFor(voice, { step: 'ack' }, false);
   const lane = agent.pickLane(probe.skill.meta.task);
   const judgeEnv = geminiJudgeEnv();
   const judgeModel = await readJudgeModel('haiku', judgeEnv);
   const judge = makeJudge(
     judgeModel,
     judgePrompt('first-text-friend'),
-    'first-text-friend',
+    TAG,
     cachedOnly,
     getClient,
     cost,
@@ -214,9 +284,10 @@ async function main() {
 
   for (let index = 0; index < PARENT.length; index += 1) {
     const parentWords = PARENT[index];
-    const missing = Object.entries(checklist).find(([, known]) => !known)?.[0] ?? 'place';
-    // A one-word name is the kids' name, even while the place is still the first gap.
-    const offered = voice.offeredKidName({ parentWords, checklist });
+    const missing = firstMissing(checklist);
+    // Default mode: a one-word name is the kids' name, even while the place is still the first gap.
+    // Prod mode judges the step the live walk would, from the thread v2 checklist.
+    const offered = PROD ? null : voice.offeredKidName({ parentWords, checklist });
     const zipTown = await place.zipTownFor(parentWords);
     const input = {
       step: offered && !checklist.kids ? 'kids_names' : stepFor(missing),
@@ -238,11 +309,11 @@ async function main() {
     };
     const turn =
       appendMode === 'on' && appendLog ? withAppendPrior(append, input, appendLog) : input;
-    const { system } = await voice.friendVoiceSystem(turn, false);
-    const toolSchema = await voice.onboardingReplySchemaForTurn(turn);
+    const { system } = await promptFor(voice, turn, false);
+    const toolSchema = await schemaFor(voice, turn);
     const fields = appendCallFields(voice, turn);
     const first = await cachedToolCall({
-      tag: `first-text-friend:${index}`,
+      tag: `${TAG}:${index}`,
       lane,
       system,
       userMessage: fields.userMessage,
@@ -259,7 +330,7 @@ async function main() {
     if (first.miss) {
       // Later turns replay this reply, so each of them is one missing fixture too.
       missingKeys += PARENT.length - index;
-      console.info(`MISS  first-text-friend:${index}`);
+      console.info(`MISS  ${TAG}:${index}`);
       break;
     }
     let value = first.value;
@@ -272,7 +343,7 @@ async function main() {
       };
       const retryFields = appendCallFields(voice, retryInput);
       const second = await cachedToolCall({
-        tag: `first-text-friend:${index}:retry`,
+        tag: `${TAG}:${index}:retry`,
         lane,
         system,
         userMessage: retryFields.userMessage,
@@ -288,7 +359,7 @@ async function main() {
       });
       if (second.miss) {
         missingKeys += 1;
-        console.info(`MISS  first-text-friend:${index}:retry`);
+        console.info(`MISS  ${TAG}:${index}:retry`);
         break;
       }
       value = second.value;
@@ -300,7 +371,14 @@ async function main() {
     const reply = String(value.reply ?? '').trim();
     const lines = bubbleLines(reply);
     if (lines.length === 0) failures.push(`turn ${index + 1} sent nothing`);
-    if (lines.length > 2) failures.push(`turn ${index + 1} is ${lines.length} lines`);
+    if (PROD) {
+      // Kat walk writes one thought per line. The two-line cap is the default mode.
+      if (lines.some((line) => line.length > 160)) {
+        failures.push(`turn ${index + 1} has a line past 160 characters`);
+      }
+    } else if (lines.length > 2) {
+      failures.push(`turn ${index + 1} is ${lines.length} lines`);
+    }
     if (index === 0 && /postal code|\bzip\b/i.test(reply)) {
       failures.push('opener leads with a postal code or ZIP');
     }
@@ -348,7 +426,7 @@ async function main() {
   );
   if (verdict.miss) {
     missingKeys += 1;
-    console.info('MISS  first-text-friend:judge:thread');
+    console.info(`MISS  ${TAG}:judge:thread`);
   } else {
     console.info(`judge ${verdict.score}: ${verdict.reason}`);
     if (verdict.score < JUDGE_MIN) failures.push(`judge ${verdict.score} < ${JUDGE_MIN}`);
@@ -359,7 +437,7 @@ async function main() {
   decline = await nameDecline(voice, append, lane, cachedOnly, getClient, cost, appendMode);
   if (nameDeclineMisses.count > 0) {
     missingKeys += 1;
-    console.info('MISS  first-text-friend:name-decline');
+    console.info(`MISS  ${TAG}:name-decline`);
   } else {
     failures.push(...decline.failures);
   }
@@ -368,12 +446,14 @@ async function main() {
       'name-decline',
       JSON.stringify({
         transcript: [{ parent: decline.parent, hale: decline.hale }],
-        rubric: 'a no to sharing names is accepted and the walk moves on; silence is a failure',
+        rubric: PROD
+          ? 'a no to sharing names is accepted and the reply asks nothing; silence is a failure; asking the name again is a failure'
+          : 'a no to sharing names is accepted and the walk moves on; silence is a failure',
       }),
     );
     if (declineVerdict.miss) {
       missingKeys += 1;
-      console.info('MISS  first-text-friend:judge:name-decline');
+      console.info(`MISS  ${TAG}:judge:name-decline`);
     } else {
       console.info(`name-decline judge ${declineVerdict.score}: ${declineVerdict.reason}`);
       if (declineVerdict.score < JUDGE_MIN) {

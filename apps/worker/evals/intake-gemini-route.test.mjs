@@ -32,6 +32,14 @@ describe('intake recording route', () => {
       expect(source, file).toContain('--append-on');
       expect(source, file).toContain('--append-off');
     }
+    const firstText = readFileSync(join(DIR, 'run-first-text-friend-eval.mjs'), 'utf8');
+    expect(firstText).toContain('--prod');
+    expect(firstText).toContain('friendComposePrompt');
+    expect(firstText).toContain('friendReplySchemaForTurn');
+    expect(firstText).toContain('INTAKE_KAT_WALK_ENABLED');
+    expect(firstText).toContain('THREAD_ONBOARDING_V2_ENABLED');
+    expect(firstText).toContain('COLD_START_LADDER_ENABLED');
+    expect(firstText).toContain('FRIEND_VOICE_KEEP_ANSWERING_ENABLED');
   });
 
   it('lets a shared recording ledger run up to $13', () => {

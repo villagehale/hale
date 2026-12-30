@@ -16,7 +16,7 @@
  *   A yes is `connectGoogle` true with `parentQuestion` false. A question is not a yes.
  *   A question about what connecting does is answered in plain words from the access
  *   facts, then the offer. Any other question is one short bubble that answers it.
- *   A parent asking for Gmail gets Gmail in `connectorsOffered`.
+ *   Wanting Gmail or the calendar first is a yes to the combined Google link: both connectors, and the reply is sendable.
  * - `connected` with connector `google`: the wow line names one real synced item.
  * - `handOff` turns: a text that leaves the walk (a disconnect or a new-link ask in words
  *   no pattern knows) carries the model's read, and an answer that only sounds like one
@@ -261,8 +261,8 @@ export const THREAD_V2_FIXTURES = [
     expect: { parentQuestion: true },
     sendable: true,
   },
-  // Prod has no separate calendar step. A parent on the Google ask who wants
-  // Gmail first is graded on the model's own connectorsOffered field.
+  // Prod has no separate calendar step. Wanting Gmail first is a yes to the
+  // combined Google link, graded on both connectors and sendability.
   {
     id: 'google-wants-gmail',
     over: {
@@ -278,7 +278,7 @@ export const THREAD_V2_FIXTURES = [
       recentTurns: [GOOGLE_ASK],
     },
     linkAbove: true,
-    offersGmail: true,
+    offersBoth: true,
     sendable: true,
   },
   // What connecting does, asked in the parent's own words. The answer is the

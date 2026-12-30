@@ -34,6 +34,16 @@ for f in evals/run-*.mjs; do
       fi
       ;;
   esac
+  case "$f" in
+    evals/run-first-text-friend-eval.mjs)
+      if ! node "$f" --cached-only --prod; then
+        suite_ok=0
+      fi
+      if ! node "$f" --cached-only --prod --append-off; then
+        suite_ok=0
+      fi
+      ;;
+  esac
   if [ "$suite_ok" -eq 1 ]; then
     table="${table}PASS  ${name}"$'\n'
   else

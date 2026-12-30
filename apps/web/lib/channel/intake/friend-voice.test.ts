@@ -3860,7 +3860,50 @@ describe('first text friend read (VIL-948)', () => {
     const answeringFacts = friendVoiceContext(answering) as { facts: { googleAskAnswer?: string } };
     expect(sendingFacts.facts.googleAskAnswer).toBeUndefined();
     expect(answeringFacts.facts.googleAskAnswer).toMatch(/combined Google link/);
-    expect(answeringFacts.facts.googleAskAnswer).toMatch(/covers Gmail/);
+    expect(answeringFacts.facts.googleAskAnswer).toMatch(/the link above/);
+    expect(answeringFacts.facts.googleAskAnswer).toMatch(/connectorsOffered empty/);
+    expect(answeringFacts.facts.googleAskAnswer).not.toMatch(/\bthe link\b(?! above)/);
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', undefined);
+  });
+
+  it('sends a Gmail-first reply that points at the link above', () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const turn = blank({
+      step: 'google',
+      parentWords: 'can we do my gmail first instead',
+      parentName: 'Dana',
+      checklist: {
+        postal: true,
+        kids: true,
+        ages: true,
+        activities: true,
+        name: true,
+        gmail: false,
+        calendar: false,
+        google: false,
+        schedule: false,
+        coparent: false,
+      },
+    });
+    const reply = 'Gmail and the calendar are both on the link above.';
+    expect(
+      judgeFriendReply(reply, turn, {
+        linkAbove: true,
+        yesToLink: true,
+        offered: ['gmail', 'calendar'],
+        connectorsOffered: ['gmail', 'calendar'],
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply('Gmail and the calendar are both on the link.', turn, {
+        linkAbove: true,
+        yesToLink: true,
+        offered: ['gmail', 'calendar'],
+        connectorsOffered: ['gmail', 'calendar'],
+      }),
+    ).toMatchObject({ ok: false, reason: 'link' });
     vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
     vi.stubEnv('COLD_START_LADDER_ENABLED', undefined);
   });

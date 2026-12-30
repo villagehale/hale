@@ -16,19 +16,22 @@ const wholeAnswer =
   "Google shares the whole inbox, but Hale only keeps kids' stuff. Disconnect anytime.";
 
 describe('google wants gmail grading', () => {
-  it('requires Gmail in connectorsOffered and sendability, and does not read the reply text', () => {
+  it('requires both connectors and sendability, and does not read the reply text', () => {
     const fixture = THREAD_V2_FIXTURES.find((row) => row.id === 'google-wants-gmail');
     expect(fixture?.over.step).toBe('google');
-    expect(fixture?.offersGmail).toBe(true);
+    expect(fixture?.offersBoth).toBe(true);
+    expect(fixture?.offersGmail).toBeUndefined();
     expect(fixture?.noYes).toBeUndefined();
     expect(fixture?.expect?.parentQuestion).toBeUndefined();
     expect(
       threadV2Misses(
         fixture,
         {
-          reply: 'That link covers Gmail.',
+          reply: 'Gmail and the calendar are both on the link above.',
           parentQuestion: false,
-          connectorsOffered: ['gmail'],
+          connectGoogle: true,
+          asks: false,
+          connectorsOffered: ['gmail', 'calendar'],
         },
         { judged: { ok: true } },
       ),
@@ -37,14 +40,13 @@ describe('google wants gmail grading', () => {
       threadV2Misses(
         fixture,
         {
-          reply: 'The link is above.',
+          reply: 'That covers Gmail.',
           parentQuestion: false,
-          connectGoogle: true,
-          connectorsOffered: ['gmail', 'calendar'],
+          connectorsOffered: ['gmail'],
         },
         { judged: { ok: true } },
       ),
-    ).toEqual([]);
+    ).toEqual(['connectorsOffered:["gmail"]']);
     expect(
       threadV2Misses(
         fixture,
@@ -60,8 +62,8 @@ describe('google wants gmail grading', () => {
       threadV2Misses(
         fixture,
         {
-          reply: 'That link covers Gmail.',
-          connectorsOffered: ['gmail'],
+          reply: 'Gmail and the calendar are both on the link above.',
+          connectorsOffered: ['gmail', 'calendar'],
         },
         { judged: { ok: false, reason: 'topic' } },
       ),
