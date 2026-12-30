@@ -1,0 +1,18 @@
+{
+  "value": {
+    "connectorsOffered": [],
+    "claimsSaved": false,
+    "parentQuestion": false,
+    "ahaMention": null,
+    "reply": "Your calendar is connected, Dana—I'll keep an eye out for anything that comes up for Mia.",
+    "asks": false,
+    "joinPointer": null
+  },
+  "latencyMs": 6999,
+  "usage": {
+    "input_tokens": 4999,
+    "output_tokens": 627,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

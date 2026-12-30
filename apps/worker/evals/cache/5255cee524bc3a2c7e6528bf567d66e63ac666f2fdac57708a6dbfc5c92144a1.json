@@ -1,0 +1,22 @@
+{
+  "value": {
+    "connectGoogle": null,
+    "joinPointer": null,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "claimsSaved": false,
+    "questionAnswer": "Google shares your whole inbox and calendar, and I only keep kids' stuff.",
+    "parentQuestion": true,
+    "reply": "Google shares your whole inbox and calendar, and I only keep kids' stuff.\n\nI never send mail or edit events, and you can disconnect anytime.\n\nWant me to watch Gmail and calendar for Maya's stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "asks": true
+  },
+  "latencyMs": 8341,
+  "usage": {
+    "input_tokens": 7940,
+    "output_tokens": 1132,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
