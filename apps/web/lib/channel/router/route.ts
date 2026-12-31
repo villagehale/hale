@@ -1332,6 +1332,12 @@ async function routeChannelMessageInner(
   // AFTER the transport accepted the answer cannot make this turn answer a second time
   // on its way out. The durable claim stops the next ATTEMPT; this stops this one.
   let answered = false;
+  // The claim key is the inbound turn, not the bubble. Later bubbles of this same
+  // attempt, and a resend that finds those bubbles already on record, re-enter
+  // claimAnswer; a second insert would read as a concurrent duplicate and page.
+  // Null until this attempt's insert settles. A throw leaves it null so a later
+  // bubble can retry the write.
+  let claimSettled: 'claimed' | 'already_answered' | null = null;
   // Set at the transport call itself (noteHandoff), not when the reply is chosen.
   // A crash after the handoff claims the turn: the send key is this inbound's, so
   // the re-drive cannot become a second text. A crash before the call leaves this
@@ -1357,6 +1363,7 @@ async function routeChannelMessageInner(
   };
   const claimAnswer = async (reached: 'parent_reached' | 'nothing_sent' = 'parent_reached') => {
     answered = true;
+    if (claimSettled !== null) return;
     const claim = await deps.turns.recordAnswered({
       familyId: job.family_id,
       parentUserId: job.parent_user_id,
@@ -1370,6 +1377,7 @@ async function routeChannelMessageInner(
               .filter((id) => id !== job.channel_message_id)
           : [],
     });
+    claimSettled = claim;
     if (claim === 'already_answered') {
       // The DB refused the claim: another attempt at this same turn answered first, so
       // the send THIS attempt just made was a duplicate reply. Send-then-claim makes
