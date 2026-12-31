@@ -342,9 +342,9 @@ export const EMAIL_ALERT_NOTICE_TOOL_SCHEMA = {
 /**
  * What the model's answer means, read the same way by production and by the eval. A
  * refused draft carries the model's own text after the privacy cuts: the caller may ask
- * again, and on the last attempt a fragment or an unasked offer still sends that text.
- * An empty text or a link stays refused. "Not about the kids" and "unclear" are the
- * model's own verdicts and final.
+ * again. On the last attempt a fragment is never sent. An unasked offer may still send
+ * that whole text. An empty text or a link stays refused. "Not about the kids" and
+ * "unclear" are the model's own verdicts and final.
  */
 export function readEmailAlertNotice(
   answer: EmailAlertNoticeAnswer,
@@ -364,14 +364,15 @@ export function readEmailAlertNotice(
   return { notice: { send: true, text, asksToAdd: answer.asks_to_add } };
 }
 
-/** Last attempt only. A non-empty model text whose only refusals are a fragment or an
- * unasked offer is sent as written. Empty text and a link stay unsent. */
+/** Last attempt only. A fragment is never sent. A non-empty whole text whose only
+ * refusal is an unasked offer is sent as written. Empty text and a link stay unsent. */
 export function lastAttemptNotice(
   read: { refused: string[]; text: string; asksToAdd: boolean },
 ): EmailAlertNotice | null {
   if (read.text === '' || hasLinkShape(read.text)) return null;
   if (read.refused.length === 0) return null;
-  if (read.refused.some((why) => why !== 'fragment' && why !== 'offer_unasked')) return null;
+  if (read.refused.includes('fragment')) return null;
+  if (read.refused.some((why) => why !== 'offer_unasked')) return null;
   return { send: true, text: read.text, asksToAdd: read.asksToAdd };
 }
 
@@ -446,7 +447,7 @@ export async function composeEmailAlertNotice(
         if (kept !== null) {
           console.warn(
             { familyId, attempt, refusals: read.refused },
-            'email alert: last attempt sent the model-written text',
+            'email alert: last attempt sent the whole model-written text',
           );
           return kept;
         }
