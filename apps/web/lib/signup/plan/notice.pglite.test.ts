@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { BUBBLE_GAP_MS } from '~/lib/channel/linq/bubble-gap';
 import { LinqSendError } from '~/lib/channel/linq/transport';
-import { SIGNUP_PROGRESS_FALLBACK, gateParentText } from '~/lib/channel/parent-text-send-gate';
+import { gateParentText } from '~/lib/channel/parent-text-send-gate';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
@@ -508,7 +508,8 @@ describe('a checkout-stop notice through the parent send gate', () => {
     const transport: ChannelTransport = {
       send: vi.fn(async (input: { to: string; body: string }) => {
         // Linq and preview capture both gate the body at the outbound seam.
-        sent.push({ to: input.to, body: gateParentText(input.body) });
+        const body = await gateParentText(input.body);
+        if (body !== null) sent.push({ to: input.to, body });
         return { providerMessageId: `prov-${sent.length}` };
       }),
     } as unknown as ChannelTransport;
@@ -542,7 +543,7 @@ describe('a checkout-stop notice through the parent send gate', () => {
     ).toBe('sent');
     expect(writer.write).not.toHaveBeenCalled();
     expect(sent).toEqual([{ to: f.phone, body: CLAIM }]);
-    expect(sent[0]?.body).not.toBe(SIGNUP_PROGRESS_FALLBACK);
+    expect(sent[0]?.body).toBe(CLAIM);
   });
 
   it('replaces a signup-progress claim on a payment-stop notice with no run', async () => {
@@ -559,7 +560,9 @@ describe('a checkout-stop notice through the parent send gate', () => {
         }),
       ),
     ).toBe('sent');
-    expect(sent).toEqual([{ to: f.phone, body: SIGNUP_PROGRESS_FALLBACK }]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.body).not.toBe(CLAIM);
+    expect(sent[0]?.body).not.toMatch(/Tell me which class/);
   });
 });
 

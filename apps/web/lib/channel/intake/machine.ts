@@ -108,7 +108,15 @@ import {
   sendResolvingNewChat,
 } from '~/lib/channel/outbound-transport';
 import { endUnconfirmedParentSend } from '~/lib/channel/parent-send';
-import { withSignupAskSend } from '~/lib/channel/parent-text-send-gate';
+import {
+  type ParentTextTurn,
+  currentParentTextTurn,
+  ensureParentTextTurnState,
+  isParentTextUnsent,
+  newParentTextTurn,
+  withParentTextTurn,
+  withSignupAskSend,
+} from '~/lib/channel/parent-text-send-gate';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
 import {
   type CrisisPager,
@@ -1649,6 +1657,8 @@ interface SendContext {
    * The Linq key is `intake:<id>:<bubble>`, so a retry is the same bubble. */
   providerId: string;
   bubble: number;
+  /** Shared across this inbound's bubbles so a false signup claim is corrected once. */
+  parentTextTurn: ParentTextTurn;
   /** The pipe this turn arrived on. Outbound rows and the transcript replay
    * record it, so a later receipt can find the Linq chat. `service` is the one Linq said
    * carried the text, null when it did not say. `answerBy` is when the webhook it came on
@@ -1691,6 +1701,7 @@ function sendContext(args: {
     now: args.now,
     providerId: args.inbound.providerId,
     bubble: 0,
+    parentTextTurn: newParentTextTurn(args.session.familyId),
     pipe: messagingPipe(args.inbound),
   };
 }
@@ -1896,6 +1907,13 @@ async function sendAndRecord(
   templateKey?: string,
   splitUrls = true,
 ): Promise<{ transcript: TranscriptEntry[]; channelMessageId: string | null }> {
+  if (!currentParentTextTurn()) {
+    ctx.parentTextTurn.familyId = ctx.session.familyId;
+    return withParentTextTurn(ctx.parentTextTurn, async () => {
+      await ensureParentTextTurnState(database);
+      return sendAndRecord(database, ctx, body, deps, transcript, templateKey, splitUrls);
+    });
+  }
   const opened = dropUnresolvedLinkMarkers(openEscapedNewlines(body), 'intake');
   if (opened.trim().length === 0) {
     console.error({ reason: 'empty_outbound' }, 'intake: outbound not sent');
@@ -1968,6 +1986,10 @@ async function sendAndRecord(
       keyMayBeTaken: true,
     });
   } catch (err) {
+    if (isParentTextUnsent(err)) {
+      console.warn({ reason: 'signup_claim_unsent' }, 'intake: later false signup claim not sent');
+      return { transcript, channelMessageId: null };
+    }
     if (isGarbledRefusal(err) && ctx.session.familyId) {
       await recordGarbledRefusal(database, { familyId: ctx.session.familyId, surface: 'intake' });
     }
@@ -4135,7 +4157,7 @@ async function friendOnboardingTurn(
     }
   };
   // A reply the model flagged as a signup ask, with no registration offer sent, is
-  // marked so the send gate replaces a progress claim no signup run backs.
+  // marked. The send gate still reads the text: an offer or a question goes out.
   if (spoken.signupAsk === true && !spoken.activityOffer) await withSignupAskSend(sendOpener);
   else await sendOpener();
   if (

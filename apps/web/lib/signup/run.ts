@@ -352,6 +352,9 @@ export type BrowserUseHandoff =
       costUsd: null;
       sessionCostUsd: string | null;
       browserId: string | null;
+      recordingId?: string | null;
+      recordingAvailable?: boolean | null;
+      recordingReady?: boolean;
     };
 
 const UNCLAIMED: SignupRunResult = {
@@ -2231,6 +2234,13 @@ async function runBrowserUseBranch(
       rushOpensAt: handoff.opensAt,
       costUsd: handoff.costUsd,
       sessionCostUsd: handoff.sessionCostUsd,
+      ...(handoff.recordingId
+        ? {
+            recordingId: handoff.recordingId,
+            recordingAvailable: handoff.recordingAvailable ?? null,
+            recordingReady: handoff.recordingReady === true,
+          }
+        : {}),
       host: ctx.host,
       ...(seasonSlot ? { seasonSlot } : {}),
       ...withheld,

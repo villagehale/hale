@@ -37,7 +37,8 @@ import {
   CaptchaSolverNotOff,
   TERMINAL_RUN_STATUSES,
 } from './client';
-import { browserUseSignupHardeningEnabled } from './flag';
+import { browserUseRecordEnabled, browserUseSignupHardeningEnabled } from './flag';
+import { noteBrowserUseRecording } from './recording';
 import { CHECKOUT_KEEP_ALIVE_SECONDS, parentTakesOverLiveView } from './keep-alive';
 import { liveViewUrl } from './live-view';
 import {
@@ -273,6 +274,13 @@ export interface BrowserUseSignupResult {
   sessionCostUsd: string | null;
   /** The run's browser, so a later step can stop it. Never a credential. */
   browserId: string | null;
+  /**
+   * Set only while `BROWSER_USE_RECORD_ENABLED` is on: the browser id Browser Use keys
+   * the recording on. The recording URL is a credential and is not kept.
+   */
+  recordingId?: string | null;
+  recordingAvailable?: boolean | null;
+  recordingReady?: boolean;
   passwordRejectionMessage?: string | null;
   passwordRule?: string | null;
   siteChoices?: SiteChoice[];
@@ -908,13 +916,13 @@ export async function settleBrowser<T extends BrowserUseSignupResult | BrowserUs
   if (!handoffStillOpen(result, tracker.openedAt ?? deps.now())) {
     const expired = result.liveViewUrl !== null;
     const sessionCostUsd = await stopAndReadCost(deps, result, tracker);
-    return {
+    return await withRecording(deps, {
       ...result,
       browserId: tracker.browserId,
       ...(tracker.captcha ? { captcha: tracker.captcha } : {}),
       ...(expired ? { liveViewUrl: null } : {}),
       sessionCostUsd,
-    };
+    });
   }
   if (!tracker.browserId && tracker.sessionId) {
     const found = await lookupSessionBrowser(deps, tracker.sessionId, { current: false });
@@ -926,7 +934,16 @@ export async function settleBrowser<T extends BrowserUseSignupResult | BrowserUs
     ...(tracker.captcha ? { captcha: tracker.captcha } : {}),
   };
   if (!settled.browserId && settled.sessionId) noteUnknownBrowser(settled);
-  return settled;
+  return await withRecording(deps, settled);
+}
+
+async function withRecording<T extends BrowserUseSignupResult | BrowserUsePlanResult>(
+  deps: BrowserUseEngineDeps,
+  result: T,
+): Promise<T> {
+  const recording = await noteBrowserUseRecording(deps.api, result.browserId);
+  if (!recording) return result;
+  return { ...result, ...recording };
 }
 
 export async function stopAndReadCost(
@@ -1143,7 +1160,7 @@ async function driveSignup(
       browserSettings: withPaymentHandoffBrowser(
         {
           profileId: profile.profileId,
-          record: false,
+          record: browserUseRecordEnabled(),
           proxyCountryCode: input.proxyCountryCode ?? null,
         },
         input.familyId,
