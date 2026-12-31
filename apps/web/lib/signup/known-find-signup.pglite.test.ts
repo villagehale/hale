@@ -23,7 +23,7 @@ const NOW = new Date('2026-12-30T13:27:09.000Z');
 const PHONE = '+14375551230';
 const CATALOG =
   'https://ca.apm.activecommunities.com/toronto/Activity_Search/gymnastics---beginner/205038?locale=en-US';
-const DETAIL = 'https://ca.apm.activecommunities.com/toronto/activity/search/detail/205038';
+const DETAIL = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/205038';
 const PARENT =
   "Can you sign Ada up for City of Toronto's Gymnastics - Beginner class (item 205038, Tuesdays 6:45-7:45 PM starting Jan 5)?";
 

@@ -107,7 +107,10 @@ export function activeNetDetailRef(raw: string): ActiveNetDetailRef | null {
   const org = match?.[1]?.toLowerCase();
   const activityId = match?.[2];
   if (!org || !activityId) return null;
-  return { host, org, activityId, pageUrl: allowed.href };
+  // Toronto catalog host has no REST API. Signup reads the same activity on anc.
+  const registrationHost =
+    host === 'ca.apm.activecommunities.com' ? 'anc.ca.apm.activecommunities.com' : host;
+  return { host: registrationHost, org, activityId, pageUrl: allowed.href };
 }
 
 export function activeNetDetailRestUrl(ref: ActiveNetDetailRef): string {
