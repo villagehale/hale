@@ -277,7 +277,7 @@ describe('season cap counts only a completed signup or a payment handoff', () =>
     const deps: PlanRunDeps = {
       runner: {
         run: vi.fn(async (input: BrowserUsePlanInput) => {
-          if (result.outcome === 'completed') {
+          if (result.outcome === 'completed' && result.confirmationNumber) {
             await input.onConfirmed?.({
               browserId: null,
               confirmationNumber: result.confirmationNumber,
