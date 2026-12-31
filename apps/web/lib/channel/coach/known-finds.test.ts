@@ -19,16 +19,26 @@ describe('known finds', () => {
   });
 
   it('rewrites a catalog page to the detail page signup already reads', () => {
-    // Prod 2026-12-30 19:19 HST: the catalog host has no activity REST API.
-    // ca.apm/.../rest/activity/detail/219213 returns 404; the same path on
-    // anc.ca.apm returns Young Artist. The rewrite has to land on that host.
-    expect(signupUrlForKnownFind(CATALOG)).toBe(DETAIL);
-    expect(signupUrlForKnownFind(DETAIL)).toBe(DETAIL);
+    // Prod 2026-12-30: ca.apm REST returns 404 for 200752, 219213, and 205038.
+    // The same path on anc.ca.apm returns 200. The rewrite has to land on that host.
+    const catalog = (slug: string, id: string) =>
+      `https://ca.apm.activecommunities.com/toronto/Activity_Search/${slug}/${id}?locale=en-US`;
+    const detail = (id: string) =>
+      `https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/${id}`;
+    expect(signupUrlForKnownFind(catalog('ultra-swim-1', '200752'))).toBe(detail('200752'));
+    expect(signupUrlForKnownFind(catalog('young-artist', '219213'))).toBe(detail('219213'));
+    expect(signupUrlForKnownFind(catalog('gymnastics---beginner', '205038'))).toBe(detail('205038'));
+    expect(signupUrlForKnownFind(detail('205038'))).toBe(detail('205038'));
     expect(
       signupUrlForKnownFind(
         'https://ca.apm.activecommunities.com/toronto/activity/search/detail/205038',
       ),
-    ).toBe(DETAIL);
+    ).toBe(detail('205038'));
+    expect(
+      signupUrlForKnownFind(
+        'https://ca.apm.activecommunities.com/markham/Activity_Search/swim/200752?locale=en-US',
+      ),
+    ).toBe('https://anc.ca.apm.activecommunities.com/markham/activity/search/detail/200752');
   });
 
   it('keeps one row per provider item and prefers the detail page', () => {
