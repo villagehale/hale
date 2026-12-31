@@ -29,6 +29,7 @@ import type { CapabilityNotes, CapabilityNotesOutcome } from '~/lib/channel/capa
 import { coachBubblesEnabled } from '~/lib/channel/coach/bubbles';
 import type { FindTurnReading } from '~/lib/channel/coach/find-private';
 import { isGmailDraftNoticeUnsent } from '~/lib/channel/coach/gmail-draft-notice';
+import { dropUnresolvedLinkMarkers } from '~/lib/channel/coach/activity-links';
 import { REPLY_BUBBLE_BREAK, splitReplyBubbles } from '~/lib/channel/coach/reply';
 import {
   CALL_TIMEOUT_MS,
@@ -4815,10 +4816,11 @@ async function sendStamped(
   const { unclear } = args;
   const sendKey = unclear?.sendKey ?? args.sendKey;
   const keep = args.stamp ? await args.stamp() : null;
+  const body = dropUnresolvedLinkMarkers(args.body, 'coach');
   const once = () =>
     deps.transport.send({
       route: args.route,
-      body: args.body,
+      body,
       ...(sendKey ? { sendKey } : {}),
       ...(args.plainResendOnlyIfRefused ? { plainResendOnlyIfRefused: true } : {}),
       ...(unclear ? { keyMayBeTaken: true } : {}),
