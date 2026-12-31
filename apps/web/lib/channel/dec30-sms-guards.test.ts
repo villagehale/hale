@@ -103,8 +103,8 @@ describe('link placeholder: composers and the Linq send boundary', () => {
 
   it('Linq phone and chat doors are the last writers, and they still gate parent text', () => {
     const linq = read('apps/web/lib/channel/linq/transport.ts');
-    expect(linq).toContain('const value = gateParentText(part.value)');
-    expect(linq).toContain('const gated = { ...input, text: gateParentText(input.text) }');
+    expect(linq).toContain('const value = await gateParentText(part.value)');
+    expect(linq).toContain('const gatedText = await gateParentText(input.text)');
     expect(linq).toContain('urlOwnBubbleBodies(body)');
     expect(linq).toContain('urlOwnBubbleBodies(input.text)');
   });
