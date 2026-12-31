@@ -98,6 +98,21 @@ describe('activeNetDetailRef', () => {
     ).toMatchObject({ host: HOST, org: 'toronto', activityId: '207168' });
   });
 
+  it('reads a Toronto catalog-host detail page from the registration host', () => {
+    const ref = activeNetDetailRef(
+      'https://ca.apm.activecommunities.com/toronto/activity/search/detail/219213',
+    );
+    expect(ref).toMatchObject({
+      host: 'anc.ca.apm.activecommunities.com',
+      org: 'toronto',
+      activityId: '219213',
+    });
+    if (!ref) return;
+    expect(activeNetDetailRestUrl(ref)).toBe(
+      'https://anc.ca.apm.activecommunities.com/toronto/rest/activity/detail/219213?locale=en-US',
+    );
+  });
+
   it('refuses a host, a scheme, or a path that is not that page', () => {
     for (const raw of [
       'http://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168',

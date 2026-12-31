@@ -27,7 +27,7 @@ const PHONE = '+14165550100';
 /** Catalog page Hale stores for Toronto Ultra Swim 1. linkRef of this URL is link-08f56a. */
 const CATALOG =
   'https://ca.apm.activecommunities.com/toronto/Activity_Search/ultra-swim-1/200752?locale=en-US';
-const DETAIL = 'https://ca.apm.activecommunities.com/toronto/activity/search/detail/200752';
+const DETAIL = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/200752';
 const PARENT = "I'll register Ada for Ultra Swim 1 myself. Can you send the page?";
 const REF = linkRef(CATALOG);
 

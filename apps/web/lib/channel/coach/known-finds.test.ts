@@ -19,10 +19,16 @@ describe('known finds', () => {
   });
 
   it('rewrites a catalog page to the detail page signup already reads', () => {
-    expect(signupUrlForKnownFind(CATALOG)).toBe(
-      'https://ca.apm.activecommunities.com/toronto/activity/search/detail/205038',
-    );
+    // Prod 2026-12-30 19:19 HST: the catalog host has no activity REST API.
+    // ca.apm/.../rest/activity/detail/219213 returns 404; the same path on
+    // anc.ca.apm returns Young Artist. The rewrite has to land on that host.
+    expect(signupUrlForKnownFind(CATALOG)).toBe(DETAIL);
     expect(signupUrlForKnownFind(DETAIL)).toBe(DETAIL);
+    expect(
+      signupUrlForKnownFind(
+        'https://ca.apm.activecommunities.com/toronto/activity/search/detail/205038',
+      ),
+    ).toBe(DETAIL);
   });
 
   it('keeps one row per provider item and prefers the detail page', () => {

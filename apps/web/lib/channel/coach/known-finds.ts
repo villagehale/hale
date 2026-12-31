@@ -75,14 +75,33 @@ export function providerItemIdFromUrl(url: string): string | null {
 }
 
 /**
+ * Toronto's public catalog is `ca.apm.activecommunities.com`. The activity REST
+ * API and the detail page signup reads live on `anc.ca.apm.activecommunities.com`.
+ * The catalog host answers that REST path with 404.
+ */
+function activeNetRegistrationHost(host: string): string {
+  return host === 'ca.apm.activecommunities.com' ? 'anc.ca.apm.activecommunities.com' : host;
+}
+
+/**
  * The detail page signup already reads. A catalog page Hale found rewrites to
- * that path on the same host. Any other URL stays as it is.
+ * that path on the registration host. Any other URL stays as it is.
  */
 export function signupUrlForKnownFind(url: string): string {
-  if (activeNetDetailRef(url)) return url;
+  const detail = activeNetDetailRef(url);
+  if (detail) {
+    let host = '';
+    try {
+      host = new URL(url).hostname.toLowerCase();
+    } catch {
+      return url;
+    }
+    if (host === detail.host) return url;
+    return `https://${detail.host}/${detail.org}/activity/search/detail/${detail.activityId}`;
+  }
   const ref = activeNetActivityFromUrl(url);
   if (!ref) return url;
-  return `https://${ref.host}/${ref.org}/activity/search/detail/${ref.activityId}`;
+  return `https://${activeNetRegistrationHost(ref.host)}/${ref.org}/activity/search/detail/${ref.activityId}`;
 }
 
 export function knownFindFromPage(page: KnownFindPage): KnownFind | null {
