@@ -2180,7 +2180,7 @@ describe('authorized signup runner', () => {
       expect(await browserUseRegistrationSpendUsd(db.database)).toBeCloseTo(0.25);
     });
 
-    describe('season slot counts a provider attempt (VIL-704)', () => {
+    describe('season slot counts a completed signup or a payment handoff', () => {
       async function attempted(familyId: string) {
         const [row] = await db.database
           .select({ attempted: schema.familySignupHelpSeasons.attempted })
@@ -2220,9 +2220,9 @@ describe('authorized signup runner', () => {
         expect(await attempted(seeded.familyId)).toBe(1);
       });
 
-      it('a provider-side failure still counts', async () => {
+      it('a provider-side failure gives the slot back', async () => {
         vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', 'true');
-        vi.stubEnv('SIGNUP_HELP_SLOT_RELEASE_ENABLED', 'true');
+        vi.stubEnv('SIGNUP_HELP_SLOT_RELEASE_ENABLED', '');
         const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
         await withProviderSession(seeded);
         const run = vi.fn(async () => {
@@ -2236,12 +2236,12 @@ describe('authorized signup runner', () => {
         await runAuthorizedSignup(db.database, await yes(seeded), {
           browserUseSignup: { run },
         });
-        expect(await attempted(seeded.familyId)).toBe(1);
+        expect(await attempted(seeded.familyId)).toBe(0);
       });
 
       it.each([
         ['true', 'needs_login', 'no_provider_session', 0, 0],
-        ['', 'error', 'api_error', 1, 1],
+        ['', 'error', 'api_error', 0, 1],
       ])(
         'hardening %j: a capture of another site on the real engine ends %s (%s), slots used %i',
         async (hardening, outcome, detail, slots, requests) => {
@@ -2297,7 +2297,7 @@ describe('authorized signup runner', () => {
         expect(await attempted(seeded.familyId)).toBe(0);
       });
 
-      it('keeps the slot when the release flag is not exactly true', async () => {
+      it('gives the slot back on a pre-session throw even when the release flag is not exactly true', async () => {
         vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', 'true');
         vi.stubEnv('SIGNUP_HELP_SLOT_RELEASE_ENABLED', 'true\n');
         const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
@@ -2305,12 +2305,12 @@ describe('authorized signup runner', () => {
         await runAuthorizedSignup(db.database, await yes(seeded), {
           browserUseSignup: { run: preSessionThrow() },
         });
-        expect(await attempted(seeded.familyId)).toBe(1);
+        expect(await attempted(seeded.familyId)).toBe(0);
       });
 
-      it('keeps the slot when a throw does not say whether a session started', async () => {
+      it('gives the slot back when a throw does not say whether a session started', async () => {
         vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', 'true');
-        vi.stubEnv('SIGNUP_HELP_SLOT_RELEASE_ENABLED', 'true');
+        vi.stubEnv('SIGNUP_HELP_SLOT_RELEASE_ENABLED', '');
         const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
         await withProviderSession(seeded);
         const run = vi.fn(async () => {
@@ -2319,7 +2319,7 @@ describe('authorized signup runner', () => {
         await runAuthorizedSignup(db.database, await yes(seeded), {
           browserUseSignup: { run },
         });
-        expect(await attempted(seeded.familyId)).toBe(1);
+        expect(await attempted(seeded.familyId)).toBe(0);
       });
     });
 
