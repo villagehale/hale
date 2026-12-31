@@ -44,7 +44,7 @@ import {
   handleKnownNumberInbound,
   handleLapsedInviteReply,
 } from '~/lib/channel/caregiver/route';
-import { linkRef } from '~/lib/channel/coach/activity-links';
+import { dropUnresolvedLinkMarkers, linkRef } from '~/lib/channel/coach/activity-links';
 import { coachBubblesEnabled } from '~/lib/channel/coach/bubbles';
 import {} from '~/lib/channel/connect/detect';
 import { readConsent } from '~/lib/channel/consent-reply';
@@ -1892,7 +1892,7 @@ async function sendAndRecord(
    * asks for the parent's name carries a key the name capture can query for. */
   templateKey?: string,
 ): Promise<{ transcript: TranscriptEntry[]; channelMessageId: string | null }> {
-  const opened = openEscapedNewlines(body);
+  const opened = dropUnresolvedLinkMarkers(openEscapedNewlines(body), 'intake');
   if (opened.trim().length === 0) {
     console.error({ reason: 'empty_outbound' }, 'intake: outbound not sent');
     return { transcript, channelMessageId: null };
@@ -5994,7 +5994,7 @@ async function friendColdTurn(
           now,
           ridesReply: true,
           inGroup: ctx.pipe.isGroup,
-          voice: spoken.prose,
+          voice: voiced,
         },
         { transport: deps.transport, threadMessage: deps.threadMessage },
       );
@@ -6038,7 +6038,7 @@ async function friendColdTurn(
           now,
           ridesReply: true,
           only: provider,
-          voice: { [provider]: spoken.prose },
+          voice: { [provider]: voiced },
         },
         { transport: deps.transport, threadMessage: deps.threadMessage },
       );
@@ -7167,7 +7167,7 @@ async function provision(
           now,
           ridesReply: true,
           inGroup: ctx.pipe.isGroup,
-          voice: spoken.prose,
+          voice: outboundBody,
         },
         { transport: deps.transport, threadMessage: deps.threadMessage },
       );
@@ -7190,7 +7190,7 @@ async function provision(
           now,
           ridesReply: true,
           only: provider,
-          voice: { [provider]: spoken.prose },
+          voice: { [provider]: outboundBody },
         },
         { transport: deps.transport, threadMessage: deps.threadMessage },
       );
@@ -7875,7 +7875,7 @@ async function sendLadderFriendCard(
       now: args.now,
       ridesReply: true,
       only: args.provider,
-      voice: { [args.provider]: spoken.prose },
+      voice: { [args.provider]: friendOutbound(spoken) ?? spoken.prose },
     },
     { transport: deps.transport, threadMessage: deps.threadMessage },
   );

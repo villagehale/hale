@@ -169,6 +169,20 @@ describe('sendGoogleConnectorCard (VIL-721)', () => {
     expect(await mints(parent.familyId)).toEqual([{ after: { provider: 'google' } }]);
   });
 
+  it('never sends an unresolved [link-] marker on the card prose', async () => {
+    const parent = await seedParent();
+    const transport = imessage();
+
+    expect(
+      await offer(parent, transport, {
+        voice: "Nice to meet you, Sam! Smithfield's 6:45 PM Gymnastics is open [link-4ea57c].",
+      }),
+    ).toBe('sent');
+
+    expect(transport.bodies.join('\n')).not.toMatch(/\[link-[0-9a-f]{6}\]/i);
+    expect(transport.bodies[0]).toContain("Smithfield's 6:45 PM Gymnastics is open");
+  });
+
   it('never goes on a group turn: no send, no token, and the family keeps its one offer', async () => {
     const parent = await seedParent();
     const group = imessage();

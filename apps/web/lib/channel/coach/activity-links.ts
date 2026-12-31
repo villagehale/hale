@@ -36,6 +36,24 @@ const URL_IN_TEXT = /\bhttps?:\/\/[^\s<>"')\]]+/gi;
 export const REF_MARKER = /\[\s*(link-[0-9a-f]{6})\s*\]/gi;
 
 /**
+ * Last line before a parent text: a `[link-…]` marker that the resolver did not
+ * turn into a page is dropped and logged. The raw token never goes out.
+ */
+export function dropUnresolvedLinkMarkers(text: string, surface: string): string {
+  REF_MARKER.lastIndex = 0;
+  if (!REF_MARKER.test(text)) return text;
+  console.error({ surface }, 'outbound: unresolved link marker dropped');
+  REF_MARKER.lastIndex = 0;
+  return text
+    .replace(REF_MARKER, '')
+    .replace(/[ \t]+([.,;:!?])/g, '$1')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/ +\n/g, '\n')
+    .replace(/\n +/g, '\n')
+    .trim();
+}
+
+/**
  * Split the model's text into the prose a parent reads and the pages its refs cite.
  * `body` has every typed URL and every ref marker removed; `urls` are the pages for the
  * refs that matched a link this turn, in the order the reply cited them, once each.

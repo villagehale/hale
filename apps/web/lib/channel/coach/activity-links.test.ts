@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attachLinks, linkRef } from './activity-links';
+import { attachLinks, dropUnresolvedLinkMarkers, linkRef } from './activity-links';
 
 const PAGE = 'https://www.torontopubliclibrary.ca/programs-and-classes/';
 const OTHER = 'https://www.torontopubliclibrary.ca/robotics';
@@ -57,5 +57,20 @@ describe('attachLinks', () => {
     expect(attachLinks('A ref came back this time, so I can attach the page.', links).body).toBe(
       'A ref came back this time, so I can attach the page.',
     );
+  });
+});
+
+describe('dropUnresolvedLinkMarkers', () => {
+  it('drops a leftover marker and keeps the sentence', () => {
+    expect(
+      dropUnresolvedLinkMarkers(
+        "Nice to meet you, Sam! Smithfield's 6:45 PM Gymnastics is open [link-4ea57c].",
+        'test',
+      ),
+    ).toBe("Nice to meet you, Sam! Smithfield's 6:45 PM Gymnastics is open.");
+  });
+
+  it('leaves a reply with no marker as written', () => {
+    expect(dropUnresolvedLinkMarkers('Swim is Tuesday.', 'test')).toBe('Swim is Tuesday.');
   });
 });
