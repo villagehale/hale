@@ -121,6 +121,10 @@ export const FLAGS = [
   // promise waits until find_activities has run. Exact `true`. Env-only: this
   // changes what a parent is sent, so PostHog must not light it.
   exact('coach-finds-in-hand', 'COACH_FINDS_IN_HAND_ENABLED', { envOnly: true }),
+  // A class Hale already found or offered carries its provider item id and page
+  // into the coach and the signup tools. Exact `true`. Env-only: this changes
+  // what a parent is asked, so PostHog must not light it.
+  exact('coach-known-find-signup', 'COACH_KNOWN_FIND_SIGNUP_ENABLED', { envOnly: true }),
   // Read-only SMS memory search. Exact `true`. Env-only: PostHog must not add a
   // tool, and a dark turn keeps the skill bytes the eval recordings use.
   exact('coach-memory-search', 'COACH_MEMORY_SEARCH_ENABLED', { envOnly: true }),

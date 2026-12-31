@@ -40,6 +40,18 @@ import type { RecordedSignupOffer } from '~/lib/signup/offer-tool';
 export interface ChannelTurn {
   familyId: string;
   parentUserId: string;
+  /**
+   * Lit COACH_KNOWN_FIND_SIGNUP_ENABLED on a 1:1 turn. The coach tools resolve a
+   * find ref or provider item id against pages Hale already holds.
+   */
+  knownFindSignup?: true;
+  /** Pages Hale already found or offered. Absent when the flag is off or none are held. */
+  knownFinds?: readonly {
+    title: string;
+    url: string;
+    ref: string;
+    providerItemId: string | null;
+  }[];
   /** The thread this turn belongs to; the parent's message is already appended. */
   conversationId: string;
   body: string;

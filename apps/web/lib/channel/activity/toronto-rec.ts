@@ -309,6 +309,7 @@ function swimPick(item: ActiveNetItem): ActivityPick | null {
     source: 'web',
     sourceName: 'City of Toronto',
     url,
+    ...(typeof item.id === 'number' ? { providerItemId: String(item.id) } : {}),
     ...(item.location?.label?.trim() ? { venue: item.location.label.trim() } : {}),
     ...(catalogNamesAdapted(name) ? { adapted: true } : {}),
   };
