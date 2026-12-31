@@ -215,6 +215,8 @@ export interface ActivityPick {
   /** The page the pick was read off, when that page is an absolute http(s) URL. */
   url?: string;
   sourceUrl?: string;
+  /** The provider's own activity id, when the catalog published one. */
+  providerItemId?: string;
   eventDate?: string;
   /** The catalog names this an adapted program. The map line says so for the model. */
   adapted?: boolean;

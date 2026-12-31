@@ -3,6 +3,8 @@ import type { PlanTier } from '@hale/types';
 import { z } from 'zod';
 import { entitlementsForFamily } from '~/lib/billing/max-entitlements';
 import { linkRef } from '~/lib/channel/coach/activity-links';
+import { coachKnownFindSignupEnabled } from '~/lib/channel/coach/known-find-signup-flag';
+import { providerItemIdFromUrl } from '~/lib/channel/coach/known-finds';
 import { datesForAsk } from '~/lib/channel/coach/place-for-dates';
 import { fitsHouseholdAges } from '~/lib/channel/intake/pick-fit';
 import {
@@ -154,6 +156,8 @@ export interface ActivityToolArgs {
   onLinks?(links: readonly { title: string; url: string }[]): void;
   /** Every pick handed over, including one whose page was not read. */
   onFinds?(finds: readonly { title: string; url: string | null }[]): void;
+  /** Keep a find Hale just handed over, so the next coach turn still holds its page. */
+  persistFinds?(finds: readonly { title: string; url: string }[]): Promise<void>;
   /**
    * True for the duration of `finder.find`, false when it returns. The runtime
    * holds cutover while this is latched: the search is the answer.
@@ -412,10 +416,28 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
         pick.url ? [{ title: pick.name, url: pick.url }] : [],
       );
       if (linked.length > 0) args.onLinks?.(linked);
+      if (linked.length > 0 && args.persistFinds) {
+        try {
+          await args.persistFinds(linked);
+        } catch (err) {
+          console.warn(
+            { fault: err instanceof Error ? err.name : 'unknown' },
+            'find: known find pages not stored',
+          );
+        }
+      }
       // The model sees a page's REF, never its URL: a reply cites the ref and code
       // attaches the page (coach/activity-links.ts), so a typed URL can never reach a parent.
-      const picks = fitting.map(({ url, ...pick }) => {
-        const shown = url ? { ...pick, ref: linkRef(url) } : pick;
+      const knownFindSignup = coachKnownFindSignupEnabled(ctx.familyId);
+      const picks = fitting.map(({ url, providerItemId, ...pick }) => {
+        const itemId = providerItemId ?? (url ? providerItemIdFromUrl(url) : null);
+        const shown = url
+          ? {
+              ...pick,
+              ref: linkRef(url),
+              ...(knownFindSignup && itemId ? { providerItemId: itemId } : {}),
+            }
+          : pick;
         // openings 0 is a full class. The model reads that fact on the pick.
         return pick.openings === 0 ? { ...shown, full: true as const } : shown;
       });

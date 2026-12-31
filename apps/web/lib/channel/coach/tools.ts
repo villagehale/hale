@@ -246,6 +246,8 @@ export interface ChannelCoachToolArgs {
   recordActivityLinks?: (links: readonly { title: string; url: string }[]) => void;
   /** Every pick the live search handed over, including one with no page. */
   recordFinds?: (finds: readonly { title: string; url: string | null }[]) => void;
+  /** Keep a find Hale just handed over, so the next coach turn still holds its page. */
+  persistFinds?: (finds: readonly { title: string; url: string }[]) => Promise<void>;
   /** True while `find_activities` or `search_village` is inside the live search. */
   onActivitySearch?: (active: boolean) => void;
   /** A live reading's source page: linked, but not a find (the find gate does not read it). */
@@ -900,6 +902,7 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
         },
         onLinks: args.recordActivityLinks,
         onFinds: args.recordFinds,
+        persistFinds: args.persistFinds,
         onSearch: args.onActivitySearch,
         planTier: args.planTier,
       }),

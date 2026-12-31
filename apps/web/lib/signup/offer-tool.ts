@@ -2,6 +2,7 @@ import { type RegisteredTool, type Skill, defineTool } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { resolveKnownFindPage } from '~/lib/channel/coach/known-finds';
 import { isParentHeld } from '~/lib/channel/intake/opt-out-hold';
 import { declinePrivilegedGroupSeat } from '~/lib/channel/linq/group-members';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
@@ -84,6 +85,12 @@ export interface SignupOfferToolPorts {
   audience: 'group' | 'direct';
   /** Pages a search or extract put in front of the parent this turn. */
   linksThisTurn: () => readonly { title: string; url: string }[];
+  /**
+   * Lit COACH_KNOWN_FIND_SIGNUP_ENABLED: `registrationUrl` may be a find ref or
+   * the provider item id of a page Hale already holds. Dark, only a URL the
+   * parent wrote or a tool returned this turn is accepted.
+   */
+  knownFindSignup?: boolean;
   writer?: SignupOfferWriter;
   /** The day-before plan's writer. Undefined uses the reply model. */
   planWriter?: PlanReplyWriter;
@@ -196,8 +203,9 @@ export function planOpensAtFromModel(raw: string | null): Date | null {
 export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
   return defineTool({
     name: OFFER_SIGNUP_TOOL,
-    description:
-      "Call when Hale saw a real registration — from an email, a calendar, a flyer, or this chat — and you are offering to try signing a child up. `child` is the child's first name as this family knows them. `activity` is the program's name as the page or the parent gives it. `registrationUrl` must be a page already in this turn (the parent's words, or a link a tool returned). `evidence` is what Hale saw; for chat it must be a quote from the parent's message. `opensAt` is when registration opens, as an ISO 8601 time with its UTC offset, only when the page or message states it; otherwise null. When `registrationUrl` is an ActiveNet activity page the parent pasted (host ending in `.activecommunities.com`, path `/<org>/activity/search/detail/<id>`), omit `sessions` and pass `approvedPriceCents` null: Hale reads the page and fills the program, the sessions, the price, and when registration opens. Do not say you cannot open that link. For any other page, `sessions` are required. A family can have several sign-up asks open at once: `replaced` lists any earlier ask of this parent that their words this turn dropped for this one, and is empty when every earlier ask stays open. After `recorded`, send the returned `text` as your message. Do not invent a different offer.",
+    description: ports.knownFindSignup
+      ? "Call when Hale saw a real registration — from an email, a calendar, a flyer, or this chat — and you are offering to try signing a child up. `child` is the child's first name as this family knows them. `activity` is the program's name as the page or the parent gives it. `registrationUrl` must be a page Hale already holds: the parent's words, a link a tool returned, a find `ref`, or the `providerItemId` of a class in knownFinds. `evidence` is what Hale saw; for chat it must be a quote from the parent's message. `opensAt` is when registration opens, as an ISO 8601 time with its UTC offset, only when the page or message states it; otherwise null. When `registrationUrl` is an ActiveNet activity page (host ending in `.activecommunities.com`, a detail path or a catalog `/Activity_Search/` path with the item id), omit `sessions` and pass `approvedPriceCents` null: Hale reads the page and fills the program, the sessions, the price, and when registration opens. Do not say you cannot open that link, and do not ask the parent for a link Hale already has. For any other page, `sessions` are required. A family can have several sign-up asks open at once: `replaced` lists any earlier ask of this parent that their words this turn dropped for this one, and is empty when every earlier ask stays open. After `recorded`, send the returned `text` as your message. Do not invent a different offer."
+      : "Call when Hale saw a real registration — from an email, a calendar, a flyer, or this chat — and you are offering to try signing a child up. `child` is the child's first name as this family knows them. `activity` is the program's name as the page or the parent gives it. `registrationUrl` must be a page already in this turn (the parent's words, or a link a tool returned). `evidence` is what Hale saw; for chat it must be a quote from the parent's message. `opensAt` is when registration opens, as an ISO 8601 time with its UTC offset, only when the page or message states it; otherwise null. When `registrationUrl` is an ActiveNet activity page the parent pasted (host ending in `.activecommunities.com`, path `/<org>/activity/search/detail/<id>`), omit `sessions` and pass `approvedPriceCents` null: Hale reads the page and fills the program, the sessions, the price, and when registration opens. Do not say you cannot open that link. For any other page, `sessions` are required. A family can have several sign-up asks open at once: `replaced` lists any earlier ask of this parent that their words this turn dropped for this one, and is empty when every earlier ask stays open. After `recorded`, send the returned `text` as your message. Do not invent a different offer.",
     inputSchema: z.object({
       child: z.string().min(1).max(80),
       activity: z.string().min(1).max(120),
@@ -234,7 +242,11 @@ export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
       ) {
         return { recorded: false as const, reason: 'group_member_not_authorized' };
       }
-      const href = urlSeenThisTurn(input.registrationUrl, ports.parentWords, ports.linksThisTurn());
+      const linksHeld = ports.linksThisTurn();
+      const asked = ports.knownFindSignup
+        ? (resolveKnownFindPage(input.registrationUrl, linksHeld) ?? input.registrationUrl)
+        : input.registrationUrl;
+      const href = urlSeenThisTurn(asked, ports.parentWords, linksHeld);
       if (!href) {
         return {
           recorded: false as const,

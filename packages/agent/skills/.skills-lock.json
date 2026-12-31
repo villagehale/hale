@@ -223,6 +223,10 @@
     "file": "coach-kat-reply.md",
     "sha256": "75213d0f01a4faed47aaffaea2083654641d28233e63a83f15c082afdb1052cb"
   },
+  "coach-known-find-signup.md": {
+    "file": "coach-known-find-signup.md",
+    "sha256": "908320366fb49ad6fb49eb06059230ffdc2a9b5fe0ade88ab4a778a2319ad71d"
+  },
   "coach-live-conditions.md": {
     "file": "coach-live-conditions.md",
     "sha256": "e7fa976149c531b1871aea55e8831a8e23f7b59f1a3b9bb7bf422a43b0916fb7"

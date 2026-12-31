@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import { noteOnboardingCompleted, noteOnboardingStep } from '~/lib/analytics/product-hooks';
 import { acceptCatalogWindow } from '~/lib/channel/activity/catalog-keyword';
 import { type ReplyLanguage, acceptReplyLanguage } from '~/lib/channel/language';
@@ -1048,6 +1048,50 @@ export async function loadOpenSession(
     firstReplyAnsweredByHand: data.firstReplyAnsweredByHand === true,
     intakeAppendPrompt: data.intakeAppendPrompt ?? { messages: [], lastStateJson: null },
   };
+}
+
+/**
+ * Pages intake already found for this family, including a session that closed
+ * when onboarding finished. The coach reads these after intake; the open-session
+ * loader does not, because a finished walk is closed.
+ */
+export async function loadFamilyFindPages(
+  database: Database,
+  familyId: string,
+): Promise<{ ref: string; url: string; title: string }[]> {
+  const rows = await database
+    .select({
+      dataEncrypted: schema.smsIntakeSessions.dataEncrypted,
+    })
+    .from(schema.smsIntakeSessions)
+    .where(
+      or(
+        eq(schema.smsIntakeSessions.familyId, familyId),
+        eq(schema.smsIntakeSessions.becameFamilyId, familyId),
+      ),
+    )
+    .orderBy(desc(schema.smsIntakeSessions.updatedAt));
+  const pages: { ref: string; url: string; title: string }[] = [];
+  const seen = new Set<string>();
+  for (const row of rows) {
+    let findPages: { ref: string; url: string; title: string }[] = [];
+    try {
+      findPages = decodeData(row.dataEncrypted).firstTouch?.coldStart?.findPages ?? [];
+    } catch (err) {
+      if (!isUnreadableIntakeBlob(err)) throw err;
+      console.warn(
+        { familyId, fault: err instanceof Error ? err.name : 'unknown' },
+        'intake: find pages unread',
+      );
+      continue;
+    }
+    for (const page of findPages) {
+      if (seen.has(page.url)) continue;
+      seen.add(page.url);
+      pages.push(page);
+    }
+  }
+  return pages;
 }
 
 /**

@@ -5,6 +5,7 @@ import { entitlementsForFamily } from '~/lib/billing/max-entitlements';
 import { deidentifyActivitySubject } from '~/lib/channel/activity/deidentify';
 import type { BoundActivityReader } from '~/lib/channel/activity/reader';
 import { linkRef } from '~/lib/channel/coach/activity-links';
+import { resolveKnownFindPage } from '~/lib/channel/coach/known-finds';
 import { f14EnabledFor } from '~/lib/channel/f14';
 import { isGsm7 } from '~/lib/channel/sms-segments';
 import { liveWatchCapRefusal } from '~/lib/channel/watches/cap';
@@ -73,6 +74,11 @@ export interface SpotWatchPorts {
   /** Pages a tool put in front of the parent this turn. Never a URL read off a photo or a
    * PDF that the parent did not type (photoFactWatchLinks). */
   linksThisTurn: () => readonly { title: string; url: string }[];
+  /**
+   * Lit COACH_KNOWN_FIND_SIGNUP_ENABLED: `url` may be a find ref or the provider
+   * item id of a page Hale already holds.
+   */
+  knownFindSignup?: boolean;
   /** The family row's plan. Absent treats the household as Plus. */
   planTier?: PlanTier;
   /** Live watches already on this household (spots + provider subscriptions). */
@@ -248,8 +254,9 @@ function pageReadingRefusal(reading: ClassAvailabilityReading): string | null {
 export function watchForOpeningTool(args: SpotWatchToolArgs): RegisteredTool {
   return defineTool({
     name: 'watch_for_opening',
-    description:
-      "Start watching a FULL class for a spot to open, on a course page the parent has sent you. `url` is that page's address, exactly as they pasted it - never one you composed, and never a search or listing page: it has to be the page for the one class. `label` is how the parent will recognise the class months later, in a few words and in their own terms ('Tuesday preschool swim'): no name, no age, no question mark. Pass `instant: true` only when they say they want it even in the middle of the night; the default holds an overnight opening until the morning. This reads the page RIGHT NOW and only arms if it is genuinely full with registration open - anything else throws a sentence telling you what is true instead, and you say that. Once armed, Hale re-reads the page about every ten minutes and texts them itself when a spot shows up, so say you are watching it and stop. Do not call this without a link from the parent: ask for the link from the course page as a question with a question mark. A statement that you need the link is not an ask.",
+    description: args.knownFindSignup
+      ? "Start watching a FULL class for a spot to open, on a course page Hale already holds or the parent has sent. `url` is that page's address, a find `ref`, or the `providerItemId` of a class in knownFinds - never one you composed, and never a search or listing page: it has to be the page for the one class. `label` is how the parent will recognise the class months later, in a few words and in their own terms ('Tuesday preschool swim'): no name, no age, no question mark. Pass `instant: true` only when they say they want it even in the middle of the night; the default holds an overnight opening until the morning. This reads the page RIGHT NOW and only arms if it is genuinely full with registration open - anything else throws a sentence telling you what is true instead, and you say that. Once armed, Hale re-reads the page about every ten minutes and texts them itself when a spot shows up, so say you are watching it and stop. Do not ask the parent for a link Hale already has. When Hale does not hold the page, ask for the link from the course page as a question with a question mark. A statement that you need the link is not an ask."
+      : "Start watching a FULL class for a spot to open, on a course page the parent has sent you. `url` is that page's address, exactly as they pasted it - never one you composed, and never a search or listing page: it has to be the page for the one class. `label` is how the parent will recognise the class months later, in a few words and in their own terms ('Tuesday preschool swim'): no name, no age, no question mark. Pass `instant: true` only when they say they want it even in the middle of the night; the default holds an overnight opening until the morning. This reads the page RIGHT NOW and only arms if it is genuinely full with registration open - anything else throws a sentence telling you what is true instead, and you say that. Once armed, Hale re-reads the page about every ten minutes and texts them itself when a spot shows up, so say you are watching it and stop. Do not call this without a link from the parent: ask for the link from the course page as a question with a question mark. A statement that you need the link is not an ask.",
     inputSchema: z.object({
       url: z.string().min(1).max(512),
       label: z.string().min(1).max(40),
@@ -302,8 +309,13 @@ export function watchForOpeningTool(args: SpotWatchToolArgs): RegisteredTool {
       }
 
       // A find shows the model a ref, not the address. Resolve that ref to the page
-      // the tool returned this turn before the course-page check.
-      const asked = pageAskedThisTurn(input.url, args.linksThisTurn());
+      // the tool returned this turn before the course-page check. A lit known-find
+      // turn also resolves the provider item id of a class Hale already holds.
+      const held = args.linksThisTurn();
+      const asked = pageAskedThisTurn(
+        args.knownFindSignup ? (resolveKnownFindPage(input.url, held) ?? input.url) : input.url,
+        held,
+      );
 
       // A link outside the registry is a page the model reader may watch, while that flag
       // is on: any public https address the live page reader would fetch.

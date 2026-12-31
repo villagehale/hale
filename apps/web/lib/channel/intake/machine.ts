@@ -46,6 +46,8 @@ import {
 } from '~/lib/channel/caregiver/route';
 import { dropUnresolvedLinkMarkers, linkRef } from '~/lib/channel/coach/activity-links';
 import { coachBubblesEnabled } from '~/lib/channel/coach/bubbles';
+import { coachKnownFindSignupEnabled } from '~/lib/channel/coach/known-find-signup-flag';
+import { rememberKnownFindPages } from '~/lib/channel/coach/known-finds';
 import {} from '~/lib/channel/connect/detect';
 import { readConsent } from '~/lib/channel/consent-reply';
 import { joinDoorModelCopyEnabled } from '~/lib/channel/door-line';
@@ -4961,6 +4963,23 @@ async function placeFromArea(
   return { place: resolved, area: reading.area };
 }
 
+async function rememberIntakeFindPages(
+  database: Database,
+  familyId: string,
+  pages: readonly { title: string; url: string }[],
+  now: Date,
+): Promise<void> {
+  if (!coachKnownFindSignupEnabled(familyId) || pages.length === 0) return;
+  try {
+    await rememberKnownFindPages(database, familyId, pages, now);
+  } catch (err) {
+    console.warn(
+      { familyId, fault: err instanceof Error ? err.name : 'unknown' },
+      'intake: known find pages not stored',
+    );
+  }
+}
+
 /**
  * A find line carries a ref, never the address. The page is paired by that ref,
  * so a line with no page cannot pick up the next line's URL.
@@ -5871,6 +5890,7 @@ async function friendColdTurn(
     ...threadV2Known(nextGiven, ctx.pipe.isGroup),
   };
   const next = onboardingMissing(after)[0];
+  await rememberIntakeFindPages(database, familyId, catalogPages, now);
   const nextProgress: ColdStartProgress = {
     ...progress,
     findBody: latestFindBody,
@@ -7225,6 +7245,9 @@ async function provision(
       connectorSent = true;
     }
     if (discoveryOn || cityAges) {
+      if (namedFind) {
+        await rememberIntakeFindPages(database, familyId, findPagesFrom(namedFind), now);
+      }
       friendCold = {
         step:
           step === 'names' ||
