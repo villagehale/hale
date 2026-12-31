@@ -1,5 +1,5 @@
 import { type Database, type PaymentAttempt, schema } from '@hale/db';
-import { and, eq, inArray, like, or } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, like, or } from 'drizzle-orm';
 
 /** Plan-notice dedupe key. Same string as `PLAN_NOTICE_TEMPLATE` in plan/notice.ts. */
 const PLAN_NOTICE_TEMPLATE = 'signup_plan_notice';
@@ -95,4 +95,51 @@ async function handoffLastMessagedAt(
   }
   if (times.length === 0) return null;
   return new Date(Math.max(...times));
+}
+
+function mentionsProgram(body: string, program: string): boolean {
+  const hay = body.toLowerCase();
+  const label = program.trim().toLowerCase();
+  if (label !== '' && hay.includes(label)) return true;
+  const head = label.split(/\s+-\s+/)[0]?.trim() ?? '';
+  return head.length >= 4 && hay.includes(head);
+}
+
+/**
+ * The parent moved on to another class after this handoff. A later "send me the
+ * registration page" is about that class, not this handoff's page. The current
+ * text still belongs to the handoff when it names this program.
+ */
+export async function laterClassAfterHandoff(
+  database: Database,
+  input: { attempt: PaymentAttempt; body: string; now: Date },
+): Promise<boolean> {
+  const program = input.attempt.programLabel?.trim() ?? '';
+  if (program === '' || mentionsProgram(input.body, program)) return false;
+  const since = (await handoffLastMessagedAt(database, input.attempt)) ?? input.attempt.createdAt;
+  const messages = schema.channelMessages;
+  const rows = await database
+    .select({
+      id: messages.id,
+      body: messages.body,
+      sentAt: messages.sentAt,
+    })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.familyId, input.attempt.familyId),
+        eq(messages.parentUserId, input.attempt.parentUserId),
+        eq(messages.direction, 'in'),
+        eq(messages.inGroup, false),
+        gt(messages.sentAt, since),
+      ),
+    )
+    .orderBy(desc(messages.sentAt));
+  for (const row of rows) {
+    if (row.sentAt && row.sentAt.getTime() >= input.now.getTime()) continue;
+    const text = row.body ?? '';
+    if (mentionsProgram(text, program)) return false;
+    if (/\bclass\b/i.test(text)) return true;
+  }
+  return false;
 }
