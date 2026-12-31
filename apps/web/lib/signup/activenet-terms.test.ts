@@ -226,6 +226,44 @@ describe('ActiveNet terms from the public documents', () => {
     expect(writerTerms(shown(terms)).unread).toEqual([]);
   });
 
+  it('reads the REST fee when the shell only shows a surcharge decimal', async () => {
+    // Prod offer: the tool record had $63.72. The shell's visible text also
+    // prints Toronto's $54.90 non-resident surcharge, which is not the fee.
+    const html = `<html><head><script>window.__reduxInitialState = {};</script></head><body>Toronto Registration and Booking. ${SURCHARGE}</body></html>`;
+    const page = localeThen(html);
+    const urls: string[] = [];
+    const fetchPage: ActiveNetFetch = async (url) => {
+      urls.push(url);
+      if (url.includes('/estimateprice/')) {
+        return jsonResponse({ body: { estimateprice: { estimate_price: '$63.72', free: false } } });
+      }
+      if (url.includes('/meetingandregistrationdates/')) return jsonResponse({ body: {} });
+      if (url.includes('/rest/activity/detail/')) {
+        return jsonResponse(detail({ prerequisite: 'not required' }));
+      }
+      return jsonResponse('missing', 404);
+    };
+    const pageReader: PreflightReader = { read: vi.fn(async () => null) };
+    const terms = await readProgramTerms(
+      {
+        ...input,
+        registrationUrl:
+          'https://ca.apm.activecommunities.com/toronto/activity/search/detail/207168',
+      },
+      {
+        fetchBody: page.fetchBody,
+        reader: pageReader,
+        activeNetFetch: fetchPage,
+      },
+    );
+    expect(urls.some((url) => url.includes('/estimateprice/'))).toBe(true);
+    expect(pageReader.read).not.toHaveBeenCalled();
+    expect(terms.rates).toEqual([{ rate: 'flat', cents: 6372 }]);
+    const writer = writerTerms(shown(terms));
+    expect(writer.rates).toEqual([{ rate: 'flat', cents: 6372 }]);
+    expect(writer.unread).not.toContain('price');
+  });
+
   it('keeps a page that already states its fee and does not ask the activity API', async () => {
     const html = '<html><body><p>Fee CAD 48.00</p><p>Ages 1 to 5 years</p></body></html>';
     let restCalls = 0;
