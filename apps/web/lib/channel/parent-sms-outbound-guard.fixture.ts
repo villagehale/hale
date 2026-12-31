@@ -8,6 +8,8 @@ import { absoluteHttpsUrl } from '~/lib/format/http-url';
  * - a `[link-…]` find-ref placeholder in an outbound bubble
  * - a 24-hour clock like 18:45 with no AM/PM
  * - a `/l/` payment-handoff URL sharing a bubble, when URL own-bubble is lit
+ * - a reply that says it is sending a link ("here's the link", "link below")
+ *   with no URL in that bubble or the next one
  */
 
 /** Same shape as `REF_MARKER` in activity-links.ts: `[link-` plus six hex digits. */
@@ -21,6 +23,15 @@ const TWENTY_FOUR_HOUR = /(?<![\dT:])(?:1[3-9]|2[0-3]):[0-5]\d(?!\d)/g;
 
 /** Hale payment-handoff and login cards use the `/l/<code>` path. */
 const PAYMENT_HANDOFF_PATH = /^\/l\/[A-Za-z0-9_-]+$/;
+
+/**
+ * The reply claims a link is being sent now. "link above" points at a link
+ * already in the thread, so it is not this claim.
+ */
+const LINK_PROMISE =
+  /\b(?:here(?:'s| is) (?:the |a |your )?link|link (?:is )?below|the link if you want)\b/i;
+const LINK_ABOVE = /\blink above\b/i;
+const HTTPS_IN_TEXT = /https:\/\/[^\s<>"')\]]+/i;
 
 export function linkPlaceholdersIn(text: string): string[] {
   return text.match(new RegExp(UNRESOLVED_FIND_REF.source, 'gi')) ?? [];
@@ -51,6 +62,16 @@ export function paymentHandoffSharesBubble(bubble: string): boolean {
   return bubble.trim() !== url;
 }
 
+export function promisesLinkWithoutUrl(bubbles: readonly string[]): boolean {
+  for (let i = 0; i < bubbles.length; i += 1) {
+    const bubble = bubbles[i] ?? '';
+    if (LINK_ABOVE.test(bubble) || !LINK_PROMISE.test(bubble)) continue;
+    const next = bubbles[i + 1] ?? '';
+    if (!HTTPS_IN_TEXT.test(bubble) && !HTTPS_IN_TEXT.test(next)) return true;
+  }
+  return false;
+}
+
 export interface ParentSmsGuardOptions {
   /**
    * Current `URL_OWN_BUBBLE_ENABLED` contract. Lit: a `/l/` URL is its own
@@ -74,6 +95,9 @@ export function parentSmsOutboundViolations(
     if (options.urlOwnBubble && paymentHandoffSharesBubble(bubble)) {
       problems.push('payment-handoff /l/ URL shares a bubble');
     }
+  }
+  if (promisesLinkWithoutUrl(bubbles)) {
+    problems.push('link promised without a URL');
   }
   return problems;
 }
