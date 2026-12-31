@@ -1,8 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Database } from '@hale/db';
-import { GOOGLE_AUTH_ENDPOINT } from '~/lib/integrations/google-oauth';
 import { speak } from '~/lib/channel/spoken-line';
-import { readSignupClaim, type SignupClaimReading } from './signup-claim-read';
+import { GOOGLE_AUTH_ENDPOINT } from '~/lib/integrations/google-oauth';
+import { type SignupClaimReading, readSignupClaim } from './signup-claim-read';
 import {
   NO_SIGNUP_SEND_STATE,
   type SignupSendState,
@@ -16,10 +16,12 @@ import {
  *
  * (a) Signup claims. A text may say a signup was made or started only when real
  *     signup state backs that claim: a run id on the signup handler's send, a
- *     submitting offer, or a completed offer. The model reads whether the text
- *     is that claim. An offer or a question is not a claim. Code does not match
- *     words. When the gate must intervene, the model writes one correction for
- *     the turn. A later blocked bubble in the same turn is not sent.
+ *     submitting offer, a completed offer, or a planned offer whose registration
+ *     is already open and that is not waiting on the parent. The model reads
+ *     whether the text is that claim. An offer or a question is not a claim.
+ *     Code does not match words. When the gate must intervene, the model writes
+ *     one correction for the turn. A later blocked bubble in the same turn is
+ *     not sent.
  * (b) Google connect links: the raw Google consent URL never goes to a parent
  *     by text. Hale's own minted /connect?...&to=google link does: onboarding
  *     sends that one link (VIL-721).
@@ -164,7 +166,10 @@ async function writeCorrection(state: SignupSendState): Promise<string | null> {
  */
 export async function gateParentText(body: string): Promise<string | null> {
   if (body.includes(GOOGLE_AUTH_ENDPOINT)) {
-    console.warn({ block: 'google_connect' }, 'send gate: parent text replaced by the safe fallback');
+    console.warn(
+      { block: 'google_connect' },
+      'send gate: parent text replaced by the safe fallback',
+    );
     return GOOGLE_CONNECT_FALLBACK;
   }
 
