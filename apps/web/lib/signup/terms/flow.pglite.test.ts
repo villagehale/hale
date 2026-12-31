@@ -1519,7 +1519,7 @@ describe('the yes, against what happened since the ask', () => {
       expect(await attempted(f)).toBe(0);
     });
 
-    it('stays spent when a run of the plan reached the provider', async () => {
+    it('comes back when a parked hand-back is taken back', async () => {
       const { f, offerId } = await seasoned();
       await parkSignupPlan(db.database, {
         offerId,
@@ -1528,14 +1528,14 @@ describe('the yes, against what happened since the ask', () => {
         now: NOW,
       });
       expect(await cancel(f, offerId)).toBe('cancelled');
-      expect(await attempted(f)).toBe(1);
+      expect(await attempted(f)).toBe(0);
     });
 
-    it('stays spent while the release switch is off', async () => {
+    it('comes back on a take-back even while the release switch is off', async () => {
       const { f, offerId } = await seasoned();
       vi.stubEnv('SIGNUP_HELP_SLOT_RELEASE_ENABLED', '');
       expect(await cancel(f, offerId)).toBe('cancelled');
-      expect(await attempted(f)).toBe(1);
+      expect(await attempted(f)).toBe(0);
     });
   });
 });

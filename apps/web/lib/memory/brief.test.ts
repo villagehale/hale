@@ -165,3 +165,38 @@ describe('memory brief saved preferences', () => {
     expect(brief.text).not.toContain('expired_pref');
   });
 });
+
+describe('memory brief medical recall', () => {
+  const allergy = {
+    factType: 'medical',
+    factKey: 'peanut_allergy',
+    factValue: {
+      summary:
+        'Maya has a peanut allergy and cannot have peanut butter, peanut oil, or foods processed on shared peanut equipment',
+    },
+    confidence: 0.95,
+    validFrom: NOW,
+    childId: null,
+    memoryKind: 'lasting',
+    memorySource: 'parent_message',
+  };
+
+  it('includes a 1:1 medical value in full, even when it is longer than the summary clip', () => {
+    const brief = renderMemoryBrief({
+      ...base,
+      facts: [allergy],
+      includeMedicalValues: true,
+    });
+    expect(brief.text).toContain('peanut_allergy');
+    expect(brief.text).toContain(
+      'Maya has a peanut allergy and cannot have peanut butter, peanut oil, or foods processed on shared peanut equipment',
+    );
+    expect(brief.text).not.toContain('medical_on_file=');
+  });
+
+  it('keeps medical values off a group brief', () => {
+    const brief = renderMemoryBrief({ ...base, facts: [allergy] });
+    expect(brief.text).toContain('medical_on_file=1');
+    expect(brief.text).not.toContain('peanut allergy');
+  });
+});

@@ -44,7 +44,7 @@ export interface FamilyEntitlements {
   /** Concurrent live watches; `null` means no family cap. */
   liveWatches: number | null;
   /**
-   * Browser Use registration attempts allowed per registration season.
+   * Browser Use signups that completed or reached a payment handoff, per registration season.
    * `null` means unlimited (Max, and every tier while the flag is off).
    * Plus and Free: 2. `BROWSER_USE_SIGNUP_ENABLED` remains the engine gate.
    */

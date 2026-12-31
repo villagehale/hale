@@ -3822,8 +3822,9 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     expect(posted).toEqual([page('registration_review_unread', family.offerId)]);
   });
 
-  // The allowance and the season sign-up a yes took go back only when no run reached the
-  // provider. A run that may exist is recorded as a charge of unknown amount, so it keeps both.
+  // The allowance a yes took goes back only when no run reached the provider. A run that
+  // may exist is recorded as a charge of unknown amount, so it keeps the allowance. The
+  // season slot goes back unless the signup completed or reached a payment handoff.
   const SEASON = 'winter-2027';
   const HELD = PLAN_RUN_ALLOWANCE_USD.toFixed(6);
   const withSeasonSlot = async (family: Family) => {
@@ -3859,7 +3860,7 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     ['is lost in transit', 'create_drops', 'engine_threw'],
     ['is answered 503', 'create_5xx', 'api_error'],
   ])(
-    'a first run whose create %s keeps its allowance and its season sign-up; off, both go back',
+    'a first run whose create %s keeps its allowance when hardened; the season slot goes back',
     async (_name, breaks, detail) => {
       const arm = async (flag: string, how: typeof breaks | 'create_refused') => {
         vi.stubEnv(HARDENING, flag);
@@ -3878,7 +3879,7 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
 
       const on = await arm('true', breaks);
       expect(on.last).toMatchObject({ detail, charged: 'unknown' });
-      expect(await kept(on.family)).toEqual({ allowance: HELD, seasonUsed: 1 });
+      expect(await kept(on.family)).toEqual({ allowance: HELD, seasonUsed: 0 });
 
       // A create the provider refused made no run: both go back, hardened too.
       const refused = await arm('true', 'create_refused');
@@ -3912,10 +3913,10 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     };
 
     expect(await arm('')).toEqual({ allowance: '0.000000', seasonUsed: 0 });
-    expect(await arm('true')).toEqual({ allowance: HELD, seasonUsed: 1 });
+    expect(await arm('true')).toEqual({ allowance: HELD, seasonUsed: 0 });
   });
 
-  it('a claim whose run id was never stored keeps its season sign-up; off, it goes back', async () => {
+  it('a claim whose run id was never stored gives its season sign-up back', async () => {
     const arm = async (flag: string, claimed: boolean) => {
       vi.stubEnv(HARDENING, flag);
       stubOpsSlack();
@@ -3934,7 +3935,7 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     };
 
     expect(await arm('', true)).toEqual({ charged: 'nothing', seasonUsed: 0 });
-    expect(await arm('true', true)).toEqual({ charged: 'unknown', seasonUsed: 1 });
+    expect(await arm('true', true)).toEqual({ charged: 'unknown', seasonUsed: 0 });
     // A plan no sweep had claimed has no run: its sign-up goes back.
     expect(await arm('true', false)).toEqual({ charged: 'nothing', seasonUsed: 0 });
   });
@@ -3978,7 +3979,7 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
       told: ['unknown'],
       created: [],
       paged: true,
-      stays: { allowance: HELD, seasonUsed: 1 },
+      stays: { allowance: HELD, seasonUsed: 0 },
       nextEnded: { detail: 'prior_charge_unknown' },
       nextCreated: [PLAN_SKILL],
     });
@@ -4070,7 +4071,7 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     expect(await counts({ familyId: (await boundFamily()).familyId })).toBe(false);
   });
 
-  it('a held run let go after the window may have charged, so its season sign-up stays; off, it goes back', async () => {
+  it('a held run let go after the window may have charged, so its allowance stays; the season slot goes back', async () => {
     const arm = async (flag: string) => {
       vi.stubEnv(HARDENING, flag);
       stubOpsSlack();
@@ -4099,7 +4100,7 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     };
 
     expect(await arm('')).toEqual({ charged: 'nothing', seasonUsed: 0 });
-    expect(await arm('true')).toEqual({ charged: 'unknown', seasonUsed: 1 });
+    expect(await arm('true')).toEqual({ charged: 'unknown', seasonUsed: 0 });
   });
 
   // A waitlist join finishes inside the first run, before the cart check that reads the hold.

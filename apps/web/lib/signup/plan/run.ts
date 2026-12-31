@@ -66,7 +66,7 @@ import { loginLinkExpiresAt } from '../login-link/code';
 import { mintFreshLoginLink } from '../login-link/store';
 import { paymentHandoffEnabled } from '../payment-handoff/flag';
 import { BROWSER_USE_REGISTRATION_RESERVE_USD, signupSpendingCap } from '../run';
-import { releaseSignupHelpAttempt, signupHelpSlotReleaseEnabled } from '../signup-help-season';
+import { releaseSignupHelpAttempt, signupHelpSeasonCounts } from '../signup-help-season';
 import {
   type BrowserUseSessionCostRead,
   browserUseSessionCostReader,
@@ -910,14 +910,8 @@ async function runOnePlan(
       now,
       readCost,
     });
-    // VIL-825. Hardened, a sign-up that may have charged is not given back as one never used.
-    const mayHaveCharged = result.charged === 'unknown' && browserUseSignupHardeningEnabled();
     const seasonKey = bound?.approved?.seasonKey ?? null;
-    if (
-      seasonKey !== null &&
-      (!started || (result.outcome === 'not_open' && !mayHaveCharged)) &&
-      signupHelpSlotReleaseEnabled()
-    ) {
+    if (seasonKey !== null && !signupHelpSeasonCounts(ending) && !signupHelpSeasonCounts(result)) {
       await releaseSignupHelpAttempt(database, { familyId: plan.familyId, seasonKey, now });
     }
     const {

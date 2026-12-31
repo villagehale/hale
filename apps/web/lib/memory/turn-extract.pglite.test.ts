@@ -218,6 +218,61 @@ describe('post-reply family facts', () => {
     expect(next.answer).toBe('She naps after lunch.');
   });
 
+  it('stores a health fact and six preferences from one turn, health first', async () => {
+    vi.stubEnv('POST_REPLY_MEMORY_EXTRACT_ENABLED', 'true');
+    const { familyId, parentUserId } = await seedFamily(db.database, 'Allergy family');
+    const childId = await seedChild(db.database, familyId, 'Maya', 48, undefined, NOW);
+    const prefs = [
+      'small_groups',
+      'outdoor_play',
+      'morning_classes',
+      'quiet_rooms',
+      'short_sessions',
+      'weekend_times',
+    ];
+    const extracted = await rememberFamilyFactsTurn({
+      database: db.database,
+      familyId,
+      parentUserId,
+      parentText:
+        'Maya has a peanut allergy. She likes small groups, outdoor play, morning classes, quiet rooms, short sessions, and weekend times.',
+      haleText: 'Got it.',
+      audience: 'direct',
+      now: NOW,
+      client: toolClient({
+        facts: [
+          ...prefs.map((factKey) => ({
+            childId,
+            category: 'preferences',
+            factKey,
+            summary: factKey.replaceAll('_', ' '),
+            confidence: 0.95,
+            memoryClass: 'enduring',
+            disposition: 'confirmed',
+          })),
+          {
+            childId,
+            category: 'health',
+            factKey: 'peanut_allergy',
+            summary: 'Maya has a peanut allergy',
+            confidence: 0.95,
+            memoryClass: 'enduring',
+            disposition: 'confirmed',
+          },
+        ],
+      }),
+    });
+
+    expect(extracted.saved).toBe(7);
+    const live = (await liveFacts(familyId)).filter((row) => row.validUntil === null);
+    expect(live.some((row) => row.factKey === 'peanut_allergy' && row.factType === 'medical')).toBe(
+      true,
+    );
+    for (const factKey of prefs) {
+      expect(live.some((row) => row.factKey === factKey)).toBe(true);
+    }
+  });
+
   it('writes nothing while the flag is off', async () => {
     vi.stubEnv('POST_REPLY_MEMORY_EXTRACT_ENABLED', 'false');
     const { familyId, parentUserId } = await seedFamily(db.database, 'Dark family');
