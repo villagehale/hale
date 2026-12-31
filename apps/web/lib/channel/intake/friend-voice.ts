@@ -507,6 +507,12 @@ export interface FriendVoiceInput {
    */
   kidActivities?: readonly KidActivity[];
   /**
+   * Stored health, allergy, and medical facts for this 1:1 turn. Absent when
+   * there are none, so a turn with no health facts keeps its prompt bytes.
+   * A group turn is never handed these.
+   */
+  healthFacts?: readonly { factKey: string; summary: string }[];
+  /**
    * VIL-943. The opening code already read off the city's page and is sending
    * as its own messages. Absent when this turn has none, so the prompt bytes
    * of every other turn stay put.
@@ -2538,6 +2544,9 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       // already do (kept from earlier turns), and on the one-link ask, what the
       // link is and the Google screen in front of it.
       ...(input.kidActivities ? { kidActivities: input.kidActivities } : {}),
+      ...(input.healthFacts && input.healthFacts.length > 0
+        ? { healthFacts: input.healthFacts }
+        : {}),
       ...(googleScreenInFacts(input.step) ? { googleLink: GOOGLE_LINK_FACTS } : {}),
       // Only a Google-step turn answering an ask already sent, so other turns keep their bytes.
       ...(answeringSentGoogleAsk(input) ? { googleAskAnswer: GOOGLE_ASK_ANSWER } : {}),
@@ -2928,6 +2937,7 @@ export function friendFactSlots(input: FriendVoiceInput, link?: string | null): 
     if (item.when) slots.push(item.when);
     if (item.child) slots.push(item.child);
   }
+  for (const fact of input.healthFacts ?? []) slots.push(fact.summary);
   if (link) slots.push(link);
   if (input.registrationOpening) slots.push(input.registrationOpening);
   if (input.coparentJoin) slots.push(input.coparentJoin.line, input.coparentJoin.phrase);

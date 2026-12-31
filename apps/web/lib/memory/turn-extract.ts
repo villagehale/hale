@@ -21,6 +21,10 @@ import { modelClassificationShape } from './classify-write';
  *
  * The client is pinned to Gemini with failover off, so a miss cannot fall over to
  * Claude or Bedrock. The flag is exact `true` and default off.
+ *
+ * Health, allergy, and medical facts are saved first. A turn that states more
+ * than four facts is kept; the old four-fact schema cap failed the whole extract
+ * and saved nothing.
  */
 
 export const MEMORY_EXTRACT_MODEL = 'gemini-4-hydrogen';
@@ -28,7 +32,6 @@ export const MEMORY_EXTRACT_TOOL_NAME = 'record_family_facts';
 export const MEMORY_EXTRACT_TOOL_DESCRIPTION =
   'Durable family facts this one turn stated or confirmed.';
 export const MEMORY_EXTRACT_MAX_TOKENS = 2048;
-const FACT_LIMIT = 4;
 const CURRENT_FACT_LIMIT = 40;
 const TEEN_PLACEHOLDER = '[teen content — category only, raw text withheld (rule #1)]';
 
@@ -45,8 +48,17 @@ const extractedFactSchema = z.object({
 });
 
 export const familyFactExtractionSchema = z.object({
-  facts: z.array(extractedFactSchema).max(FACT_LIMIT).default([]),
+  facts: z.array(extractedFactSchema).default([]),
 });
+
+/** Health, allergy, and medical facts save before any other preference. */
+function healthFirst<T extends { category: string }>(facts: readonly T[]): T[] {
+  return [...facts].sort((left, right) => {
+    const leftHealth = left.category === 'health' ? 0 : 1;
+    const rightHealth = right.category === 'health' ? 0 : 1;
+    return leftHealth - rightHealth;
+  });
+}
 
 export const familyFactToolJsonSchema = {
   type: 'object',
@@ -269,7 +281,7 @@ export async function rememberFamilyFactsTurn(input: {
     const allowed = new Set(children.map((child) => child.id));
     const guardDeps = buildCronGuardDeps(input.database);
     let saved = 0;
-    for (const fact of value.facts) {
+    for (const fact of healthFirst(value.facts)) {
       if (fact.childId !== null && !allowed.has(fact.childId)) continue;
       try {
         const result = (await invokeTool(

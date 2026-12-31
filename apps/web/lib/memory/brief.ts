@@ -18,7 +18,8 @@ import { digestWindows } from './period';
  * they carry an explicit freshness label. A failure returns `unavailable` with
  * an empty body — the turn still runs, and the model is told it does not know.
  *
- * Medical values, namespaced receipt keys, and every teen-attributed fact are
+ * A 1:1 brief includes medical values in full. A group brief keeps only the
+ * medical count. Namespaced receipt keys and every teen-attributed fact stay
  * absent. Commitment summaries are absent too: the open-loop ledger's sentence
  * can repeat a thread, and the brief only needs the kind.
  *
@@ -134,6 +135,8 @@ export interface RenderMemoryBriefInput {
   /** The completed local day the digest job would have written. */
   expectedDay: string;
   expectedWeek: string;
+  /** 1:1 only. A group brief keeps `medical_on_file` and withholds the values. */
+  includeMedicalValues?: boolean;
 }
 
 function clip(text: string, max: number): string {
@@ -158,13 +161,15 @@ function displayValue(value: unknown): string {
  * Kind, disposition, source, and confidence travel with the value so the model
  * can weigh an identity fact differently from a question or a declined event.
  */
-function factLine(fact: BriefFact): string {
+function factLine(fact: BriefFact, clipValue = true): string {
   const kind = promptKind(fact.memoryKind, fact.factValue);
   const disposition = readDisposition(fact.factValue);
   const source = fact.memorySource ?? 'legacy';
   const observed = readObservedAt(fact.factValue);
   const observedLabel = observed ? ` observed=${observed.slice(0, 10)}` : '';
-  return `${fact.factType}:${fact.factKey}=${clip(displayValue(fact.factValue), VALUE_CHARS)} (kind=${kind} disposition=${disposition} source=${source} confidence=${fact.confidence}${observedLabel} valid_from=${dayLabel(fact.validFrom)})`;
+  const value = displayValue(fact.factValue);
+  const shown = clipValue ? clip(value, VALUE_CHARS) : value.replace(/\s+/g, ' ').trim();
+  return `${fact.factType}:${fact.factKey}=${shown} (kind=${kind} disposition=${disposition} source=${source} confidence=${fact.confidence}${observedLabel} valid_from=${dayLabel(fact.validFrom)})`;
 }
 
 function briefBucket(fact: BriefFact): 'passing' | 'obligation' | 'identity' {
@@ -307,7 +312,8 @@ export function renderMemoryBrief(input: RenderMemoryBriefInput): MemoryBrief {
     .filter((fact) => !autonomyIds.has(`${fact.factType}:${fact.factKey}`))
     .filter((fact) => !preferenceIds.has(`${fact.factType}:${fact.factKey}`))
     .slice(0, FACT_LINE_LIMIT);
-  const medicalOnFile = identity.filter((fact) => fact.factType === 'medical').length;
+  const medical = identity.filter((fact) => fact.factType === 'medical');
+  const medicalOnFile = medical.length;
 
   const dayFresh = digestFreshness(input.dayDigest, input.expectedDay, DAY_FRESH_MS, input.now);
   const weekFresh = digestFreshness(input.weekDigest, input.expectedWeek, WEEK_FRESH_MS, input.now);
@@ -321,34 +327,34 @@ export function renderMemoryBrief(input: RenderMemoryBriefInput): MemoryBrief {
   const sections: { line: string; keep: boolean; factIds: readonly string[] }[] = [];
   if (autonomy.length > 0) {
     sections.push({
-      line: `autonomy: ${autonomy.map(factLine).join('; ')}`,
+      line: `autonomy: ${autonomy.map((fact) => factLine(fact)).join('; ')}`,
       keep: autonomy.some(isSavedPreferenceFact),
       factIds: factIdsOf(autonomy),
     });
   }
   if (preferences.length > 0) {
     sections.push({
-      line: `preferences: ${preferences.map(factLine).join('; ')}`,
+      line: `preferences: ${preferences.map((fact) => factLine(fact)).join('; ')}`,
       keep: true,
       factIds: factIdsOf(preferences),
     });
   }
   if (life.length > 0)
     sections.push({
-      line: `life: ${life.map(factLine).join('; ')}`,
+      line: `life: ${life.map((fact) => factLine(fact)).join('; ')}`,
       keep: false,
       factIds: factIdsOf(life),
     });
   if (obligations.length > 0) {
     sections.push({
-      line: `obligations: ${obligations.map(factLine).join('; ')}`,
+      line: `obligations: ${obligations.map((fact) => factLine(fact)).join('; ')}`,
       keep: false,
       factIds: factIdsOf(obligations),
     });
   }
   if (passing.length > 0) {
     sections.push({
-      line: `passing: ${passing.map(factLine).join('; ')}`,
+      line: `passing: ${passing.map((fact) => factLine(fact)).join('; ')}`,
       keep: passing.some(isAskedSavedPreference),
       factIds: factIdsOf(passing),
     });
@@ -377,8 +383,15 @@ export function renderMemoryBrief(input: RenderMemoryBriefInput): MemoryBrief {
       factIds: [],
     });
   }
-  if (medicalOnFile > 0)
+  if (input.includeMedicalValues === true && medical.length > 0) {
+    sections.push({
+      line: `medical: ${medical.map((fact) => factLine(fact, false)).join('; ')}`,
+      keep: true,
+      factIds: factIdsOf(medical),
+    });
+  } else if (medicalOnFile > 0) {
     sections.push({ line: `medical_on_file=${medicalOnFile}`, keep: false, factIds: [] });
+  }
 
   const newest = facts.reduce<Date | null>((max, fact) => {
     if (!max || fact.validFrom > max) return fact.validFrom;
@@ -507,6 +520,7 @@ export async function assembleMemoryBrief(
       weekDigest: toDigest('week', weekRows[0]),
       expectedDay: windows.day.periodStart,
       expectedWeek: windows.week.periodStart,
+      includeMedicalValues: reader !== 'every_adult',
     });
     return brief;
   } catch {

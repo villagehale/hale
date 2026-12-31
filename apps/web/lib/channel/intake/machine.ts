@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { type Database, schema } from '@hale/db';
 import { ageInMonths } from '@hale/types';
+import { factsForContext } from '@hale/worker/memory-context';
 import { waitUntil } from '@vercel/functions';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { AnalyticsEvent } from '~/lib/analytics/events';
@@ -2737,12 +2738,14 @@ async function friendSpeak(
         language: input.language,
       }),
     );
+  const healthFacts = await intakeHealthFacts(deps, heard);
   const spoken = await speakFriend(
     deps.friendVoice,
     {
       ...input,
       identityAsked,
       recentTurns: turnsFromTranscript(sayableHere(heard)),
+      ...(healthFacts.length > 0 ? { healthFacts } : {}),
       ...priorForIntakeAppend(heard.session?.intakeAppendPrompt),
     },
     {
@@ -2753,6 +2756,56 @@ async function friendSpeak(
   );
   await rememberIntakeAppend(deps.friendVoice, heard, spoken);
   return spoken;
+}
+
+function healthFactSummary(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value && typeof value === 'object' && 'summary' in value) {
+    const summary = (value as { summary?: unknown }).summary;
+    if (typeof summary === 'string') return summary;
+  }
+  if (value && typeof value === 'object' && 'activity' in value) {
+    const activity = (value as { activity?: unknown }).activity;
+    if (typeof activity === 'string') return activity;
+  }
+  return JSON.stringify(value) ?? '';
+}
+
+/**
+ * Later intake turns only see the last eight transcript lines, so a stored
+ * allergy has to ride on the writer facts. Group turns stay without health.
+ * A failed read is logged and the turn still speaks.
+ */
+async function intakeHealthFacts(
+  deps: IntakeDeps,
+  heard: {
+    door: TurnDoor;
+    session?: IntakeSession | null;
+    database?: Database;
+  },
+): Promise<{ factKey: string; summary: string }[]> {
+  if (heard.door.isGroup) return [];
+  const familyId = heard.session?.familyId;
+  const parentUserId = heard.session?.userId;
+  if (!heard.database || !familyId || !parentUserId) return [];
+  try {
+    const rows = await factsForContext(heard.database, familyId, {
+      now: deps.now ?? new Date(),
+      reader: { adult: parentUserId },
+      factTypes: ['medical'],
+      limit: 40,
+    });
+    return rows.flatMap((row) => {
+      const summary = healthFactSummary(row.factValue).trim();
+      return summary.length > 0 ? [{ factKey: row.factKey, summary }] : [];
+    });
+  } catch (err) {
+    console.error(
+      { fault: err instanceof Error ? err.name : typeof err },
+      'intake: health facts unread',
+    );
+    return [];
+  }
 }
 
 /** Where a turn arrived: whether it is a group, and which chat. */
