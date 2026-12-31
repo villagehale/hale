@@ -26,18 +26,7 @@ import { registrationUrlAllowed } from './url';
  */
 
 const ACTIVE_NET_SUFFIX = '.activecommunities.com';
-const TENANT = '[A-Za-z0-9][A-Za-z0-9_-]{0,63}';
-const ACTIVITY_ID = String.raw`\d{1,12}`;
-/** Parent-pasted detail pages, and the catalog pages Hale's own search returns. */
-const DETAIL_PATHS = [
-  new RegExp(`^/(${TENANT})/activity/search/detail/(${ACTIVITY_ID})/?$`),
-  new RegExp(`^/(${TENANT})/activity/detail/(${ACTIVITY_ID})/?$`, 'i'),
-  new RegExp(`^/(${TENANT})/Activity_Search/(${ACTIVITY_ID})/?$`, 'i'),
-  new RegExp(
-    `^/(${TENANT})/Activity_Search/[A-Za-z0-9][A-Za-z0-9._-]{0,200}/(${ACTIVITY_ID})/?$`,
-    'i',
-  ),
-];
+const DETAIL_PATH = /^\/([A-Za-z0-9][A-Za-z0-9_-]{0,63})\/activity\/search\/detail\/(\d{1,12})\/?$/;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const CLOCK = /^(\d{2}):(\d{2})/;
 const NAME_MAX = 80;
@@ -114,13 +103,11 @@ export function activeNetDetailRef(raw: string): ActiveNetDetailRef | null {
   if (url.port !== '') return null;
   const host = url.hostname.toLowerCase();
   if (!host.endsWith(ACTIVE_NET_SUFFIX) || host === ACTIVE_NET_SUFFIX.slice(1)) return null;
-  for (const path of DETAIL_PATHS) {
-    const match = path.exec(url.pathname);
-    const org = match?.[1]?.toLowerCase();
-    const activityId = match?.[2];
-    if (org && activityId) return { host, org, activityId, pageUrl: allowed.href };
-  }
-  return null;
+  const match = DETAIL_PATH.exec(url.pathname);
+  const org = match?.[1]?.toLowerCase();
+  const activityId = match?.[2];
+  if (!org || !activityId) return null;
+  return { host, org, activityId, pageUrl: allowed.href };
 }
 
 export function activeNetDetailRestUrl(ref: ActiveNetDetailRef): string {

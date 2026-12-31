@@ -5,6 +5,7 @@ import {
   mergeKnownFinds,
   providerItemIdFromUrl,
   resolveKnownFindPage,
+  signupUrlForKnownFind,
 } from './known-finds';
 
 const CATALOG =
@@ -15,6 +16,13 @@ describe('known finds', () => {
   it('reads the provider item id off Hale’s catalog page and the parent detail page', () => {
     expect(providerItemIdFromUrl(CATALOG)).toBe('205038');
     expect(providerItemIdFromUrl(DETAIL)).toBe('205038');
+  });
+
+  it('rewrites a catalog page to the detail page signup already reads', () => {
+    expect(signupUrlForKnownFind(CATALOG)).toBe(
+      'https://ca.apm.activecommunities.com/toronto/activity/search/detail/205038',
+    );
+    expect(signupUrlForKnownFind(DETAIL)).toBe(DETAIL);
   });
 
   it('keeps one row per provider item and prefers the detail page', () => {

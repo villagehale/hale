@@ -23,6 +23,7 @@ const NOW = new Date('2026-12-30T13:27:09.000Z');
 const PHONE = '+14375551230';
 const CATALOG =
   'https://ca.apm.activecommunities.com/toronto/Activity_Search/gymnastics---beginner/205038?locale=en-US';
+const DETAIL = 'https://ca.apm.activecommunities.com/toronto/activity/search/detail/205038';
 const PARENT =
   "Can you sign Ada up for City of Toronto's Gymnastics - Beginner class (item 205038, Tuesdays 6:45-7:45 PM starting Jan 5)?";
 
@@ -135,7 +136,7 @@ describe('a class Hale already found, named later without a pasted link', () => 
         knownFindSignup: true,
         writer: echoOfferWriter(),
         readActiveNetDetail: async (pageUrl) => {
-          expect(pageUrl).toBe(CATALOG);
+          expect(pageUrl).toBe(DETAIL);
           return FACTS;
         },
         onRecorded: () => {},
@@ -160,7 +161,7 @@ describe('a class Hale already found, named later without a pasted link', () => 
       })
       .from(schema.authorizedSignupOffers)
       .where(eq(schema.authorizedSignupOffers.familyId, seeded.familyId));
-    expect(rows).toEqual([{ activityLabel: 'Gymnastics - Beginner', registrationUrl: CATALOG }]);
+    expect(rows).toEqual([{ activityLabel: 'Gymnastics - Beginner', registrationUrl: DETAIL }]);
   });
 
   it('records the same offer when the tool is handed the provider item id', async () => {
@@ -330,7 +331,7 @@ describe('a class Hale already found, named later without a pasted link', () => 
       .select({ registrationUrl: schema.authorizedSignupOffers.registrationUrl })
       .from(schema.authorizedSignupOffers)
       .where(eq(schema.authorizedSignupOffers.familyId, seeded.familyId));
-    expect(rows).toEqual([{ registrationUrl: CATALOG }]);
+    expect(rows).toEqual([{ registrationUrl: DETAIL }]);
   });
 
   it('keeps prior finds out of coach context while the flag is off', async () => {

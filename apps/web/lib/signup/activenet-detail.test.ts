@@ -98,18 +98,6 @@ describe('activeNetDetailRef', () => {
     ).toMatchObject({ host: HOST, org: 'toronto', activityId: '207168' });
   });
 
-  it('reads the catalog page Hale’s own search returns, including the item id', () => {
-    expect(
-      activeNetDetailRef(
-        'https://ca.apm.activecommunities.com/toronto/Activity_Search/gymnastics---beginner/205038?locale=en-US',
-      ),
-    ).toMatchObject({
-      host: 'ca.apm.activecommunities.com',
-      org: 'toronto',
-      activityId: '205038',
-    });
-  });
-
   it('refuses a host, a scheme, or a path that is not that page', () => {
     for (const raw of [
       'http://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168',

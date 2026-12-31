@@ -2,7 +2,7 @@ import { type RegisteredTool, type Skill, defineTool } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { resolveKnownFindPage } from '~/lib/channel/coach/known-finds';
+import { resolveKnownFindPage, signupUrlForKnownFind } from '~/lib/channel/coach/known-finds';
 import { isParentHeld } from '~/lib/channel/intake/opt-out-hold';
 import { declinePrivilegedGroupSeat } from '~/lib/channel/linq/group-members';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
@@ -246,13 +246,15 @@ export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
       const asked = ports.knownFindSignup
         ? (resolveKnownFindPage(input.registrationUrl, linksHeld) ?? input.registrationUrl)
         : input.registrationUrl;
-      const href = urlSeenThisTurn(asked, ports.parentWords, linksHeld);
-      if (!href) {
+      const seen = urlSeenThisTurn(asked, ports.parentWords, linksHeld);
+      if (!seen) {
         return {
           recorded: false as const,
           reason: 'url_not_this_turn',
         };
       }
+      // Catalog pages Hale found are the same activity as the detail page signup reads.
+      const href = ports.knownFindSignup ? signupUrlForKnownFind(seen) : seen;
       if (input.source === 'chat' && !quotesParent(ports.parentWords, input.evidence)) {
         return { recorded: false as const, reason: 'evidence_not_this_turn' };
       }
