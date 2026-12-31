@@ -556,7 +556,7 @@ async function main() {
   const cost = makeCost();
   const getClient = gateway ? gateway.other : gemini ? gemini.other : lazyAnthropic('kat-reply');
   const coachClient = gateway ? gateway.coach : gemini ? gemini.coach : getClient;
-  // The judge is direct Gemini Flash, including when a gateway replier is measuring length.
+  // The judge is direct Gemini hydrogen, including when a gateway replier is measuring length.
   const judgeEnv = flashJudgeEnv();
   const judgeModel = await readJudgeModel('haiku', judgeEnv);
   const judge = makeJudge(

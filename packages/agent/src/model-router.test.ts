@@ -166,6 +166,8 @@ describe('task routes default to Gemini', () => {
       model: DEFAULT_GEMINI_MODEL,
       source: 'default',
     });
+    expect(DEFAULT_GEMINI_MODEL).toBe('gemini-4-hydrogen');
+    expect(resolveTaskRoute('eval_grader', {}, 'eval').model).not.toBe('gemini-3.8-flash');
     expect(resolveTaskRoute('browser_signup_agent', { VERCEL_ENV: 'production' })).toMatchObject({
       provider: 'gemini',
       model: DEFAULT_GEMINI_RUNTIME_MODEL,

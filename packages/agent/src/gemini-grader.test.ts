@@ -24,15 +24,16 @@ const SCHEMA = {
 const KEY = 'AQ.test-key';
 
 describe('gemini grader defaults', () => {
-  it('uses Flash for the grader and Pro for a heavy judge', () => {
+  it('uses hydrogen for the grader and Pro for a heavy judge', () => {
     expect(GEMINI_LIVE_MODELS).toContain(DEFAULT_GEMINI_MODEL);
     expect(GEMINI_LIVE_MODELS).toContain(DEFAULT_GEMINI_PRO_MODEL);
-    expect(geminiModelId({})).toBe('gemini-3.8-flash');
+    expect(DEFAULT_GEMINI_MODEL).toBe('gemini-4-hydrogen');
+    expect(geminiModelId({})).toBe('gemini-4-hydrogen');
     expect(geminiProModelId({})).toBe('gemini-pro-latest');
-    expect(geminiModelForJudge('claude-haiku-5-5', {})).toBe('gemini-3.8-flash');
+    expect(geminiModelForJudge('claude-haiku-5-5', {})).toBe('gemini-4-hydrogen');
     expect(geminiModelForJudge('claude-opus-5-5', {})).toBe('gemini-pro-latest');
     expect(geminiModelForJudge('claude-opus-5-5', { EVAL_GRADER_MODEL: 'haiku' })).toBe(
-      'gemini-3.8-flash',
+      'gemini-4-hydrogen',
     );
     expect(geminiModelForJudge('claude-haiku-5-5', { EVAL_GEMINI_MODEL: 'gemini-3.5-flash' })).toBe(
       'gemini-3.5-flash',
@@ -40,6 +41,24 @@ describe('gemini grader defaults', () => {
     expect(
       geminiModelForJudge('claude-opus-5-5', { EVAL_GEMINI_PRO_MODEL: 'gemini-3.1-pro-preview' }),
     ).toBe('gemini-3.1-pro-preview');
+  });
+
+  it('never resolves a judge default to gemini-3.8-flash', () => {
+    const retired = 'gemini-3.8-flash';
+    expect(DEFAULT_GEMINI_MODEL).not.toBe(retired);
+    expect(geminiModelId({})).not.toBe(retired);
+    expect(geminiModelForJudge('claude-haiku-5-5', {})).not.toBe(retired);
+    expect(geminiModelForJudge('claude-opus-5-5', {})).not.toBe(retired);
+    expect(geminiModelForJudge('claude-haiku-5-5', { EVAL_GRADER_MODEL: 'haiku' })).not.toBe(
+      retired,
+    );
+    expect(geminiModelForJudge('claude-opus-5-5', { EVAL_GRADER_MODEL: 'haiku' })).not.toBe(
+      retired,
+    );
+    expect(geminiModelForJudge('claude-opus-5-5', { EVAL_GRADER_MODEL: 'sonnet' })).not.toBe(
+      retired,
+    );
+    expect(geminiModelForJudge('claude-opus-5-5', { EVAL_GRADER_MODEL: 'opus' })).not.toBe(retired);
   });
 
   it('accepts an AQ. key and does not require an AIza prefix', () => {

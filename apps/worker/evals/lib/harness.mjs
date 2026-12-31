@@ -187,8 +187,8 @@ export async function readJudgeModel(tier = 'haiku', env = process.env) {
 }
 
 /**
- * The grader env for the suites that Haiku judged: Gemini Flash is their default judge
- * (VIL-952; 95% pass-agreement with the Haiku judge on 86 recorded cases, no false pass).
+ * The grader env for the suites that Haiku judged: Gemini hydrogen is their default judge
+ * (VIL-952 moved these suites onto Gemini; the Flash id is retired).
  * An explicit grader route (MODEL_ROUTE_EVAL_GRADER, MODEL_ROUTES, EVAL_GRADER_PROVIDER,
  * EVAL_LLM_PROVIDER, LLM_PROVIDER) still wins. Direct Anthropic is rejected.
  * Opus-judged suites do not call this: they keep the Claude judge and their cache keys.

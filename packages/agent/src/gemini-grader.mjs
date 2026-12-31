@@ -4,10 +4,11 @@
 // GEMINI_API_KEY in the x-goog-api-key header. The key is the current AQ.
 // format. This file does not check the prefix. Vertex is not a route.
 //
-// The grader defaults to gemini-3.8-flash (EVAL_GEMINI_MODEL). A Haiku-tier
-// judge stays on that Flash id. A Sonnet or Opus judge uses Pro,
-// gemini-pro-latest (EVAL_GEMINI_PRO_MODEL). An explicit provider:model pin
-// wins over both. Ids are not restricted to the list below.
+// The grader defaults to gemini-4-hydrogen (EVAL_GEMINI_MODEL), the same
+// Gemini 4 id the runtime lanes use. gemini-3.8-flash is retired and is never
+// a judge default. A Haiku-tier judge stays on hydrogen. A Sonnet or Opus
+// judge uses Pro, gemini-pro-latest (EVAL_GEMINI_PRO_MODEL). An explicit
+// provider:model pin wins over both. Ids are not restricted to the list below.
 //
 // The request carries the judge's JSON schema as generationConfig.responseJsonSchema.
 // responseSchema is an OpenAPI subset and 400s on additionalProperties, which
@@ -16,7 +17,7 @@
 
 import { LlmProviderError } from './claude-provider.mjs';
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
 export const DEFAULT_GEMINI_PRO_MODEL = 'gemini-pro-latest';
 
 /** Live Gemini API ids as of 2026-12-04. A configured id outside this list still sends. */
@@ -48,7 +49,7 @@ export function geminiProModelId(env = process.env) {
 }
 
 /**
- * Flash for a Haiku grader, Pro for a Sonnet or Opus grader. EVAL_GRADER_MODEL
+ * Hydrogen for a Haiku grader, Pro for a Sonnet or Opus grader. EVAL_GRADER_MODEL
  * wins over the Claude id the caller passed. A gemini-* id is kept, unless
  * that tier env says otherwise.
  */
