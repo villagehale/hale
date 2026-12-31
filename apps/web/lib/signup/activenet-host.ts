@@ -95,14 +95,17 @@ export function sameSignupHost(left: string, right: string): boolean {
 /**
  * The payee: same canonical host, and on ActiveNet the same org.
  * A missing org, another org, or a lookalike domain is a different site.
+ * A trailing-dot hostname is a different host string. Host keys still strip
+ * that dot so a stored row matches; the payee check stays fail-closed.
  */
 export function sameSignupPayee(left: string | URL, right: string | URL): boolean {
-  const a = signupSite(left);
-  const b = signupSite(right);
-  if (!a || !b || a.host !== b.host) return false;
   const leftUrl = asUrl(left);
   const rightUrl = asUrl(right);
   if (!leftUrl || !rightUrl) return false;
+  if (leftUrl.hostname.endsWith('.') !== rightUrl.hostname.endsWith('.')) return false;
+  const a = signupSite(leftUrl);
+  const b = signupSite(rightUrl);
+  if (!a || !b || a.host !== b.host) return false;
   if (!isActiveNetHost(leftUrl.hostname) && !isActiveNetHost(rightUrl.hostname)) return true;
   return a.org !== null && b.org !== null && a.org === b.org;
 }

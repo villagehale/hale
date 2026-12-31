@@ -68,6 +68,18 @@ describe('classifyAddresses', () => {
     expect(classifyAddresses([`${new URL(BOOK).origin}/Checkout`], BOOK)).toBe('payee_host');
   });
 
+  it('a trailing dot is another host', () => {
+    expect(classifyAddresses(['https://register.example-rec.test./Checkout'], BOOK)).toBe(
+      'other_host',
+    );
+    expect(
+      classifyAddresses(
+        ['https://anc.ca.apm.activecommunities.com./toronto/newcart/checkout'],
+        'https://ca.apm.activecommunities.com/toronto/activity/search/detail/219213',
+      ),
+    ).toBe('other_host');
+  });
+
   it('a reported checkout on another town attaches to nothing', () => {
     expect(reportedElsewhere('https://anc.apm.activecommunities.com/cnbreg/checkout', DENVER)).toBe(
       true,

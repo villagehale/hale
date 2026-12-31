@@ -30,6 +30,21 @@ describe('canonical ActiveNet site identity', () => {
     expect(signupSite(LOOKALIKE)?.host).not.toBe('anc.ca.apm.activecommunities.com');
   });
 
+  it('does not treat a trailing-dot hostname as the same payee', () => {
+    expect(
+      sameSignupPayee(
+        'https://register.example-rec.test/Checkout',
+        'https://register.example-rec.test./Checkout',
+      ),
+    ).toBe(false);
+    expect(
+      sameSignupPayee(
+        CATALOG,
+        'https://anc.ca.apm.activecommunities.com./toronto/newcart/checkout',
+      ),
+    ).toBe(false);
+  });
+
   it('keys a stored host through the same identity, including a catalog row', () => {
     expect(signupProviderHost('ca.apm.activecommunities.com')).toBe(
       'anc.ca.apm.activecommunities.com',
