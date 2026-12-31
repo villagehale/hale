@@ -1282,6 +1282,8 @@ function factsNamingNothing({
     refusal: null,
     run: null,
     language,
+    // Others may read this text, so Hale adds no page and the writer is told none follows.
+    linkFollows: false,
   };
 }
 
@@ -1427,8 +1429,15 @@ async function reply(
       unsent: 'reply_unwritten',
     };
   }
+  // Offer and refused already hand the class page. A declined take-back in the
+  // private thread does too: the parent is registering themselves. A text others
+  // may read names nothing, so it attaches nothing.
   const link =
-    (moment === 'refused' && !extra.noLink) || moment === 'offer' ? plan.registrationUrl : null;
+    (moment === 'refused' && !extra.noLink) ||
+    moment === 'offer' ||
+    (moment === 'declined' && extra.namesNothing !== true)
+      ? plan.registrationUrl
+      : null;
   const asked = {
     familyId: input.familyId,
     parentUserId: input.parentUserId,

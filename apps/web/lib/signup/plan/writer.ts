@@ -127,6 +127,12 @@ export interface PlanReplyFacts {
    * Session labels are sometimes only a day and time; this is the name a reply can use.
    */
   activityLabel?: string | null;
+  /**
+   * False when Hale adds no link after this text. Absent: the skills above still
+   * say Hale adds any link. Set only on a text others may read, so the cached
+   * plan-reply recordings stay byte-identical.
+   */
+  linkFollows?: boolean;
 }
 
 /** Include the class name when one was stored, so the writer can say it. */
@@ -163,6 +169,12 @@ export const SIGNUP_PENDING_APPROVAL_REPLY_SKILL = 'signup-pending-approval-repl
  * stops live.
  */
 export const SIGNUP_PLAN_THIS_TURN_SKILL = 'signup-plan-this-turn';
+/**
+ * Loaded last, and only when Hale adds no link after the text. The plan-reply eval
+ * builds the same system the runtime builds, and those fixtures do not select this
+ * addendum, so those requests stay byte-identical.
+ */
+export const SIGNUP_PLAN_NO_LINK_SKILL = 'signup-plan-no-link';
 export const SIGNUP_PLAN_REPLY_TOOL = 'signup_plan_reply';
 export const SIGNUP_PLAN_REPLY_TOOL_DESCRIPTION =
   'Write the one text the parent sees about this registration plan.';
@@ -587,6 +599,11 @@ export function planReplyUsesThisTurnSkill(facts: PlanReplyFacts): boolean {
   return FIRST_PERSON_STOPS.has(facts.run?.detail ?? '');
 }
 
+/** A text others may read attaches no link, so the writer is told none follows. */
+export function planReplyUsesNoLinkSkill(facts: PlanReplyFacts): boolean {
+  return facts.linkFollows === false;
+}
+
 /** The runtime system prompt: the base skill, then only the addenda this moment needs. */
 export async function planReplySystem(
   baseInstructions: string,
@@ -607,6 +624,9 @@ export async function planReplySystem(
   }
   if (planReplyUsesThisTurnSkill(facts)) {
     system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_THIS_TURN_SKILL)).instructions}`;
+  }
+  if (planReplyUsesNoLinkSkill(facts)) {
+    system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_NO_LINK_SKILL)).instructions}`;
   }
   return system;
 }

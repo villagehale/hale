@@ -84,6 +84,46 @@ describe('validator records the Dec 30 parent-visible strings', () => {
       parentSmsOutboundViolations([`${HANDBACK}\n${PAY_LINK}`], { urlOwnBubble: false }),
     ).toEqual([]);
   });
+
+  it('flags a reply that says it is sending a link when no URL follows', () => {
+    expect(
+      parentSmsOutboundViolations(
+        [
+          "That Ultra Swim 1 page didn't load just now, so I couldn't start the sign-up. Here's the link if you want to try it directly.",
+        ],
+        { urlOwnBubble: false },
+      ),
+    ).toContain('link promised without a URL');
+    expect(
+      parentSmsOutboundViolations(
+        ["No problem, I won't register Ada. Here's the link to the registration page."],
+        { urlOwnBubble: false },
+      ),
+    ).toContain('link promised without a URL');
+    expect(
+      parentSmsOutboundViolations(['The registration page is at the link below.'], {
+        urlOwnBubble: false,
+      }),
+    ).toContain('link promised without a URL');
+  });
+
+  it('lets a link promise through when the URL is in the same bubble or the next one', () => {
+    const page =
+      'https://ca.apm.activecommunities.com/toronto/Activity_Search/ultra-swim-1/200752?locale=en-US';
+    expect(
+      parentSmsOutboundViolations([`Here's the link if you want to try it directly. ${page}`], {
+        urlOwnBubble: false,
+      }),
+    ).toEqual([]);
+    expect(
+      parentSmsOutboundViolations(["Here's the link if you want to try it directly.", page], {
+        urlOwnBubble: true,
+      }),
+    ).toEqual([]);
+    expect(
+      parentSmsOutboundViolations(["Great. Here's the link above."], { urlOwnBubble: false }),
+    ).toEqual([]);
+  });
 });
 
 describe('link placeholder: composers and the Linq send boundary', () => {

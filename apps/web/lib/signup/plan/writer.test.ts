@@ -7,6 +7,7 @@ import {
   SIGNUP_PENDING_APPROVAL_REPLY_SKILL,
   SIGNUP_PLAN_HANDOFF_SKILL,
   SIGNUP_PLAN_HARDENING_SKILL,
+  SIGNUP_PLAN_NO_LINK_SKILL,
   SIGNUP_PLAN_REPLY_SKILL,
   SIGNUP_PLAN_THIS_TURN_SKILL,
   clocksIn,
@@ -18,6 +19,7 @@ import {
   planReplyUserMessage,
   planReplyUsesHandoffSkill,
   planReplyUsesHardeningSkill,
+  planReplyUsesNoLinkSkill,
   planReplyUsesTermsSkill,
   planReplyUsesThisTurnSkill,
   planReplyViolations,
@@ -754,6 +756,30 @@ describe('the addendum for this turn', () => {
       refusal: 'season_cap',
     };
     expect(await planReplySystem(reply, season)).toBe(`${reply}\n\n${turn}`);
+  });
+});
+
+describe('the addendum when Hale adds no link', () => {
+  it('stays off the requests the cached recordings send', async () => {
+    const reply = (await loadCronSkill(SIGNUP_PLAN_REPLY_SKILL)).instructions;
+    const declined: PlanReplyFacts = { ...FACTS, moment: 'declined' };
+    expect(planReplyUsesNoLinkSkill(declined)).toBe(false);
+    expect(await planReplySystem(reply, declined)).toBe(reply);
+  });
+
+  it('tells the writer Hale adds no link, and loads last', async () => {
+    const reply = (await loadCronSkill(SIGNUP_PLAN_REPLY_SKILL)).instructions;
+    const none = (await loadCronSkill(SIGNUP_PLAN_NO_LINK_SKILL)).instructions;
+    expect(none).toContain('Hale adds no link after this text');
+    const facts: PlanReplyFacts = {
+      ...FACTS,
+      moment: 'declined',
+      childFirstName: null,
+      sessions: [],
+      linkFollows: false,
+    };
+    expect(planReplyUsesNoLinkSkill(facts)).toBe(true);
+    expect(await planReplySystem(reply, facts)).toBe(`${reply}\n\n${none}`);
   });
 });
 

@@ -1092,10 +1092,13 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         ),
         contactCard,
       );
-      // The ref→page table for this turn: the same list the reply's [link-…] markers
-      // resolve against, so a card and a cited link can never point at different pages.
+      // The ref→page table for this turn: pages a tool handed over now, plus a class
+      // Hale already found when the known-find flag loaded it. The reply's [link-…]
+      // markers resolve against this list, so a card and a cited link can never point
+      // at different pages. knownFinds is empty while the flag is dark.
       const turnLinks = () =>
         [
+          ...knownFinds.flatMap((find) => (find.url ? [find.url] : [])),
           ...offeredThisTurn.read().flatMap((item) => (item.url ? [item.url] : [])),
           ...offeredThisTurn.links().map((link) => link.url),
           ...offeredThisTurn.finds().flatMap((find) => (find.url ? [find.url] : [])),
@@ -1944,6 +1947,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               // names one, by the same ref table the reply's links resolve against, so
               // the 2s model read adds nothing and the first bubble goes without it.
               const findPages = [
+                ...knownFinds.flatMap((find) => (find.url ? [find.url] : [])),
                 ...offeredThisTurn.read().flatMap((item) => (item.url ? [item.url] : [])),
                 ...offeredThisTurn.findLinks().map((link) => link.url),
                 ...handed.flatMap((find) => (find.url ? [find.url] : [])),
