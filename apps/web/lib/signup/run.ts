@@ -321,6 +321,11 @@ export interface SignupRunResult {
    */
   stamp?: SendStamp;
   /**
+   * The planned offer this approved-yes reply is about. The send gate uses it
+   * so that reply can claim a start the sweep is about to make.
+   */
+  offerId?: string;
+  /**
    * Set on the Browser Use path. Hale's AI writes the parent message from it;
    * this module has no fixed copy for it. `liveViewUrl` goes to the parent only.
    */

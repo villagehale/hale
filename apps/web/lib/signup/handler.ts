@@ -145,6 +145,9 @@ export function authorizedSignupHandler(
         replies: result.deliverOnThread ? result.replies : undefined,
         stamp: result.deliverOnThread ? result.stamp : undefined,
         templateKey: AUTHORIZED_SIGNUP_TEMPLATE_KEY,
+        ...(result.outcome === 'plan_approved' && result.offerId
+          ? { approvedStartOfferId: result.offerId }
+          : {}),
       };
     },
     async approveSignal(database, input) {

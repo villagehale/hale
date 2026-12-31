@@ -16,8 +16,9 @@ import {
  *
  * (a) Signup claims. A text may say a signup was made or started only when real
  *     signup state backs that claim: a run id on the signup handler's send, a
- *     submitting offer, a completed offer, or a planned offer whose registration
- *     is already open and that is not waiting on the parent. The model reads
+ *     submitting offer, or a completed offer. The approved-yes reply may also
+ *     claim a start for the one planned offer the sweep can submit now. A
+ *     notice, or any other send, does not get that window. The model reads
  *     whether the text is that claim. An offer or a question is not a claim.
  *     Code does not match words. When the gate must intervene, the model writes
  *     one correction for the turn. A later blocked bubble in the same turn is
@@ -29,7 +30,8 @@ import {
 
 export type SignupSendMark =
   | { kind: 'signup_progress'; runId: string | null }
-  | { kind: 'signup_ask' };
+  | { kind: 'signup_ask' }
+  | { kind: 'signup_approved_start'; offerId: string };
 
 const marks = new AsyncLocalStorage<SignupSendMark>();
 
@@ -63,6 +65,19 @@ export function withSignupRunSend<T>(runId: string | null, send: () => Promise<T
 /** Run the send for an intake reply whose model output flagged a signup ask and no offer went out. */
 export function withSignupAskSend<T>(send: () => Promise<T>): Promise<T> {
   return marks.run({ kind: 'signup_ask' }, send);
+}
+
+/**
+ * The approved-yes reply for this offer. The gate lets a start claim through
+ * only when that offer is one the sweep can submit now.
+ */
+export function withApprovedSignupStartSend<T>(
+  offerId: string,
+  send: () => Promise<T>,
+): Promise<T> {
+  const id = offerId.trim();
+  if (!id) return send();
+  return marks.run({ kind: 'signup_approved_start', offerId: id }, send);
 }
 
 /** One inbound turn. Later blocked bubbles reuse the correction already sent. */
@@ -129,6 +144,17 @@ function runBacked(): boolean {
   return mark?.kind === 'signup_progress' && Boolean(mark.runId);
 }
 
+function approvedStartOfferId(): string | null {
+  const mark = marks.getStore();
+  return mark?.kind === 'signup_approved_start' ? mark.offerId : null;
+}
+
+function approvedStartBacked(state: SignupSendState): boolean {
+  const offerId = approvedStartOfferId();
+  if (!offerId) return false;
+  return (state.aboutToStartOfferIds ?? []).includes(offerId);
+}
+
 async function signupState(): Promise<SignupSendState> {
   const pinned = injectedState.getStore();
   if (pinned) return pinned;
@@ -184,7 +210,8 @@ export async function gateParentText(body: string): Promise<string | null> {
 
   const state = await signupState();
   const madeOk = !reading.made || state.confirmed;
-  const startedOk = !reading.started || state.started || state.confirmed;
+  const startedOk =
+    !reading.started || state.started || state.confirmed || approvedStartBacked(state);
   if (madeOk && startedOk) return body;
 
   const turn = turns.getStore();

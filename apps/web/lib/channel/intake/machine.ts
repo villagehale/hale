@@ -87,7 +87,6 @@ import {
 import { parseCoParentNumberReply } from '~/lib/channel/linq/coparent-invite';
 import { LINQ_GROUP_TRIGGER_PHRASE, formatLinqLineForParent } from '~/lib/channel/linq/group';
 import { liftPreviewLink, sendLinkOnce } from '~/lib/channel/linq/link-preview';
-import { urlOwnBubbleEnabled, urlOwnBubbles } from '~/lib/channel/url-own-bubble';
 import { openChosenHouseholdGroup } from '~/lib/channel/linq/open-chosen-group';
 import {
   optOutSecretSantaOnStop,
@@ -114,10 +113,12 @@ import {
   ensureParentTextTurnState,
   isParentTextUnsent,
   newParentTextTurn,
+  withApprovedSignupStartSend,
   withParentTextTurn,
   withSignupAskSend,
 } from '~/lib/channel/parent-text-send-gate';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
+import { urlOwnBubbleEnabled, urlOwnBubbles } from '~/lib/channel/url-own-bubble';
 import {
   type CrisisPager,
   type SaidLineWriter,
@@ -5256,11 +5257,17 @@ async function friendColdTurn(
             }
           }
           let firstId: string | null = null;
-          for (const bubble of bubbles) {
-            const sent = await sendAndRecord(database, ctx, bubble, deps, signupTranscript);
-            signupTranscript = sent.transcript;
-            firstId ??= sent.channelMessageId;
-          }
+          const sendBubbles = async () => {
+            for (const bubble of bubbles) {
+              const sent = await sendAndRecord(database, ctx, bubble, deps, signupTranscript);
+              signupTranscript = sent.transcript;
+              firstId ??= sent.channelMessageId;
+            }
+          };
+          const approvedOfferId =
+            signup.outcome === 'plan_approved' ? signup.offerId?.trim() : undefined;
+          if (approvedOfferId) await withApprovedSignupStartSend(approvedOfferId, sendBubbles);
+          else await sendBubbles();
           if (keep && firstId) await keep(firstId);
         }
         await saveSession(database, session, { lastProviderId: inbound.providerId }, now);

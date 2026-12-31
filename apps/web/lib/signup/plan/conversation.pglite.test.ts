@@ -337,6 +337,7 @@ describe('the day-before plan conversation', () => {
       reply: 'reply for approved',
       deliverOnThread: true,
       stamp: expect.any(Function),
+      offerId: f.offerId,
     });
     const row = await offer(f.offerId);
     expect(row.status).toBe('planned');

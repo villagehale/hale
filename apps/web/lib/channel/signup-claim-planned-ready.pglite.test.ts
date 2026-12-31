@@ -18,7 +18,11 @@ import { runAuthorizedSignup } from '~/lib/signup/run';
 import { sentSignupText } from '~/lib/signup/sent-text.fixture';
 import { askStamp, recordSignupOffer } from '~/lib/signup/store';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
-import { gateParentText, withFamilyParentTextTurn } from './parent-text-send-gate';
+import {
+  gateParentText,
+  withApprovedSignupStartSend,
+  withFamilyParentTextTurn,
+} from './parent-text-send-gate';
 import { loadSignupSendState } from './signup-send-state';
 
 /**
@@ -229,6 +233,8 @@ describe('approved signup reply before plan_started', () => {
       },
     );
     expect(answered.reply).toBe(STARTING);
+    expect(answered.outcome).toBe('plan_approved');
+    expect(answered.offerId).toBe(f.offerId);
     expect(models.written.find((row) => row.moment === 'approved')?.runsNow).toBe(true);
 
     const steps = await auditSteps(f.familyId);
@@ -258,11 +264,18 @@ describe('approved signup reply before plan_started', () => {
     expect(offer?.status).toBe('planned');
     expect(offer?.autoRegistration).toMatchObject({ phase: 'ready' });
 
-    const state = await loadSignupSendState(db.database, f.familyId);
-    expect(state.started).toBe(true);
+    const state = await loadSignupSendState(db.database, f.familyId, NOW);
+    expect(state.started).toBe(false);
+    expect(state.aboutToStartOfferIds).toEqual([f.offerId]);
+
+    const unmarked = await withFamilyParentTextTurn(db.database, f.familyId, () =>
+      gateParentText(STARTING),
+    );
+    expect(unmarked).not.toBe(STARTING);
+    expect(unmarked).toContain('No signup has started');
 
     const gated = await withFamilyParentTextTurn(db.database, f.familyId, () =>
-      gateParentText(STARTING),
+      withApprovedSignupStartSend(f.offerId, () => gateParentText(STARTING)),
     );
     expect(gated).toBe(STARTING);
   });
@@ -279,7 +292,7 @@ describe('approved signup reply before plan_started', () => {
       })
       .where(eq(schema.authorizedSignupOffers.id, f.offerId));
     const gated = await withFamilyParentTextTurn(db.database, f.familyId, () =>
-      gateParentText(STARTING),
+      withApprovedSignupStartSend(f.offerId, () => gateParentText(STARTING)),
     );
     expect(gated).not.toBe(STARTING);
     expect(gated).toContain('No signup has started');
@@ -310,7 +323,7 @@ describe('approved signup reply before plan_started', () => {
     expect(offer?.status).toBe('planned');
     expect(offer?.autoRegistration).toMatchObject({ phase: 'awaiting_field' });
     const gated = await withFamilyParentTextTurn(db.database, f.familyId, () =>
-      gateParentText(STARTING),
+      withApprovedSignupStartSend(f.offerId, () => gateParentText(STARTING)),
     );
     expect(gated).not.toBe(STARTING);
     expect(gated).toContain('No signup has started');
