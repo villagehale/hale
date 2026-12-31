@@ -27,7 +27,17 @@ import { registrationUrlAllowed } from './url';
  */
 
 const ACTIVE_NET_SUFFIX = '.activecommunities.com';
-const DETAIL_PATH = /^\/([A-Za-z0-9][A-Za-z0-9_-]{0,63})\/activity\/search\/detail\/(\d{1,12})\/?$/;
+const TENANT = '[A-Za-z0-9][A-Za-z0-9_-]{0,63}';
+const ACTIVITY_ID = String.raw`\d{1,12}`;
+/** Detail pages, and the catalog pages Toronto search returns for the same activity. */
+const ACTIVITY_PATHS = [
+  new RegExp(`^/(${TENANT})/activity/search/detail/(${ACTIVITY_ID})/?$`, 'i'),
+  new RegExp(`^/(${TENANT})/Activity_Search/(${ACTIVITY_ID})/?$`, 'i'),
+  new RegExp(
+    `^/(${TENANT})/Activity_Search/[A-Za-z0-9][A-Za-z0-9._-]{0,200}/(${ACTIVITY_ID})/?$`,
+    'i',
+  ),
+];
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const CLOCK = /^(\d{2}):(\d{2})/;
 const NAME_MAX = 80;
@@ -91,7 +101,7 @@ function bodyOf(payload: unknown, key: string): Record<string, unknown> | null {
   return asRecord(asRecord(asRecord(payload)?.body)?.[key]);
 }
 
-/** The pasted page, or null when it is not an ActiveNet activity detail URL. */
+/** The pasted page, or null when it is not an ActiveNet activity URL. */
 export function activeNetDetailRef(raw: string): ActiveNetDetailRef | null {
   const allowed = registrationUrlAllowed(raw);
   if (!allowed.ok) return null;
@@ -105,12 +115,17 @@ export function activeNetDetailRef(raw: string): ActiveNetDetailRef | null {
   const site = signupSite(url);
   // The platform host itself is not a town site. A detail page lives on a subdomain.
   if (!site || !url.hostname.toLowerCase().endsWith(ACTIVE_NET_SUFFIX)) return null;
-  const match = DETAIL_PATH.exec(url.pathname);
   const org = site.org;
-  const activityId = match?.[2];
-  if (!org || !activityId || match?.[1]?.toLowerCase() !== org) return null;
-  // Toronto catalog host has no REST API. Signup reads the same activity on anc.
-  return { host: site.host, org, activityId, pageUrl: allowed.href };
+  if (!org) return null;
+  for (const path of ACTIVITY_PATHS) {
+    const match = path.exec(url.pathname);
+    const activityId = match?.[2];
+    if (activityId && match?.[1]?.toLowerCase() === org) {
+      // Toronto catalog host has no REST API. Signup reads the same activity on anc.
+      return { host: site.host, org, activityId, pageUrl: allowed.href };
+    }
+  }
+  return null;
 }
 
 export function activeNetDetailRestUrl(ref: ActiveNetDetailRef): string {
