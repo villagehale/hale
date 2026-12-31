@@ -264,12 +264,12 @@ describe('ActiveNet terms from the public documents', () => {
     expect(writer.unread).not.toContain('price');
   });
 
-  it('keeps a page that already states its fee and does not ask the activity API', async () => {
+  it('keeps a page fee when the activity API states none', async () => {
     const html = '<html><body><p>Fee CAD 48.00</p><p>Ages 1 to 5 years</p></body></html>';
-    let restCalls = 0;
-    const fetchPage: ActiveNetFetch = async () => {
-      restCalls += 1;
-      return jsonResponse(detail());
+    const fetchPage: ActiveNetFetch = async (url) => {
+      if (url.includes('/estimateprice/')) return jsonResponse({ body: {} });
+      if (url.includes('/rest/activity/detail/')) return jsonResponse(detail());
+      return jsonResponse({ body: {} });
     };
     const pageReader: PreflightReader = {
       read: vi.fn(async () => ({
@@ -289,7 +289,6 @@ describe('ActiveNet terms from the public documents', () => {
       reader: pageReader,
       activeNetFetch: fetchPage,
     });
-    expect(restCalls).toBe(0);
     expect(pageReader.read).toHaveBeenCalled();
     expect(terms.rates).toEqual([{ rate: 'flat', cents: 4800 }]);
   });
