@@ -19,6 +19,7 @@ import { inProactiveQuietHours } from '~/lib/channel/outbound-gate';
 import { linqRefusedForCertain, readSendRefusal } from '~/lib/channel/outbound-transport';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
 import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
+import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { INTAKE_CALENDAR_CARD_TEMPLATE_KEY, INTAKE_GMAIL_CARD_TEMPLATE_KEY } from './copy';
 import { threadOnboardingV2Enabled } from './thread-onboarding-v2';
@@ -530,7 +531,7 @@ function cardProse(prose: string | undefined): string | null {
   const kept = splitBlankLineBubbles(withoutMarkers)
     .map((bubble) => {
       const trimmed = bubble.trim();
-      if (/^https:\/\/\S+$/i.test(trimmed)) return trimmed;
+      if (absoluteHttpsUrl(trimmed)) return trimmed;
       return trimmed
         .replace(/https?:\/\/\S+/g, '')
         .replace(/[ \t]{2,}/g, ' ')
