@@ -1,4 +1,4 @@
-import { gateParentText } from '~/lib/channel/parent-text-send-gate';
+import { ParentTextUnsent, gateParentText } from '~/lib/channel/parent-text-send-gate';
 import { createHash } from 'node:crypto';
 import type { ChannelTransport, OutboundMessage } from '~/lib/channel/intake/transport';
 import { linqApiKey, linqFromE164 } from '~/lib/channel/linq/config';
@@ -78,8 +78,11 @@ export function createPreviewCaptureTransport(
   let counter = 0;
   return {
     async send(input) {
-      // Send gate: a blocked parent text is replaced by the safe fallback, never dropped.
-      const gated = { ...input, body: gateParentText(input.body) };
+      // Send gate: a blocked parent text is replaced, or not sent when this turn
+      // already sent its one correction.
+      const gatedBody = await gateParentText(input.body);
+      if (gatedBody === null) throw new ParentTextUnsent();
+      const gated = { ...input, body: gatedBody };
       // Only the fictional +1 437-555 fake-family range is captured. Any other
       // recipient is refused before it is recorded, so no real parent's words
       // are ever stored in plaintext by a proof run.

@@ -36,6 +36,7 @@ export const SPOKEN_LINE_ADDENDA = [
   'google-connect-unavailable',
   'intake-registration-gap',
   'intake-registration-opening',
+  'signup-claim-correction',
 ] as const;
 export type SpokenLineAddendum = (typeof SPOKEN_LINE_ADDENDA)[number];
 
