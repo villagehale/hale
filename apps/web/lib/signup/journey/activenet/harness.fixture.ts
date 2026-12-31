@@ -4,6 +4,7 @@ import { FakeTransport } from '~/lib/channel/intake/transport';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { seedChild, seedFamily } from '~/lib/testing/pglite';
+import type { ActiveNetFetch } from '../../activenet-detail';
 import type { BrowserUseEngineDeps } from '../../browser-use/engine';
 import { PAYMENT_SKILL } from '../../browser-use/engine';
 import {
@@ -288,6 +289,7 @@ export class ActiveNetJourney {
             }
             return { outcome: 'fetched', body: Buffer.from(page) };
           },
+          activeNetFetch: fixtureRest(fixture),
           preflightReader: { read: async () => preflight(fixture) },
         },
       },
@@ -387,6 +389,51 @@ export class ActiveNetJourney {
       deps,
     );
   }
+}
+
+/** The journey stays on the fixture documents. ActiveNet REST does not use `fetch`. */
+function fixtureRest(fixture: ActiveNetFixture): ActiveNetFetch {
+  const activity = fixture.activity;
+  return async (url) => {
+    if (url.includes('/estimateprice/')) {
+      return json({
+        body: {
+          estimateprice: {
+            estimate_price: `$${(activity.priceCents / 100).toFixed(2)}`,
+            free: false,
+          },
+        },
+      });
+    }
+    if (url.includes('/meetingandregistrationdates/')) {
+      return json({ body: { meeting_and_registration_dates: {} } });
+    }
+    if (url.includes('/rest/activity/detail/')) {
+      return json({
+        body: {
+          detail: {
+            activity_id: Number(activity.number),
+            activity_name: activity.name,
+            activity_number: activity.number,
+            first_date: activity.date,
+            last_date: activity.date,
+            space_status: '7 openings remaining',
+            age_min_year: 1,
+            age_min_month: 0,
+            age_max_year: 5,
+            age_max_month: 0,
+            age_description: AGE_QUOTE,
+            prerequisite: 'not required',
+          },
+        },
+      });
+    }
+    return json('missing', 404);
+  };
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status });
 }
 
 function preflight(fixture: ActiveNetFixture): SignupPreflightRead {

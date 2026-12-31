@@ -68,6 +68,11 @@ export async function prepareTermsAsk(
     host: string;
     /** Ids only: a price on a terms ask comes from the page read, never from the offer. */
     sessions: readonly { id: string }[];
+    /**
+     * An ActiveNet activity fee the offer tool already read from REST. Used only
+     * when the terms re-read has no price. A coach or parent figure is not this.
+     */
+    trustedPriceCents?: number | null;
     /** When the parent or page said registration opens. Null when nobody did. */
     statedOpensAt: Date | null;
     now: Date;
@@ -98,6 +103,15 @@ export async function prepareTermsAsk(
   );
   if (read.age.fit === 'outside_band') return { kind: 'outside_band', ageBand: read.age.band };
 
+  const trusted =
+    read.rates.length === 0 &&
+    typeof input.trustedPriceCents === 'number' &&
+    Number.isInteger(input.trustedPriceCents) &&
+    input.trustedPriceCents >= 0
+      ? input.trustedPriceCents
+      : null;
+  const rates = trusted === null ? read.rates : [{ rate: 'flat' as const, cents: trusted }];
+
   const stated = input.statedOpensAt;
   const future = stated && stated.getTime() > input.now.getTime() ? stated : null;
   const opensAt = future ?? (stated ? input.now : (read.pageOpensAt ?? input.now));
@@ -118,10 +132,10 @@ export async function prepareTermsAsk(
       activityKey: input.activityKey,
     }),
     sessions: input.sessions.map((session) => {
-      if (read.rates.length > 0) {
+      if (rates.length > 0) {
         return {
           sessionId: session.id,
-          rates: read.rates,
+          rates,
           tax: read.tax,
           source: read.read === 'course_model' ? 'course_model' : 'page_quote',
         };

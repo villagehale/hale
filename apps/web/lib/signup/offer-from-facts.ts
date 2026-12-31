@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { pageOps } from '~/lib/monitoring/failure-page';
+import { activeNetDetailRef } from './activenet-detail';
 import { signupProviderHost } from './activenet-host';
 import { redactSignupAudit } from './audit';
 import { pickBestSession } from './auto-registration/page-fit';
@@ -238,6 +239,9 @@ async function offerWithTerms(
 ): Promise<OfferSignupResult> {
   const activityKey = activityKeyFor(known.href);
   // The coach's figures can be the parent's own words. A terms ask states only the page's.
+  // An ActiveNet offer tool price is the activity REST fee, and stays available when
+  // that re-read misses it.
+  const trustedPriceCents = trustedActiveNetPrice(known.href, input.facts);
   const pageOnly: OfferSignupInput = {
     ...input,
     facts: {
@@ -256,6 +260,7 @@ async function offerWithTerms(
       registrationUrl: known.href,
       host: known.host,
       sessions: pageOnly.facts.sessions,
+      trustedPriceCents,
       statedOpensAt: input.planOpensAt ?? null,
       now: input.now,
     },
@@ -408,6 +413,22 @@ async function writePlanOffer(
     ),
   );
   return text ? planReplyBody(text, known.registrationUrl) : null;
+}
+
+/** The REST fee an ActiveNet offer already recorded. Null on any other page. */
+function trustedActiveNetPrice(
+  href: string,
+  facts: OfferSignupInput['facts'],
+): number | null {
+  if (activeNetDetailRef(href) === null) return null;
+  if (facts.approvedPriceCents !== null && facts.approvedPriceCents >= 0) {
+    return facts.approvedPriceCents;
+  }
+  const prices = facts.sessions
+    .map((session) => session.priceCents)
+    .filter((cents): cents is number => cents !== null && cents >= 0);
+  if (prices.length === 0) return null;
+  return prices.every((cents) => cents === prices[0]) ? (prices[0] ?? null) : null;
 }
 
 function defaultWriter(): SignupOfferWriter {

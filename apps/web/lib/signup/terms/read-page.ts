@@ -260,20 +260,6 @@ export interface ProgramTermsDeps {
   activeNetFetch?: ActiveNetFetch;
 }
 
-/** A shell's visible text has no fee. The matrix pages print one, and stay on the page read. */
-function activeNetPageStatesFee(html: string): boolean {
-  return /(?:\$\s*\d|\b(?:cad|usd)\s*\d|\b\d+\.\d{2}\b)/i.test(stripHtml(html));
-}
-
-/**
- * The public ActiveNet page is a script shell. Its chrome can print a surcharge
- * or a withdrawal fee that is not this activity's price. Those decimals must
- * not skip the activity API.
- */
-function activeNetShellDocument(html: string): boolean {
-  return html.includes('__reduxInitialState');
-}
-
 function activeNetAgeDay(
   facts: ActiveNetTermFacts,
   input: { now: Date; timeZone: string },
@@ -345,18 +331,15 @@ export async function readProgramTerms(
   if (check.outcome === 'refused') return UNREAD;
   const fetched = await followRegistrationPageRedirects(check.url, deps.fetchBody);
   const html = fetched.outcome === 'fetched' ? fetched.body.toString('utf8') : '';
-  const activeNetShell =
-    activeNetDetailRef(check.url) !== null &&
-    (fetched.outcome !== 'fetched' ||
-      activeNetShellDocument(html) ||
-      !activeNetPageStatesFee(html));
-  if (activeNetShell) {
+  // An ActiveNet activity's fee lives on the REST estimate, including when the
+  // shell's visible text prints a surcharge that is not that fee.
+  if (activeNetDetailRef(check.url) !== null) {
     if (fetched.outcome !== 'fetched') {
       console.info({ outcome: fetched.outcome }, 'signup preflight: page not fetched');
     }
     const facts = await readActiveNetTermFacts(check.url, deps.activeNetFetch, html);
-    if (facts) return programTermsFromActiveNet(facts, input);
-    return UNREAD;
+    if (facts && facts.priceCents !== null) return programTermsFromActiveNet(facts, input);
+    if (fetched.outcome !== 'fetched') return UNREAD;
   }
   if (fetched.outcome !== 'fetched') {
     console.info({ outcome: fetched.outcome }, 'signup preflight: page not fetched');
