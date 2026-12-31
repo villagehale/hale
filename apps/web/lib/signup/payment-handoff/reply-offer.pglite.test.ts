@@ -414,6 +414,9 @@ describe('payment handoff beside another live offer', () => {
         consentReader,
         outcomeWriter: echoOutcomeWriter(),
         paymentHandoff: paymentPorts({ verdict: 'try_again' }, { classified }),
+        // Omitted browser loads Playwright against the live offer URL, which
+        // sat on the 5000ms default. This case only checks which ask takes yes.
+        browser: null,
       },
     );
     expect(result.claimed).toBe(true);
