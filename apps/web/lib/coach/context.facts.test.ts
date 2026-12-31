@@ -178,4 +178,32 @@ describe('coach context — focused-child scoping', () => {
 
     expect(keys).not.toContain('ella_naptime');
   });
+
+  it('keeps a medical fact even when the ordinary fact cap is already full', async () => {
+    const { familyId: cappedFamily } = await seedFamily(db.database, 'Capped medical');
+    await db.database.insert(schema.familyMemoryFacts).values([
+      ...Array.from({ length: FACT_COUNT }, (_, i) => ({
+        familyId: cappedFamily,
+        childId: null,
+        factType: 'routine' as const,
+        factKey: `routine_${i}`,
+        factValue: { i },
+        confidence: 0.9,
+        validFrom: new Date(Date.UTC(2026, 0, 1 + i)),
+      })),
+      {
+        familyId: cappedFamily,
+        childId: null,
+        factType: 'medical' as const,
+        factKey: 'peanut_allergy',
+        factValue: { summary: 'Maya has a peanut allergy' },
+        confidence: 0.7,
+        validFrom: new Date(Date.UTC(2025, 0, 1)),
+      },
+    ]);
+
+    const keys = (await load(cappedFamily, null)).memoryFacts.map((fact) => fact.factKey);
+    expect(keys).toContain('peanut_allergy');
+    expect(keys.filter((key) => key.startsWith('routine_'))).toHaveLength(FACT_LIMIT);
+  });
 });

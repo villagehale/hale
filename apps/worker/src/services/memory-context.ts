@@ -518,6 +518,31 @@ function notTeen(column: AnyPgColumn, teenIds: string[]): SQL | undefined {
   return teenIds.length > 0 ? or(isNull(column), notInArray(column, teenIds)) : undefined;
 }
 
+/**
+ * A fact cap must not drop a child's health, allergy, or medical row. Callers that
+ * asked for other fact types keep the ordinary cap.
+ */
+function keepMedicalPastLimit<T extends { factType: string }>(
+  rows: readonly T[],
+  limit: number,
+  factTypes?: readonly string[],
+): T[] {
+  if (factTypes && !factTypes.includes('medical')) return rows.slice(0, limit);
+  const kept: T[] = [];
+  let rest = 0;
+  for (const row of rows) {
+    if (row.factType === 'medical') {
+      kept.push(row);
+      continue;
+    }
+    if (rest < limit) {
+      kept.push(row);
+      rest += 1;
+    }
+  }
+  return kept;
+}
+
 export async function factsForContext(
   database: Database,
   familyId: string,
@@ -561,16 +586,17 @@ export async function factsForContext(
         audience,
       ),
     )
-    .orderBy(asc(sourceRank()), desc(facts.confidence), desc(facts.validFrom), facts.id)
-    .limit(options.limit);
+    .orderBy(asc(sourceRank()), desc(facts.confidence), desc(facts.validFrom), facts.id);
   const named =
     teens.names.length === 0
       ? rows
       : rows.filter((row) => !namesAnyIn([row.factKey, row.factValue], teens.names));
-  if (options.reader === 'memory_writer') return named.map((row) => ({ ...row, seenIn: null }));
-  // Deduplicated after the limit: two live rows on one key are an adult's own correction
+  // Medical facts never fall off the cap. Other facts still stop at `limit`.
+  const capped = keepMedicalPastLimit(named, options.limit, options.factTypes);
+  if (options.reader === 'memory_writer') return capped.map((row) => ({ ...row, seenIn: null }));
+  // Deduplicated after the cap: two live rows on one key are an adult's own correction
   // over a household fact, rare enough that the slot it costs is not worth a window query.
-  const current = newestPerIdentity(named);
+  const current = newestPerIdentity(capped);
   const sources = await loadFactSources(database, {
     familyId,
     readerUserId: options.reader === 'every_adult' ? null : options.reader.adult,
