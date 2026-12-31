@@ -107,6 +107,9 @@ export const FLAGS = [
   exact('browser-use-signup-gemini-gcp', 'BROWSER_USE_SIGNUP_GEMINI_GCP_ENABLED', {
     envOnly: true,
   }),
+  // VIL-977. Browser Use session recording. Exact `true`. Env-only: PostHog must not
+  // start recording a family's signup. Off, every signup session stays unrecorded.
+  exact('browser-use-record', 'BROWSER_USE_RECORD_ENABLED', { envOnly: true }),
   exact('browser-use-watch', 'BROWSER_USE_WATCH_ENABLED'),
   exact('calendar-alert', 'CALENDAR_ALERT_ENABLED'),
   exact('caregiver-reminder-model-copy', 'CAREGIVER_REMINDER_MODEL_COPY_ENABLED'),

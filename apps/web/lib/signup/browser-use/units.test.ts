@@ -3,7 +3,7 @@ import { signupMismatchReadUserMessage } from '../plan/mismatch-reader';
 import { providerNoticeUserMessage } from '../plan/notice-writer';
 import { CARD_MARK } from './card-shape';
 import { BrowserUseApiError, PHONE_VIEWER, browserUseApi, browserUseApiFromEnv } from './client';
-import { browserUseSignupEnabled } from './flag';
+import { browserUseRecordEnabled, browserUseSignupEnabled } from './flag';
 import {
   BROWSER_USE_SIGNUP_OUTPUT_SCHEMA,
   parseConfirmationOutput,
@@ -25,6 +25,16 @@ describe('browser use signup flag', () => {
       expect(browserUseSignupEnabled({ BROWSER_USE_SIGNUP_ENABLED: value }), value).toBe(false);
     }
     expect(browserUseSignupEnabled({ BROWSER_USE_SIGNUP_ENABLED: 'true' })).toBe(true);
+  });
+});
+
+describe('browser use record flag', () => {
+  it('is on only for exactly `true`', () => {
+    expect(browserUseRecordEnabled({})).toBe(false);
+    for (const value of ['', 'on', '1', 'TRUE', 'true\n', ' true', 'false']) {
+      expect(browserUseRecordEnabled({ BROWSER_USE_RECORD_ENABLED: value }), value).toBe(false);
+    }
+    expect(browserUseRecordEnabled({ BROWSER_USE_RECORD_ENABLED: 'true' })).toBe(true);
   });
 });
 
@@ -69,6 +79,50 @@ describe('browser use client', () => {
     await expect(
       browserUseApi({ apiKey: 'k', fetch: fetchImpl }).deleteProfile('p/1'),
     ).resolves.toBeUndefined();
+  });
+
+  it('creates a seed browser with recording off unless the record flag is exact true', async () => {
+    const bodies: unknown[] = [];
+    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+      bodies.push(typeof init.body === 'string' ? JSON.parse(init.body) : undefined);
+      return Response.json({ id: 'browser-1', cdpUrl: null });
+    });
+    const api = browserUseApi({ apiKey: 'k', fetch: fetchImpl });
+    try {
+      vi.stubEnv('BROWSER_USE_RECORD_ENABLED', '');
+      await api.createBrowser({ profileId: 'profile-1', timeoutMinutes: 5, proxyCountryCode: null });
+      vi.stubEnv('BROWSER_USE_RECORD_ENABLED', 'true\n');
+      await api.createBrowser({ profileId: 'profile-1', timeoutMinutes: 5, proxyCountryCode: null });
+      vi.stubEnv('BROWSER_USE_RECORD_ENABLED', 'true');
+      await api.createBrowser({ profileId: 'profile-1', timeoutMinutes: 5, proxyCountryCode: null });
+      expect(bodies).toEqual([
+        expect.objectContaining({ enableRecording: false }),
+        expect.objectContaining({ enableRecording: false }),
+        expect.objectContaining({ enableRecording: true }),
+      ]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('reads a recording URL as ready and does not return the URL', async () => {
+    const fetchImpl = vi.fn(async () =>
+      Response.json({
+        id: 'browser-1',
+        recordingAvailable: true,
+        recordingUrl: 'https://recordings.example.test/secret-presigned',
+      }),
+    );
+    const browser = await browserUseApi({ apiKey: 'k', fetch: fetchImpl }).getBrowser('browser-1');
+    expect(browser).toEqual({
+      id: 'browser-1',
+      cdpUrl: null,
+      solveCaptchas: null,
+      recordingAvailable: true,
+      recordingReady: true,
+    });
+    expect(JSON.stringify(browser)).not.toContain('secret-presigned');
+    expect(JSON.stringify(browser)).not.toContain('recordingUrl');
   });
 
   it('opens the phone viewer from browser.ready and again when a run reattaches', async () => {

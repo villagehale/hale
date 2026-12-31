@@ -50,6 +50,8 @@ export class JourneyBrowserUse {
         id: browserId,
         cdpUrl: null,
         solveCaptchas: true,
+        recordingAvailable: null,
+        recordingReady: false,
       }),
       browserForSession: async () => this.browserId,
       stopBrowser: async () => {},

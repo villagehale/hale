@@ -1562,3 +1562,28 @@ describe('a start written by the site is not given to the acting agent (VIL-825)
     expect(facts).toMatchObject({ asked_start: PAGE_WORDS });
   });
 });
+
+describe('BROWSER_USE_RECORD_ENABLED on the plan engine (VIL-977)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('flag off: the first run stays unrecorded', async () => {
+    vi.stubEnv('BROWSER_USE_RECORD_ENABLED', '');
+    const { deps, log } = setup({ plan: CHECKOUT, payment: PAID });
+    const result = await runBrowserUsePlanSignup(plan().input, deps);
+    expect(runPosts(log)[0]?.body.browserSettings).toMatchObject({ record: false });
+    expect(result.outcome).not.toBe('checkpointed');
+    if (result.outcome === 'checkpointed') return;
+    expect(result.recordingId).toBeUndefined();
+  });
+
+  it('flag on: the first run records and the result keeps the browser id', async () => {
+    vi.stubEnv('BROWSER_USE_RECORD_ENABLED', 'true');
+    const { deps, log } = setup({ plan: CHECKOUT, payment: PAID });
+    const result = await runBrowserUsePlanSignup(plan().input, deps);
+    expect(runPosts(log)[0]?.body.browserSettings).toMatchObject({ record: true });
+    expect(result.outcome).not.toBe('checkpointed');
+    if (result.outcome === 'checkpointed') return;
+    expect(result.recordingId).toBe('browser-1');
+    expect(JSON.stringify(result)).not.toContain('recordingUrl');
+  });
+});

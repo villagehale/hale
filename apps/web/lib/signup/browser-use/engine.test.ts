@@ -1702,3 +1702,63 @@ describe('a start written by the site is not given to the acting agent (VIL-825)
     },
   );
 });
+
+describe('BROWSER_USE_RECORD_ENABLED (VIL-977)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('flag off: the run and the seed browser stay unrecorded', async () => {
+    vi.stubEnv('BROWSER_USE_RECORD_ENABLED', '');
+    const { deps, requests } = setup({ ...happyRoutes(), ...costRoutes() });
+    const result = await runBrowserUseSignup(input(), deps);
+    const run = requests.find((r) => r.method === 'POST' && r.path === '/api/v4/runs');
+    const seed = requests.find((r) => r.method === 'POST' && r.path === '/api/v4/browsers');
+    expect(run?.body).toMatchObject({ browserSettings: { record: false } });
+    expect(seed?.body).toMatchObject({ enableRecording: false });
+    expect(result.recordingId).toBeUndefined();
+  });
+
+  it.each(['true\n', 'TRUE', '1', 'on'])(
+    'flag %j stays off: record is false',
+    async (value) => {
+      vi.stubEnv('BROWSER_USE_RECORD_ENABLED', value);
+      const { deps, requests } = setup({ ...happyRoutes(), ...costRoutes() });
+      await runBrowserUseSignup(input(), deps);
+      const run = requests.find((r) => r.method === 'POST' && r.path === '/api/v4/runs');
+      expect(run?.body).toMatchObject({ browserSettings: { record: false } });
+    },
+  );
+
+  it('flag on: the run and the seed browser record, and the recording id is kept without the URL', async () => {
+    vi.stubEnv('BROWSER_USE_RECORD_ENABLED', 'true');
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      const { deps, requests } = setup({
+        ...happyRoutes(),
+        ...costRoutes(),
+        [`GET /browsers/${AGENT_BROWSER}`]: {
+          body: {
+            id: AGENT_BROWSER,
+            solveCaptchas: true,
+            recordingAvailable: true,
+            recordingUrl: 'https://recordings.example.test/secret-presigned',
+          },
+        },
+      });
+      const result = await runBrowserUseSignup(input(), deps);
+      const run = requests.find((r) => r.method === 'POST' && r.path === '/api/v4/runs');
+      const seed = requests.find((r) => r.method === 'POST' && r.path === '/api/v4/browsers');
+      expect(run?.body).toMatchObject({ browserSettings: { record: true } });
+      expect(seed?.body).toMatchObject({ enableRecording: true });
+      expect(result).toMatchObject({
+        recordingId: AGENT_BROWSER,
+        recordingAvailable: true,
+        recordingReady: true,
+      });
+      expect(JSON.stringify(result)).not.toContain('secret-presigned');
+      expect(JSON.stringify(info.mock.calls)).not.toContain('secret-presigned');
+      expect(JSON.stringify(info.mock.calls)).toContain(AGENT_BROWSER);
+    } finally {
+      info.mockRestore();
+    }
+  });
+});
