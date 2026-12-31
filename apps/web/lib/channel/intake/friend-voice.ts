@@ -545,6 +545,7 @@ export interface FriendVoiceInput {
   /** The activity they asked to find. Absent when none is stored. */
   findAsk?: string;
   findKeywords?: readonly string[];
+  /** Weekend, a weekday, a month, or a season they named. */
   findWindow?: string;
   findExclude?: readonly string[];
   findPreferCheap?: boolean;
