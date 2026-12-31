@@ -1427,8 +1427,12 @@ async function reply(
       unsent: 'reply_unwritten',
     };
   }
+  // Offer and refused already hand the class page. A declined take-back does too:
+  // the parent is registering themselves, and the writer is told Hale adds any link.
   const link =
-    (moment === 'refused' && !extra.noLink) || moment === 'offer' ? plan.registrationUrl : null;
+    (moment === 'refused' && !extra.noLink) || moment === 'offer' || moment === 'declined'
+      ? plan.registrationUrl
+      : null;
   const asked = {
     familyId: input.familyId,
     parentUserId: input.parentUserId,

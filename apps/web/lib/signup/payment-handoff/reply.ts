@@ -246,7 +246,15 @@ async function sendMoment(
       childId: attempt.childId,
     });
   }
-  if (moment === 'starting' && attempt.payUrl) facts.link = attempt.payUrl;
+  if (moment === 'starting') {
+    // A live hold's /l/ page is where the parent pays. After the hold ends that
+    // page is stale, so the class registration page goes instead.
+    const holdOpen =
+      (attempt.status === 'ready' || attempt.status === 'paying') &&
+      attempt.holdExpiresAt.getTime() > now.getTime();
+    if (holdOpen && attempt.payUrl) facts.link = attempt.payUrl;
+    else if (attempt.registrationUrl) facts.link = attempt.registrationUrl;
+  }
   if (extra.calendar) facts.calendar = extra.calendar;
   if (extra.calendarUrl) facts.link = extra.calendarUrl;
   const draft = await ports.write(facts);
