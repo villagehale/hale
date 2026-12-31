@@ -1003,6 +1003,10 @@
     "file": "signup-plan-hardening.md",
     "sha256": "8305200e0f8e43a9b123c143b014f9f44a04a1d652ca4bb139f12d5de13ac561"
   },
+  "signup-plan-no-link.md": {
+    "file": "signup-plan-no-link.md",
+    "sha256": "c99df85ea3ca4311e8543d179d3767877030160da293b6567b8a8548fef47488"
+  },
   "signup-plan-read-terms.md": {
     "file": "signup-plan-read-terms.md",
     "sha256": "6742f65124597a658ba250f1e26201e701783b44f4837cdaba1f64f4d3e79910"

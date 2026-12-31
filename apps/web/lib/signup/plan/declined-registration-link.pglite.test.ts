@@ -2,6 +2,7 @@ import { schema } from '@hale/db';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parentSmsOutboundViolations } from '~/lib/channel/parent-sms-outbound-guard.fixture';
 import { urlOwnBubbles } from '~/lib/channel/url-own-bubble';
+import { loadCronSkill } from '~/lib/cron/skill';
 import { sentSignupText } from '~/lib/signup/sent-text.fixture';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import { AUTHORIZED_SIGNUP_ENABLED_ENV } from '../flag';
@@ -9,7 +10,13 @@ import { runAuthorizedSignup } from '../run';
 import { askStamp, recordSignupOffer } from '../store';
 import { REGISTRATION_PLAN_RUN_ENABLED_ENV } from './flag';
 import type { PlanReader } from './reader';
-import type { PlanReplyWriter } from './writer';
+import {
+  type PlanReplyFacts,
+  type PlanReplyWriter,
+  SIGNUP_PLAN_REPLY_SKILL,
+  planReplySystem,
+  planReplyUserMessage,
+} from './writer';
 
 /**
  * Prod 2026-12-30 17:52:26 HST. COACH_KNOWN_FIND_SIGNUP_ENABLED was off and
@@ -127,5 +134,104 @@ describe('a declined take-back that asks for the registration page', () => {
     const bubbles = urlOwnBubbles(result.reply ?? '');
     expect(bubbles).toContain(REGISTRATION);
     expect(parentSmsOutboundViolations(bubbles, { urlOwnBubble: true })).toEqual([]);
+  });
+
+  it('names nothing and attaches no page when the take-back is in the group', async () => {
+    const seeded = await seedFamily(db.database);
+    const childId = await seedChild(db.database, seeded.familyId, 'Ada', 78, undefined, NOW);
+    const offer = await recordSignupOffer(db.database, {
+      familyId: seeded.familyId,
+      childId,
+      parentUserId: seeded.parentUserId,
+      activityKey: 'ultra-swim-1',
+      activityLabel: 'Ultra Swim 1',
+      registrationUrl: REGISTRATION,
+      sessions: [
+        {
+          id: '200752-mon-1700',
+          label: 'Mon 5:00-5:30pm, Jan 4-Mar 8',
+          startsAt: '2027-01-04T22:00:00.000Z',
+          endsAt: '2027-01-04T22:30:00.000Z',
+          full: false,
+          priceCents: 10688,
+        },
+      ],
+      approvedPriceCents: null,
+      planOpensAt: OPENS,
+      now: new Date(NOW.getTime() - 60 * 60_000),
+    });
+    if (!offer.ok) throw new Error(offer.reason);
+    const keep = await askStamp(db.database, {
+      familyId: seeded.familyId,
+      parentUserId: seeded.parentUserId,
+      offerIds: [offer.id],
+    })();
+    expect(
+      await keep(
+        await sentSignupText(db.database, {
+          familyId: seeded.familyId,
+          parentUserId: seeded.parentUserId,
+        }),
+      ),
+    ).toBe('stamped');
+
+    const body = 'cancel Ultra Swim 1';
+    const [inbound] = await db.database
+      .insert(schema.channelMessages)
+      .values({
+        familyId: seeded.familyId,
+        parentUserId: seeded.parentUserId,
+        channel: 'imessage',
+        direction: 'in',
+        category: 'reply',
+        status: 'delivered',
+        body,
+        inGroup: true,
+        sentAt: NOW,
+      })
+      .returning({ id: schema.channelMessages.id });
+    if (!inbound) throw new Error('no inbound row');
+
+    const written: PlanReplyFacts[] = [];
+    const takeBackReader: PlanReader = {
+      read: vi.fn(async () => ({ verdict: 'take_back' as const, named: 'tokens' as const })),
+    };
+    const planWriter: PlanReplyWriter = {
+      write: vi.fn(async (facts: PlanReplyFacts) => {
+        written.push(facts);
+        return "I won't register Ada.";
+      }),
+    };
+
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: seeded.familyId,
+        parentUserId: seeded.parentUserId,
+        body,
+        inboundChannelMessageId: inbound.id,
+        existingThread: true,
+        now: NOW,
+      },
+      { takeBackReader, planWriter },
+    );
+
+    expect(result.outcome).toBe('plan_declined');
+    expect(result.reply).toBe("I won't register Ada.");
+    expect(result.reply).not.toContain(REGISTRATION);
+    expect(written.at(-1)).toMatchObject({
+      moment: 'declined',
+      childFirstName: null,
+      sessions: [],
+      linkFollows: false,
+    });
+    const facts = written.at(-1);
+    if (!facts) throw new Error('no writer facts');
+    const system = await planReplySystem(
+      (await loadCronSkill(SIGNUP_PLAN_REPLY_SKILL)).instructions,
+      facts,
+    );
+    expect(system).toContain('Hale adds no link after this text');
+    expect(planReplyUserMessage(facts, null)).toContain('"linkFollows":false');
   });
 });
