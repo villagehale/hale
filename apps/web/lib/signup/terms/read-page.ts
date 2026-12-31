@@ -265,6 +265,15 @@ function activeNetPageStatesFee(html: string): boolean {
   return /(?:\$\s*\d|\b(?:cad|usd)\s*\d|\b\d+\.\d{2}\b)/i.test(stripHtml(html));
 }
 
+/**
+ * The public ActiveNet page is a script shell. Its chrome can print a surcharge
+ * or a withdrawal fee that is not this activity's price. Those decimals must
+ * not skip the activity API.
+ */
+function activeNetShellDocument(html: string): boolean {
+  return html.includes('__reduxInitialState');
+}
+
 function activeNetAgeDay(
   facts: ActiveNetTermFacts,
   input: { now: Date; timeZone: string },
@@ -338,7 +347,9 @@ export async function readProgramTerms(
   const html = fetched.outcome === 'fetched' ? fetched.body.toString('utf8') : '';
   const activeNetShell =
     activeNetDetailRef(check.url) !== null &&
-    (fetched.outcome !== 'fetched' || !activeNetPageStatesFee(html));
+    (fetched.outcome !== 'fetched' ||
+      activeNetShellDocument(html) ||
+      !activeNetPageStatesFee(html));
   if (activeNetShell) {
     if (fetched.outcome !== 'fetched') {
       console.info({ outcome: fetched.outcome }, 'signup preflight: page not fetched');
