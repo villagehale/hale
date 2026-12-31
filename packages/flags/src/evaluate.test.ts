@@ -531,6 +531,57 @@ describe('an env-only flag, read before any family is known', () => {
     ).toBe(true);
     expect(FLAG_BY_KEY['signup-pending-approval'].envOnly).toBe(true);
   });
+
+  it('pending-turn recovery: PostHog cannot light or darken the login-save and coach fallthrough', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('signup-pending-turn-recovery', undefined, ON)).toBe(false);
+    expect(
+      isEnabled('signup-pending-turn-recovery', undefined, {
+        ...ON,
+        SIGNUP_PENDING_TURN_RECOVERY_ENABLED: 'true\n',
+      }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('signup-pending-turn-recovery', undefined, {
+        ...ON,
+        SIGNUP_PENDING_TURN_RECOVERY_ENABLED: 'true',
+      }),
+    ).toBe(true);
+    expect(FLAG_BY_KEY['signup-pending-turn-recovery'].envOnly).toBe(true);
+  });
+
+  it('plan notice per attempt: PostHog cannot light or darken the retry notice slot', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('signup-plan-notice-per-attempt', undefined, ON)).toBe(false);
+    expect(
+      isEnabled('signup-plan-notice-per-attempt', undefined, {
+        ...ON,
+        SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED: 'true\n',
+      }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('signup-plan-notice-per-attempt', undefined, {
+        ...ON,
+        SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED: 'true',
+      }),
+    ).toBe(true);
+    expect(FLAG_BY_KEY['signup-plan-notice-per-attempt'].envOnly).toBe(true);
+  });
+
+  it('URL own bubble: PostHog cannot light or darken the split', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('url-own-bubble', undefined, ON)).toBe(false);
+    expect(
+      isEnabled('url-own-bubble', undefined, { ...ON, URL_OWN_BUBBLE_ENABLED: 'true\n' }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(isEnabled('url-own-bubble', undefined, { ...ON, URL_OWN_BUBBLE_ENABLED: 'true' })).toBe(
+      true,
+    );
+    expect(FLAG_BY_KEY['url-own-bubble'].envOnly).toBe(true);
+  });
 });
 
 describe('VIL-871 · a signup family list narrows its flag and never lights it', () => {
@@ -627,6 +678,26 @@ describe('catalog', () => {
       }),
     ).toBe(true);
     expect(FLAG_BY_KEY['browser-use-signup-gemini-gcp'].envOnly).toBe(true);
+  });
+
+  it('PostHog cannot light Browser Use session recording', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('browser-use-record', 'family-1', ON)).toBe(false);
+    expect(
+      isEnabled('browser-use-record', 'family-1', {
+        ...ON,
+        BROWSER_USE_RECORD_ENABLED: 'true\n',
+      }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('browser-use-record', 'family-1', {
+        ...ON,
+        BROWSER_USE_RECORD_ENABLED: 'true',
+      }),
+    ).toBe(true);
+    expect(FLAG_BY_KEY['browser-use-record'].envOnly).toBe(true);
+    expect(FLAG_BY_KEY['browser-use-record'].parser).toBe('exact-true');
   });
 
   it('pins every parser against its documented on-value', () => {

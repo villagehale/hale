@@ -6,6 +6,10 @@ import {
   deliverFamilyOutbound,
 } from '~/lib/channel/linq/family-outbound';
 import { sendLinkOnce } from '~/lib/channel/linq/link-preview';
+import {
+  withApprovedSignupStartSend,
+  withFamilyParentTextTurn,
+} from '~/lib/channel/parent-text-send-gate';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
 import { isLinkOnlyBubble } from './ask-anchors';
 import { AskOrderUnmarked, type SendStamp, askStamp } from './store';
@@ -31,9 +35,25 @@ export interface SignupBubbleInput {
   replyIn?: { chatId: string; messageId: string };
   groupChatId?: string | null;
   inGroup?: boolean | null;
+  /** The approved-yes reply for this offer. Other signup bubbles leave this unset. */
+  approvedStartOfferId?: string;
 }
 
 export async function deliverSignupBubbles(
+  database: Database,
+  transport: ChannelTransport,
+  input: SignupBubbleInput,
+): Promise<'sent' | 'failed' | 'withheld'> {
+  const offerId = input.approvedStartOfferId?.trim() ?? '';
+  if (!offerId) return deliverSignupBubbleTexts(database, transport, input);
+  return withFamilyParentTextTurn(database, input.familyId, () =>
+    withApprovedSignupStartSend(offerId, () =>
+      deliverSignupBubbleTexts(database, transport, input),
+    ),
+  );
+}
+
+async function deliverSignupBubbleTexts(
   database: Database,
   transport: ChannelTransport,
   input: SignupBubbleInput,

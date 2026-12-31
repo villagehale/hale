@@ -137,7 +137,9 @@ import { appBaseUrl } from '~/lib/cron/email-compliance';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
 import { occasionAlreadyHeld } from '~/lib/integrations/email-alert-offer';
+import { renderedFactIdsOf } from '~/lib/memory/brief';
 import { unavailableMemoryBrief } from '~/lib/memory/brief';
+import { recordCoachMemoryBriefLoad } from '~/lib/memory/brief-load-audit';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { HOT_SMS_CLIENT_OPTIONS, activityClient, budgetedAnthropic } from '~/lib/pipeline/client';
 import { createLiveClassAvailabilityReader } from '~/lib/registration/class-availability';
@@ -207,6 +209,14 @@ import {
   leaveGroupChatTool,
 } from './group-leave-tool';
 import { groupScopedContext, groupScopedTools } from './group-privacy-scope';
+import { coachKnownFindSignupEnabled } from './known-find-signup-flag';
+import {
+  type KnownFind,
+  knownFindLinks,
+  knownFindsForModel,
+  loadKnownFinds,
+  rememberKnownFindPages,
+} from './known-finds';
 import {
   type ForecastDay,
   augmentCoachSkillForLocalDay,
@@ -384,6 +394,11 @@ export interface ChannelCoachPorts {
    * Optional: absent, the reply may repeat only the parent's words in this thread.
    * Goes through `factsForContext` so another adult's 1:1 never trusts a token (VIL-599). */
   loadParentStatedFacts?(familyId: string, parentUserId: string, now: Date): Promise<string[]>;
+  /**
+   * Classes Hale already found or offered for this family. Optional: absent, the
+   * coach turn keeps today's empty known-find ledger.
+   */
+  loadKnownFinds?(familyId: string): Promise<readonly KnownFind[]>;
   /** The family's own IANA time zone, or null when Hale does not know it (VIL-435).
    * Optional: absent or null, the turn carries only the UTC instant, as before. */
   loadTimeZone?(familyId: string): Promise<string | null>;
@@ -554,8 +569,62 @@ export interface ChannelCoachPorts {
    * is not a reason to leave the parent waiting in silence.
    */
   onCutover?(input: { familyId: string; channelMessageId: string }): Promise<void>;
+  /**
+   * Records which memory-fact rows the brief rendered for this turn. Best-effort:
+   * a failure is logged and never changes the reply. Absent is logged by name
+   * (rule #11).
+   */
+  recordMemoryBriefLoad?(input: {
+    familyId: string;
+    turnId: string;
+    parentUserId: string;
+    inGroup: boolean;
+    now: Date;
+    factIds?: readonly string[];
+  }): Promise<void>;
   recordRun(run: ChannelRunRecord): Promise<void>;
   now(): Date;
+}
+
+async function auditCoachMemoryBriefLoad(
+  ports: ChannelCoachPorts,
+  turn: ChannelTurn,
+  familyContext: AgentContext,
+  now: Date,
+): Promise<void> {
+  // A routed turn always carries the inbound id. The runtime called on its own
+  // does not, and that call is not a coach turn to audit.
+  const turnId = turn.inboundChannelMessageId;
+  if (!turnId) return;
+  const write = ports.recordMemoryBriefLoad;
+  if (!write) {
+    console.error(
+      { familyId: turn.familyId, turnId, reason: 'not_configured' },
+      'coach: memory brief load not audited',
+    );
+    return;
+  }
+  const brief = familyContext.memoryBrief;
+  const factIds = !brief || brief.status === 'unavailable' ? [] : renderedFactIdsOf(brief);
+  try {
+    await write({
+      familyId: turn.familyId,
+      turnId,
+      parentUserId: turn.parentUserId,
+      inGroup: turn.audience === 'group',
+      now,
+      ...(factIds ? { factIds } : {}),
+    });
+  } catch (err) {
+    console.error(
+      {
+        familyId: turn.familyId,
+        turnId,
+        fault: err instanceof Error ? err.name : typeof err,
+      },
+      'coach: memory brief load audit failed',
+    );
+  }
 }
 
 /** A model that returned no spoken text did not answer, even when the string is empty. */
@@ -914,6 +983,17 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         familyContextRead,
       ]);
       const { findTurn } = findReading;
+      await auditCoachMemoryBriefLoad(ports, turn, familyContext, now);
+      const knownFindSignup =
+        turn.audience !== 'group' && coachKnownFindSignupEnabled(turn.familyId);
+      const knownFinds =
+        knownFindSignup && ports.loadKnownFinds
+          ? await readOr(
+              'loadKnownFinds',
+              () => ports.loadKnownFinds?.(turn.familyId) ?? Promise.resolve([]),
+              [] as KnownFind[],
+            )
+          : [];
       // The 1:1 skill stays byte-identical. The group section is a second file,
       // loaded only when this turn is the family group.
       const cardsLit = turn.audience !== 'group' && (ports.experienceCardsEnabled?.() ?? false);
@@ -1012,10 +1092,13 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         ),
         contactCard,
       );
-      // The ref→page table for this turn: the same list the reply's [link-…] markers
-      // resolve against, so a card and a cited link can never point at different pages.
+      // The ref→page table for this turn: pages a tool handed over now, plus a class
+      // Hale already found when the known-find flag loaded it. The reply's [link-…]
+      // markers resolve against this list, so a card and a cited link can never point
+      // at different pages. knownFinds is empty while the flag is dark.
       const turnLinks = () =>
         [
+          ...knownFinds.flatMap((find) => (find.url ? [find.url] : [])),
           ...offeredThisTurn.read().flatMap((item) => (item.url ? [item.url] : [])),
           ...offeredThisTurn.links().map((link) => link.url),
           ...offeredThisTurn.finds().flatMap((find) => (find.url ? [find.url] : [])),
@@ -1113,6 +1196,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         ...(providerWatch.length > 0 ? { providerWatch } : {}),
         // VIL-303: absent unless this parent is owed a correction, for the same reason.
         ...(owedCorrections.length > 0 ? { capabilityCorrections: owedCorrections } : {}),
+        // Classes Hale already found. Absent when the flag is off or none are held,
+        // so a dark turn's prompt bytes stay the same. URLs stay on the tool ledger.
+        ...(knownFinds.length > 0 ? { knownFinds: knownFindsForModel(knownFinds) } : {}),
         // The last N user rows arrived back to back and this turn answers them together
         // (router/burst.ts). Absent on a lone text, so its prompt bytes are untouched.
         ...(turn.burstSize !== undefined && turn.burstSize >= 2
@@ -1199,6 +1285,13 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
           await loadCronSkill('coach-memory-search'),
         );
       }
+      if (knownFindSignup) {
+        const knownFindSkill = await loadCronSkill('coach-known-find-signup');
+        skillForTurn = {
+          ...skillForTurn,
+          instructions: `${skillForTurn.instructions}\n\n${knownFindSkill.instructions}`,
+        };
+      }
       skillForTurn = augmentCoachSkillForBubbles(skillForTurn, katReply);
       if (photoFacts) {
         Object.assign(context, {
@@ -1211,6 +1304,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         ...turn,
         ...(photoFacts ? { photoFacts } : {}),
         ...(photoKeep ? { photoKeep } : {}),
+        ...(knownFindSignup ? { knownFindSignup: true as const, knownFinds } : {}),
       };
       // VIL-439 (T18): every group turn sees only group-safe context and tools. No flag:
       // the router sets the group audience for any message the door marked in_group.
@@ -1853,6 +1947,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               // names one, by the same ref table the reply's links resolve against, so
               // the 2s model read adds nothing and the first bubble goes without it.
               const findPages = [
+                ...knownFinds.flatMap((find) => (find.url ? [find.url] : [])),
                 ...offeredThisTurn.read().flatMap((item) => (item.url ? [item.url] : [])),
                 ...offeredThisTurn.findLinks().map((link) => link.url),
                 ...handed.flatMap((find) => (find.url ? [find.url] : [])),
@@ -1988,7 +2083,8 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               // A lit turn's reply breaks between bubbles and nowhere else. A Gmail draft
               // notice is a receipt to read, so it is one bubble. Kat reply, when it is
               // lit, keeps each line the model wrote, then breaks a line past one phone
-              // line where the model already paused. A dark turn is the branch below.
+              // line at the sentences the model wrote. A sentence stays whole.
+              // A dark turn is the branch below.
               const reply =
                 katReply && !noticeReady
                   ? joinReplyBubbles(
@@ -2108,6 +2204,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
           inGroup: turn.audience === 'group',
         }),
       );
+      await auditCoachMemoryBriefLoad(ports, turn, familyContext, now);
       const found = foundFromCheckpoints(saved);
       const client = ports.fastClient ? ports.fastClient() : createFastReplyClient();
       const result = await ports.runAgent({
@@ -2295,6 +2392,8 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
       );
     },
     loadTranscript: (conversationId) => loadTranscript(conversationId, database),
+    loadKnownFinds: (familyId) => loadKnownFinds(database, familyId),
+    recordMemoryBriefLoad: (input) => recordCoachMemoryBriefLoad(database, input),
     loadContext: async (input) => {
       // The join link is one parent's own: a group turn carries nothing of it.
       const [context, householdGroup, coparentJoin] = await Promise.all([
@@ -2380,6 +2479,8 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
       onPhotoDate,
     ) => {
       const listJournal = createGroupListJournal();
+      const knownFinds = turn.knownFinds ?? [];
+      const knownFindSignup = turn.knownFindSignup === true;
       const factReader: FactReader =
         turn.audience === 'group' ? 'every_adult' : { adult: turn.parentUserId };
       const listsLit = turn.audience === 'group' && groupSharedListsEnabled();
@@ -2395,6 +2496,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
       // joins them only for the signup ask, which names the host and waits for a yes; a
       // watch takes it only when the parent typed it (photoFactWatchLinks).
       const searchLinks = () => [
+        ...knownFindLinks(knownFinds),
         ...offered.links(),
         ...offered
           .read()
@@ -2435,6 +2537,9 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
         ),
         recordActivityLinks: offered.recordLinks,
         recordFinds: offered.recordFinds,
+        persistFinds: knownFindSignup
+          ? (finds) => rememberKnownFindPages(database, turn.familyId, finds, turn.now)
+          : undefined,
         onActivitySearch: offered.noteLiveSearch,
         recordReadingLinks: offered.recordReadingLinks,
         offeredThisTurn: offered.read,
@@ -2468,6 +2573,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
           ),
           parentWords: turn.body,
           linksThisTurn: watchLinks,
+          knownFindSignup,
           countLiveWatches: (familyId) => countFamilyLiveWatches(database, familyId),
           hasLiveSpotWatch: (familyId, sourceUrl) =>
             familyHasLiveSpotWatch(database, familyId, sourceUrl),
@@ -2552,6 +2658,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
                 ...searchLinks(),
                 ...photoFactSignupLinks(turn.photoFacts, turn.body),
               ],
+              knownFindSignup,
               onRecorded: onSignupOffer,
             }
           : null,

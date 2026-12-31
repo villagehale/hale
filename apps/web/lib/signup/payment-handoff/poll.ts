@@ -1,6 +1,13 @@
 import type { Database, PaymentAttempt } from '@hale/db';
 import { outcomeBubbles } from '../outcome-reply';
-import { paymentHandoffEnabled, paymentRerunMode, rerunAllowed } from './flag';
+import { askAfterHoldExpiry, retryExpiryAsks } from './expiry-ask';
+import { paymentHoldExpiryAskEnabled } from './expiry-ask-flag';
+import {
+  paymentHandoffEnabled,
+  paymentRerunMode,
+  paymentSessionKeepAliveEnabled,
+  rerunAllowed,
+} from './flag';
 import { applyPaymentDetection } from './handoff';
 import { PAID_FINISH_LIMIT, nextMailDue, statedHoldMinutes, statedMinutesLeft } from './machine';
 import type { PaymentMailFetch } from './mail';
@@ -26,6 +33,7 @@ import {
   markPaidBookingSkip,
   markPaidPaged,
   markPaidTold,
+  openAttemptsForKeepAlive,
   openPastHold,
   paidFollowupDone,
   recordMailOutcome,
@@ -37,6 +45,8 @@ import {
 
 export interface PaymentPollPorts {
   readPage(input: { browserId: string | null; providerHost: string }): Promise<PaymentPageFacts>;
+  /** Present when the minute pass can attach to the remote browser. Absence is named. */
+  keepAlive?(input: { browserId: string | null; providerHost: string }): Promise<string>;
   readMail(input: {
     familyId: string;
     parentUserId: string;
@@ -59,6 +69,17 @@ export interface PaymentPollPorts {
     dedupeKey: string;
     now: Date;
   }): Promise<'sent' | 'failed' | 'withheld'>;
+  /** The hold-expiry ask. Absent uses the expiry-ask skill. Tests inject the text. */
+  writeExpiryAsk?(facts: {
+    childFirstName: string | null;
+    program: string | null;
+    holdExpired: true;
+    askToRetry: true;
+  }): Promise<
+    | { status: 'written'; text: string }
+    | { status: 'absent'; reason: string }
+    | { status: 'unwritten'; reason: string }
+  >;
   stopBrowser(browserId: string): Promise<void>;
   page(input: { familyId: string; ref: string; reason: string }): Promise<void>;
 }
@@ -70,6 +91,7 @@ export interface PaymentPollReport {
   expired: number;
   nudge: string;
   reruns: number;
+  keepAlive: string;
 }
 
 export async function pollPaymentHandoffs(
@@ -84,7 +106,10 @@ export async function pollPaymentHandoffs(
     expired: 0,
     nudge: 'none',
     reruns: 0,
+    keepAlive: 'flag_off',
   };
+
+  report.keepAlive = await keepOpenSessions(database, ports);
 
   const page = await claimPageRead(database, now).catch(() => null);
   if (page) report.page = await readOnePage(database, page, now, ports);
@@ -115,12 +140,87 @@ export async function pollPaymentHandoffs(
       status: 'expired',
       host: moved.providerHost,
     });
-    await rerunOne(database, moved, now, ports);
-    report.reruns += 1;
+    if (paymentHoldExpiryAskEnabled()) {
+      await askAfterHoldExpiry(database, moved, now, ports);
+    } else {
+      await rerunOne(database, moved, now, ports);
+      report.reruns += 1;
+    }
   }
 
+  await retryExpiryAsks(database, now, ports);
   report.nudge = await nudgeOne(database, now, ports);
   return report;
+}
+
+async function keepOpenSessions(database: Database, ports: PaymentPollPorts): Promise<string> {
+  if (!paymentSessionKeepAliveEnabled(undefined)) {
+    logKeepAliveResult('flag_off');
+    return 'flag_off';
+  }
+  let open: Awaited<ReturnType<typeof openAttemptsForKeepAlive>>;
+  try {
+    open = await openAttemptsForKeepAlive(database);
+  } catch (err) {
+    const error = err instanceof Error ? err.name : 'unknown';
+    console.error({ error }, 'payment handoff: session keep-alive list');
+    const result = paymentSessionKeepAliveEnabled(undefined) ? 'failed' : 'flag_off';
+    logKeepAliveResult(result, { error });
+    return result;
+  }
+  const due = open.filter(
+    (attempt) =>
+      paymentHandoffEnabled(attempt.familyId) && paymentSessionKeepAliveEnabled(attempt.familyId),
+  );
+  if (due.length === 0) {
+    const result = paymentSessionKeepAliveEnabled(undefined) ? 'none' : 'flag_off';
+    logKeepAliveResult(result);
+    return result;
+  }
+  if (!ports.keepAlive) {
+    console.error('payment handoff: session keep-alive is not configured');
+    for (const attempt of due) {
+      logKeepAliveResult('not_configured', { attemptId: attempt.id, familyId: attempt.familyId });
+    }
+    return 'not_configured';
+  }
+  const results: string[] = [];
+  for (const attempt of due) {
+    try {
+      const result = await ports.keepAlive({
+        browserId: attempt.browserId,
+        providerHost: attempt.providerHost,
+      });
+      logKeepAliveResult(result, { attemptId: attempt.id, familyId: attempt.familyId });
+      results.push(result);
+    } catch (err) {
+      const error = err instanceof Error ? err.name : 'unknown';
+      console.error({ attemptId: attempt.id, error }, 'payment handoff: session keep-alive');
+      logKeepAliveResult('failed', {
+        attemptId: attempt.id,
+        familyId: attempt.familyId,
+        error,
+      });
+      results.push('failed');
+    }
+  }
+  return results.join(',');
+}
+
+/** One structured line per keep-alive outcome. Ids only: no cookies, tokens, or URLs. */
+function logKeepAliveResult(
+  result: string,
+  ids: { attemptId?: string; familyId?: string; error?: string } = {},
+): void {
+  console.info(
+    {
+      result,
+      ...(ids.attemptId ? { attemptId: ids.attemptId } : {}),
+      ...(ids.familyId ? { familyId: ids.familyId } : {}),
+      ...(ids.error ? { error: ids.error } : {}),
+    },
+    'payment handoff: session keep-alive',
+  );
 }
 
 async function readOnePage(
@@ -224,7 +324,11 @@ async function onReading(
   if (moved.to === 'failed') await tell(database, moved.attempt, 'declined', now, ports);
   if (moved.to === 'full') await tell(database, moved.attempt, 'full', now, ports);
   if (moved.to === 'expired') {
-    await rerunOne(database, moved.attempt, now, ports);
+    if (paymentHoldExpiryAskEnabled()) {
+      await askAfterHoldExpiry(database, moved.attempt, now, ports);
+    } else {
+      await rerunOne(database, moved.attempt, now, ports);
+    }
   }
 }
 

@@ -1,0 +1,20 @@
+{
+  "value": {
+    "language": "fr",
+    "placeAsk": "coarse",
+    "reply": "Pas de souci, je comprends. Est-ce que les trois premiers caractères de ton code postal (ou un code ZIP à cinq chiffres) te conviendraient, juste pour situer le secteur sans la rue?",
+    "claimsSaved": false,
+    "joinPointer": null,
+    "parentQuestion": false,
+    "placeDeclined": false,
+    "asks": true,
+    "connectorsOffered": []
+  },
+  "latencyMs": 6711,
+  "usage": {
+    "input_tokens": 5022,
+    "output_tokens": 703,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

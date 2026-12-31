@@ -1,7 +1,16 @@
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { agentCommitmentKindEnum } from './enums.js';
+import {
+  check,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { children } from './children.js';
+import { agentCommitmentKindEnum } from './enums.js';
 import { families } from './families.js';
 
 /**
@@ -120,6 +129,17 @@ export const agentCommitments = pgTable(
      * parent's stored language. A watch a follow-up mints carries its promise's tag on.
      */
     askLanguage: text('ask_language'),
+    /**
+     * Structured find fields the follow-up re-runs: the model's window, weekday,
+     * time of day, and catalog level. Never a child's name or age. Null on every
+     * other kind, and on rows written before the column existed.
+     */
+    findConstraints: jsonb('find_constraints').$type<{
+      window?: string | null;
+      day?: string | null;
+      time?: string | null;
+      level?: string | null;
+    } | null>(),
     /** When the promise stops being kept-in-time and starts being late. */
     dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
     fulfilledAt: timestamp('fulfilled_at', { withTimezone: true }),

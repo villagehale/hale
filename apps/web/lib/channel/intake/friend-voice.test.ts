@@ -23,10 +23,12 @@ import {
   connectorJustClosed,
   createFriendVoiceComposer,
   dropQuestionSentences,
+  findShowGroupBubbles,
   friendComposePrompt,
   friendReadProblem,
   friendReplySchemaForTurn,
   friendVoiceContext,
+  friendVoiceContextFreeRefusal,
   friendVoiceSystem,
   friendWeekAction,
   judgeFriendReply,
@@ -44,6 +46,7 @@ import {
   parseReplyTool,
   readGroupLeads,
   retryProblem,
+  skippedNameRetry,
   speakFriend,
   splitAtSentences,
   splitFindShowText,
@@ -1161,6 +1164,133 @@ describe('friend-voice judge', () => {
         schedule,
       ),
     ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply(
+        'No worries, nothing is booked or paid for. Any indoor ideas for the weekend?',
+        schedule,
+      ),
+    ).toEqual({ ok: true });
+    expect(judgeFriendReply("She isn't booked. Want me to look?", schedule)).toEqual({ ok: true });
+    expect(friendVoiceContextFreeRefusal('nothing is booked or paid for')).toBeNull();
+    expect(friendVoiceContextFreeRefusal("You're booked for swim Saturday.")).toBe(
+      'registration_claim',
+    );
+    for (const claim of [
+      'Never fear she is enrolled. Anything else?',
+      'pas de souci tu es inscrit. Autre chose?',
+    ]) {
+      expect(judgeFriendReply(claim, schedule)).toEqual({
+        ok: false,
+        reason: 'registration_claim',
+      });
+    }
+  });
+
+  it('lets a find with no price say the fee is not listed, and still refuses a free claim', () => {
+    const unpriced = blank({
+      step: 'activities',
+      parentWords: 'Saturday morning class for Ada',
+      children: [{ name: 'Ada', ageMonths: 84 }],
+      ageMonths: [84],
+      placeLabel: 'Toronto',
+      findLines: [
+        '{"name":"Young Artist","when":"Saturdays 9:30 AM - 10:30 AM","venue":"Jenner Jean-Marie Community Centre","openings":7,"ref":"link-3a0041"}',
+      ],
+    });
+    expect(
+      judgeFriendReply(
+        'Found a Saturday morning fit for Ada: Young Artist. Ages 6-12, 7 spots open, and no fee is listed. Does that one work for her?',
+        unpriced,
+      ),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply(
+        'Found a Saturday morning fit for Ada: Young Artist. There is no fee. Does that one work for her?',
+        unpriced,
+      ),
+    ).toMatchObject({ ok: false, reason: 'invented', kinds: ['price_talk'] });
+    expect(
+      judgeFriendReply(
+        'Found a Saturday morning fit for Ada: Young Artist. It is free. Does that one work for her?',
+        unpriced,
+      ),
+    ).toMatchObject({ ok: false, reason: 'invented', kinds: ['price_talk'] });
+  });
+
+  it('refuses an invented activity on a sent reply, including a new-search choice question', () => {
+    const indoor = blank({
+      step: 'activities',
+      parentWords: 'any fun indoor ideas for Maya this weekend?',
+      children: [{ name: 'Maya', ageMonths: 72 }],
+      ageMonths: [72],
+      placeLabel: 'Toronto',
+      findLines: [
+        '{"name":"Gymnastics Level 1","when":"Saturdays 10:00 AM - 11:00 AM","venue":"East York Cmty Centre","price":"$42.00","openings":4,"ref":"link-b2c3d4"}',
+      ],
+    });
+    const choice =
+      'No worries, nothing is booked or paid for. For indoor weekend ideas in Toronto, is Maya into swim, skate, or arts?';
+    expect(
+      judgeFriendReply(choice, indoor, {
+        findAsk: 'indoor',
+        findExclude: ['Gymnastics Level 1'],
+      }),
+    ).toMatchObject({
+      ok: false,
+      reason: 'invented',
+      kinds: expect.arrayContaining(['activity']),
+    });
+    expect(judgeFriendReply(choice, indoor)).toMatchObject({
+      ok: false,
+      reason: 'invented',
+      kinds: ['activity'],
+    });
+    expect(
+      judgeFriendReply('For Saturday, want the swim class?', indoor, {
+        findAsk: 'indoor',
+        findExclude: ['Gymnastics Level 1'],
+      }),
+    ).toEqual(
+      expect.objectContaining({
+        ok: false,
+        reason: 'invented',
+        kinds: expect.arrayContaining(['activity']),
+      }),
+    );
+    expect(
+      judgeFriendReply('Want the swim class or not?', indoor, {
+        findAsk: 'indoor',
+        findExclude: ['Gymnastics Level 1'],
+      }),
+    ).toEqual(
+      expect.objectContaining({
+        ok: false,
+        reason: 'invented',
+        kinds: expect.arrayContaining(['activity']),
+      }),
+    );
+    expect(
+      judgeFriendReply('Want to join the swim class on Tuesday?', indoor, {
+        findAsk: 'indoor',
+        findExclude: ['Gymnastics Level 1'],
+      }),
+    ).toMatchObject({ ok: false, reason: 'invented' });
+    expect(
+      judgeFriendReply('Want to join the swim class on Tuesday?', indoor, {
+        findAsk: 'indoor',
+        findExclude: ['Gymnastics Level 1'],
+      }),
+    ).toEqual(
+      expect.objectContaining({
+        kinds: expect.arrayContaining(['activity']),
+      }),
+    );
+    expect(
+      judgeFriendReply('I found a swim class on Saturday. Want that one?', indoor, {
+        findAsk: 'indoor',
+        findExclude: ['Gymnastics Level 1'],
+      }),
+    ).toMatchObject({ ok: false, reason: 'invented', kinds: ['activity'] });
   });
 
   it('answers who-is-this in the model voice, but only when the company is named', () => {
@@ -1501,6 +1631,15 @@ describe('speakFriend', () => {
       const { spoken, prompts } = await speakWith(() => ({ reply: OPENER, groupLeads: null }));
       expect(prompts).toEqual(['full', 'short']);
       expect(spoken).toMatchObject({ source: 'unsent', body: '', bubbles: [] });
+    });
+
+    it('still drops a group bubble question that names an activity the group does not hold', () => {
+      const kept = findShowGroupBubbles(
+        [SWIM_BUBBLE, 'Want to join the swim class on Tuesday?'],
+        map.findGroups ?? [],
+        map,
+      );
+      expect(kept?.[1] ?? '').not.toMatch(/swim/i);
     });
 
     it('reads a bubble with line breaks as one bubble, in every shape the model returns', () => {
@@ -3554,8 +3693,13 @@ describe('first text friend read (VIL-948)', () => {
     expect(offeredKidName(turn)).toBe('True');
     expect(lit.answering).toBe('kids');
     expect(lit.reading).toMatch(/True/);
-    expect(lit.reading).toMatch(/Do not ask the city or the ages/);
+    expect(lit.reading).toMatch(/child's name/);
+    expect(lit.reading).toMatch(/not as the person you are texting/);
+    expect(lit.reading).toMatch(/Do not address them by that name/);
+    expect(lit.reading).toMatch(/unanswered, the age or the city/);
+    expect(lit.reading).toMatch(/wins on this turn/);
     expect(lit.reading).toMatch(/greeting/);
+    expect(lit.reading).not.toMatch(/kids' first names/);
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 
@@ -3567,9 +3711,48 @@ describe('first text friend read (VIL-948)', () => {
       checklist: openChecklist,
       recentTurns: [{ role: 'hale', body: 'Which city are you in, and how old are the kids?' }],
     });
-    expect(friendReadProblem(asked, draft('How old are your kids, and what city?'))).toBe(
+    expect(friendReadProblem(asked, draft('How old are your kids, and what city?'))).toBe('reasked');
+    expect(
+      friendReadProblem(
+        asked,
+        draft("True is your child's name. Which city are you in?", {
+          children: [{ name: 'True', ageMonths: null }],
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      friendReadProblem(
+        asked,
+        draft('True, love that name! How old is True?', {
+          children: [{ name: 'True', ageMonths: null }],
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      friendReadProblem(asked, {
+        ...draft('True, love that name! How old is True?', {
+          children: [{ name: 'True', ageMonths: null }],
+        }),
+        reasked: true,
+      }),
+    ).toBe('reasked');
+    const answered = blank({
+      step: 'kids_names',
+      parentWords: 'True',
+      checklist: { ...openChecklist, postal: true, ages: true },
+      recentTurns: [{ role: 'hale', body: 'Which city are you in, and how old are the kids?' }],
+    });
+    expect(friendReadProblem(answered, draft('How old are your kids, and what city?'))).toBe(
       'reasked',
     );
+    expect(
+      friendReadProblem(
+        answered,
+        draft('True, love that name! How old is True?', {
+          children: [{ name: 'True', ageMonths: null }],
+        }),
+      ),
+    ).toBe('reasked');
     const hello = blank({
       step: 'kids_names',
       parentWords: 'Bonjour',
@@ -3585,6 +3768,19 @@ describe('first text friend read (VIL-948)', () => {
         draft('True. What should I call you?', { children: [{ name: 'True', ageMonths: null }] }),
       ),
     ).toBeNull();
+    const place = blank({
+      step: 'place',
+      parentWords: 'True',
+      children: [{ name: 'True', ageMonths: null }],
+      checklist: openChecklist,
+    });
+    expect(judgeFriendReply('Got it, True! What should I call you?', place)).toEqual({
+      ok: false,
+      reason: 'question',
+    });
+    expect(judgeFriendReply('True, love that name! How old is True?', place)).toEqual({
+      ok: true,
+    });
     expect(
       friendReadProblem(
         asked,
@@ -3606,6 +3802,115 @@ describe('first text friend read (VIL-948)', () => {
       friendReadProblem(zip, draft("32712 is Apopka, Florida. What are the kids' names?")),
     ).toBeNull();
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+  });
+
+  it('lets a lone child name pick up one unanswered opener item on the production step', () => {
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');
+    vi.stubEnv('FRIEND_VOICE_LEFTOVER_MARKS_ENABLED', 'true');
+    vi.stubEnv('INTAKE_LIVE_REG_CITY_ENABLED', 'true');
+    vi.stubEnv('FOLLOWUP_ASKS_ENABLED', 'true');
+    const turn = blank({
+      step: 'place',
+      parentWords: 'True',
+      children: [{ name: 'True', ageMonths: null }],
+      checklist: openChecklist,
+      recentTurns: [{ role: 'hale', body: 'Which city are you in, and how old are the kids?' }],
+    });
+    const reply = 'True, love that name! How old is True?';
+    expect(
+      friendReadProblem(
+        turn,
+        draft(reply, { children: [{ name: 'True', ageMonths: null }] }),
+      ),
+    ).toBeNull();
+    expect(judgeFriendReply(reply, turn)).toEqual({ ok: true });
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', undefined);
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', undefined);
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', undefined);
+    vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'false');
+    vi.stubEnv('FRIEND_VOICE_LEFTOVER_MARKS_ENABLED', undefined);
+    vi.stubEnv('INTAKE_LIVE_REG_CITY_ENABLED', undefined);
+    vi.stubEnv('FOLLOWUP_ASKS_ENABLED', undefined);
+  });
+
+  it('puts the Gmail reading only on a Google turn answering an ask already sent', () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const sending = blank({
+      step: 'google',
+      parentWords: 'Dana',
+      parentName: 'Dana',
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    });
+    const answering = blank({
+      step: 'google',
+      parentWords: 'can we do my gmail first instead',
+      parentName: 'Dana',
+      recentTurns: [
+        {
+          role: 'hale',
+          body: "Want me to watch your Gmail and calendar for the kids' stuff?",
+          asked: true,
+        },
+      ],
+    });
+    const sendingFacts = friendVoiceContext(sending) as { facts: { googleAskAnswer?: string } };
+    const answeringFacts = friendVoiceContext(answering) as { facts: { googleAskAnswer?: string } };
+    expect(sendingFacts.facts.googleAskAnswer).toBeUndefined();
+    expect(answeringFacts.facts.googleAskAnswer).toMatch(/combined Google link/);
+    expect(answeringFacts.facts.googleAskAnswer).toMatch(/the link above/);
+    expect(answeringFacts.facts.googleAskAnswer).toMatch(/connectorsOffered empty/);
+    expect(answeringFacts.facts.googleAskAnswer).not.toMatch(/\bthe link\b(?! above)/);
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', undefined);
+  });
+
+  it('sends a Gmail-first reply that points at the link above', () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const turn = blank({
+      step: 'google',
+      parentWords: 'can we do my gmail first instead',
+      parentName: 'Dana',
+      checklist: {
+        postal: true,
+        kids: true,
+        ages: true,
+        activities: true,
+        name: true,
+        gmail: false,
+        calendar: false,
+        google: false,
+        schedule: false,
+        coparent: false,
+      },
+    });
+    const reply = 'Gmail and the calendar are both on the link above.';
+    expect(
+      judgeFriendReply(reply, turn, {
+        linkAbove: true,
+        yesToLink: true,
+        offered: ['gmail', 'calendar'],
+        connectorsOffered: ['gmail', 'calendar'],
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply('Gmail and the calendar are both on the link.', turn, {
+        linkAbove: true,
+        yesToLink: true,
+        offered: ['gmail', 'calendar'],
+        connectorsOffered: ['gmail', 'calendar'],
+      }),
+    ).toMatchObject({ ok: false, reason: 'link' });
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', undefined);
   });
 
   it('reads 32712 as Apopka from the postal table', async () => {
@@ -4209,7 +4514,7 @@ describe('kat walk', () => {
     ).toBeGreaterThanOrEqual(0.8);
   });
 
-  it('a sentence past 160 characters is still sent, in short bubbles', async () => {
+  it('a sentence past 160 characters is still sent whole', async () => {
     vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
     const sentence =
       'Swim this weekend is what you asked about and swim this weekend is still the only thing I can say back from that and swim this weekend stays the answer while I wait for the rest of what you want';
@@ -4242,7 +4547,7 @@ describe('kat walk', () => {
       .split(/\n+/u)
       .map((line) => line.trim())
       .filter((line) => line.length > 0);
-    expect(bubbles.every((bubble) => bubble.length <= 160)).toBe(true);
+    expect(bubbles).toEqual([sentence]);
     expect(bubbles.every((bubble) => !bubble.endsWith(','))).toBe(true);
     expect(bubbles.every((bubble) => !/[-–—]$/u.test(bubble))).toBe(true);
   });
@@ -4295,6 +4600,1023 @@ describe('kat walk', () => {
     ).toBeGreaterThanOrEqual(0.8);
     expect(spoken.body).toMatch(/Maya/);
     expect(spoken.body).toMatch(/weekend/i);
+  });
+
+  const prodNameOpen = {
+    postal: true,
+    kids: true,
+    ages: true,
+    activities: true,
+    name: false,
+    gmail: false,
+    calendar: false,
+    google: false,
+    schedule: false,
+    coparent: false,
+  } as const;
+
+  function stubProdWalk() {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+  }
+
+  function katDraft(
+    reply: string,
+    over: Partial<FriendComposed> & { capture?: FriendComposed['capture'] } = {},
+  ): FriendComposed {
+    return {
+      reply,
+      asks: reply.includes('?'),
+      parentQuestion: false,
+      privacyScript: false,
+      droppedAsk: false,
+      tooLong: false,
+      closedAgain: false,
+      capture: {},
+      ...over,
+    };
+  }
+
+  it('sends a skipped parent name on the first draft and a retry does not push Google', async () => {
+    stubProdWalk();
+    const input = blank({
+      step: 'names',
+      parentWords: "we'd rather not share names",
+      checklist: prodNameOpen,
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    });
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          calls += 1;
+          return katDraft('No problem at all.', { capture: { nameDeclined: true } });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(calls).toBe(1);
+    expect(spoken.source).toBe('composed');
+    expect(spoken.body.trim()).toBe('No problem at all.');
+    expect(spoken.body).not.toMatch(/\?/);
+    expect(spoken.capture.nameDeclined).toBe(true);
+
+    const seen: FriendVoiceInput[] = [];
+    const retried = await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn);
+          if (seen.length === 1) {
+            return katDraft('No problem. Want me to watch Gmail and the calendar?', {
+              asks: true,
+              capture: { nameDeclined: true },
+              connectorsOffered: ['gmail', 'calendar'],
+            });
+          }
+          return katDraft('No problem at all.', { capture: { nameDeclined: true } });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen[1]?.holdOffers).not.toBe(true);
+    const problem = seen[1]?.retry?.problem ?? '';
+    expect(problem).toContain('This reply only accepts what they just closed');
+    expect(problem).toContain('They skipped a name.');
+    expect(problem).not.toContain('They said yes to the Google link');
+    expect(problem).not.toContain('This message should');
+    expect(seen[1]?.step).toBe('names');
+    expect(retried.source).not.toBe('unsent');
+    expect(retried.body).not.toMatch(/\?/);
+  });
+
+  it('sends skipped kids names on the first draft', async () => {
+    stubProdWalk();
+    const input = blank({
+      step: 'kids_names',
+      parentWords: "let's skip the names",
+      checklist: { ...prodNameOpen, kids: false, name: true },
+      recentTurns: [{ role: 'hale', body: "What's your kid's first name?", asked: true }],
+    });
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          calls += 1;
+          return katDraft('No problem at all.', { capture: { kidsNamesDeclined: true } });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(calls).toBe(1);
+    expect(spoken.source).toBe('composed');
+    expect(spoken.body.trim()).toBe('No problem at all.');
+    expect(spoken.body).not.toMatch(/\?/);
+    expect(spoken.capture.kidsNamesDeclined).toBe(true);
+  });
+
+  it('answers a question that comes with a skipped name before the walk moves on', async () => {
+    stubProdWalk();
+    const answer = 'I text when something about the kids needs a look.';
+    const input = blank({
+      step: 'names',
+      parentWords: "we'd rather not share names. what do you do?",
+      checklist: prodNameOpen,
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    });
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          calls += 1;
+          return katDraft(answer, {
+            parentQuestion: true,
+            questionAnswer: answer,
+            capture: { nameDeclined: true },
+          });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(calls).toBe(1);
+    expect(spoken.source).toBe('composed');
+    expect(spoken.body).toContain(answer);
+    expect(spoken.body).not.toMatch(/Gmail|calendar/i);
+
+    const seen: FriendVoiceInput[] = [];
+    await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn);
+          if (seen.length === 1) {
+            return katDraft('No problem. Want me to watch Gmail and the calendar?', {
+              parentQuestion: true,
+              asks: true,
+              capture: { nameDeclined: true },
+              connectorsOffered: ['gmail', 'calendar'],
+            });
+          }
+          return katDraft(answer, {
+            parentQuestion: true,
+            questionAnswer: answer,
+            capture: { nameDeclined: true },
+          });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen[1]?.retry?.problem ?? '').toMatch(/asked/i);
+    expect(seen[1]?.retry?.problem ?? '').not.toMatch(/watch Gmail|Google link/i);
+  });
+
+  it('an over-long skipped-name reply retries by accepting the skip and asking nothing', async () => {
+    stubProdWalk();
+    const long =
+      'No problem at all, we can keep going without sharing a name and I will leave that be.';
+    expect(long.length).toBeGreaterThan(80);
+    const input = blank({
+      step: 'names',
+      parentWords: "we'd rather not share names",
+      checklist: prodNameOpen,
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    });
+    const seen: FriendVoiceInput[] = [];
+    await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn);
+          if (seen.length === 1) {
+            return katDraft(long, { capture: { nameDeclined: true } });
+          }
+          return katDraft('No problem at all.', { capture: { nameDeclined: true } });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(seen.length).toBeGreaterThan(1);
+    const problem = seen[1]?.retry?.problem ?? '';
+    expect(problem).toContain('about 80 characters');
+    expect(problem).toContain(
+      'They skipped a name. Accept that in a few words. This reply asks nothing: not that name, not the next item. Set asksCount to 0. Write it again.',
+    );
+    expect(problem).not.toContain('This message should');
+    expect(seen[1]?.step).toBe('names');
+  });
+
+  it('other skipped-name refusals retry by accepting the skip and asking nothing', async () => {
+    stubProdWalk();
+    const input = blank({
+      step: 'names',
+      parentWords: "we'd rather not share names",
+      checklist: prodNameOpen,
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    });
+    const cases: Array<{
+      name: string;
+      draft: FriendComposed;
+      fields?: boolean;
+    }> = [
+      {
+        name: 'privacy_script',
+        draft: katDraft('No problem at all.', {
+          privacyScript: true,
+          capture: { nameDeclined: true },
+        }),
+      },
+      {
+        name: 'labels_step',
+        draft: katDraft('No problem at all.', {
+          labelsStep: true,
+          capture: { nameDeclined: true },
+        }),
+      },
+      {
+        name: 'too_long',
+        draft: katDraft('No problem at all.', {
+          tooLong: true,
+          capture: { nameDeclined: true },
+        }),
+      },
+      {
+        name: 'invented',
+        draft: katDraft('No problem, Zorblax.', { capture: { nameDeclined: true } }),
+      },
+      {
+        name: 'question',
+        draft: katDraft('No problem. Want me to watch Gmail and the calendar?', {
+          asks: true,
+          capture: { nameDeclined: true },
+          connectorsOffered: ['gmail', 'calendar'],
+        }),
+      },
+      {
+        name: 'model_fields',
+        fields: true,
+        draft: katDraft('No problem at all.', { capture: { nameDeclined: true } }),
+      },
+    ];
+    for (const item of cases) {
+      if (item.fields) vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', 'true');
+      const seen: FriendVoiceInput[] = [];
+      await speakFriend(
+        {
+          async compose(turn) {
+            seen.push(turn);
+            if (seen.length === 1) return item.draft;
+            return katDraft('No problem at all.', {
+              capture: { nameDeclined: true },
+              ...(item.fields
+                ? {
+                    asksCount: 0,
+                    asksName: false,
+                    speaksAsParent: false,
+                    joinInProse: false,
+                    messageIsYes: false,
+                    messageOnlyName: null,
+                    questionBeforeList: false,
+                  }
+                : {}),
+            });
+          },
+        },
+        input,
+        { page: async () => undefined },
+      );
+      if (item.fields) vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', undefined);
+      expect(seen.length, item.name).toBeGreaterThan(1);
+      const problem = seen[1]?.retry?.problem ?? '';
+      expect(problem, item.name).toMatch(/skipped a name/i);
+      expect(problem, item.name).toMatch(/asks nothing/i);
+      expect(problem, item.name).not.toMatch(/one short question|Ask the question itself/i);
+      expect(problem, item.name).not.toContain('They said yes to the Google link');
+      expect(problem, item.name).not.toContain('This message should');
+      if (item.name === 'invented') {
+        expect(problem).toContain('It named something not in facts (Zorblax)');
+      }
+      if (item.name === 'model_fields') {
+        expect(problem).toContain('The reply left out a decision field');
+      }
+      if (item.name === 'privacy_script') {
+        expect(problem).toContain('This reply describes what is shared or kept');
+      }
+      if (item.name === 'too_long') {
+        expect(problem).toContain('about 80 characters');
+      }
+      if (item.name === 'question') {
+        expect(problem).toContain('This reply only accepts what they just closed');
+      }
+      if (item.name === 'labels_step') {
+        expect(problem).toBe(
+          "Leave the walk's next question out. A line labels or announces a step. They skipped a name. Accept that in a few words. This reply asks nothing: not that name, not the next item. Set asksCount to 0. Write it again.",
+        );
+        expect(problem).not.toContain('Ask the question itself');
+      }
+      if (item.name !== 'question') {
+        expect(problem, item.name).not.toMatch(/Gmail|calendar|Google/i);
+      }
+    }
+  });
+
+  it('leaves a dropped ask alone on a skipped-name turn with no question of their own', async () => {
+    stubProdWalk();
+    const input = blank({
+      step: 'names',
+      parentWords: "we'd rather not share names",
+      checklist: prodNameOpen,
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    });
+    const seen: FriendVoiceInput[] = [];
+    await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn);
+          if (seen.length === 1) {
+            return katDraft('No problem at all.', {
+              droppedAsk: true,
+              parentQuestion: false,
+              capture: { nameDeclined: true },
+            });
+          }
+          return katDraft('No problem at all.', { capture: { nameDeclined: true } });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen[1]?.retry?.problem ?? '').toBe(retryProblem('dropped_ask'));
+    expect(seen[1]?.retry?.problem ?? '').not.toContain('They skipped a name.');
+    expect(seen[1]?.retry?.problem ?? '').not.toContain('This message should');
+    expect(seen[1]?.step).toBe('names');
+  });
+
+  it('covers every skipped-name retry reason and detail', () => {
+    stubProdWalk();
+    const skip =
+      'They skipped a name. Accept that in a few words. This reply asks nothing: not that name, not the next item. Set asksCount to 0. Write it again.';
+    const input = blank({
+      step: 'names',
+      parentWords: "we'd rather not share names",
+      checklist: prodNameOpen,
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    });
+    const named = blank({
+      step: 'place',
+      parentWords: 'True',
+      checklist: { ...prodNameOpen, kids: false, name: false },
+    });
+    const rows: Array<{
+      reason: Parameters<typeof retryProblem>[0];
+      detail?: string;
+      action: 'kept' | 'replaced' | 'left';
+      input?: FriendVoiceInput;
+    }> = [
+      { reason: 'empty', action: 'kept' },
+      { reason: 'banned', action: 'kept' },
+      { reason: 'compliance', action: 'kept' },
+      { reason: 'registration_claim', action: 'kept' },
+      { reason: 'privacy', action: 'kept' },
+      { reason: 'privacy', detail: 'name_declined', action: 'kept' },
+      { reason: 'link', action: 'kept' },
+      { reason: 'identity', action: 'kept' },
+      { reason: 'identity', detail: 'unknown_name', action: 'kept' },
+      { reason: 'identity', detail: 'speaks_as_parent_missing', action: 'kept' },
+      { reason: 'identity', detail: 'price', action: 'replaced' },
+      { reason: 'premature', action: 'replaced' },
+      { reason: 'topic', action: 'replaced' },
+      { reason: 'topic', detail: 'name_skipped', action: 'replaced' },
+      { reason: 'topic', detail: 'listings before they said what the kids do', action: 'replaced' },
+      { reason: 'topic', detail: 'parent_asked', action: 'left' },
+      { reason: 'topic', detail: 'negative_frame', action: 'kept' },
+      { reason: 'topic', detail: 'bubble_length', action: 'kept' },
+      { reason: 'topic', detail: 'too_many_bubbles', action: 'replaced' },
+      { reason: 'question', action: 'replaced' },
+      { reason: 'question', detail: 'parent_asked', action: 'left' },
+      { reason: 'question', detail: 'answer_missing', action: 'left' },
+      { reason: 'question', detail: 'answer_not_first', action: 'left' },
+      { reason: 'question', detail: 'answer_asks', action: 'left' },
+      { reason: 'question', detail: 'needs_next', action: 'replaced' },
+      { reason: 'question', detail: 'unpriced_next', action: 'replaced' },
+      { reason: 'question', detail: 'name_skipped', action: 'replaced' },
+      { reason: 'question', detail: 'asks_nothing', action: 'kept' },
+      { reason: 'question', detail: 'asks_count_missing', action: 'replaced' },
+      { reason: 'question', detail: 'question_before_list_missing', action: 'replaced' },
+      { reason: 'question', detail: 'asks_name_missing', action: 'replaced' },
+      { reason: 'invented', action: 'kept' },
+      { reason: 'invented', detail: 'Zorblax', action: 'kept' },
+      {
+        reason: 'invented',
+        detail: 'listings before they said what the kids do',
+        action: 'replaced',
+      },
+      { reason: 'invented', detail: 'more than two picks', action: 'kept' },
+      { reason: 'invented', detail: 'registration_unposted', action: 'kept' },
+      { reason: 'invented', detail: 'bare_nothing', action: 'replaced' },
+      { reason: 'invented', detail: 'unsearched_nothing', action: 'replaced' },
+      { reason: 'schedule', action: 'kept' },
+      { reason: 'join', action: 'kept' },
+      { reason: 'join', detail: 'page', action: 'kept' },
+      { reason: 'join', detail: 'card', action: 'kept' },
+      { reason: 'other_connector', action: 'replaced' },
+      { reason: 'unbacked_save', action: 'kept' },
+      { reason: 'health_echo', action: 'kept' },
+      { reason: 'unbacked_claim', action: 'kept' },
+      { reason: 'no_group_bubble', action: 'kept' },
+      { reason: 'stop_still_asking', action: 'replaced' },
+      { reason: 'place_closed', action: 'replaced' },
+      { reason: 'model_fields', action: 'kept' },
+      { reason: 'argued_name', action: 'kept' },
+      { reason: 'argued_name', action: 'replaced', input: named },
+      { reason: 'reasked', action: 'replaced' },
+      { reason: 'reasked', action: 'replaced', input: named },
+      { reason: 'dropped_ask', action: 'left' },
+      { reason: 'privacy_script', action: 'kept' },
+      { reason: 'too_long', action: 'replaced' },
+      { reason: 'closed_again', action: 'kept' },
+      { reason: 'labels_step', action: 'replaced' },
+      { reason: 'connect_with_answer', action: 'left' },
+      { reason: 'connector_closed', action: 'kept' },
+      { reason: 'expecting_age', action: 'replaced' },
+      { reason: 'denies_capability', action: 'kept' },
+      { reason: 'zip_unreacted', action: 'kept' },
+      { reason: 'postal_opener', action: 'replaced' },
+      { reason: 'activities_again', action: 'replaced' },
+      { reason: 'kids_name_again', action: 'replaced' },
+      { reason: 'kids_name_again', detail: 'continue', action: 'kept' },
+    ];
+    for (const row of rows) {
+      const turn = row.input ?? input;
+      const label = `${row.reason}${row.detail ? `/${row.detail}` : ''}${row.input ? '/named' : ''}`;
+      const original = retryProblem(row.reason, row.detail, turn);
+      const result = skippedNameRetry(row.reason, row.detail, turn);
+      expect(result.action, label).toBe(row.action);
+      expect(result.problem, label).not.toContain('This message should');
+      if (row.action === 'left') {
+        expect(result.problem, label).toBe(original);
+        continue;
+      }
+      expect(result.problem, label).toContain(skip);
+      if (row.reason === 'too_long' || row.detail === 'bubble_length') {
+        expect(result.problem, label).toContain('about 80 characters');
+      }
+      if (row.action === 'kept') {
+        expect(result.problem, label).toBe(`${original} ${skip}`);
+        continue;
+      }
+      if (
+        row.reason === 'question' ||
+        (row.reason === 'topic' &&
+          row.detail !== 'too_many_bubbles' &&
+          row.detail !== 'bubble_length' &&
+          row.detail !== 'listings before they said what the kids do')
+      ) {
+        expect(result.problem, label).toBe(skip);
+      }
+    }
+    expect(skippedNameRetry('premature', undefined, input).problem).toBe(
+      `It says the connector is already on. It is not until they tap the link. ${skip}`,
+    );
+    expect(skippedNameRetry('other_connector', undefined, input).problem).toBe(
+      `The draft offered to connect the connector this step is not (Gmail on the calendar step, the calendar on the Gmail step), but the link under it connects only this step's. ${skip}`,
+    );
+    expect(skippedNameRetry('labels_step', undefined, input).problem).toBe(
+      `Leave the walk's next question out. A line labels or announces a step. ${skip}`,
+    );
+    expect(skippedNameRetry('postal_opener', undefined, input).problem).toBe(
+      `Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again. ${skip}`,
+    );
+    expect(skippedNameRetry('question', 'unpriced_next', input).problem).toBe(skip);
+    expect(
+      skippedNameRetry('topic', 'listings before they said what the kids do', input).problem,
+    ).toBe(
+      `It listed classes before they said what the kids do. Name only what facts or the parent gave. ${skip}`,
+    );
+    expect(
+      skippedNameRetry('invented', 'listings before they said what the kids do', input).problem,
+    ).toBe(
+      `It listed classes before they said what the kids do. Name only what facts or the parent gave. ${skip}`,
+    );
+    expect(skippedNameRetry('premature', undefined, input).problem).toContain(
+      'It is not until they tap the link',
+    );
+    expect(skippedNameRetry('premature', undefined, input).problem).not.toContain('just ask');
+    expect(skippedNameRetry('labels_step', undefined, input).problem).not.toContain(
+      'Ask the question itself',
+    );
+    expect(skippedNameRetry('other_connector', undefined, input).problem).not.toContain(
+      "Ask about this step's connector only",
+    );
+    expect(skippedNameRetry('postal_opener', undefined, input).problem).not.toContain(
+      'which city and how old the kids are',
+    );
+    expect(skippedNameRetry('postal_opener', undefined, input).problem).not.toContain(
+      'The first text is two short bubbles',
+    );
+    expect(skippedNameRetry('question', 'unpriced_next', input).problem).not.toContain(
+      'ask one question',
+    );
+    expect(skippedNameRetry('question', 'unpriced_next', input).problem).not.toContain(
+      'They asked the price',
+    );
+    expect(
+      skippedNameRetry('topic', 'listings before they said what the kids do', input).problem,
+    ).not.toContain('One short question');
+    expect(
+      skippedNameRetry('invented', 'listings before they said what the kids do', input).problem,
+    ).not.toContain('One short question');
+    expect(skippedNameRetry('expecting_age', undefined, input).problem).not.toContain(
+      'then one question',
+    );
+    expect(skippedNameRetry('activities_again', undefined, input).problem).not.toContain(
+      'ends with one question',
+    );
+    expect(skippedNameRetry('kids_name_again', undefined, input).problem).not.toContain(
+      'exactly one question',
+    );
+    expect(skippedNameRetry('place_closed', undefined, input).problem).not.toContain('ask `next`');
+    expect(skippedNameRetry('topic', 'too_many_bubbles', input).problem).not.toContain(
+      'and one question',
+    );
+    expect(skippedNameRetry('invented', 'bare_nothing', input).problem).not.toContain(
+      'End with exactly one question',
+    );
+    expect(skippedNameRetry('invented', 'unsearched_nothing', input).problem).not.toContain(
+      'and ask one question',
+    );
+    expect(skippedNameRetry('stop_still_asking', undefined, input).problem).not.toContain(
+      'and ask.',
+    );
+    expect(skippedNameRetry('identity', 'price', input).problem).not.toContain(
+      'closest real next step',
+    );
+    expect(skippedNameRetry('reasked', undefined, input).problem).not.toContain('Move on');
+    expect(skippedNameRetry('argued_name', undefined, named).problem).not.toContain(
+      'Pick up one opener item',
+    );
+    expect(skippedNameRetry('reasked', undefined, named).problem).not.toContain(
+      'Pick up one opener item',
+    );
+  });
+
+  it('with model fields on, a skipped-name reply sends from asksCount and a missing field retries the skip', async () => {
+    stubProdWalk();
+    vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', 'true');
+    const input = blank({
+      step: 'names',
+      parentWords: "we'd rather not share names",
+      checklist: prodNameOpen,
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    });
+    const fields = {
+      asksCount: 0,
+      asksName: false,
+      speaksAsParent: false,
+      joinInProse: false,
+      messageIsYes: false,
+      messageOnlyName: null,
+      questionBeforeList: false,
+    };
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          calls += 1;
+          return katDraft('No problem at all.', {
+            asks: false,
+            capture: { nameDeclined: true },
+            ...fields,
+          });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(calls).toBe(1);
+    expect(spoken.source).toBe('composed');
+    expect(spoken.body.trim()).toBe('No problem at all.');
+
+    const seen: FriendVoiceInput[] = [];
+    await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn);
+          if (seen.length === 1) {
+            return katDraft('No problem at all.', { capture: { nameDeclined: true } });
+          }
+          return katDraft('No problem at all.', {
+            capture: { nameDeclined: true },
+            ...fields,
+          });
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen[1]?.retry?.problem ?? '').toMatch(/skipped a name/i);
+    expect(seen[1]?.retry?.problem ?? '').toMatch(/asks nothing/i);
+    vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', undefined);
+  });
+
+  it('a later turn still carries the walk after a name was already skipped', async () => {
+    stubProdWalk();
+    const later = blank({
+      step: 'google',
+      parentWords: 'ok',
+      checklist: { ...prodNameOpen, name: true },
+      recentTurns: [
+        { role: 'parent', body: "we'd rather not share names" },
+        { role: 'hale', body: 'No problem at all.', asked: false },
+      ],
+    });
+    let walkCalls = 0;
+    const walked = await speakFriend(
+      {
+        async compose() {
+          walkCalls += 1;
+          return katDraft('Want me to watch Gmail and the calendar?', {
+            asks: true,
+            connectorsOffered: ['gmail', 'calendar'],
+            capture: { nameDeclined: true },
+          });
+        },
+      },
+      later,
+      { page: async () => undefined },
+    );
+    expect(walkCalls).toBe(1);
+    expect(walked.source).toBe('composed');
+    expect(walked.body).toMatch(/\?/);
+
+    let skipCalls = 0;
+    const seen: FriendVoiceInput[] = [];
+    await speakFriend(
+      {
+        async compose(turn) {
+          skipCalls += 1;
+          seen.push(turn);
+          return katDraft('No problem at all.', { capture: { nameDeclined: true } });
+        },
+      },
+      later,
+      { page: async () => undefined },
+    );
+    expect(skipCalls).toBeGreaterThan(1);
+    expect(seen[1]?.holdOffers).not.toBe(true);
+    expect(seen[1]?.retry?.problem ?? '').toMatch(/question|Gmail|calendar|watch/i);
+  });
+
+  it('keeps a held first-speak capture without judging invented activity prose', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const input = blank({
+      step: 'activities',
+      parentWords:
+        "Please don't sign Maya up or pay for the gymnastics class. Different question: any fun indoor ideas for Maya this weekend?",
+      children: [{ name: 'Maya', ageMonths: 72 }],
+      ageMonths: [72],
+      placeLabel: 'Toronto',
+      findLines: [
+        '{"name":"Gymnastics Level 1","when":"Saturdays 10:00 AM - 11:00 AM","venue":"East York Cmty Centre","price":"$42.00","openings":4,"ref":"link-b2c3d4"}',
+      ],
+    });
+    const choice =
+      'No worries, nothing is booked or paid for. For indoor weekend ideas in Toronto, is Maya into swim, skate, or arts?';
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          calls += 1;
+          return {
+            reply: choice,
+            asks: true,
+            capture: { findExclude: ['gymnastics'], findWindow: 'weekend' },
+          };
+        },
+      },
+      input,
+      {
+        page: async () => undefined,
+        proseHeldWhen: () => true,
+      },
+    );
+    expect(calls).toBe(1);
+    expect(spoken.capture.findWindow).toBe('weekend');
+    expect(spoken.capture.findExclude).toEqual(['gymnastics']);
+    expect(spoken.body).toContain('swim');
+  });
+
+  it('still retries a held first speak that argued a child name', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const input = blank({
+      step: 'kids_names',
+      parentWords: 'True',
+      children: [],
+      ageMonths: [],
+      placeLabel: 'Toronto',
+    });
+    const seen: FriendVoiceInput[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn);
+          if (seen.length === 1) {
+            return {
+              reply: 'That does not look like a name. Indoor play this weekend?',
+              arguedName: true,
+              asks: true,
+              capture: { findWindow: 'weekend' },
+            };
+          }
+          return {
+            reply: 'True. Indoor play this weekend?',
+            arguedName: false,
+            asks: true,
+            childName: 'True',
+            capture: {
+              findWindow: 'weekend',
+              children: [{ name: 'True', ageMonths: null, agePrecision: null }],
+            },
+          };
+        },
+      },
+      input,
+      {
+        page: async () => undefined,
+        proseHeldWhen: () => true,
+      },
+    );
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen[1]?.retry?.problem ?? '').toMatch(/name/i);
+    expect(spoken.capture.children.some((child) => child.name === 'True')).toBe(true);
+    expect(spoken.capture.findWindow).toBe('weekend');
+  });
+
+  it('still retries a held first speak that left out a model field', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', 'true');
+    const input = blank({
+      step: 'activities',
+      parentWords: 'any fun indoor ideas for Maya this weekend?',
+      children: [{ name: 'Maya', ageMonths: 72 }],
+      ageMonths: [72],
+      placeLabel: 'Toronto',
+    });
+    const fields = {
+      asksCount: 1,
+      asksName: false,
+      speaksAsParent: false,
+      joinInProse: false,
+      messageIsYes: false,
+      messageOnlyName: null,
+      questionBeforeList: false,
+    };
+    const seen: FriendVoiceInput[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn);
+          if (seen.length === 1) {
+            return {
+              reply: 'Indoor play this weekend. Want a class?',
+              asks: true,
+              capture: { findWindow: 'weekend' },
+            };
+          }
+          return {
+            reply: 'Indoor play this weekend. Want a class?',
+            asks: true,
+            capture: { findWindow: 'weekend' },
+            ...fields,
+          };
+        },
+      },
+      input,
+      {
+        page: async () => undefined,
+        proseHeldWhen: () => true,
+      },
+    );
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen[1]?.retry?.problem ?? '').toMatch(/decision field/i);
+    expect(spoken.capture.findWindow).toBe('weekend');
+  });
+
+  it('still discards a walk hand-off before model fields, the way replyDiscardedWhen already does', async () => {
+    vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', 'true');
+    const input = blank({
+      step: 'names',
+      parentWords: 'stop',
+    });
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          calls += 1;
+          return { reply: 'Leaving the walk.', asks: false, capture: { stopAsking: true } };
+        },
+      },
+      input,
+      {
+        page: async () => undefined,
+        replyDiscardedWhen: (capture) => capture.stopAsking === true,
+      },
+    );
+    expect(calls).toBe(1);
+    expect(spoken.body).toBe('');
+    expect(spoken.prose).toBe('');
+    expect(spoken.capture.stopAsking).toBe(true);
+  });
+});
+
+describe('expecting draft check', () => {
+  const agesOpen = {
+    postal: true,
+    kids: true,
+    ages: false,
+    name: false,
+    gmail: false,
+    calendar: false,
+    schedule: true,
+    coparent: true,
+  } as const;
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function expectingTurn() {
+    return blank({
+      step: 'ages',
+      parentWords: "Hasn't come yet",
+      children: [{ name: 'True', ageMonths: null }],
+      checklist: agesOpen,
+    });
+  }
+
+  it('checks a city-first expecting draft and recomposes once with the expecting fact', async () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const seen: FriendVoiceInput[] = [];
+    const checked: string[] = [];
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const spoken = await speakFriend(
+        {
+          async compose(input, options) {
+            seen.push(input);
+            if (options?.prompt === 'short') {
+              return {
+                reply: 'When is the baby due?',
+                expecting: true,
+                stillAsksAge: false,
+                asks: true,
+                placeAsk: 'none',
+              };
+            }
+            return {
+              reply: 'Which city are you in?',
+              expecting: true,
+              stillAsksAge: false,
+              asks: true,
+              placeAsk: 'none',
+            };
+          },
+        },
+        expectingTurn(),
+        {
+          page: async () => undefined,
+          readExpectingDraft: async (draft) => {
+            checked.push(draft);
+            return { asksDueOrNewbornBeforeCity: false };
+          },
+        },
+      );
+      expect(checked).toEqual(['Which city are you in?']);
+      expect(seen).toHaveLength(2);
+      expect(seen[1]?.expecting).toBe(true);
+      const facts = (
+        friendVoiceContext(seen[1] as FriendVoiceInput) as {
+          facts: { expecting?: string };
+        }
+      ).facts;
+      expect(facts.expecting).toContain(
+        'Ask the due date, or what a newborn needs, before the city',
+      );
+      expect(spoken.source).toBe('retry');
+      expect(spoken.body).toBe('When is the baby due?');
+      expect(warn.mock.calls.some((call) => call[0]?.reason === 'expecting_before_city')).toBe(
+        true,
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('checks a due-date expecting draft and sends it unchanged', async () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const seen: FriendVoiceInput[] = [];
+    const checked: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(input) {
+          seen.push(input);
+          return {
+            reply: 'When is the baby due?',
+            expecting: true,
+            stillAsksAge: false,
+            asks: true,
+            placeAsk: 'none',
+          };
+        },
+      },
+      expectingTurn(),
+      {
+        page: async () => undefined,
+        readExpectingDraft: async (draft) => {
+          checked.push(draft);
+          return { asksDueOrNewbornBeforeCity: true };
+        },
+      },
+    );
+    expect(checked).toEqual(['When is the baby due?']);
+    expect(seen).toHaveLength(1);
+    expect(spoken.source).toBe('composed');
+    expect(spoken.body).toBe('When is the baby due?');
+  });
+
+  it('sends a still-city-first second draft and does not drop the turn', async () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const checked: string[] = [];
+    let composes = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          composes += 1;
+          return {
+            reply: 'Which city are you in?',
+            expecting: true,
+            stillAsksAge: false,
+            asks: true,
+            placeAsk: 'none',
+          };
+        },
+      },
+      expectingTurn(),
+      {
+        page: async () => undefined,
+        readExpectingDraft: async (draft) => {
+          checked.push(draft);
+          return { asksDueOrNewbornBeforeCity: false };
+        },
+      },
+    );
+    expect(checked).toEqual(['Which city are you in?']);
+    expect(composes).toBe(2);
+    expect(spoken.source).toBe('retry');
+    expect(spoken.body).toBe('Which city are you in?');
+    expect(spoken.body).not.toBe('');
+  });
+
+  it('makes no check call when the draft does not say expecting', async () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const checked: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: 'How old are your kids?',
+            expecting: false,
+            stillAsksAge: true,
+            asks: true,
+            placeAsk: 'none',
+          };
+        },
+      },
+      expectingTurn(),
+      {
+        page: async () => undefined,
+        readExpectingDraft: async (draft) => {
+          checked.push(draft);
+          return { asksDueOrNewbornBeforeCity: false };
+        },
+      },
+    );
+    expect(checked).toEqual([]);
+    expect(spoken.source).toBe('composed');
+    expect(spoken.body).toBe('How old are your kids?');
   });
 });
 

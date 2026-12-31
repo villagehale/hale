@@ -57,6 +57,7 @@ beforeEach(() => {
   vi.stubEnv(PROVIDER_CREDENTIALS_MASTER_KEY_ENV, Buffer.alloc(32, 9).toString('base64'));
   vi.stubEnv(REGISTRATION_PLAN_RUN_ENABLED_ENV, 'true');
   vi.stubEnv('BROWSER_USE_SIGNUP_ENABLED', '');
+  vi.stubEnv('SIGNUP_PENDING_TURN_RECOVERY_ENABLED', '');
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -225,6 +226,69 @@ describe('saving a login before yes', () => {
       .from(schema.authorizedSignupConsents)
       .where(eq(schema.authorizedSignupConsents.familyId, f.familyId));
     expect(consents).toEqual([]);
+  });
+
+  it('mints a login link when the plan reader would have claimed the turn as unclear', async () => {
+    vi.stubEnv('SIGNUP_PENDING_TURN_RECOVERY_ENABLED', 'true');
+    const f = await family();
+    const body =
+      "Can you send me the secure link to save my City of Toronto ActiveNet login first? I'll sign in there before giving you the go-ahead to register Ada.";
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        body,
+        inboundChannelMessageId: await inbound(f, body),
+        existingThread: true,
+        now: NOW,
+      },
+      {
+        planReader: planReader({
+          verdict: 'unclear',
+          question: 'Do you want Hale to register Ada?',
+          named: null,
+        }),
+        planWriter: { write: vi.fn(async () => 'clarify for unclear') },
+        loginSaveReader: saveReader(true),
+        loginSaveWriter: loginWriter(),
+      },
+    );
+    expect(result).toMatchObject({ claimed: true, outcome: 'login_save' });
+    expect(result.replies?.[0]).toBe('login line for save');
+    expect(result.replies?.[1]).toMatch(LOGIN_URL);
+    expect((await offerRow(f.offerId)).status).toBe('pending');
+    expect(await loginLinks(f.offerId)).toHaveLength(1);
+  });
+
+  it('leaves an unclear login-save ask on the plan reader while the recovery flag is off', async () => {
+    vi.stubEnv('SIGNUP_PENDING_TURN_RECOVERY_ENABLED', '');
+    const f = await family();
+    const body =
+      "Can you send me the secure link to save my City of Toronto ActiveNet login first? I'll sign in there before giving you the go-ahead to register Ada.";
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        body,
+        inboundChannelMessageId: await inbound(f, body),
+        existingThread: true,
+        now: NOW,
+      },
+      {
+        planReader: planReader({
+          verdict: 'unclear',
+          question: 'Do you want Hale to register Ada?',
+          named: null,
+        }),
+        planWriter: { write: vi.fn(async () => 'clarify for unclear') },
+        loginSaveReader: saveReader(true),
+        loginSaveWriter: loginWriter(),
+      },
+    );
+    expect(result).toMatchObject({ claimed: true, outcome: 'plan_clarify' });
+    expect(await loginLinks(f.offerId)).toEqual([]);
   });
 
   it('still mints when the plan reader cannot read the turn', async () => {

@@ -2,7 +2,7 @@ import { schema } from '@hale/db';
 import { ageInMonths } from '@hale/types';
 import { and, eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { extractStateClaims } from '~/lib/channel/reconcile/claims';
+import { contentWords } from '~/lib/channel/reconcile/claims';
 import { reconcile } from '~/lib/channel/reconcile/reconcile';
 import { loadReconcileView } from '~/lib/channel/reconcile/view';
 import { recordStatedState } from '~/lib/channel/stated-state';
@@ -313,7 +313,10 @@ describe('the acknowledgement Hale could not back', () => {
       now: SWEEP_AT,
     });
     expect(view.scheduledTitles).toEqual([]);
-    const verdict = reconcile(extractStateClaims(ACK), view);
+    const verdict = reconcile(
+      [{ sentence: ACK, kind: 'scheduled_event', words: contentWords(ACK) }],
+      view,
+    );
     expect(verdict.refused).toEqual([]);
     expect(verdict.resolutions[0]).toMatchObject({
       status: 'matched',
@@ -326,7 +329,16 @@ describe('the acknowledgement Hale could not back', () => {
       familyId: world.familyId,
       now: SWEEP_AT,
     });
-    const verdict = reconcile(extractStateClaims('Your swim lesson is booked.'), view);
+    const verdict = reconcile(
+      [
+        {
+          sentence: 'Your swim lesson is booked.',
+          kind: 'scheduled_event',
+          words: contentWords('Your swim lesson is booked.'),
+        },
+      ],
+      view,
+    );
     expect(verdict.refused.map((r) => r.reason)).toEqual(['no_scheduled_row']);
   });
 });
@@ -413,7 +425,16 @@ describe('a 13+ child’s appointment', () => {
       now: SWEEP_AT,
     });
     expect(view.statedBookings).toEqual([]);
-    const verdict = reconcile(extractStateClaims('Your routine vaccine visit is booked.'), view);
+    const verdict = reconcile(
+      [
+        {
+          sentence: 'Your routine vaccine visit is booked.',
+          kind: 'scheduled_event',
+          words: contentWords('Your routine vaccine visit is booked.'),
+        },
+      ],
+      view,
+    );
     expect(verdict.refused.map((r) => r.reason)).toEqual(['no_scheduled_row']);
   });
 

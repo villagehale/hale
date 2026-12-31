@@ -36,6 +36,7 @@ import { inProactiveQuietHours } from '~/lib/channel/outbound-gate';
 import { type FamilyRole, isCaregiverRole, isParentRole } from '~/lib/channel/role-scope';
 import { type OpenQuestion, soleOpenKind } from '~/lib/channel/router/open-questions';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
+import { urlOwnBubbleEnabled, urlOwnBubbles } from '~/lib/channel/url-own-bubble';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
 import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
 import { type OpsPagerOutcome, failurePageOpsPager } from '~/lib/monitoring/failure-page';
@@ -325,6 +326,22 @@ async function reply(
       { familyId: input.familyId, lane: input.lane, reason: 'no_line' },
       'caregiver reply: no line to send - nothing sent',
     );
+    return;
+  }
+  const pieces = urlOwnBubbleEnabled() ? urlOwnBubbles(input.body) : [input.body];
+  if (pieces.length > 1) {
+    for (const piece of pieces) {
+      const { providerMessageId } = await deps.transport.send({ to: input.to, body: piece });
+      await record(database, {
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+        lane: input.lane,
+        direction: 'out',
+        providerId: providerMessageId,
+        body: piece,
+        now: input.now,
+      });
+    }
     return;
   }
   const { providerMessageId } = await deps.transport.send({ to: input.to, body: input.body });

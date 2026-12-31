@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reply": "I'll disconnect your Google account right away.",
+    "joinPointer": null,
+    "asks": false,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "stopAsking": false,
+    "handOff": "disconnect_google",
+    "claimsSaved": false
+  },
+  "latencyMs": 4064,
+  "usage": {
+    "input_tokens": 10130,
+    "output_tokens": 256,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

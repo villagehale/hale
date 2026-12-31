@@ -1,3 +1,4 @@
+import { activeNetRegistrationHost } from '~/lib/signup/activenet-host';
 import type { SpotState } from './availability';
 
 /**
@@ -97,7 +98,13 @@ export function activeNetSpotRef(raw: string): ActiveNetSpotRef | null {
     const tenant = match?.[1]?.toLowerCase();
     const activityId = match?.[2];
     if (tenant && activityId) {
-      return { host, tenant, activityId, pageUrl: url.href };
+      // Toronto's catalog host has no REST API. The same activity is on anc.
+      return {
+        host: activeNetRegistrationHost(host),
+        tenant,
+        activityId,
+        pageUrl: url.href,
+      };
     }
   }
   return null;

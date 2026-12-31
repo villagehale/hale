@@ -34,6 +34,7 @@ beforeEach(() => {
   vi.stubEnv(AUTHORIZED_SIGNUP_ENABLED_ENV, 'on');
   vi.stubEnv(PAYMENT_HANDOFF_ENABLED_ENV, 'true');
   vi.stubEnv('PAYMENT_HANDOFF_FAMILIES', '');
+  vi.stubEnv('PAYMENT_HOLD_EXPIRY_ASK_ENABLED', '');
   vi.stubEnv('PAYMENT_RERUN_MODE', '');
 });
 
@@ -413,6 +414,9 @@ describe('payment handoff beside another live offer', () => {
         consentReader,
         outcomeWriter: echoOutcomeWriter(),
         paymentHandoff: paymentPorts({ verdict: 'try_again' }, { classified }),
+        // Omitted browser loads Playwright against the live offer URL, which
+        // sat on the 5000ms default. This case only checks which ask takes yes.
+        browser: null,
       },
     );
     expect(result.claimed).toBe(true);

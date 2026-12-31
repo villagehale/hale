@@ -9,21 +9,23 @@
 //
 // The flag is read through the product's own reader, never from process.env here, so
 // the operator turns it on for the run (with COLD_START_LADDER_ENABLED, the friend walk
-// it rides). The subject is the production parent reply: Gemini, gemini-4-neon,
-// built the same way as the kat-reply eval. The cache key keeps the lane id, so
-// recording on neon does not move a key. The cache is committed, and CI
-// replays this suite cached-only.
+// it rides). The suite arms the intake append flag the same way and sends the live
+// append request, including earlier contents on a later turn. The subject is the
+// production parent reply: Gemini, gemini-4-neon, built the same way as the kat-reply
+// eval. The cache key keeps the lane id, so recording on neon does not move a key.
+// The cache is committed, and CI replays this suite cached-only.
 //
 //   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true node evals/thread-onboarding-v2-eval.mjs --estimate
 //   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true node evals/thread-onboarding-v2-eval.mjs --dry
 //   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true HALE_SPEND_LEDGER=... node --env-file=... \
 //     evals/thread-onboarding-v2-eval.mjs --live --max-usd <cap>
-//   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true node evals/thread-onboarding-v2-eval.mjs --cached-only
+//   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true node evals/thread-onboarding-v2-eval.mjs --cached-only --append-on
+//   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true node evals/thread-onboarding-v2-eval.mjs --cached-only --append-off
 
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
-import { capSdkClient, readCapUsd, readLedger } from '../../web/lib/testing/spend-cap.mjs';
+import { readCapUsd, readLedger } from '../../web/lib/testing/spend-cap.mjs';
 import {
   PRICE,
   REPO_ROOT,
@@ -33,68 +35,27 @@ import {
   installEvalSpendCap,
   isDryRun,
   makeCost,
-  priceRates,
   totalUsd,
-  wrapEvalAnthropic,
 } from './lib/harness.mjs';
-import { THREAD_V2_FIXTURES, threadV2Misses } from './thread-onboarding-v2-fixtures.mjs';
+import {
+  THREAD_V2_FIXTURES,
+  promiseOnlyFindReply,
+  threadV2Misses,
+} from './thread-onboarding-v2-fixtures.mjs';
+import {
+  SHARED_RECORDING_CAP_USD,
+  appendCallFields,
+  armIntakeAppendEval,
+  countingCacheMisses,
+  rememberAppend,
+  withAppendMode,
+  withAppendPrior,
+} from './lib/intake-append-eval.mjs';
+import { PARENT_REPLY_MODEL, parentReplyGeminiClient } from './lib/parent-reply-gemini.mjs';
 
 // Parent replies stay on Gemini, the Prod reply model. Carbon is the kat-reply
 // pin for every other call; this suite only composes the parent reply.
-const PARENT_REPLY_MODEL = 'gemini-4-neon';
-const HARD_CAP_USD = 4;
-const OTHER_CALL_MODEL = 'gemini-4-carbon';
-
-function geminiApiKey(env = process.env) {
-  const named = (env.GEMINI_API_KEY ?? '').trim();
-  if (named) return named;
-  return (env.GOOGLE_GENERATIVE_AI_API_KEY ?? '').trim();
-}
-
-/**
- * Built on the first live miss, so `--cached-only` and `--dry` never need a key.
- * Failover stays off: this suite does not send the subject through Bedrock or Claude.
- */
-function threadGeminiClient(agent) {
-  let client;
-  return () => {
-    if (client) return client;
-    const apiKey = geminiApiKey();
-    if (!apiKey) throw new Error('thread-onboarding-v2: GEMINI_API_KEY is not set');
-    const env = { ...process.env, GEMINI_API_KEY: apiKey };
-    for (const key of Object.keys(env)) {
-      if (key.startsWith('MODEL_FALLBACK_') || key === 'MODEL_ROUTES' || key === 'LLM_PROVIDER') {
-        delete env[key];
-      }
-    }
-    const parentRoute =
-      (process.env.MODEL_ROUTE_PARENT_REPLY ?? '').trim() || `gemini:${PARENT_REPLY_MODEL}`;
-    const otherRoute =
-      (process.env.MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT ?? '').trim() ||
-      `gemini:${OTHER_CALL_MODEL}`;
-    if (!parentRoute.startsWith('gemini:') || !otherRoute.startsWith('gemini:')) {
-      throw new Error('thread-onboarding-v2: the subject route must be Gemini');
-    }
-    if (parentRoute.includes('gemini-3.8-flash') || otherRoute.includes('gemini-3.8-flash')) {
-      throw new Error('thread-onboarding-v2: gemini-3.8-flash is not a recording route');
-    }
-    env.MODEL_ROUTE_PARENT_REPLY = parentRoute;
-    env.MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT = otherRoute;
-    client = capSdkClient(
-      wrapEvalAnthropic(
-        agent.createRoutedClient({
-          taskClass: 'parent_reply',
-          fetch: globalThis.fetch,
-          failover: false,
-          env,
-        }),
-        { suite: 'thread-onboarding-v2', stage: 'gemini-reply' },
-      ),
-      { rates: priceRates, tag: 'thread-onboarding-v2' },
-    );
-    return client;
-  };
-}
+const HARD_CAP_USD = SHARED_RECORDING_CAP_USD;
 
 const BALLET_OFF_WORDS = [
   'set up',
@@ -126,6 +87,26 @@ const FLAG_SRC = join(
   'intake',
   'thread-onboarding-v2.ts',
 );
+const FIND_REPLACE_SRC = join(
+  REPO_ROOT,
+  'apps',
+  'web',
+  'lib',
+  'channel',
+  'intake',
+  'find-replace.ts',
+);
+const WINDOW_SRC = join(
+  REPO_ROOT,
+  'apps',
+  'web',
+  'lib',
+  'channel',
+  'activity',
+  'catalog-keyword.ts',
+);
+const CATALOG_SRC = join(REPO_ROOT, 'packages', 'flags', 'src', 'catalog.ts');
+const APPEND_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'intake-append-prompt.ts');
 
 register({ tsconfig: WEB_TSCONFIG });
 const importTs = (absPath) => import(pathToFileURL(absPath).href);
@@ -169,11 +150,15 @@ async function loadSubject() {
     );
     process.exit(2);
   }
+  const appendMode = await armIntakeAppendEval(importTs, CATALOG_SRC);
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
+  const append = await importTs(APPEND_SRC);
+  const findReplace = await importTs(FIND_REPLACE_SRC);
+  const catalog = await importTs(WINDOW_SRC);
   const skill = await agent.loadSkill(SKILL_PATH);
   const lane = agent.pickLane(skill.meta.task);
-  return { agent, voice, lane };
+  return { agent, voice, append, findReplace, catalog, lane, appendMode };
 }
 
 async function estimate() {
@@ -186,7 +171,7 @@ async function estimate() {
     const input = inputFor(fixture);
     const tokens =
       estimateTokens((await voice.friendVoiceSystem(input, fixture.prompt === 'short')).system) +
-      estimateTokens(JSON.stringify(voice.friendVoiceContext(input))) +
+      estimateTokens(voice.intakeComposerAppend(input).userMessage) +
       estimateTokens(
         fixture.liveFindSchema
           ? await voice.friendReplySchemaForTurn(input)
@@ -221,10 +206,18 @@ async function record() {
   installEvalSpendCap();
   const cost = makeCost();
   const cachedOnly = process.argv.includes('--cached-only');
-  const { agent, voice, lane } = await loadSubject();
-  const getClient = threadGeminiClient(agent);
+  const { agent, voice, append, findReplace, catalog, lane, appendMode } = await loadSubject();
+  const getClient = parentReplyGeminiClient(agent, 'thread-onboarding-v2');
+  const countMisses = countingCacheMisses();
+  const appendLogs = new Map();
+  console.info(`append: ${appendMode}`);
 
   let failed = 0;
+  let missing = 0;
+  let passed = 0;
+  let graded = 0;
+  let promiseOnly = 0;
+  const katStyle = [];
   const judgeOpts = (fixture, input, value, lengthSettled) => ({
     linkFollows: fixture.linkFollows === true,
     linkAbove: fixture.linkAbove === true,
@@ -245,11 +238,24 @@ async function record() {
       ? { deniesOpeningDate: value.deniesOpeningDate }
       : {}),
     ...(value?.saysNothing !== undefined ? { saysNothing: value.saysNothing } : {}),
+    findAsk: value?.findAsk ?? null,
+    findExclude: value?.findExclude ?? [],
   });
   for (const fixture of THREAD_V2_FIXTURES) {
     const drawCount = fixture.draws ?? 1;
     for (let drawN = 1; drawN <= drawCount; drawN += 1) {
-      const input = inputFor(fixture);
+      let input = inputFor(fixture);
+      if (fixture.appendAfter && appendMode === 'on') {
+        const prior = appendLogs.get(fixture.appendAfter);
+        if (!prior) {
+          missing += 1;
+          console.info(`MISS  ${fixture.id.padEnd(28)} append-after:${fixture.appendAfter}`);
+          continue;
+        }
+        input = withAppendPrior(append, input, prior);
+      } else {
+        input = withAppendMode(voice, append, input, appendMode);
+      }
       const tagId = drawCount > 1 ? `${fixture.id}:draw-${drawN}` : fixture.id;
       const tag = `thread-onboarding-v2:${tagId}`;
       const draw = async (drawTag, drawInput = input, short = fixture.prompt === 'short') => {
@@ -263,16 +269,19 @@ async function record() {
             }
           }
         }
-        return cachedToolCall({
+        const fields = appendCallFields(voice, drawInput);
+        const drawn = await cachedToolCall({
           tag: drawTag,
           lane,
           system: (await voice.friendVoiceSystem(drawInput, short)).system,
-          userMessage: JSON.stringify(voice.friendVoiceContext(drawInput)),
+          userMessage: fields.userMessage,
+          ...(fields.priorMessages ? { priorMessages: fields.priorMessages } : {}),
           toolName: voice.ONBOARDING_REPLY_TOOL,
           toolDescription: voice.ONBOARDING_REPLY_TOOL_DESCRIPTION,
           toolSchema,
           maxTokens: voice.onboardingReplyMaxTokens(),
           cachedOnly,
+          allowMiss: countMisses,
           getClient,
           cost,
         }).catch((err) => {
@@ -282,9 +291,63 @@ async function record() {
           if (err?.name !== 'StructuredOutputError') throw err;
           return { refused: err.outcome, value: null };
         });
+        return { ...drawn, append: fields.append };
       };
       let result = await draw(tag);
+      if (result.miss) {
+        missing += 1;
+        console.info(`MISS  ${tagId.padEnd(28)} cache`);
+        continue;
+      }
       if (result.refused === 'tool_markup') result = await draw(`${tag}:markup-retry`);
+      // Production holds the first speak when the find's second speak will
+      // replace it. Grade that draft on its capture fields only. The second
+      // speak, when the suite has one, is graded in full.
+      const searchAlreadyRan = input.search?.ran === true;
+      const findLines = input.findLines ?? [];
+      const inputStartsFind = Boolean(
+        input.findAsk ||
+          (input.findKeywords?.length ?? 0) > 0 ||
+          catalog.acceptCatalogWindow(input.findWindow) ||
+          input.findDay ||
+          input.findTimeOfDay ||
+          input.findMaxPrice != null,
+      );
+      // A fixture that omits find lines is not an unnamed first search. The
+      // cold walk already has the map by then. A pre-search ask names the find
+      // on the turn itself, the way price-miss-ask does.
+      const storedFind = findLines.length > 0 || searchAlreadyRan || !inputStartsFind;
+      const retryStoredFind = !storedFind && inputStartsFind;
+      const heldFirstSpeak = Boolean(
+        !searchAlreadyRan &&
+        !result.dry &&
+        !result.refused &&
+        result.value &&
+        findReplace.findReplacesFirstSpeak({
+          capture: {
+            stopAsking: result.value.stopAsking === true,
+            connectGoogle: result.value.connectGoogle === true,
+            findAsk: result.value.findAsk ?? null,
+            findKeywords: result.value.findKeywords ?? [],
+            findWindow: result.value.findWindow ?? null,
+            findArea: result.value.findArea ?? null,
+            findExclude: result.value.findExclude ?? [],
+            findPreferCheap: result.value.findPreferCheap === true,
+            findShortCommitment: result.value.findShortCommitment === true,
+            findPreferTransit: result.value.findPreferTransit === true,
+            findTimeOfDay: result.value.findTimeOfDay ?? null,
+            findDay: result.value.findDay ?? null,
+            findMaxPrice: result.value.findMaxPrice ?? null,
+            findAvoidMidday: result.value.findAvoidMidday === true,
+            findTooFar: result.value.findTooFar === true,
+          },
+          activityOffer: false,
+          retryStoredFind,
+          findTown: input.placeLabel ?? null,
+          findAges: input.ageMonths ?? [],
+          storedFind,
+        }),
+      );
       // Production refuses a save nothing was stored for, and asks once. The
       // rewrite is what would be sent.
       const adds = Array.isArray(result.value?.scheduleAdds) ? result.value.scheduleAdds.length : 0;
@@ -294,6 +357,7 @@ async function record() {
         BALLET_OFF_WORDS.some((words) => balletFold.includes(words));
       let lengthAsked = false;
       if (
+        !heldFirstSpeak &&
         !result.dry &&
         !result.refused &&
         ((result.value?.claimsSaved === true && adds === 0) || balletOff)
@@ -321,7 +385,7 @@ async function record() {
         fixture.offersBoth === true &&
         result.value?.parentQuestion === true &&
         !(offeredNow.includes('gmail') && offeredNow.includes('calendar'));
-      if (!result.dry && !result.refused && offerMissed) {
+      if (!heldFirstSpeak && !result.dry && !result.refused && offerMissed) {
         lengthAsked = true;
         result = await draw(
           `${tag}:offer-retry`,
@@ -342,7 +406,7 @@ async function record() {
           .toLowerCase()
           .includes(String(word).toLowerCase()),
       );
-      if (!result.dry && !result.refused && echoed.length > 0) {
+      if (!heldFirstSpeak && !result.dry && !result.refused && echoed.length > 0) {
         result = await draw(`${tag}:health-retry`, {
           ...input,
           retry: {
@@ -364,14 +428,16 @@ async function record() {
       // The production judge, on the text the sender would actually send. A bubble
       // past about 80 characters is split at the model's own sentences first.
       const settled = voice.settleLitWalkReply(String(result.value?.reply ?? ''));
-      const judged = fixture.sendable
-        ? voice.judgeFriendReply(
-            settled.text,
-            { ...input, step: fixture.judgedAs ?? input.step },
-            judgeOpts(fixture, input, result.value, settled.settled),
-          )
-        : null;
-      let misses = threadV2Misses(fixture, result.value, { judged });
+      const judged = heldFirstSpeak
+        ? { ok: true }
+        : fixture.sendable
+          ? voice.judgeFriendReply(
+              settled.text,
+              { ...input, step: fixture.judgedAs ?? input.step },
+              judgeOpts(fixture, input, result.value, settled.settled),
+            )
+          : null;
+      let misses = threadV2Misses(fixture, result.value, { judged, held: heldFirstSpeak });
       // Production asks once more when a yes still asks, or a retry has two
       // questions. The rewrite is what would be sent. The first draft is not.
       const contradict = (value) => {
@@ -395,7 +461,7 @@ async function record() {
           (misses.includes('asks:false') && fixture.expect?.asks === true) ||
           misses.some((miss) => miss.startsWith('reply:unsendable:question')) ||
           misses.some((miss) => miss.startsWith('reply:unsendable:invented')));
-      if (!result.dry && shape) {
+      if (!heldFirstSpeak && !result.dry && shape) {
         const judgeInput = { ...input, step: fixture.judgedAs ?? input.step };
         const answerDetail =
           judged && judged.ok === false && String(judged.detail ?? '').startsWith('answer')
@@ -432,13 +498,17 @@ async function record() {
                 judgeOpts(fixture, input, result.value, again.settled),
               )
             : null;
-          misses = threadV2Misses(fixture, result.value, { judged: judgedAgain });
+          misses = threadV2Misses(fixture, result.value, {
+            judged: judgedAgain,
+            held: heldFirstSpeak,
+          });
           misses.push(...contradict(result.value));
         }
       }
       // Production asks once for shorter bubbles when the draft is sendable and
       // still past about 80, then sends the rewrite, split if it is still long.
       if (
+        !heldFirstSpeak &&
         !lengthAsked &&
         !result.refused &&
         result.value &&
@@ -465,9 +535,17 @@ async function record() {
                 judgeOpts(fixture, input, result.value, packed.settled),
               )
             : null;
-          misses = threadV2Misses(fixture, result.value, { judged: judgedLength });
+          misses = threadV2Misses(fixture, result.value, {
+            judged: judgedLength,
+            held: heldFirstSpeak,
+          });
           misses.push(...contradict(result.value));
         }
+      }
+      if (result.miss) {
+        missing += 1;
+        console.info(`MISS  ${tagId.padEnd(28)} cache`);
+        continue;
       }
       if (result.refused || !result.value) {
         failed += 1;
@@ -475,11 +553,27 @@ async function record() {
         continue;
       }
       const sent = voice.settleLitWalkReply(String(result.value?.reply ?? ''));
-      for (const bubble of sent.text.split(/\n\n+/)) {
-        const trimmed = bubble.trim();
-        if (trimmed.length > 80 && trimmed.includes(' ')) misses.push('bubble:over');
+      if (result.append) {
+        appendLogs.set(fixture.id, rememberAppend(append, result.append, sent.text));
       }
+      if (
+        !heldFirstSpeak &&
+        promiseOnlyFindReply(input.findLines, sent.text, result.value?.findExclude)
+      ) {
+        promiseOnly += 1;
+      }
+      if (!heldFirstSpeak) {
+        for (const bubble of sent.text.split(/\n\n+/)) {
+          const trimmed = bubble.trim();
+          if (trimmed.length > 80 && trimmed.includes(' ')) misses.push('bubble:over');
+        }
+      }
+      graded += 1;
       if (misses.length > 0) failed += 1;
+      else passed += 1;
+      if (fixture.id === 'kat-find-opener' || fixture.id === 'kat-find-opener-next') {
+        katStyle.push(`${tagId}:${misses.length === 0 ? 'PASS' : 'FAIL'}`);
+      }
       console.info(
         `${(misses.length === 0 ? 'PASS' : 'FAIL').padEnd(5)} ${tagId.padEnd(28)} ${misses.join(' ')}`,
       );
@@ -500,8 +594,14 @@ async function record() {
     console.info(dryReportLine('thread-onboarding-v2'));
     process.exit(0);
   }
-  console.info(`overall: ${failed === 0 ? 'PASS (exit 0)' : 'FAIL (exit 1)'}`);
-  process.exit(failed === 0 ? 0 : 1);
+  console.info(`append: ${appendMode}`);
+  console.info(`pass rate: ${passed}/${graded}`);
+  console.info(`kat-style: ${katStyle.join(' ') || 'none'}`);
+  console.info(`promise-only: ${promiseOnly}`);
+  if (countMisses) console.info(`missing keys: ${missing}`);
+  const ok = failed === 0 && missing === 0;
+  console.info(`overall: ${ok ? 'PASS (exit 0)' : 'FAIL (exit 1)'}`);
+  process.exit(ok ? 0 : 1);
 }
 
 if (process.argv.includes('--estimate')) {

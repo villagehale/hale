@@ -1,0 +1,22 @@
+{
+  "value": {
+    "asks": true,
+    "connectGoogle": null,
+    "questionAnswer": "Google shares all of it. I only keep kid stuff, never send/edit. Unlink anytime.",
+    "joinPointer": null,
+    "parentQuestion": true,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "claimsSaved": false,
+    "reply": "Google shares all of it. I only keep kid stuff, never send/edit. Unlink anytime.\n\nWant me to watch your Gmail and calendar for Maya's stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue."
+  },
+  "latencyMs": 19977,
+  "usage": {
+    "input_tokens": 8182,
+    "output_tokens": 1628,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

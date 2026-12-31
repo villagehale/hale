@@ -1,0 +1,21 @@
+{
+  "value": {
+    "nameDeclined": false,
+    "connectorsOffered": [],
+    "asks": true,
+    "claimsSaved": false,
+    "reply": "No worries at all! What should I call you?",
+    "parentName": null,
+    "language": "en",
+    "parentQuestion": false,
+    "joinPointer": null,
+    "nameTakenBack": true
+  },
+  "latencyMs": 5140,
+  "usage": {
+    "input_tokens": 4692,
+    "output_tokens": 534,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

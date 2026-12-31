@@ -1,0 +1,20 @@
+{
+  "value": {
+    "asks": true,
+    "parentQuestion": false,
+    "joinPointer": null,
+    "language": "en",
+    "reply": "Totally fine, we'll skip that. What are your kids' first names?",
+    "connectorsOffered": [],
+    "placeDeclined": true,
+    "claimsSaved": false,
+    "placeAsk": "none"
+  },
+  "latencyMs": 5040,
+  "usage": {
+    "input_tokens": 5092,
+    "output_tokens": 354,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

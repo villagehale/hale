@@ -1,0 +1,20 @@
+{
+  "value": {
+    "language": "en",
+    "parentQuestion": false,
+    "placeAsk": "coarse",
+    "placeDeclined": false,
+    "claimsSaved": false,
+    "joinPointer": null,
+    "asks": true,
+    "connectorsOffered": [],
+    "reply": "Totally fine, no need for the full thing. Would you be okay sharing just the first three characters of your postal code so I can place your general area, not your street?"
+  },
+  "latencyMs": 4771,
+  "usage": {
+    "input_tokens": 5021,
+    "output_tokens": 404,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

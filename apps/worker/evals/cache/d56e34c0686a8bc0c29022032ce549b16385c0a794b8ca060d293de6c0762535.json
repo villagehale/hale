@@ -1,0 +1,41 @@
+{
+  "value": {
+    "nameArgument": null,
+    "reply": "No problem, we'll skip Gymnastics Level 1—nothing is charged or set up.\n\nHere's a fun one for this weekend: Indoor Play Gym at Jimmie Simpson Rec Centre, Saturdays 1–2 PM for ages 4–7, $8 [link-c3d4e5].\n\nDoes that sound like Maya's speed?",
+    "findWindow": "weekend",
+    "findKeywords": [
+      "indoor",
+      "play"
+    ],
+    "findExclude": [
+      "Gymnastics Level 1"
+    ],
+    "asks": true,
+    "parentQuestion": true,
+    "stillAsksAge": false,
+    "reasked": false,
+    "joinPointer": null,
+    "childName": null,
+    "arguedName": false,
+    "ageGiven": false,
+    "findAsk": "indoor",
+    "wantsLinks": false,
+    "asksActivities": false,
+    "signupPage": "",
+    "connectorsOffered": [],
+    "signupAsk": false,
+    "deniesCapability": false,
+    "claimsSaved": false,
+    "parentNameMisfiled": false,
+    "expecting": false,
+    "dueDate": null,
+    "asksKidsName": false
+  },
+  "latencyMs": 11068,
+  "usage": {
+    "input_tokens": 11817,
+    "output_tokens": 1469,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

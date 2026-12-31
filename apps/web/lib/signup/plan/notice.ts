@@ -1,10 +1,11 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { coachBubblesEnabled } from '~/lib/channel/coach/bubbles';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { acceptedStatus } from '~/lib/channel/ledger';
 import { type BubbleGaps, readBubbleGaps } from '~/lib/channel/linq/bubble-gap';
 import { deliverFamilyOutbound } from '~/lib/channel/linq/family-outbound';
+import { urlOwnBubbleEnabled } from '~/lib/channel/url-own-bubble';
 import { sendLinkOnce } from '~/lib/channel/linq/link-preview';
 import { chatServiceSaid } from '~/lib/channel/messaging-door';
 import {
@@ -14,7 +15,7 @@ import {
   readSendRefusal,
 } from '~/lib/channel/outbound-transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
-import { withSignupRunSend } from '~/lib/channel/parent-text-send-gate';
+import { withFamilyParentTextTurn, withSignupRunSend } from '~/lib/channel/parent-text-send-gate';
 import { readLineHold } from '~/lib/channel/proactive/review';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { threadProactiveMessage } from '~/lib/channel/thread';
@@ -40,6 +41,7 @@ import { boundPriceCents, writerTerms } from '../terms/ask';
 import { refreshSignupAgeFit } from '../terms/refresh-age-fit';
 import { someOfferHasTerms } from '../terms/store';
 import { childFirstName, parentTimeZone, replySessions } from './conversation';
+import { signupPlanNoticePerAttemptEnabled } from './flag';
 import { createProviderNoticeWriter } from './notice-writer';
 import { noticeOpensAt } from './open-clock';
 import type { PlanNoticeKind, PlanPrepDeliver, PlanPrepDeps } from './prep';
@@ -408,6 +410,45 @@ async function deliverReceipt(
 }
 
 /**
+ * The attempt this notice belongs to: the Browser Use run when there is one,
+ * otherwise the plan_started audit row of this claim. A retry writes a new
+ * plan_started, so it is a new attempt. A resume of the same claim is not.
+ */
+async function planNoticeAttemptId(
+  database: Database,
+  notice: Pick<PlanOutcomeNotice, 'offerId' | 'familyId' | 'runId'>,
+): Promise<string | null> {
+  const runId = notice.runId?.trim();
+  if (runId) return runId;
+  const audit = schema.auditLog;
+  const [started] = await database
+    .select({ id: audit.id })
+    .from(audit)
+    .where(
+      and(
+        eq(audit.familyId, notice.familyId),
+        eq(audit.targetId, notice.offerId),
+        eq(audit.actionTaken, 'authorized_signup_step'),
+        sql`${audit.after}->>'step' = 'plan_started'`,
+      ),
+    )
+    .orderBy(desc(audit.occurredAt), desc(audit.id))
+    .limit(1);
+  return started?.id ?? null;
+}
+
+/** Ledger key for one plan notice. Flag off: one slot per offer. Flag on: one slot per attempt. */
+async function planNoticeDedupeKey(
+  database: Database,
+  notice: Pick<PlanOutcomeNotice, 'offerId' | 'familyId' | 'runId'>,
+): Promise<string> {
+  const base = `${PLAN_NOTICE_TEMPLATE}:${notice.offerId}`;
+  if (!signupPlanNoticePerAttemptEnabled()) return base;
+  const attempt = await planNoticeAttemptId(database, notice);
+  return attempt ? `${base}:${attempt}` : base;
+}
+
+/**
  * VIL-749 / VIL-874. One ledger row per plan notice.
  * A provider id or a send time means Linq accepted it: never send again.
  * `unconfirmed:` or `retried` means this process will not try a third time.
@@ -418,7 +459,7 @@ async function claimPlanNotice(
   notice: PlanOutcomeNotice,
 ): Promise<{ action: 'send'; id: string } | { action: 'accepted' } | { action: 'stop' }> {
   const messages = schema.channelMessages;
-  const dedupeKey = `${PLAN_NOTICE_TEMPLATE}:${notice.offerId}`;
+  const dedupeKey = await planNoticeDedupeKey(database, notice);
   const [inserted] = await database
     .insert(messages)
     .values({
@@ -488,6 +529,11 @@ async function deliverDirect(
     return 'failed';
   };
   let delivered: Awaited<ReturnType<typeof deliverStamped>>;
+  // Lit, the URL is its own Linq send. The key lets a retry skip the sentence
+  // that already went. Dark, the notice stays unkeyed, as today.
+  const sendKey = urlOwnBubbleEnabled()
+    ? await planNoticeDedupeKey(database, notice)
+    : undefined;
   try {
     const send = () =>
       deliverStamped(
@@ -505,13 +551,16 @@ async function deliverDirect(
           target: { channel: 'legacy' },
           shareGroupCap: false,
           now: input.now,
+          ...(sendKey ? { sendKey } : {}),
         },
       );
     // The send gate lets a signup-progress claim through only inside this mark, and
     // only when a run id backs it. A notice with no run stays unmarked, so a claim
     // with no real run is still replaced.
     const runId = notice.runId?.trim() ? notice.runId.trim() : null;
-    delivered = runId ? await withSignupRunSend(runId, send) : await send();
+    delivered = await withFamilyParentTextTurn(database, notice.familyId, () =>
+      runId ? withSignupRunSend(runId, send) : send(),
+    );
   } catch (err) {
     // The transport may have accepted this. Same key, no second call (VIL-749).
     return failed(`unconfirmed:${err instanceof Error ? err.constructor.name : 'send_threw'}`);

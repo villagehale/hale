@@ -1,0 +1,17 @@
+{
+  "value": {
+    "connectorsOffered": [],
+    "claimsSaved": false,
+    "parentQuestion": false,
+    "reply": "Ballet isn't on the calendar from here.\n\nWant a reminder for Swim at the rec centre instead?",
+    "joinPointer": null,
+    "asks": true
+  },
+  "latencyMs": 6790,
+  "usage": {
+    "input_tokens": 10354,
+    "output_tokens": 844,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

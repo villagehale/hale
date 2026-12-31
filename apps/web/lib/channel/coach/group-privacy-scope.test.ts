@@ -43,13 +43,18 @@ describe('VIL-439 group privacy scope', () => {
       ...PRIVATE_CONTEXT,
       providerWatch: [{ provider: 'x' }],
       registrationDistrict: { district: 'Toronto and East York' },
+      knownFinds: [
+        { title: 'Gymnastics - Beginner', ref: 'link-4ea57c', providerItemId: '205038' },
+      ],
     } as never) as Record<string, unknown>;
     const text = JSON.stringify(scoped);
     expect(text).not.toContain(SECRET_FACT);
     expect(text).not.toContain(INBOX_LINE);
     expect(scoped).not.toHaveProperty('providerWatch');
     expect(scoped).not.toHaveProperty('registrationDistrict');
+    expect(scoped).not.toHaveProperty('knownFinds');
     expect(text).not.toContain('Toronto and East York');
+    expect(text).not.toContain('205038');
     expect(scoped.sourceNote).toBeNull();
     // What the group already shares stays: this chat and the kids it talks about.
     expect(text).toContain('hale when is swim this week?');

@@ -1,0 +1,19 @@
+{
+  "value": {
+    "claimsSaved": false,
+    "asks": true,
+    "handOff": null,
+    "reply": "Got it—should I set a weekly reminder for Maya's swim on Saturdays at 10:00?",
+    "joinPointer": null,
+    "connectorsOffered": [],
+    "scheduleAdds": [],
+    "parentQuestion": false
+  },
+  "latencyMs": 7080,
+  "usage": {
+    "input_tokens": 10372,
+    "output_tokens": 746,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

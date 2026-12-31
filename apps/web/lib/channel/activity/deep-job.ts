@@ -14,9 +14,15 @@ import { type DueCommitment, loadOpenCommitmentById } from '~/lib/commitments/le
 import { cancelActivityPromise } from './commitment';
 import { type DeepLaneDeps, type DeepLaneRun, defaultDeepLaneDeps, runDeepLane } from './deep-lane';
 import { deidentifyActivityQuery } from './deidentify';
-import { type FollowUpDelivery, deliverFollowUp, textSlots } from './deliver';
+import { type FollowUpDelivery, deliverFollowUp, noEvidence, textSlots } from './deliver';
+import type { ActivityFinder } from './lane';
 import { type ActivityFamilyReader, productionActivityFamilyReader } from './reader';
-import { defaultActivityFollowUpDeps, resolveFollowUpRecipient } from './sweep';
+import {
+  defaultActivityFollowUpDeps,
+  findFollowUpCatalog,
+  resolveFollowUpRecipient,
+} from './sweep';
+import { isTorontoTown } from './toronto-rec';
 
 /**
  * THE SECOND MESSAGE — a promise kept in minutes instead of in a day.
@@ -99,6 +105,8 @@ export interface DeepJobDeps {
   /** REQUIRED (rule #11). The lane is the entire reason this job exists — a job that
    * could be wired without it would send the inline turn's own answer back. */
   lane: DeepLaneDeps;
+  /** Catalog finder. Toronto follow-ups use the same filtered rows as the live search. */
+  finder?: ActivityFinder;
   /** The nine steps between picks and a phone, shared with the sweep. */
   delivery: FollowUpDelivery;
   cancelPromise: typeof cancelActivityPromise;
@@ -190,8 +198,10 @@ export async function runDeepResearchJob(
   // PHASE 0 AGAIN, minutes later. The subject cleared it when the promise was made, but
   // the household can have changed since — a child added this morning is a name that must
   // not cross the border this afternoon (rule #1).
+  const stored = commitment.findConstraints ?? null;
   const deidentified = deidentifyActivityQuery({
     subject,
+    window: stored?.window ?? null,
     town: place.status === 'known' ? place.town : null,
     stage,
     householdNames,
@@ -202,6 +212,53 @@ export async function runDeepResearchJob(
       'activity deep job: the stored subject or the family place no longer clears de-identification',
     );
     return { status: 'left_open', reason: 'unsendable' };
+  }
+
+  if (deps.finder && isTorontoTown(deidentified.query.town)) {
+    const catalog = await findFollowUpCatalog(
+      database,
+      { finder: deps.finder, reader: deps.reader },
+      commitment,
+      deidentified.query,
+    );
+    if (catalog.found && catalog.picks.length > 0) {
+      const sendAt = deps.clock();
+      const atSend = await gate(sendAt);
+      if (!('allowed' in atSend)) return atSend;
+      const outcome = await deliverFollowUp(
+        database,
+        deps.delivery,
+        {
+          commitmentId: commitment.id,
+          familyId: commitment.familyId,
+          subjectChildId: commitment.subjectChildId,
+          subject,
+          recipient,
+          dedupeKey,
+          optOut: atSend.optOut,
+          ...textSlots(catalog.picks),
+          pageEvidence: 'no_page_read',
+          evidence: noEvidence(),
+          heardFacts: commitment.heardFacts,
+          askLanguage: commitment.askLanguage,
+          findConstraints: commitment.findConstraints ?? null,
+          lane: isEnabled('deep-followup-now', commitment.familyId) ? 'immediate' : 'candidate',
+        },
+        sendAt,
+      );
+      if (outcome.status === 'deferred') return { status: 'left_open', reason: 'deferred' };
+      if (outcome.status === 'refused_at_send') {
+        return { status: 'left_open', reason: 'refused_at_send' };
+      }
+      if (outcome.status === 'skipped') {
+        return {
+          status: 'left_open',
+          reason: outcome.reason === 'not_configured' ? 'deferred' : 'unsendable',
+        };
+      }
+      if (outcome.status === 'queued') return { status: 'left_open', reason: 'deferred' };
+      return { status: 'sent', watch: outcome.watch };
+    }
   }
 
   const run: DeepLaneRun = await runDeepLane(deps.lane, deidentified.query);
@@ -260,6 +317,7 @@ export async function runDeepResearchJob(
       evidence: run.evidence,
       heardFacts: commitment.heardFacts,
       askLanguage: commitment.askLanguage,
+      findConstraints: commitment.findConstraints ?? null,
       lane: isEnabled('deep-followup-now', commitment.familyId) ? 'immediate' : 'candidate',
     },
     sendAt,
@@ -295,6 +353,7 @@ export function defaultDeepJobDeps(): DeepJobDeps {
     buildGate: buildOutboundGatePorts,
     dedupeActive,
     lane: defaultDeepLaneDeps(),
+    finder: sweep.finder,
     delivery: sweep,
     cancelPromise: cancelActivityPromise,
     clock: () => new Date(),

@@ -1,0 +1,22 @@
+{
+  "value": {
+    "claimsSaved": false,
+    "connectGoogle": true,
+    "asks": false,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "reply": "The link above connects both your Gmail and calendar together.",
+    "questionAnswer": "",
+    "parentQuestion": false,
+    "joinPointer": null
+  },
+  "latencyMs": 5331,
+  "usage": {
+    "input_tokens": 10656,
+    "output_tokens": 460,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

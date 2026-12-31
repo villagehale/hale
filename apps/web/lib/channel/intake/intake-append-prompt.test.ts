@@ -5,6 +5,7 @@ import {
   type FriendVoiceInput,
   createFriendVoiceComposer,
   friendVoiceContext,
+  intakeComposerAppend,
 } from './friend-voice';
 import {
   intakeAppendPromptEnabled,
@@ -117,6 +118,11 @@ describe('intake append prompt requests', () => {
     ]);
     expect(JSON.stringify(request?.system)).not.toContain('Earlier user messages are earlier');
     expect(composer.lastAppendRequest?.()).toBeNull();
+    expect(intakeComposerAppend(firstTurn)).toEqual({
+      priorMessages: [],
+      userMessage: JSON.stringify(friendVoiceContext(firstTurn)),
+      currentJson: JSON.stringify(friendVoiceContext(firstTurn)),
+    });
   });
 
   it('flag on keeps the first turn as a prefix of the next turn', async () => {
@@ -167,6 +173,18 @@ describe('intake append prompt requests', () => {
     expect(wired).toContain('Swim at the rec centre (ages 3-5) - Saturday 10:00');
     expect(wired).toContain('Story time at the library (all ages) - Tuesday 10:30');
     expect(wired).toContain('Maya is 4 and Leo is 7');
+
+    const secondInput = {
+      ...secondTurn,
+      priorIntakePrompt: log.messages,
+      priorIntakeState: log.lastStateJson,
+    };
+    const append = intakeComposerAppend(secondInput);
+    expect(append.priorMessages).toEqual(recorded.priorMessages.concat([
+      { role: 'user', content: recorded.userMessage },
+      { role: 'assistant', content: 'How old are Maya and Leo?' },
+    ]));
+    expect(append.userMessage).toBe(secondRequest?.messages?.at(-1)?.content);
   });
 
   it('names a disappeared field as null so the earlier value is not left standing', () => {

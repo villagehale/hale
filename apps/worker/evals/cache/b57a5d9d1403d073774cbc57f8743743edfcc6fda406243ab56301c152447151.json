@@ -1,0 +1,42 @@
+{
+  "value": {
+    "stillAsksAge": false,
+    "wantsLinks": false,
+    "parentNameMisfiled": false,
+    "reasked": false,
+    "nameArgument": null,
+    "asksActivities": false,
+    "ageGiven": false,
+    "childName": null,
+    "dueDate": null,
+    "connectorsOffered": [],
+    "claimsSaved": false,
+    "expecting": false,
+    "joinPointer": null,
+    "signupPage": "",
+    "findWindow": "weekend",
+    "asksKidsName": false,
+    "findExclude": [
+      "Gymnastics Level 1"
+    ],
+    "deniesCapability": false,
+    "arguedName": false,
+    "findAsk": "indoor",
+    "asks": true,
+    "signupAsk": false,
+    "findKeywords": [
+      "indoor",
+      "play",
+      "gym"
+    ],
+    "parentQuestion": false,
+    "reply": "No problem, we'll skip Gymnastics Level 1—nothing is set up.\n\nFun Saturday pick: Indoor Play Gym, Jimmie Simpson, 1–2 PM, $8 [link-c3d4e5].\n\nIt's for ages 4 to 7. Sound like Maya's speed?"
+  },
+  "latencyMs": 11138,
+  "usage": {
+    "input_tokens": 9378,
+    "output_tokens": 1504,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

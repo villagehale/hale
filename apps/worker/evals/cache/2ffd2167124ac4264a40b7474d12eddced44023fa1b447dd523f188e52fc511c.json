@@ -1,0 +1,28 @@
+{
+  "value": {
+    "expecting": false,
+    "arguedName": false,
+    "stillAsksAge": true,
+    "claimsSaved": false,
+    "reasked": false,
+    "language": "en",
+    "children": [
+      {
+        "name": "True"
+      }
+    ],
+    "connectorsOffered": [],
+    "asks": true,
+    "joinPointer": null,
+    "placeReacted": false,
+    "reply": "Love the name True! How old is True?",
+    "parentQuestion": false
+  },
+  "latencyMs": 7848,
+  "usage": {
+    "input_tokens": 6839,
+    "output_tokens": 790,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "value": {
+    "joinPointer": null,
+    "handOff": "fresh_link",
+    "claimsSaved": false,
+    "connectorsOffered": [],
+    "asks": false,
+    "parentQuestion": false,
+    "reply": "Sure thing, sending you a fresh link now."
+  },
+  "latencyMs": 4559,
+  "usage": {
+    "input_tokens": 10135,
+    "output_tokens": 308,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

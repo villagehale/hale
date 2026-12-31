@@ -37,9 +37,8 @@ import {
 } from '~/lib/channel/language';
 import { linqGroupOnboardingV2Enabled } from '~/lib/channel/linq/config';
 import { PROACTIVE_QUIET_HOURS } from '~/lib/channel/outbound-gate';
-import { claimsNoLedgerCanBack } from '~/lib/channel/reconcile/claims';
+import { neverBackableFromRead, readOutboundClaimKinds } from '~/lib/channel/reconcile/claim-kind';
 import { DENIES_OPENING_DATE_DESCRIPTION } from '~/lib/channel/spoken-line';
-import { bubblesWithin } from '~/lib/channel/within-limit';
 import {
   loadCronSkill,
   loadOnboardingFriendShortSkill,
@@ -57,6 +56,7 @@ import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { ageFitCorrectionEnabled } from './age-fit-correction';
 import { coparentStepOffersLink } from './coparent-step-flag';
 import { coparentJoinFact } from './coparent-ways';
+import { type ExpectingDraftReader, sharedExpectingDraftReader } from './expecting-draft-check';
 import {
   firstTextFriendReadEnabled,
   intakeKatWalkEnabled,
@@ -194,6 +194,32 @@ const GOOGLE_LINK_FACTS = {
  */
 function googleScreenInFacts(step: string): boolean {
   return step === 'google' || (threadOnboardingV2Enabled() && step === 'names');
+}
+
+/**
+ * The parent is answering a Google ask already in the thread. The turn that
+ * sends that ask is still answering the name question, so it stays out.
+ * The model reads whether they want Gmail or the calendar. Nothing here
+ * matches the parent's words.
+ */
+const GOOGLE_ASK_ANSWER =
+  'The Google ask is already in the thread. A yes, a no, a later, and a question about what connecting does stay as they are. Wanting Gmail or the calendar first is a yes to the combined Google link. That reply is one short bubble with no question mark. Set connectGoogle true, parentQuestion false, asks false, and connectorsOffered to gmail and calendar. The bubble confirms that the link above covers what they asked for. This overrides the note that leaves connectorsOffered empty. Do not offer Gmail alone or the calendar alone.';
+
+/**
+ * The model already captured that the baby has not arrived. Absent on every
+ * other turn, so those prompt bytes stay put. Wins over the thread note that
+ * asks which city when the place is still unknown.
+ */
+const EXPECTING_BEFORE_CITY =
+  'The baby has not arrived. Ask the due date, or what a newborn needs, before the city. Do not ask how old the baby is. Do not invent an age or a birth date. This wins on this turn, including over the note that asks which city when placeLabel is empty.';
+
+function answeringSentGoogleAsk(input: FriendVoiceInput): boolean {
+  if (!threadOnboardingV2Enabled() || input.step !== 'google') return false;
+  if (input.checklist?.google === true) return false;
+  if (input.lastAsk === 'google') return true;
+  const prior = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
+  if (prior?.asked !== true) return false;
+  return !NAME_ASK.test(prior.body);
 }
 
 /** How far ahead the model may name a day on the schedule step. */
@@ -350,6 +376,12 @@ export interface FriendVoiceInput {
   ageMonths: readonly number[];
   /** Each kid by name and age, so a line's age fit can be matched to the right kid. */
   children?: readonly FriendChild[];
+  /**
+   * The model already read that the baby has not arrived. Set only from that
+   * capture, so a turn without it keeps its prompt bytes. The compose fact
+   * asks the due date, or what a newborn needs, before the city.
+   */
+  expecting?: boolean;
   findLines: readonly string[];
   /**
    * This turn already searched. Absent unless a find ran or failed, so other
@@ -796,6 +828,12 @@ export interface SpeakOptions {
    */
   replyDiscardedWhen?: (capture: OnboardingCapture) => boolean | Promise<boolean>;
   /**
+   * The first speak of a find will be replaced. Keep the capture, skip
+   * prose-only checks, and still retry a missing model field. The caller
+   * must not send this draft.
+   */
+  proseHeldWhen?: (capture: OnboardingCapture) => boolean | Promise<boolean>;
+  /**
    * Real data appended under the prose after judging, as its own lines: the
    * co-parent join line and phrase. Never written by the model.
    */
@@ -826,6 +864,11 @@ export interface SpeakOptions {
   yesToLink?: boolean;
   /** This reply records schedule adds: a plain confirmation needs no question. */
   scheduleRecorded?: boolean;
+  /**
+   * Reads a draft whose own field says the baby has not arrived. Absent uses the
+   * production reader. Tests and the eval pass their own.
+   */
+  readExpectingDraft?: (draft: string) => Promise<{ asksDueOrNewbornBeforeCity: boolean } | null>;
 }
 
 /** The judge sees the link decision already made for the step it judges. */
@@ -873,6 +916,12 @@ type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
   saysNothing?: boolean;
   /** True only when they asked what Hale itself costs. */
   asksHalePrice?: boolean;
+  /**
+   * The reply's own new search. A question that offers several activities as
+   * choices may name them only when this reply set findAsk or findExclude.
+   */
+  findAsk?: string | null;
+  findExclude?: readonly string[];
   /**
    * Last try of an unpriced find answer. The model's sentence still goes out,
    * and the send places that find's class page. Earlier tries still retry.
@@ -1980,7 +2029,45 @@ function priceTalk(text: string, input: FriendVoiceInput): string[] {
   if (!PRICE_WORD.test(prose)) return [];
   // An activity line or a synced item may say it is free; Hale's own price is never given.
   const given = [...input.findLines, ...(input.findGroups ?? []).flatMap((group) => group.lines)];
-  return given.some((line) => PRICE_WORD.test(line)) ? [] : ['price'];
+  if (given.some((line) => PRICE_WORD.test(line))) return [];
+  // A find with no price may say the fee is not listed. "No fee" and "free" stay claims.
+  if (findLinesHaveNoPrice(given) && unlistedFeeOnly(prose)) return [];
+  return ['price'];
+}
+
+/** True when every price-word in the reply is a report that the listing has no fee. */
+function unlistedFeeOnly(prose: string): boolean {
+  if (/\bfree\b|\bno (?:cost|charge)s?\b|\bgratuit\w*|\bcosts? (?:nothing|money)\b/i.test(prose)) {
+    return false;
+  }
+  const fees = [...prose.matchAll(/\bno fees?\b/gi)];
+  if (fees.length === 0) return false;
+  return fees.every((match) => {
+    const after = prose.slice((match.index ?? 0) + match[0].length);
+    return /^\s+(?:is\s+)?listed\b/i.test(after);
+  });
+}
+
+/**
+ * A registration word is a claim unless a negation directly governs it.
+ * "nothing is booked" and "isn't booked" are denials. "Never fear she is enrolled"
+ * and "pas de souci tu es inscrit" are still claims.
+ */
+function claimsRegistration(text: string): boolean {
+  const claim = new RegExp(REGISTRATION_CLAIM.source, 'gi');
+  for (const match of text.matchAll(claim)) {
+    const before = text.slice(0, match.index ?? 0);
+    if (negationGovernsClaim(before)) continue;
+    return true;
+  }
+  return false;
+}
+
+/** The words immediately before the claim are the negation that governs it. */
+function negationGovernsClaim(before: string): boolean {
+  return /(?:^|[^\p{L}\p{N}'’])(?:nothing(?:\s+(?:is|are|was|were)|['’]s)?|not|never|isn['’]t|aren['’]t|wasn['’]t|weren['’]t|(?:is|are|was|were)\s+not|pas)\s*$/iu.test(
+    before,
+  );
 }
 
 /** A connector spoken of as already on, before the parent has tapped its link. */
@@ -2014,7 +2101,7 @@ export function friendVoiceContextFreeRefusal(
   if (FALSE_PRIVACY.test(text)) return 'privacy';
   if (BANNED_PHRASE.test(text)) return 'banned';
   if (COMPLIANCE.test(text)) return 'compliance';
-  if (REGISTRATION_CLAIM.test(text)) return 'registration_claim';
+  if (claimsRegistration(text)) return 'registration_claim';
   return null;
 }
 
@@ -2275,6 +2362,29 @@ function draftReopensClosed(
   return false;
 }
 
+/**
+ * The user message one onboarding compose sends. Flag off: the full state JSON.
+ * Flag on: the live append path, including earlier contents on a later turn.
+ */
+export function intakeComposerAppend(input: FriendVoiceInput): {
+  priorMessages: IntakePromptMessage[];
+  userMessage: string;
+  currentJson: string;
+} {
+  const current = friendVoiceContext(input);
+  const currentJson = JSON.stringify(current);
+  if (!intakeAppendPromptEnabled()) {
+    return { priorMessages: [], userMessage: currentJson, currentJson };
+  }
+  const append = intakeAppendMessages({
+    prior: input.priorIntakePrompt ?? [],
+    lastStateJson: input.priorIntakeState ?? null,
+    current,
+    currentJson,
+  });
+  return { ...append, currentJson };
+}
+
 /** What the model is handed. No link, no family id, no phone. */
 export function friendVoiceContext(input: FriendVoiceInput): unknown {
   const offered = offeredKidName(input);
@@ -2339,7 +2449,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
           ? (itemForStep(input.step) ?? missing?.[0] ?? null)
           : (missing?.[0] ?? null),
     reading: offered
-      ? `parentWords is one word (${offered}). If it is a greeting, it is not a child's name. Otherwise it is the child's name, including an unusual name: keep it in children and say it back. Do not ask the city or the ages again. Do not ask what to call them again if you already asked.`
+      ? `parentWords is one word (${offered}). If it is a greeting, it is not a child's name. Otherwise it is the child's name, including an unusual name: keep it in children and warmly acknowledge it as the child's name, not as the person you are texting. Do not address them by that name. Do not ask the child's name again, and do not ask what to call the parent. Gently pick up one opener item that is still unanswered, the age or the city, and ask that one question. Continuing an unanswered opener item is not a re-ask. A re-ask is asking for something they already gave. If the city and the ages are both already known, do not ask either. This reading wins on this turn, including over a later note that would ask the kids' names or treat the unanswered city or age as already answered.`
       : readingForModel(input),
     // Lit, a field named `next` is spoken as "Next up". The same item rides as
     // `alsoOpen`, after `answering`. Dark keeps `next` so a recorded prompt keeps its bytes.
@@ -2429,6 +2539,10 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       // link is and the Google screen in front of it.
       ...(input.kidActivities ? { kidActivities: input.kidActivities } : {}),
       ...(googleScreenInFacts(input.step) ? { googleLink: GOOGLE_LINK_FACTS } : {}),
+      // Only a Google-step turn answering an ask already sent, so other turns keep their bytes.
+      ...(answeringSentGoogleAsk(input) ? { googleAskAnswer: GOOGLE_ASK_ANSWER } : {}),
+      // Only after the model captured that the baby has not arrived, so other turns keep their bytes.
+      ...(input.expecting === true ? { expecting: EXPECTING_BEFORE_CITY } : {}),
       // Absent unless this turn already read the city's page, so other turns keep their bytes.
       ...(input.registrationOpening
         ? {
@@ -4381,6 +4495,86 @@ export async function speakFriend(
       if (firstTextFriendReadEnabled() && composed.expecting === true) capture.expecting = true;
       // The model's fields, not the parent's words. An omitted field changes nothing.
       if (input.parentWords.trim().length > 0) capture = applyModelAnswer(capture, composed);
+      // A this-turn name skip with no question of their own keeps the correction
+      // and adds the skip note. A correction that asks for a question or the next
+      // step is replaced. Answer retries stay as they are. When they also asked,
+      // answering stays first.
+      const turnRetry = (
+        reason: Parameters<typeof retryProblem>[0],
+        detail?: string,
+        judgeInput?: FriendVoiceInput,
+      ): string => {
+        if (
+          nameSkippedThisTurn(input, capture) &&
+          !parentAskedThisTurn(input, composed.parentQuestion === true)
+        ) {
+          // The open name turn, not the step the skip would advance to. A
+          // google-step correction would tell Hale they said yes to the link.
+          return skippedNameRetry(reason, detail, input).problem;
+        }
+        return retryProblem(reason, detail, judgeInput);
+      };
+      // A find's first speak is replaced. Keep the capture, skip prose-only
+      // checks, and still refuse a draft that argued a child's name, a missing
+      // model field, or a refused schedule add. Those three can still change
+      // what this turn stores. Walk hand-off stays on replyDiscardedWhen below.
+      if (await options.proseHeldWhen?.(capture)) {
+        if (await options.replyDiscardedWhen?.(capture)) {
+          return {
+            prose: '',
+            bubbles: [],
+            capture,
+            step: input.step,
+            asks: marks.asks,
+            placeAsk: marks.placeAsk,
+          };
+        }
+        const heldDraft = composed.reply.trim();
+        if (composed.arguedName === true) {
+          noteRefusal({ reason: 'argued_name', step: input.step, prompt }, 'unusable');
+          return {
+            fail: 'unusable',
+            capture,
+            retry: {
+              draft: heldDraft,
+              problem: turnRetry('argued_name', undefined, input),
+            },
+          };
+        }
+        if (friendVoiceModelFieldsEnabled() && modelFieldsMissing(composed)) {
+          noteRefusal({ reason: 'model_fields', step: input.step, prompt }, 'unusable');
+          return {
+            fail: 'unusable',
+            capture: captureKeepingNameSkip(capture, empty),
+            retry: { draft: heldDraft, problem: turnRetry('model_fields') },
+          };
+        }
+        const refusedAdds = countRejectedScheduleAdds(composed.capture, limits);
+        if (refusedAdds > 0) {
+          noteRefusal(
+            {
+              reason: 'schedule_add_refused',
+              refusedAdds,
+              step: input.step,
+              prompt,
+            },
+            'unusable',
+          );
+          return {
+            fail: 'unusable',
+            capture,
+            retry: { draft: heldDraft, problem: turnRetry('schedule') },
+          };
+        }
+        return {
+          prose: heldDraft,
+          bubbles: [],
+          capture,
+          step: input.step,
+          asks: marks.asks,
+          placeAsk: marks.placeAsk,
+        };
+      }
       if (composed.deniesCapability === true) {
         noteRefusal({ reason: 'denies_capability', step: input.step, prompt }, 'unusable');
         if (!last) {
@@ -4389,7 +4583,7 @@ export async function speakFriend(
             capture,
             retry: {
               draft: composed.reply.trim(),
-              problem: retryProblem('denies_capability', undefined, input),
+              problem: turnRetry('denies_capability', undefined, input),
             },
           };
         }
@@ -4406,7 +4600,7 @@ export async function speakFriend(
           capture,
           retry: {
             draft: composed.reply.trim(),
-            problem: retryProblem(friendRead, undefined, input),
+            problem: turnRetry(friendRead, undefined, input),
           },
         };
       }
@@ -4440,7 +4634,7 @@ export async function speakFriend(
           capture,
           retry: {
             draft: composed.reply.trim(),
-            problem: retryProblem(wordProblem, undefined, input),
+            problem: turnRetry(wordProblem, undefined, input),
           },
         };
       }
@@ -4468,7 +4662,7 @@ export async function speakFriend(
               ...input,
               retry: {
                 draft: composed.reply.trim(),
-                problem: retryProblem(wordProblem, undefined, input),
+                problem: turnRetry(wordProblem, undefined, input),
               },
             },
             true,
@@ -4501,7 +4695,7 @@ export async function speakFriend(
                 ...input,
                 retry: {
                   draft: composed.reply.trim(),
-                  problem: retryProblem('kids_name_again', undefined, input),
+                  problem: turnRetry('kids_name_again', undefined, input),
                 },
               },
               true,
@@ -4522,7 +4716,7 @@ export async function speakFriend(
                 ...input,
                 retry: {
                   draft: composed.reply.trim(),
-                  problem: retryProblem('kids_name_again', undefined, input),
+                  problem: turnRetry('kids_name_again', undefined, input),
                 },
               },
               true,
@@ -4543,7 +4737,7 @@ export async function speakFriend(
                 ...input,
                 retry: {
                   draft: composed.reply.trim(),
-                  problem: retryProblem('kids_name_again', 'continue', input),
+                  problem: turnRetry('kids_name_again', 'continue', input),
                 },
               },
               true,
@@ -4597,13 +4791,12 @@ export async function speakFriend(
           capture,
           retry: {
             draft: composed.reply.trim(),
-            problem: retryProblem(katWalk, undefined, input),
+            problem: turnRetry(katWalk, undefined, input),
           },
         };
       }
       // Lit, a bubble past about one phone line is repacked from the model's own
-      // sentences. A sentence past that line breaks at a pause, then a word,
-      // never inside a name, a URL, or a number. Nothing is added or dropped.
+      // sentences. A sentence stays whole. Nothing is added or dropped.
       if (intakeKatWalkEnabled()) composed = splitLongBubbles(composed, KAT_BUBBLE_SOFT);
       // A health activity stays with the parent who said it. The reply does not repeat it.
       if (threadOnboardingV2Enabled()) {
@@ -4614,7 +4807,7 @@ export async function speakFriend(
             return {
               fail: 'unusable',
               capture,
-              retry: { draft: composed.reply.trim(), problem: retryProblem('health_echo') },
+              retry: { draft: composed.reply.trim(), problem: turnRetry('health_echo') },
             };
           }
           const kept = replyWithoutHealthNames(composed.reply, phrases).trim();
@@ -4640,8 +4833,8 @@ export async function speakFriend(
         noteRefusal({ reason: 'model_fields', step: input.step, prompt }, 'unusable');
         return {
           fail: 'unusable',
-          capture: empty,
-          retry: { draft, problem: retryProblem('model_fields') },
+          capture: captureKeepingNameSkip(capture, empty),
+          retry: { draft, problem: turnRetry('model_fields') },
         };
       }
       // A refused add means the reply may confirm a reminder that was never written.
@@ -4659,7 +4852,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('schedule') },
+          retry: { draft, problem: turnRetry('schedule') },
         };
       }
       // The claim gate, onboarding's half (VIL-538): this lane sends straight to the
@@ -4671,7 +4864,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('unbacked_save') },
+          retry: { draft, problem: turnRetry('unbacked_save') },
         };
       }
       // VIL-641: once the place is declined, a reply that asks for one goes back to
@@ -4682,7 +4875,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('place_closed') },
+          retry: { draft, problem: turnRetry('place_closed') },
         };
       }
       const judgeInput = {
@@ -4702,7 +4895,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('stop_still_asking') },
+          retry: { draft, problem: turnRetry('stop_still_asking') },
         };
       }
       // After a yes, the link is the next step: the reply points at it and asks nothing.
@@ -4726,7 +4919,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('join') },
+          retry: { draft, problem: turnRetry('join') },
         };
       }
       // The step offers only the link the parent sends themselves, so a reply that says
@@ -4736,7 +4929,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('join') },
+          retry: { draft, problem: turnRetry('join') },
         };
       }
       // With the group flag on, code puts the number under the reply only for their
@@ -4757,7 +4950,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('join', 'page') },
+          retry: { draft, problem: turnRetry('join', 'page') },
         };
       }
       if (
@@ -4773,7 +4966,7 @@ export async function speakFriend(
           capture,
           retry: {
             draft,
-            problem: retryProblem(
+            problem: turnRetry(
               'join',
               cardRides(judgeInput.step) || saysYesToAConnector(input, capture)
                 ? 'card'
@@ -4792,7 +4985,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('join') },
+          retry: { draft, problem: turnRetry('join') },
         };
       }
       const { linkFollows: _linkFollows, ...rest } = options;
@@ -4822,7 +5015,9 @@ export async function speakFriend(
               ...(intakeKatWalkEnabled()
                 ? {
                     closedThis:
-                      (connectorJustClosed(capture) || input.holdOffers === true) &&
+                      (connectorJustClosed(capture) ||
+                        input.holdOffers === true ||
+                        nameSkippedThisTurn(input, capture)) &&
                       !parentAskedThisTurn(input, composed.parentQuestion === true),
                   }
                 : {}),
@@ -4837,6 +5032,8 @@ export async function speakFriend(
           ? { deniesOpeningDate: composed.deniesOpeningDate }
           : {}),
         ...(composed.saysNothing !== undefined ? { saysNothing: composed.saysNothing } : {}),
+        findAsk: capture.findAsk ?? null,
+        findExclude: capture.findExclude ?? [],
       };
       // A card is for one connector. The model lists what the reply offers to connect.
       const linkInPlay = judgeOptions.linkFollows === true || Boolean(judgeOptions.link);
@@ -4846,7 +5043,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('other_connector') },
+          retry: { draft, problem: turnRetry('other_connector') },
         };
       }
       const bubblesFor = (text: string): { bubbles: string[]; judgedText: string } | null => {
@@ -4878,7 +5075,7 @@ export async function speakFriend(
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('no_group_bubble') },
+          retry: { draft, problem: turnRetry('no_group_bubble') },
         };
       }
       if (!assembled) return { fail: 'unusable', capture };
@@ -4972,13 +5169,22 @@ export async function speakFriend(
         }
       }
       // The promises no row can ever back, refused here as dispatch refuses them.
-      if (judged.ok && claimsNoLedgerCanBack(sentText).length > 0) {
-        noteRefusal({ reason: 'unbacked_claim', step: input.step, prompt }, 'unusable');
-        return {
-          fail: 'unusable',
-          capture,
-          retry: { draft, problem: retryProblem('unbacked_claim') },
-        };
+      // The model names the kind. A failed read invents no claim and leaves this draft.
+      if (judged.ok) {
+        const kindRead = await readOutboundClaimKinds({
+          body: sentText,
+          language: input.language,
+          timeZone: input.timeZone,
+          now: input.now,
+        });
+        if (neverBackableFromRead(kindRead).length > 0) {
+          noteRefusal({ reason: 'unbacked_claim', step: input.step, prompt }, 'unusable');
+          return {
+            fail: 'unusable',
+            capture,
+            retry: { draft, problem: turnRetry('unbacked_claim') },
+          };
+        }
       }
       // The judge refuses a bubble past the cap. Ask once for shorter bubbles.
       // A rewrite that is still over, or a last draft, is split at the model's
@@ -5014,7 +5220,7 @@ export async function speakFriend(
         const askedLength = (input.retry?.problem ?? '').includes('about 80 characters');
         if (overCap && !askedLength && !last && !lengthSettledHere) {
           const closedSchedule = capture.scheduleDone && capture.scheduleAdds.length === 0;
-          const problem = retryProblem(
+          const problem = turnRetry(
             'topic',
             'bubble_length',
             closedSchedule ? judgeInput : input,
@@ -5025,7 +5231,7 @@ export async function speakFriend(
           );
           return {
             fail: 'unusable',
-            capture: closedSchedule ? capture : empty,
+            capture: closedSchedule ? capture : captureKeepingNameSkip(capture, empty),
             retry: { draft: sentProse, problem },
           };
         }
@@ -5047,11 +5253,48 @@ export async function speakFriend(
             capture,
             retry: {
               draft: sentProse,
-              problem: retryProblem('question', 'parent_asked', input),
+              problem: turnRetry('question', 'parent_asked', input),
             },
           };
         }
         const proseOut = overCap ? settleLitWalkReply(sentProse).text : sentProse;
+        // The draft's own field, not the parent's words. Only the first draft:
+        // the one rewrite is sent either way, and this check never drops the turn.
+        if (composed.expecting === true && prompt === 'full' && input.retry == null) {
+          const reader: ExpectingDraftReader | null =
+            options.readExpectingDraft ?? sharedExpectingDraftReader();
+          let reading: { asksDueOrNewbornBeforeCity: boolean } | null = null;
+          if (!reader) {
+            console.info(
+              { reason: 'expecting_check_unavailable', step: input.step },
+              'onboarding-friend: expecting draft check skipped',
+            );
+          } else {
+            try {
+              reading = await reader(composed.reply.trim());
+            } catch (err) {
+              console.info(
+                {
+                  reason: 'expecting_check_failed',
+                  detail: err instanceof Error ? err.constructor.name : 'unknown',
+                  step: input.step,
+                },
+                'onboarding-friend: expecting draft check unreadable',
+              );
+            }
+          }
+          if (reading?.asksDueOrNewbornBeforeCity === false) {
+            noteRefusal({ reason: 'expecting_before_city', step: input.step, prompt }, 'unusable');
+            return {
+              fail: 'unusable',
+              capture,
+              retry: {
+                draft: composed.reply.trim(),
+                problem: turnRetry('expecting_before_city', undefined, input),
+              },
+            };
+          }
+        }
         return {
           prose: proseOut,
           bubbles: sentBubbles,
@@ -5093,7 +5336,7 @@ export async function speakFriend(
           capture,
           retry: {
             draft,
-            problem: retryProblem(
+            problem: turnRetry(
               judged.reason,
               nameDecline ? 'name_declined' : parentAsked ? 'parent_asked' : judged.detail,
               judgeInput,
@@ -5263,13 +5506,15 @@ export async function speakFriend(
   // reply was off: the retry writes from where the walk now is, so the model
   // is not left asking for what it was just told.
   const declinedName = first.retry?.problem.startsWith('They would rather not share a name.');
-  const heldName = first.retry?.problem.includes('Do not ask the city or the ages');
+  const heldName = first.retry?.problem.includes("Do not ask the child's name again");
   // A closed connector stays the step for the retry, so the rewrite accepts the no
   // instead of being pointed at the next connect.
   const holdAsk =
     intakeKatWalkEnabled() &&
     (first.retry?.problem.includes("Leave the walk's next question out") === true ||
-      connectorJustClosed(first.capture));
+      first.retry?.problem.includes('They skipped a name.') === true ||
+      connectorJustClosed(first.capture) ||
+      nameSkippedThisTurn(input, first.capture));
   const advanced =
     first.fail === 'unusable' && !holdAsk ? advancedInput(input, first.capture) : null;
   const retryBase = advanced?.input ?? input;
@@ -5298,6 +5543,9 @@ export async function speakFriend(
           : ` This message should ${askInWords(nextStep, retryBase)}.`;
   const retryInput = {
     ...retryBase,
+    // The first draft's own capture. The retry prompt can carry the expecting fact
+    // even when the walk step did not move.
+    ...(first.capture.expecting === true ? { expecting: true } : {}),
     retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
   };
   const keepAnswering = friendVoiceKeepAnsweringEnabled();
@@ -5419,6 +5667,27 @@ function replyAsksCityAndAges(reply: string): boolean {
   return /\bcity\b|\btown\b/i.test(reply) && /\bhow old\b|\bages?\b/i.test(reply);
 }
 
+function replyAsksCity(reply: string): boolean {
+  return /\bcity\b|\btown\b/i.test(reply);
+}
+
+function replyAsksAges(reply: string): boolean {
+  return /\bhow old\b|\bages?\b/i.test(reply);
+}
+
+/** Checklist and stored labels, not the parent's words. */
+function cityAlreadyGiven(input: FriendVoiceInput): boolean {
+  return Boolean(input.placeLabel?.trim()) || input.checklist?.postal === true;
+}
+
+function agesAlreadyGiven(input: FriendVoiceInput): boolean {
+  return (
+    Boolean(input.agesLabel?.trim()) ||
+    (input.ageMonths?.length ?? 0) > 0 ||
+    input.checklist?.ages === true
+  );
+}
+
 export function friendReadProblem(
   input: FriendVoiceInput,
   composed: FriendComposed,
@@ -5427,13 +5696,15 @@ export function friendReadProblem(
   // forced into children. Retry only when the draft itself says a name is not a name.
   if (composed.arguedName === true) return 'argued_name';
   const prior = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
-  if (
-    composed.reasked === true ||
-    (prior != null &&
-      replyAsksCityAndAges(prior.body) &&
-      /\bcity\b|\btown\b|\bhow old\b|\bages?\b/i.test(composed.reply))
-  ) {
-    return 'reasked';
+  // Continuing an unanswered opener item is not a re-ask. Asking the opener
+  // pair again, or asking an item they already gave, is.
+  if (composed.reasked === true) return 'reasked';
+  if (prior != null && replyAsksCityAndAges(prior.body)) {
+    const asksCity = replyAsksCity(composed.reply);
+    const asksAges = replyAsksAges(composed.reply);
+    if (asksCity && asksAges) return 'reasked';
+    if (asksCity && cityAlreadyGiven(input)) return 'reasked';
+    if (asksAges && agesAlreadyGiven(input)) return 'reasked';
   }
   if (composed.expecting === true && composed.stillAsksAge === true) return 'expecting_age';
   const town = input.zipTown?.city;
@@ -5463,6 +5734,163 @@ export type KatWalkProblem =
   | 'labels_step'
   | 'connect_with_answer'
   | 'connector_closed';
+
+/**
+ * Kat walk. This turn skipped a name whose checklist item was still open.
+ * A later turn, after that item is already closed, does not count.
+ */
+export function nameSkippedThisTurn(
+  input: Pick<FriendVoiceInput, 'checklist'>,
+  capture: Pick<OnboardingCapture, 'nameDeclined' | 'kidsNamesDeclined'>,
+): boolean {
+  if (!intakeKatWalkEnabled() || !input.checklist) return false;
+  const parentSkip = capture.nameDeclined === true && input.checklist.name !== true;
+  const kidsSkip = capture.kidsNamesDeclined === true && input.checklist.kids !== true;
+  return parentSkip || kidsSkip;
+}
+
+/** Retry text for a this-turn name skip. Accept the skip. Ask nothing. */
+const NAME_SKIPPED_RETRY =
+  'They skipped a name. Accept that in a few words. This reply asks nothing: not that name, not the next item. Set asksCount to 0. Write it again.';
+
+export type SkippedNameRetryAction = 'kept' | 'replaced' | 'left';
+
+/**
+ * This-turn name skip, and the parent did not ask. Decide by reason and detail.
+ * Keep a correction that does not ask for a question, and add the skip note.
+ * Where a correction mixes a real fix with a question or next-step ask, keep
+ * the fix and drop the ask. Replace a correction that is only that ask. Leave
+ * answer retries alone.
+ */
+export function skippedNameRetry(
+  reason: Parameters<typeof retryProblem>[0],
+  detail?: string,
+  input?: FriendVoiceInput,
+): { action: SkippedNameRetryAction; problem: string } {
+  const original = retryProblem(reason, detail, input);
+  if (
+    reason === 'dropped_ask' ||
+    reason === 'connect_with_answer' ||
+    detail === 'parent_asked' ||
+    detail === 'answer_missing' ||
+    detail === 'answer_not_first' ||
+    detail === 'answer_asks'
+  ) {
+    return { action: 'left', problem: original };
+  }
+  if (reason === 'too_long' || (reason === 'topic' && detail === 'bubble_length')) {
+    const length = retryProblem('topic', 'bubble_length', input);
+    return {
+      action: reason === 'too_long' ? 'replaced' : 'kept',
+      problem: `${length} ${NAME_SKIPPED_RETRY}`,
+    };
+  }
+  const mixed = skippedNameMixedCorrection(reason, detail, input);
+  if (mixed) return { action: 'replaced', problem: `${mixed} ${NAME_SKIPPED_RETRY}` };
+  if (skippedNameAsksQuestionOrNext(reason, detail)) {
+    return { action: 'replaced', problem: NAME_SKIPPED_RETRY };
+  }
+  return { action: 'kept', problem: `${original} ${NAME_SKIPPED_RETRY}` };
+}
+
+/** Corrections that ask for a question or the next walk step, with no separate fix to keep. */
+function skippedNameAsksQuestionOrNext(
+  reason: Parameters<typeof retryProblem>[0],
+  detail?: string,
+): boolean {
+  if (reason === 'question') {
+    return detail !== 'asks_nothing';
+  }
+  if (reason === 'topic') {
+    return (
+      detail !== 'negative_frame' &&
+      detail !== 'too_many_bubbles' &&
+      detail !== 'listings before they said what the kids do'
+    );
+  }
+  return false;
+}
+
+/** A real fix mixed with a question or next-step ask. Keep the fix. Drop the ask. */
+function skippedNameMixedCorrection(
+  reason: Parameters<typeof retryProblem>[0],
+  detail: string | undefined,
+  input: FriendVoiceInput | undefined,
+): string | null {
+  if (reason === 'expecting_age') {
+    return 'They are expecting, and that answers ages. One warm short line in your own words. Do not ask how old the baby is. Do not invent an age or a birth date. Write the reply again.';
+  }
+  if (reason === 'activities_again') {
+    return 'You already asked what activities, lessons, or sports they do, or they already asked to find a class. Do not ask that again. When facts.findLines has lines, name up to two of them. Keep the activity in facts.findAsk. Do not answer a drum or piano ask with a different activity. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, name the nearest alternative in the lines. Write the reply again.';
+  }
+  if (reason === 'kids_name_again' && detail !== 'continue') {
+    return "You already asked the child's name. Do not ask it again. When facts.findLines has lines, name up to two of them. Write the reply again.";
+  }
+  if (reason === 'place_closed') {
+    return 'They turned the place down twice, so it is settled, and the draft asked for it again. Accept the no, with no code, ZIP or town in it.';
+  }
+  if (reason === 'topic' && detail === 'too_many_bubbles') {
+    return 'Too many bubbles. At most two picks, one line each. A blank line between bubbles. Write it again.';
+  }
+  if (reason === 'invented' && detail === 'bare_nothing') {
+    return 'The search came back empty. Do not stop at nothing. Say first that nothing fits, then name the nearest alternative in facts.findLines. Set saysNothing only when facts.search.empty is true. Write it again.';
+  }
+  if (reason === 'invented' && detail === 'unsearched_nothing') {
+    return 'Do not say nothing. Nothing is allowed only when facts.search ran and facts.search.empty is true. When facts.findLines has lines, name up to two. When the only lines have misses, say first that nothing fits, then name that alternative. Write it again.';
+  }
+  if (reason === 'stop_still_asking') {
+    return 'It set stopAsking and still asked a question. stopAsking ends the conversation, so that question would never be answered. If the parent asked Hale to stop, write a close that asks nothing; if not, set stopAsking false.';
+  }
+  if (reason === 'identity' && detail === 'price' && threadOnboardingV2Enabled()) {
+    return 'They asked what Hale itself costs. Do not quote a Hale price. Say villagehale.com has those details. A class or camp price is not this: say the price from the find line when it is there, and when it is not, say that. Write it again.';
+  }
+  if (reason === 'premature') {
+    return 'It says the connector is already on. It is not until they tap the link.';
+  }
+  if (reason === 'other_connector') {
+    return "The draft offered to connect the connector this step is not (Gmail on the calendar step, the calendar on the Gmail step), but the link under it connects only this step's.";
+  }
+  if (reason === 'labels_step') {
+    return "Leave the walk's next question out. A line labels or announces a step.";
+  }
+  if (reason === 'postal_opener') {
+    return 'Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again.';
+  }
+  if (reason === 'topic' && detail === 'listings before they said what the kids do') {
+    return 'It listed classes before they said what the kids do. Name only what facts or the parent gave.';
+  }
+  if (reason === 'invented' && detail === 'listings before they said what the kids do') {
+    return 'It listed classes before they said what the kids do. Name only what facts or the parent gave.';
+  }
+  if (reason === 'argued_name' && input && offeredKidName(input)) {
+    const name = offeredKidName(input);
+    return `parentWords is one word (${name}). If it is a greeting, it is not a name. Otherwise accept it the first time, including an unusual name, and put it in children. Warmly acknowledge it as the child's name. Do not ask the child's name again, and do not ask what to call the parent. Write the reply again.`;
+  }
+  if (reason === 'reasked') {
+    const again =
+      input && offeredKidName(input)
+        ? "You asked again for something they already gave, or you asked the opener again. Say the child's name back. Do not ask the child's name again, and do not ask what to call the parent. Write the reply again."
+        : 'You acknowledged an answer and asked the same thing again. Write the reply again.';
+    if (input && input.findLines.length > 0) {
+      return `${again} Name a class from the find lines. Do not ask the name in place of naming the class.`;
+    }
+    return again;
+  }
+  return null;
+}
+
+/** A refused draft still carries a this-turn name skip, so the retry does not advance. */
+function captureKeepingNameSkip(
+  capture: OnboardingCapture,
+  fallback: OnboardingCapture,
+): OnboardingCapture {
+  if (!capture.nameDeclined && !capture.kidsNamesDeclined) return fallback;
+  return {
+    ...fallback,
+    nameDeclined: capture.nameDeclined,
+    kidsNamesDeclined: capture.kidsNamesDeclined,
+  };
+}
 
 /** The open connector this draft just closed. A name is not one: the walk may move on. */
 export function connectorJustClosed(capture: OnboardingCapture): boolean {
@@ -5595,7 +6023,7 @@ function splitLongBubbles(composed: FriendComposed, max: number = KAT_BUBBLE_MAX
       .filter((line) => line.length > 0);
     const pieces = lines.flatMap((line) => {
       if (line.length <= max) return [line];
-      const packed = packSentencesWhole(line, KAT_BUBBLE_HOLD) ?? bubblesWithin(line, max);
+      const packed = packSentencesWhole(line) ?? line;
       return packed
         .split(/\n\n/u)
         .map((piece) => piece.trim())
@@ -5628,6 +6056,7 @@ export function retryProblem(
     | 'reasked'
     | KatWalkProblem
     | 'expecting_age'
+    | 'expecting_before_city'
     | 'denies_capability'
     | 'zip_unreacted'
     | 'postal_opener'
@@ -5642,13 +6071,13 @@ export function retryProblem(
     case 'argued_name': {
       const name = input ? offeredKidName(input) : null;
       return name
-        ? `parentWords is one word (${name}). If it is a greeting, it is not a name. Otherwise accept it the first time, including an unusual name, and put it in children. Say it back. Do not ask the city or the ages again. Write the reply again.`
+        ? `parentWords is one word (${name}). If it is a greeting, it is not a name. Otherwise accept it the first time, including an unusual name, and put it in children. Warmly acknowledge it as the child's name. Do not ask the child's name again, and do not ask what to call the parent. Pick up one opener item that is still unanswered, the age or the city, unless both are already known. Write the reply again.`
         : 'If they gave a child\'s name, accept it the first time, including an unusual name. A greeting is not a name. Write the reply again.';
     }
     case 'reasked': {
       const again =
         input && offeredKidName(input)
-          ? 'You asked the city and the ages again after they gave a name. Say the name back and ask one thing you have not asked. Do not ask the city or the ages. Write the reply again.'
+          ? "You asked again for something they already gave, or you asked the opener again. Say the child's name back. Do not ask the child's name again, and do not ask what to call the parent. Pick up one opener item that is still unanswered, the age or the city, unless both are already known. Write the reply again."
           : 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
       if (input && input.findLines.length > 0) {
         return `${again} Name a class from the find lines. Do not ask the name in place of naming the class.`;
@@ -5657,6 +6086,8 @@ export function retryProblem(
     }
     case 'expecting_age':
       return 'They are expecting, and that answers ages. One warm short line in your own words, then one question about what they are looking for: an older sibling, prenatal or new-baby classes, or nothing yet. Do not ask how old the baby is. Do not invent an age or a birth date. Write the reply again.';
+    case 'expecting_before_city':
+      return 'They are expecting. Ask the due date, or what a newborn needs, before the city. Do not ask how old the baby is. Do not invent an age or a birth date. Write the reply again.';
     case 'denies_capability':
       return 'You can open an activity link and you can offer to sign a child up, stopping at payment. Do not say you cannot. Write the reply again.';
     case 'zip_unreacted': {
@@ -5732,6 +6163,9 @@ export function retryProblem(
       if (detail === 'unpriced_next') {
         return 'They asked the price, and the find line has no price. Say that, and give the closest real next step: put that class ref in square brackets, or ask one question. Do not stall, and do not send them to villagehale.com. Write it again.';
       }
+      if (detail === 'name_skipped') {
+        return NAME_SKIPPED_RETRY;
+      }
       if (detail === 'asks_nothing') {
         if (threadOnboardingV2Enabled() && input?.step === 'google') {
           return 'They said yes to the Google link. One bubble, no question mark. Set asks false, connectGoogle true, and connectorsOffered to gmail and calendar. The words "the link" come before "above". Do not ask about reminders or a next step.';
@@ -5750,7 +6184,10 @@ export function retryProblem(
         : `Exactly one question: ${askInWords(input?.step, input)}. Never ask for something already known.`;
     case 'privacy':
       if (detail === 'name_declined') {
-        return `They would rather not share a name. Accept that and ask the next thing the way a friend would, in one short line. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`;
+        if (intakeKatWalkEnabled()) {
+          return 'They would rather not share a name. Accept that in a few words. This reply asks nothing: not that name, not the next item. Do not describe what you see, read, or keep.';
+        }
+        return 'They would rather not share a name. Accept that and ask the next thing the way a friend would, in one short line. Do not say next, next up, or to start. Do not describe what you see, read, or keep.';
       }
       if (intakeKatWalkEnabled()) {
         return "Leave the walk's next question out. It described access in a way that is not true. Do not describe what is shared or kept. Write it again in one or two short lines.";
@@ -5759,8 +6196,8 @@ export function retryProblem(
     case 'invented':
       if (detail === 'unsearched_nothing' || detail === 'bare_nothing') {
         return detail === 'bare_nothing'
-          ? 'The search came back empty. Do not stop at nothing. Name the nearest alternative in facts.findLines, or ask whether a nearby age, another part of the city, or another session would do. End with exactly one question. Set saysNothing only when facts.search.empty is true. Write it again.'
-          : 'Do not say nothing. Nothing is allowed only when facts.search ran and facts.search.empty is true. When facts.findLines has lines, name up to two and ask one question. When the only lines have misses, say nothing fits and name that alternative. Write it again.';
+          ? 'The search came back empty. Do not stop at nothing. Say first that nothing fits, then name the nearest alternative in facts.findLines, or ask whether a nearby age, another part of the city, or another session would do. End with exactly one question. Set saysNothing only when facts.search.empty is true. Write it again.'
+          : 'Do not say nothing. Nothing is allowed only when facts.search ran and facts.search.empty is true. When facts.findLines has lines, name up to two and ask one question. When the only lines have misses, say first that nothing fits, then name that alternative. Write it again.';
       }
       if (detail === 'registration_unposted') {
         return 'The reply claims the page gives no opening date, and the page states one. Set deniesOpeningDate to false and do not claim there is no opening date. Write the reply again.';
@@ -5932,6 +6369,7 @@ function advancedInput(
       ...judged,
       checklist: checklistAfter(input.checklist, settled),
       ...(settled.placeDeclined ? { placeDeclined: true } : {}),
+      ...(settled.expecting === true ? { expecting: true } : {}),
     },
     settled,
   };
@@ -6090,7 +6528,9 @@ function groupBubbleInventions(
     ...findInventedFacts(bubble, slots),
     ...mentionsOutsideSlots(bubble, PRICE, slots),
     ...weekdaysOutsideSlots(bubble, [...slots, ...weekdaysOfDates(slots, input.now)]),
-    ...(PRICE_WORD.test(prose) && !group.lines.some((line) => PRICE_WORD.test(line))
+    ...(PRICE_WORD.test(prose) &&
+    !group.lines.some((line) => PRICE_WORD.test(line)) &&
+    !(findLinesHaveNoPrice(group.lines) && unlistedFeeOnly(prose))
       ? ['price']
       : []),
     ...quotesOutsideSlots(bubble, slots),
@@ -6530,21 +6970,12 @@ export function createFriendVoiceComposer(
         options?.fast && !fallback
           ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
           : pickLane(skill.meta.task);
-      const current = friendVoiceContext(input);
-      const currentJson = JSON.stringify(current);
-      const append = intakeAppendPromptEnabled()
-        ? intakeAppendMessages({
-            prior: input.priorIntakePrompt ?? [],
-            lastStateJson: input.priorIntakeState ?? null,
-            current,
-            currentJson,
-          })
-        : { priorMessages: [] as IntakePromptMessage[], userMessage: currentJson };
+      const append = intakeComposerAppend(input);
       lastAppend = intakeAppendPromptEnabled()
         ? {
             priorMessages: append.priorMessages,
             userMessage: append.userMessage,
-            currentJson,
+            currentJson: append.currentJson,
           }
         : null;
       const { value } = await forceToolJson({

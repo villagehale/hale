@@ -7,8 +7,10 @@ import {
   SIGNUP_PENDING_APPROVAL_REPLY_SKILL,
   SIGNUP_PLAN_HANDOFF_SKILL,
   SIGNUP_PLAN_HARDENING_SKILL,
+  SIGNUP_PLAN_NO_LINK_SKILL,
   SIGNUP_PLAN_REPLY_SKILL,
   SIGNUP_PLAN_THIS_TURN_SKILL,
+  clocksIn,
   createPlanReplyWriter,
   latestParentWords,
   planReplyBody,
@@ -17,6 +19,7 @@ import {
   planReplyUserMessage,
   planReplyUsesHandoffSkill,
   planReplyUsesHardeningSkill,
+  planReplyUsesNoLinkSkill,
   planReplyUsesTermsSkill,
   planReplyUsesThisTurnSkill,
   planReplyViolations,
@@ -99,6 +102,42 @@ describe('the plan reply gate', () => {
       'invented figure: a time that is not in the facts',
     );
     expect(planReplyViolations('It opens at 7:00 a.m. Which day first?', FACTS)).toEqual([]);
+  });
+
+  it('reads a trailing pm on the Prod gymnastics range as evening, including the start', () => {
+    // Prod, 2026-12-30: session label `Tue 6:45-7:45pm, Jan 5–Mar 2`. The parser
+    // used to take 6:45 as morning, so a correct 6:45 PM draft was refused as an
+    // invented figure and the parent got nothing.
+    const label = 'Tue 6:45-7:45pm, Jan 5–Mar 2';
+    expect(clocksIn(label)).toEqual([18 * 60 + 45, 19 * 60 + 45]);
+    const facts: PlanReplyFacts = {
+      ...FACTS,
+      sessions: [
+        {
+          label,
+          startsAt: '2027-01-05T23:45:00.000Z',
+          endsAt: '2027-01-06T00:45:00.000Z',
+          priceCents: 6210,
+        },
+      ],
+      maxPriceCents: 6210,
+    };
+    expect(
+      planReplyViolations('Gymnastics is Tuesday 6:45 PM to 7:45 PM. Want the link?', facts),
+    ).toEqual([]);
+    expect(planReplyViolations('I will text you at 6:30 PM.', facts)).toContain(
+      'invented figure: a time that is not in the facts',
+    );
+  });
+
+  it.each([
+    ['6:45-7:45pm', [18 * 60 + 45, 19 * 60 + 45]],
+    ['6:45pm-7:45pm', [18 * 60 + 45, 19 * 60 + 45]],
+    ['11:30am-12:30pm', [11 * 60 + 30, 12 * 60 + 30]],
+    ['11:30-12:30pm', [11 * 60 + 30, 12 * 60 + 30]],
+    ['18:45', [18 * 60 + 45]],
+  ] as const)('reads the common session clock %s', (label, expected) => {
+    expect(clocksIn(label)).toEqual([...expected]);
   });
 
   it('allows a fee that is in the bound listing facts', () => {
@@ -230,7 +269,92 @@ describe('the plan reply gate', () => {
     );
     expect(open.facts.signupAsk).toBe('yes_no');
     expect(open.facts.alsoQueueing).toBeUndefined();
+    expect(open.facts.opensAt).toBeUndefined();
     expect(open.facts.terms.runsNow).toBe(true);
+  });
+
+  it('does not give an already-open approval a queue note or a made-up open clock', () => {
+    // Prod, 2026-12-30: Toronto ActiveNet Gymnastics - Beginner 205038 was already
+    // open. After the yes the confirmation writer was handed alsoQueueing and
+    // opensAt "Wed Dec 30 at 3:12 PM" (the yes instant, not a future open).
+    const approved = JSON.parse(
+      planReplyUserMessage(
+        {
+          ...FACTS,
+          moment: 'approved',
+          childFirstName: 'Ada',
+          activityLabel: 'Gymnastics - Beginner',
+          opensAt: { local: 'Wed Dec 30 at 3:12 PM', timeZone: 'America/Toronto' },
+          sessions: [
+            {
+              label: 'Tue 6:45-7:45pm, Jan 5–Mar 2',
+              startsAt: '2027-01-05T23:45:00.000Z',
+              endsAt: '2027-01-06T00:45:00.000Z',
+              priceCents: 6210,
+            },
+          ],
+          maxPriceCents: 6210,
+          terms: {
+            free: false,
+            rates: [{ rate: 'flat', cents: 6210 }],
+            residency: 'unknown',
+            tax: 'unknown',
+            refund: null,
+            ageFit: 'in_band',
+            ageBand: 'at least 4 and less than 12',
+            prerequisite: { required: 'no', quote: null },
+            priorChargeUnknown: false,
+            unread: [],
+            runsNow: true,
+          },
+        },
+        null,
+      ),
+    );
+    expect(approved.facts.alsoQueueing).toBeUndefined();
+    expect(approved.facts.opensAt).toBeUndefined();
+    expect(approved.facts.terms.runsNow).toBe(true);
+    expect(approved.facts.signupAsk).toBeUndefined();
+    expect(
+      planReplyUsesThisTurnSkill({
+        ...FACTS,
+        moment: 'approved',
+        opensAt: null,
+        runsNow: true,
+        terms: {
+          free: false,
+          rates: [{ rate: 'flat', cents: 6210 }],
+          residency: 'unknown',
+          tax: 'unknown',
+          refund: null,
+          ageFit: 'in_band',
+          ageBand: 'at least 4 and less than 12',
+          prerequisite: { required: 'no', quote: null },
+          priorChargeUnknown: false,
+          unread: [],
+          runsNow: true,
+        },
+      }),
+    ).toBe(true);
+  });
+
+  it('still gives a future-open approval the queue note and the real open clock', () => {
+    const approved = JSON.parse(
+      planReplyUserMessage(
+        {
+          ...FACTS,
+          moment: 'approved',
+          opensAt: { local: 'Tue Dec 1 at 7:00 AM', timeZone: 'America/Toronto' },
+        },
+        null,
+      ),
+    );
+    expect(approved.facts.alsoQueueing).toBe(true);
+    expect(approved.facts.opensAt).toEqual({
+      local: 'Tue Dec 1 at 7:00 AM',
+      timeZone: 'America/Toronto',
+    });
+    expect(planReplyUsesThisTurnSkill({ ...FACTS, moment: 'approved' })).toBe(false);
   });
 
   it('follows the latest words on an offer, a confirmation, and a refusal', () => {
@@ -632,6 +756,30 @@ describe('the addendum for this turn', () => {
       refusal: 'season_cap',
     };
     expect(await planReplySystem(reply, season)).toBe(`${reply}\n\n${turn}`);
+  });
+});
+
+describe('the addendum when Hale adds no link', () => {
+  it('stays off the requests the cached recordings send', async () => {
+    const reply = (await loadCronSkill(SIGNUP_PLAN_REPLY_SKILL)).instructions;
+    const declined: PlanReplyFacts = { ...FACTS, moment: 'declined' };
+    expect(planReplyUsesNoLinkSkill(declined)).toBe(false);
+    expect(await planReplySystem(reply, declined)).toBe(reply);
+  });
+
+  it('tells the writer Hale adds no link, and loads last', async () => {
+    const reply = (await loadCronSkill(SIGNUP_PLAN_REPLY_SKILL)).instructions;
+    const none = (await loadCronSkill(SIGNUP_PLAN_NO_LINK_SKILL)).instructions;
+    expect(none).toContain('Hale adds no link after this text');
+    const facts: PlanReplyFacts = {
+      ...FACTS,
+      moment: 'declined',
+      childFirstName: null,
+      sessions: [],
+      linkFollows: false,
+    };
+    expect(planReplyUsesNoLinkSkill(facts)).toBe(true);
+    expect(await planReplySystem(reply, facts)).toBe(`${reply}\n\n${none}`);
   });
 });
 

@@ -95,6 +95,9 @@ export const FLAGS = [
     allowlistMode: 'arm',
   }),
   exact('browser-use-signup', 'BROWSER_USE_SIGNUP_ENABLED'),
+  // Saved city login: type only the username and password aliases, each into its own
+  // field. Exact `true`. Env-only: PostHog must not change how a run signs in.
+  exact('browser-use-saved-signin', 'BROWSER_USE_SAVED_SIGNIN_ENABLED', { envOnly: true }),
   // VIL-825. The refusals of the signup engines. Exact `true`. Env-only: PostHog can turn any
   // other flag down, and down is the unsafe side of this one.
   exact('browser-use-signup-hardening', 'BROWSER_USE_SIGNUP_HARDENING_ENABLED', { envOnly: true }),
@@ -104,6 +107,9 @@ export const FLAGS = [
   exact('browser-use-signup-gemini-gcp', 'BROWSER_USE_SIGNUP_GEMINI_GCP_ENABLED', {
     envOnly: true,
   }),
+  // VIL-977. Browser Use session recording. Exact `true`. Env-only: PostHog must not
+  // start recording a family's signup. Off, every signup session stays unrecorded.
+  exact('browser-use-record', 'BROWSER_USE_RECORD_ENABLED', { envOnly: true }),
   exact('browser-use-watch', 'BROWSER_USE_WATCH_ENABLED'),
   exact('calendar-alert', 'CALENDAR_ALERT_ENABLED'),
   exact('caregiver-reminder-model-copy', 'CAREGIVER_REMINDER_MODEL_COPY_ENABLED'),
@@ -118,6 +124,10 @@ export const FLAGS = [
   // promise waits until find_activities has run. Exact `true`. Env-only: this
   // changes what a parent is sent, so PostHog must not light it.
   exact('coach-finds-in-hand', 'COACH_FINDS_IN_HAND_ENABLED', { envOnly: true }),
+  // A class Hale already found or offered carries its provider item id and page
+  // into the coach and the signup tools. Exact `true`. Env-only: this changes
+  // what a parent is asked, so PostHog must not light it.
+  exact('coach-known-find-signup', 'COACH_KNOWN_FIND_SIGNUP_ENABLED', { envOnly: true }),
   // Read-only SMS memory search. Exact `true`. Env-only: PostHog must not add a
   // tool, and a dark turn keeps the skill bytes the eval recordings use.
   exact('coach-memory-search', 'COACH_MEMORY_SEARCH_ENABLED', { envOnly: true }),
@@ -255,6 +265,10 @@ export const FLAGS = [
   exact('orphan-user-sweep', 'ORPHAN_USER_SWEEP_ENABLED'),
   exact('parent-calendar-mirror', 'PARENT_CALENDAR_MIRROR_ENABLED'),
   exact('party-guest-model-copy', 'PARTY_GUEST_MODEL_COPY_ENABLED', { envOnly: true }),
+  // A passport acknowledgement may see the reply already going out, and the model
+  // may decline the extra line. Exact `true`. Unset stays off, and the composer
+  // keeps today's prompt bytes.
+  exact('passport-ack-sees-reply', 'HALE_PASSPORT_ACK_SEES_REPLY'),
   exact('registration-assisted-run', 'REGISTRATION_ASSISTED_RUN_ENABLED'),
   exact('registration-ladder', 'REGISTRATION_LADDER_ENABLED'),
   // VIL-870. A monthly cap on what Browser Use registrations may spend, in place of the
@@ -305,6 +319,16 @@ export const FLAGS = [
   // A staff-approval mail with no activation link parks the signup. Exact `true`.
   // Env-only: PostHog must not decide a parent-visible wait or a later sign-in.
   exact('signup-pending-approval', 'SIGNUP_PENDING_APPROVAL_ENABLED', { envOnly: true }),
+  // A pending-offer login-save ask is read before the yes/no readers can claim it
+  // as unclear, and a plan reply the writer cannot write falls through to the
+  // coach. Exact `true`. Env-only: PostHog must not change what a parent is sent.
+  exact('signup-pending-turn-recovery', 'SIGNUP_PENDING_TURN_RECOVERY_ENABLED', { envOnly: true }),
+  // VIL-977 (k). A plan notice is keyed by offer and attempt, so a retry's failure
+  // text is not dropped because an earlier notice used the offer's one slot.
+  // Exact `true`. Env-only. Default off: one notice slot per offer, as today.
+  exact('signup-plan-notice-per-attempt', 'SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED', {
+    envOnly: true,
+  }),
   exact('signup-sandbox-runtime', 'SIGNUP_SANDBOX_RUNTIME_ENABLED'),
   exact('travel-brief', 'TRAVEL_BRIEF_ENABLED', {
     allowlistEnv: 'TRAVEL_BRIEF_FAMILY_ALLOWLIST',
@@ -363,6 +387,10 @@ export const FLAGS = [
   // #ops. Exact `true`. Env-only: read with no family.
   exact('loop-liveness-alert', 'LOOP_LIVENESS_ALERT_ENABLED', { envOnly: true }),
   exact('untrusted-field-marking', 'UNTRUSTED_FIELD_MARKING_ENABLED'),
+  // VIL-977 (e). Every http(s) URL a parent is sent goes out as its own bubble.
+  // Exact `true`. Env-only: PostHog must not change the bubble a parent sees.
+  // Default off: a URL joined to its sentence by a line break stays one text.
+  exact('url-own-bubble', 'URL_OWN_BUBBLE_ENABLED', { envOnly: true }),
   exact('friend-voice-model-fields', 'FRIEND_VOICE_MODEL_FIELDS_ENABLED'),
   // VIL-721. Onboarding in the thread: the kids' activities asked after their ages,
   // and ONE Google link that connects Gmail and Calendar together. Exact `true`.
@@ -489,6 +517,10 @@ export const FLAGS = [
     allowlistEnv: 'PAYMENT_HANDOFF_FAMILIES',
     allowlistMode: 'narrow',
   }),
+  // After a payment hold expires, ask the parent before another Browser Use run.
+  // Exact `true`. Env-only. Default off: expiry still requeues the way it does today.
+  // This does not arm Hale paying with a saved card.
+  exact('payment-hold-expiry-ask', 'PAYMENT_HOLD_EXPIRY_ASK_ENABLED', { envOnly: true }),
   // The live view URL gains fit=1 and ui=false. Exact `true`. Env-only.
   exact('browser-use-phone-viewport', 'BROWSER_USE_PHONE_VIEWPORT', { envOnly: true }),
   exact('linq-group-coparent', 'LINQ_GROUP_COPARENT', {
@@ -581,6 +613,12 @@ export const PAYMENT_ENV_ONLY = [
     posthogKey: null,
     type: 'boolean' as const,
     note: 'env-only; exact `true`; the parent /l payment page only. It does not charge, collect a card, or turn BROWSER_USE_SIGNUP_PAYMENT_ENABLED on. Nothing in PostHog may turn this on',
+  },
+  {
+    env: 'PAYMENT_SESSION_KEEPALIVE_ENABLED',
+    posthogKey: null,
+    type: 'boolean' as const,
+    note: 'env-only; exact `true`; while a payment handoff is open, the remote browser refreshes the provider login session and answers only ActiveNet stay-signed-in Yes. It never pays, never types card data, and does not turn BROWSER_USE_SIGNUP_PAYMENT_ENABLED on. Nothing in PostHog may turn this on',
   },
   {
     env: 'REGISTRATION_FREE_CHECKOUT_ENABLED',

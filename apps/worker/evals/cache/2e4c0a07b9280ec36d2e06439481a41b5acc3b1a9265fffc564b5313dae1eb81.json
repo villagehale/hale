@@ -1,0 +1,49 @@
+{
+  "value": {
+    "connectorsOffered": [],
+    "asksActivities": true,
+    "stillAsksAge": false,
+    "wantsLinks": false,
+    "arguedName": false,
+    "findTimeOfDay": "morning",
+    "asks": true,
+    "asksHalePrice": false,
+    "findKeywords": [],
+    "reply": "Got it — Ada (7) in Toronto, just looking.\n\nWhat is Ada already doing right now?",
+    "asksKidsName": false,
+    "deniesCapability": false,
+    "findAsk": null,
+    "nameArgument": null,
+    "joinPointer": null,
+    "signupPage": "",
+    "signupAsk": false,
+    "claimsSaved": false,
+    "dueDate": null,
+    "findDay": "saturday",
+    "parentQuestion": false,
+    "children": [
+      {
+        "agePrecision": "years",
+        "ageMonths": 84,
+        "theirs": true,
+        "name": "Ada"
+      }
+    ],
+    "reasked": false,
+    "language": "en",
+    "ageGiven": true,
+    "findWindow": "saturday",
+    "expecting": false,
+    "childName": "Ada",
+    "parentNameMisfiled": false,
+    "saysNothing": false,
+    "findMaxPrice": 20
+  },
+  "latencyMs": 14614,
+  "usage": {
+    "input_tokens": 11311,
+    "output_tokens": 1951,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

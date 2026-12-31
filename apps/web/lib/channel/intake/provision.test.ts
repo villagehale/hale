@@ -192,6 +192,40 @@ describe('provisionFromIntake — replayed transcript status', () => {
   });
 });
 
+describe('provisionFromIntake — both location column pairs', () => {
+  beforeEach(() => {
+    vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('writes country and province beside country_code and province_or_state', async () => {
+    const { database, inserts } = fakeDatabase();
+    await provisionFromIntake(database, {
+      ...input(),
+      location: {
+        postalCode: null,
+        areaCoarse: 'Toronto',
+        country: 'Canada',
+        countryCode: 'CA',
+        timezone: 'America/Toronto',
+        city: 'Toronto',
+        province: 'Ontario',
+      },
+    });
+    const family = inserts.find((row) => row.table === 'families')?.values as Record<
+      string,
+      unknown
+    >;
+    expect(family).toMatchObject({
+      country: 'Canada',
+      countryCode: 'CA',
+      province: 'Ontario',
+      provinceOrState: 'Ontario',
+      city: 'Toronto',
+    });
+  });
+});
+
 describe('provisionFromIntake — lifetime Family comp (EarlyON Georgetown poster)', () => {
   beforeEach(() => {
     vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));

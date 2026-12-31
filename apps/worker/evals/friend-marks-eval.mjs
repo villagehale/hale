@@ -5,8 +5,8 @@
 // `asks`, `parentQuestion`, `connectorsOffered` and `joinPointer` instead of
 // matching '?' or English/French words. This checks the model returns them on
 // the turns where the send depends on them, with the right value: a Chinese
-// question is `parentQuestion` and no question is kept as a yes, a calendar
-// reply that offers Gmail lists it, a co-parent yes points `below`, a receipt
+// question is `parentQuestion` and no question is kept as a yes, a co-parent
+// yes points `below`, a receipt
 // does not ask.
 //
 // The group-onboarding flag is pinned off: the join pointer is only read
@@ -14,7 +14,8 @@
 //
 //   node evals/friend-marks-eval.mjs --estimate
 //   HALE_SPEND_LEDGER=... node --env-file=... evals/friend-marks-eval.mjs --live --max-usd 2
-//   node evals/friend-marks-eval.mjs --cached-only
+//   node evals/friend-marks-eval.mjs --cached-only --append-on
+//   node evals/friend-marks-eval.mjs --cached-only --append-off
 
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -28,10 +29,8 @@ import {
   assertRunFlags,
   cachedToolCall,
   dryReportLine,
-  evalGatewayOptions,
   installEvalSpendCap,
   isDryRun,
-  lazyAnthropic,
   makeCost,
   makeJudge,
   readJudgeModel,
@@ -39,8 +38,20 @@ import {
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
 import { NAME_ASK_STORED } from './lib/name-ask-stored.mjs';
+import {
+  SHARED_RECORDING_CAP_USD,
+  appendCallFields,
+  armIntakeAppendEval,
+  countingCacheMisses,
+  withAppendMode,
+} from './lib/intake-append-eval.mjs';
+import {
+  PARENT_REPLY_MODEL,
+  geminiJudgeEnv,
+  parentReplyGeminiClient,
+} from './lib/parent-reply-gemini.mjs';
 
-const HARD_CAP_USD = 2;
+const HARD_CAP_USD = SHARED_RECORDING_CAP_USD;
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const SKILL_PATH = join(REPO_ROOT, 'packages', 'agent', 'skills', 'onboarding-friend.md');
@@ -53,6 +64,8 @@ const SHORT_SKILL_PATH = join(
   'onboarding-friend-short.md',
 );
 const VOICE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'friend-voice.ts');
+const CATALOG_SRC = join(REPO_ROOT, 'packages', 'flags', 'src', 'catalog.ts');
+const APPEND_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'intake-append-prompt.ts');
 // A declined place is graded on meaning (VIL-641): fixtures with `watchFor` are judged.
 const PLACE_JUDGE_SYSTEM = judgePrompt('friend-place');
 // A conditional ("your ZIP would let me look near you") is not an empty promise; the
@@ -103,18 +116,20 @@ function refusal(err) {
 }
 
 async function loadSubject() {
+  const appendMode = await armIntakeAppendEval(importTs, CATALOG_SRC);
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
+  const append = await importTs(APPEND_SRC);
   const skill = await agent.loadSkill(SKILL_PATH);
   const shortSkill = await agent.loadSkill(SHORT_SKILL_PATH);
   const lane = agent.pickLane(skill.meta.task);
-  return { voice, skill, shortSkill, lane };
+  return { agent, voice, append, skill, shortSkill, lane, appendMode };
 }
 
 async function estimate() {
-  const { skill, shortSkill, voice, lane } = await loadSubject();
-  const price = PRICE[lane.model];
-  if (!price) throw new Error(`no list price for ${lane.model}`);
+  const { skill, shortSkill, voice } = await loadSubject();
+  const price = PRICE[PARENT_REPLY_MODEL];
+  if (!price) throw new Error(`no list price for ${PARENT_REPLY_MODEL}`);
   let usd = 0;
   for (const fixture of FRIEND_MARKS_FIXTURES) {
     const input =
@@ -127,7 +142,7 @@ async function estimate() {
       draws *
       ((input / 1e6) * price.input + (voice.onboardingReplyMaxTokens() / 1e6) * price.output);
     if (fixture.watchFor) {
-      const judgePrice = PRICE[await readJudgeModel(PLACE_JUDGE_TIER)];
+      const judgePrice = PRICE[await readJudgeModel(PLACE_JUDGE_TIER, geminiJudgeEnv())];
       if (!judgePrice) throw new Error('no list price for the judge model');
       const judgeInput = estimateTokens(PLACE_JUDGE_SYSTEM) + 2000;
       usd +=
@@ -136,7 +151,7 @@ async function estimate() {
     }
   }
   console.info(
-    `friend-marks: estimate to record ${FRIEND_MARKS_FIXTURES.length} fixtures on ${lane.model}, priced at max_tokens. live API calls: 0. nothing written. $${usd.toFixed(4)} USD. Approved cap $${HARD_CAP_USD}.`,
+    `friend-marks: estimate to record ${FRIEND_MARKS_FIXTURES.length} fixtures on ${PARENT_REPLY_MODEL}, priced at max_tokens. live API calls: 0. nothing written. $${usd.toFixed(4)} USD. Approved cap $${HARD_CAP_USD}.`,
   );
   if (usd > HARD_CAP_USD) process.exit(1);
 }
@@ -156,40 +171,49 @@ async function record() {
   }
 
   installEvalSpendCap();
-  const getClient = lazyAnthropic('friend-marks', () => evalGatewayOptions());
   const cost = makeCost();
   const cachedOnly = process.argv.includes('--cached-only');
-  const { voice, lane } = await loadSubject();
+  const { agent, voice, append, lane, appendMode } = await loadSubject();
+  console.info(`append: ${appendMode}`);
+  const getClient = parentReplyGeminiClient(agent, 'friend-marks');
+  const judgeEnv = geminiJudgeEnv();
   const judge = makeJudge(
-    await readJudgeModel(PLACE_JUDGE_TIER),
+    await readJudgeModel(PLACE_JUDGE_TIER, judgeEnv),
     PLACE_JUDGE_SYSTEM,
     'friend-marks',
     cachedOnly,
     getClient,
     cost,
+    { env: judgeEnv, failover: false },
   );
 
   // The system and the tool the live composer builds for this turn.
-  const draw = async (turn, prompt, tag) =>
-    cachedToolCall({
+  const countMisses = countingCacheMisses();
+  let missing = 0;
+  const draw = async (turn, prompt, tag) => {
+    const fields = appendCallFields(voice, turn);
+    return cachedToolCall({
       tag,
       lane,
       system: (await voice.friendVoiceSystem(turn, prompt === 'short')).system,
-      userMessage: JSON.stringify(voice.friendVoiceContext(turn)),
+      userMessage: fields.userMessage,
+      ...(fields.priorMessages ? { priorMessages: fields.priorMessages } : {}),
       toolName: voice.ONBOARDING_REPLY_TOOL,
       toolDescription: voice.ONBOARDING_REPLY_TOOL_DESCRIPTION,
       toolSchema: voice.onboardingReplyToolSchema(turn),
       maxTokens: voice.onboardingReplyMaxTokens(),
       cachedOnly,
+      allowMiss: countMisses,
       getClient,
       cost,
     });
+  };
 
   let failed = 0;
   // A metric, not a gate: how often speakFriend refused the first draft and rewrote it.
   const firstDrafts = { graded: 0, refused: 0 };
   for (const fixture of FRIEND_MARKS_FIXTURES) {
-    const input = inputFor(voice, fixture);
+    const input = withAppendMode(voice, append, inputFor(voice, fixture), appendMode);
     const tag = `friend-marks:${fixture.id}`;
     let result;
     let sent = null;
@@ -209,10 +233,18 @@ async function record() {
           );
           draws.push(drawn);
           if (drawn.dry) throw new Error('dry run');
+          if (drawn.miss) {
+            throw new Error('cache miss');
+          }
           return voice.parseReplyTool(drawn.value);
         },
       };
       const spoken = await voice.speakFriend(composer, input, { page: async () => undefined });
+      if (draws.some((drawn) => drawn.miss)) {
+        missing += 1;
+        console.info(`MISS  ${fixture.id.padEnd(24)} cache`);
+        continue;
+      }
       // The fields graded are the sent draw's, as production keeps them.
       result = spoken.source === 'retry' ? draws[draws.length - 1] : draws[0];
       firstDrafts.graded += 1;
@@ -224,11 +256,21 @@ async function record() {
       };
     } else {
       result = await draw(input, fixture.prompt === 'short' ? 'short' : 'full', tag).catch(refusal);
+      if (result.miss) {
+        missing += 1;
+        console.info(`MISS  ${fixture.id.padEnd(24)} cache`);
+        continue;
+      }
       if (result.refused) {
         failed += 1;
         console.info(`FAIL  ${fixture.id.padEnd(24)} refused:${result.refused}`);
         continue;
       }
+    }
+    if (result?.miss) {
+      missing += 1;
+      console.info(`MISS  ${fixture.id.padEnd(24)} cache`);
+      continue;
     }
     if (result.dry) {
       console.info(`DRY   ${fixture.id}`);
@@ -253,6 +295,8 @@ async function record() {
           speaksAsParent: result.value?.speaksAsParent,
           questionBeforeList: result.value?.questionBeforeList,
           connectorsOffered: result.value?.connectorsOffered,
+          findAsk: result.value?.findAsk ?? null,
+          findExclude: result.value?.findExclude ?? [],
         })
       : null;
     const context = voice.friendVoiceContext(input);
@@ -267,6 +311,11 @@ async function record() {
         })
       : null;
     if (meaning?.dry) continue;
+    if (meaning?.miss) {
+      missing += 1;
+      console.info(`MISS  ${fixture.id.padEnd(24)} judge`);
+      continue;
+    }
     const misses = friendMarksMisses(fixture, result.value, {
       keptGroupBubbles: kept,
       judged,
@@ -305,8 +354,13 @@ async function record() {
     console.info(dryReportLine('friend-marks'));
     process.exit(0);
   }
-  console.info(`overall: ${failed === 0 ? 'PASS (exit 0)' : 'FAIL (exit 1)'}`);
-  process.exit(failed === 0 ? 0 : 1);
+  const graded = FRIEND_MARKS_FIXTURES.length - missing;
+  console.info(`append: ${appendMode}`);
+  console.info(`pass rate: ${graded - failed}/${graded}`);
+  if (countMisses) console.info(`missing keys: ${missing}`);
+  const ok = failed === 0 && missing === 0;
+  console.info(`overall: ${ok ? 'PASS (exit 0)' : 'FAIL (exit 1)'}`);
+  process.exit(ok ? 0 : 1);
 }
 
 if (process.argv.includes('--estimate')) {

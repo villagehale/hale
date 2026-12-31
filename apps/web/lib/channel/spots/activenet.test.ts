@@ -57,6 +57,24 @@ describe('activeNetSpotRef', () => {
     }
   });
 
+  it('reads a Toronto catalog page from the registration REST host', () => {
+    // ca.apm REST returns 404. The sweep and the watch have to ask anc.ca.apm.
+    for (const id of ['200752', '219213', '205038']) {
+      const ref = activeNetSpotRef(
+        `https://ca.apm.activecommunities.com/toronto/Activity_Search/class/${id}?locale=en-US`,
+      );
+      expect(ref).toMatchObject({
+        host: 'anc.ca.apm.activecommunities.com',
+        tenant: 'toronto',
+        activityId: id,
+      });
+      if (!ref) continue;
+      expect(activeNetSpotRestUrl(ref)).toBe(
+        `https://anc.ca.apm.activecommunities.com/toronto/rest/activity/detail/${id}?locale=en-US`,
+      );
+    }
+  });
+
   it('reads the Activity_Search path on apm.activecommunities.com', () => {
     expect(
       activeNetSpotRef(`https://apm.activecommunities.com/civitan/Activity_Search/${ACTIVITY_ID}`),

@@ -233,4 +233,51 @@ describe('encrypted provider credentials', () => {
     ).toMatchObject({ username: 'live' });
     expect(await deleteProviderCredentials(db.database, { familyId: live.familyId })).toBe(1);
   });
+
+  it('finds an anc.ca.apm sign-in when the lookup host is ca.apm', async () => {
+    // Prod 2026-12-30: dummy family saved the ActiveNet login on
+    // anc.ca.apm.activecommunities.com. The signup offer arrived on
+    // ca.apm.activecommunities.com and the lookup missed the row.
+    const f = await family();
+    const anc = 'anc.ca.apm.activecommunities.com';
+    const catalog = 'ca.apm.activecommunities.com';
+    expect(
+      await saveProviderCredentials(db.database, {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        providerHost: anc,
+        username: 'toronto-parent',
+        password: 'saved-pass',
+        now: NOW,
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      await loadCredentialsForRun(db.database, {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        providerHost: catalog,
+        now: NOW,
+      }),
+    ).toEqual({
+      username: 'toronto-parent',
+      password: 'saved-pass',
+      totp: null,
+    });
+    expect(
+      await saveProviderCredentials(db.database, {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        providerHost: catalog,
+        username: 'toronto-parent',
+        password: 'saved-pass',
+        now: NOW,
+      }),
+    ).toEqual({ ok: true });
+    const rows = await db.database
+      .select({ providerHost: schema.providerSignupCredentials.providerHost })
+      .from(schema.providerSignupCredentials)
+      .where(eq(schema.providerSignupCredentials.familyId, f.familyId));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.providerHost).toBe(anc);
+  });
 });

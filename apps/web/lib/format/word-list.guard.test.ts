@@ -18,10 +18,7 @@ const ALLOWED: Readonly<Record<string, number>> = {
   'apps/web/lib/channel/coparent/duty/parse.ts': 2,
   'apps/web/lib/channel/intake/cold-start/ladder.ts': 1,
   'apps/web/lib/channel/intake/friend-voice.ts': 6,
-  // Sloane approved the send gate's signup-progress phrase check as an exception (VIL-961).
-  'apps/web/lib/channel/parent-text-send-gate.ts': 2,
   'apps/web/lib/channel/rec-morning/match.ts': 1,
-  'apps/web/lib/channel/reconcile/claims.ts': 2,
   'apps/web/lib/channel/referral/share.ts': 1,
   'apps/web/lib/channel/stated-state.ts': 4,
   'apps/web/lib/coach/action-intent.ts': 1,
@@ -145,5 +142,100 @@ describe('intent word lists from parent words', () => {
     );
     expect(note).toContain("It does not read the parent's words to");
     expect(intentShapes(note)).toEqual([]);
+  });
+});
+
+/**
+ * A keyword list written without a regex: a loop that compares one value to
+ * plain words, or the same value compared to those words one by one. The
+ * regex allowlist above does not cover these. The scan is limited to intake
+ * reply-checking (`friend-voice.ts`). Hits already on main there are the
+ * baseline. A new list still fails. Raising that baseline to hide a new list
+ * is the same as raising the regex allowlist.
+ */
+const INTAKE_REPLY_CHECK = 'apps/web/lib/channel/intake/friend-voice.ts';
+/** Date-part types `instantFactSlots` already compared on main. */
+const INTAKE_REPLY_BASELINE: Readonly<Record<string, readonly string[]>> = {
+  [INTAKE_REPLY_CHECK]: [
+    'loop type: day|hour|minute|month|weekday',
+    'loop type: day|hour|minute|month|weekday',
+    'loop type: day|hour|minute|month|weekday',
+    'loop type: day|month|weekday',
+    'loop type: day|month|weekday',
+  ],
+};
+const WORD_COMPARE =
+  /\b([A-Za-z_][\w]*)\s*(?:===|!==)\s*['"][A-Za-z]{2,}['"](?:\s*(?:&&|\|\|)\s*\1\s*(?:===|!==)\s*['"][A-Za-z]{2,}['"])+/g;
+
+function loopBodies(source: string): string[] {
+  const bodies: string[] = [];
+  const start = /for\s*\(/g;
+  for (const match of source.matchAll(start)) {
+    const open = source.indexOf('{', match.index ?? 0);
+    if (open < 0) continue;
+    let depth = 0;
+    for (let i = open; i < source.length; i += 1) {
+      if (source[i] === '{') depth += 1;
+      else if (source[i] === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          bodies.push(source.slice(open, i + 1));
+          break;
+        }
+      }
+    }
+  }
+  return bodies;
+}
+
+function keywordListShapes(source: string): string[] {
+  const text = stripComments(source);
+  const found = [...text.matchAll(WORD_COMPARE)].map((hit) => hit[0].replace(/\s+/g, ' '));
+  const compare = /\b([A-Za-z_][\w]*)\s*(?:===|!==)\s*['"]([A-Za-z]{2,})['"]/g;
+  for (const body of loopBodies(text)) {
+    const words = new Map<string, Set<string>>();
+    for (const hit of body.matchAll(compare)) {
+      const ident = hit[1] ?? '';
+      const word = hit[2] ?? '';
+      const set = words.get(ident) ?? new Set<string>();
+      set.add(word);
+      words.set(ident, set);
+    }
+    for (const [ident, set] of words) {
+      if (set.size >= 2) found.push(`loop ${ident}: ${[...set].sort().join('|')}`);
+    }
+  }
+  return found;
+}
+
+describe('keyword lists written as loops or string comparisons', () => {
+  it('do not grow in intake reply-checking past main', () => {
+    const found: Record<string, string[]> = {};
+    const hits = keywordListShapes(readFileSync(join(REPO_ROOT, INTAKE_REPLY_CHECK), 'utf8'));
+    if (hits.length > 0) found[INTAKE_REPLY_CHECK] = hits;
+    expect(found).toEqual(INTAKE_REPLY_BASELINE);
+  });
+
+  it('positive control: the 1b4de4981 loop and separate comparisons fail the scan', () => {
+    const loop = `
+function offersActivityChoices(sentence: string): boolean {
+  const words = sentenceWords(sentence);
+  let sawChoice = false;
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i];
+    if (word !== 'or' && word !== 'ou') continue;
+    const next = words[i + 1];
+    if (next === 'not' || next === 'no' || next === 'non' || next === 'pas') return false;
+    sawChoice = true;
+  }
+  return sawChoice;
+}
+`;
+    expect(keywordListShapes(loop).length).toBeGreaterThan(0);
+    expect(
+      keywordListShapes("if (word === 'or' || word === 'ou') return true;").length,
+    ).toBeGreaterThan(0);
+    expect(keywordListShapes("if (step === 'google') return true;")).toEqual([]);
+    expect(keywordListShapes('const n = /(yes|no)/;')).toEqual([]);
   });
 });

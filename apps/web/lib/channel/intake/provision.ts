@@ -295,7 +295,9 @@ export async function provisionFromIntake(
             postalCode: location.postalCode,
             areaCoarse: location.areaCoarse,
             ...(location.city ? { city: location.city } : {}),
-            ...(location.province ? { province: location.province } : {}),
+            ...(location.province
+              ? { province: location.province, provinceOrState: location.province }
+              : {}),
           }
         : {}),
     };

@@ -1,0 +1,19 @@
+{
+  "value": {
+    "asks": false,
+    "reply": "Great, I'll put the number and a short phrase right below. Whenever you're ready, start a group text with Mia's other parent and that number, then send the phrase in it.",
+    "language": "en",
+    "parentQuestion": false,
+    "claimsSaved": false,
+    "joinPointer": "below",
+    "coparentGroup": true,
+    "connectorsOffered": []
+  },
+  "latencyMs": 5428,
+  "usage": {
+    "input_tokens": 5083,
+    "output_tokens": 544,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

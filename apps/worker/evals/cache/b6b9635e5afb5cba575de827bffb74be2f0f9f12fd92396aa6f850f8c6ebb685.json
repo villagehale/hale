@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Hale handles the expecting-parent response well by asking for the due date, correctly maps US ZIP 32712 to Apopka, and keeps bubbles short and friendly. However, it breaks the re-ask and name-acceptance rules in the second reply by addressing the parent as True (Got it, True!) and immediately asking what to call them in the very same bubble. The opening bubble also packs two separate questions (city and kids' ages) into one message instead of sticking to one idea.",
+    "score": 2
+  }
+}

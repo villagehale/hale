@@ -55,6 +55,7 @@ import {
 import type { SignupTermsShown } from '../terms/types';
 import type { SignupSession } from '../types';
 import { decideFieldsAfterClaim, fieldAskAfterPlanYes } from './fill-ask';
+import { signupPendingTurnRecoveryEnabled } from './flag';
 import { type MismatchReader, createMismatchReader } from './mismatch-reader';
 import { noticeOpensAt } from './open-clock';
 import { hasPlanNotice } from './prep';
@@ -1281,6 +1282,8 @@ function factsNamingNothing({
     refusal: null,
     run: null,
     language,
+    // Others may read this text, so Hale adds no page and the writer is told none follows.
+    linkFollows: false,
   };
 }
 
@@ -1321,6 +1324,10 @@ async function reply(
   // A text others may read carries no child, class, time, or price, and not this turn's
   // words either: those can name them. It keeps the stored language.
   const shareWords = words.length > 0 && extra.namesNothing !== true;
+  const runsNow =
+    extra.terms?.runsNow === true ||
+    plan.alreadyOpen ||
+    plan.opensAt.getTime() <= input.now.getTime();
   const facts: PlanReplyFacts = withActivityLabel(
     {
       moment,
@@ -1330,12 +1337,15 @@ async function reply(
         familyId: input.familyId,
         childId: plan.childId,
       }),
-      opensAt: noticeOpensAt(
-        plan.opensAt,
-        await parentTimeZone(database, input.parentUserId),
-        plan.registrationUrl,
-        plan.providerHost,
-      ),
+      opensAt: runsNow
+        ? null
+        : noticeOpensAt(
+            plan.opensAt,
+            await parentTimeZone(database, input.parentUserId),
+            plan.registrationUrl,
+            plan.providerHost,
+          ),
+      ...(runsNow ? { runsNow: true } : {}),
       sessions: replySessions(choices),
       // A stored $0 is no figure to say: a free class states none, and an unstated price has none.
       maxPriceCents:
@@ -1401,6 +1411,16 @@ async function reply(
         ref: plan.offerId,
       });
     }
+    // The writer already retried with the violation fed back. Flag on: leave the
+    // turn unclaimed so the coach can still answer. Nothing canned is sent.
+    if (signupPendingTurnRecoveryEnabled(input.familyId)) {
+      return {
+        claimed: false,
+        outcome: 'not_claimed',
+        reply: null,
+        deliverOnThread: false,
+      };
+    }
     return {
       claimed: true,
       outcome,
@@ -1409,8 +1429,15 @@ async function reply(
       unsent: 'reply_unwritten',
     };
   }
+  // Offer and refused already hand the class page. A declined take-back in the
+  // private thread does too: the parent is registering themselves. A text others
+  // may read names nothing, so it attaches nothing.
   const link =
-    (moment === 'refused' && !extra.noLink) || moment === 'offer' ? plan.registrationUrl : null;
+    (moment === 'refused' && !extra.noLink) ||
+    moment === 'offer' ||
+    (moment === 'declined' && extra.namesNothing !== true)
+      ? plan.registrationUrl
+      : null;
   const asked = {
     familyId: input.familyId,
     parentUserId: input.parentUserId,
@@ -1425,6 +1452,7 @@ async function reply(
     outcome,
     reply: body,
     deliverOnThread: true,
+    ...(moment === 'approved' ? { offerId: plan.offerId } : {}),
     // Only the text that carries the terms records them as received. A text others may read
     // is no ask to this parent, so their next bare yes is not read against it.
     ...(extra.namesNothing

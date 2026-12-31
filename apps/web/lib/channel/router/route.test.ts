@@ -18,6 +18,10 @@ vi.mock('~/lib/channel/linq/effect', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/lib/channel/linq/effect')>()),
   sharedLinqEffectDecider: () => ({ decide: effectDecide }),
 }));
+import {
+  resetAgentErrorDedupeForTests,
+  setAgentErrorPagerForTests,
+} from '~/lib/analytics/server-capture';
 import { SCHOOL_BREAK_ENABLED_ENV } from '~/lib/care/school-break/flag';
 import type { ActivityPromise } from '~/lib/channel/activity/commitment';
 import { type FindReplyGate, findReplyNotJudged } from '~/lib/channel/coach/find-reasoning-judge';
@@ -53,6 +57,7 @@ import {
   productionOffDomainLane,
 } from '~/lib/channel/off-domain/lane';
 import type { LaneReading } from '~/lib/channel/off-domain/screen';
+import type { ClaimCandidateRow, ClaimRowAlias } from '~/lib/channel/reconcile/candidates';
 import { type ClaimEnforcer, createClaimEnforcer } from '~/lib/channel/reconcile/claim-enforce';
 import { claimRowLabel } from '~/lib/channel/reconcile/claim-label';
 import {
@@ -63,7 +68,7 @@ import {
 import type { ClaimShadow } from '~/lib/channel/reconcile/claim-shadow';
 import { FINDS_IN_HAND } from '~/lib/channel/reconcile/finds-in-hand';
 import type { ReconcileView } from '~/lib/channel/reconcile/reconcile';
-import { segmentSentences } from '~/lib/channel/reconcile/sentences';
+import { claimReadLocale, segmentSentences } from '~/lib/channel/reconcile/sentences';
 import { smsEncoding, smsSegments } from '~/lib/channel/sms-segments';
 import { setSharedSpokenLineWriter, speak } from '~/lib/channel/spoken-line';
 import type { SpotWatchIntent } from '~/lib/channel/spots/store';
@@ -77,12 +82,14 @@ import {
   CRISIS_ANSWERED_ROUTE,
   CRISIS_UNANSWERED_AUDIT_ACTION,
   CRISIS_UNANSWERED_PAGE_ROUTE,
+  type OpsPage,
   pageOps,
 } from '~/lib/monitoring/failure-page';
 import type { IncidentFailure } from '~/lib/monitoring/provider-health';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { recordSignupOffer } from '~/lib/signup/store';
+import { claimsForTestSegments } from '~/lib/testing/claim-kind-reader.fixture';
 import { scriptedClaimReader } from '~/lib/testing/claim-reader';
 import { askWriter, writtenAsk } from '~/lib/testing/consent-double';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
@@ -549,6 +556,138 @@ function offEnforcer(): ClaimEnforcer {
       throw new Error('the claim reader is not enforced here');
     },
   };
+}
+
+function citeOffered(
+  kind: string,
+  projected: ReadonlyArray<{ a: ClaimRowAlias; kind: string }>,
+): ClaimRowAlias {
+  if (kind === 'self_referential' || kind === 'co_parent_invite') return 'none';
+  return projected.find((row) => row.kind === kind)?.a ?? 'none';
+}
+
+function rowsFromView(view: ReconcileView, familyId: string): ClaimCandidateRow[] {
+  const rows: ClaimCandidateRow[] = [];
+  const scheduled =
+    view.scheduled ?? view.scheduledTitles.map((title) => ({ title, startsAt: NOW }));
+  for (const event of scheduled) {
+    rows.push({
+      familyId,
+      source: 'calendar',
+      kind: 'scheduled_event',
+      what: claimRowLabel(
+        {
+          from: 'calendar',
+          title: event.title,
+          childId: null,
+          childDateOfBirth: null,
+          sensitive: false,
+        },
+        NOW,
+      ),
+      startsAt: event.startsAt,
+    });
+  }
+  for (const booking of view.statedBookings) {
+    rows.push({
+      familyId,
+      source: 'parent_stated',
+      kind: 'scheduled_event',
+      what: claimRowLabel({ from: 'stated_booking', text: booking }, NOW),
+    });
+  }
+  for (const kind of view.openKinds) {
+    if (kind === 'registration_watch' || kind === 'activity_followup') {
+      rows.push({
+        familyId,
+        source: 'open_commitment',
+        kind,
+        what: claimRowLabel(
+          { from: 'commitment', summary: kind, childId: null, childDateOfBirth: null },
+          NOW,
+        ),
+      });
+    }
+    if (kind === 'spot_watch') {
+      rows.push({
+        familyId,
+        source: 'watched_page',
+        kind: 'spot_watch',
+        what: claimRowLabel({ from: 'watched_page', label: 'that class' }, NOW),
+        host: 'example.test',
+      });
+    }
+  }
+  if (view.mintableWindow) {
+    rows.push({
+      familyId,
+      source: 'mintable_window',
+      kind: 'registration_watch',
+      what: claimRowLabel(
+        { from: 'program', town: view.mintableWindow.town, domain: null, cycle: null },
+        NOW,
+      ),
+      opensForFamilyAt: view.mintableWindow.opensForFamilyAt,
+    });
+  }
+  return rows;
+}
+
+/** Coach tests that used to rely on the regex floor now enforce a stubbed reader.
+ * The reader names the kind; this stub cites the first offered row of that kind so
+ * a ledger that holds the fact can back the sentence. */
+function auditEnforcer(
+  viewOf: ChannelRouterDeps['reconcileView'] = async () => emptyReconcileView(),
+): ClaimEnforcer {
+  const reader: ClaimReader = {
+    async read(input) {
+      const segments = segmentSentences(input.body, claimReadLocale(input.language));
+      const claims = claimsForTestSegments(segments).map((claim) => ({
+        ...claim,
+        row: citeOffered(claim.kind, input.candidates.projected),
+      }));
+      return {
+        status: 'read',
+        segments,
+        claims,
+        usage: { input: 0, output: 0 },
+        attempts: 1,
+        latencyMs: 0,
+      };
+    },
+  };
+  return createClaimEnforcer({
+    enforces: () => true,
+    reader,
+    loadContext: async (database, input) => {
+      const view = await viewOf(database, { familyId: input.familyId, now: input.now });
+      const rows = rowsFromView(view, input.familyId);
+      if (input.pending?.activityFollowup) {
+        rows.push({
+          familyId: input.familyId,
+          source: 'pending',
+          kind: 'activity_followup',
+          what: claimRowLabel({ from: 'pending', text: input.pending.activityFollowup }, NOW),
+        });
+      }
+      if (input.pending?.spotWatch) {
+        rows.push({
+          familyId: input.familyId,
+          source: 'pending',
+          kind: 'spot_watch',
+          what: claimRowLabel({ from: 'pending', text: input.pending.spotWatch }, NOW),
+        });
+      }
+      return { status: 'ready', rows, language: 'en', timeZone: 'America/New_York' };
+    },
+  });
+}
+
+function auditHarness(options: Parameters<typeof harness>[0] = {}) {
+  return harness({
+    claimEnforcer: auditEnforcer(options.reconcileView),
+    ...options,
+  });
 }
 
 function emptyReconcileView(overrides: Partial<ReconcileView> = {}): ReconcileView {
@@ -3405,6 +3544,127 @@ describe('a receipt sent as several bubbles', () => {
   });
 });
 
+/**
+ * The answer claim is per inbound turn, not per bubble (VIL-977 f). A handler that
+ * answers as several `replies` sends each one through sendReply, and sendReply claims
+ * after every send. The unique key is the inbound message, so bubble 2 of the same
+ * attempt reads as a concurrent duplicate, logs, and pages #ops — even though every
+ * bubble went out once, in order. The default fake ledger always returns `claimed`,
+ * which is why the two-bubble tests above never saw it.
+ */
+describe('one reply as several bubbles claims the answer once', () => {
+  const THREE = [
+    'The login page is ready.',
+    'Save the ActiveNet login there.',
+    'https://example.test/l/login',
+  ] as const;
+
+  afterEach(() => {
+    resetAgentErrorDedupeForTests();
+    vi.restoreAllMocks();
+  });
+
+  /** The unique index in migration 0106: the first claim wins, every later one loses. */
+  function claimingTurns() {
+    const turns = fakeTurnLedger();
+    const held = new Set<string>();
+    turns.recordAnswered = async (input) => {
+      if (held.has(input.channelMessageId)) return 'already_answered';
+      held.add(input.channelMessageId);
+      turns.answered.push(input.channelMessageId);
+      if (input.nothingSent) turns.nothingSent.push(input.channelMessageId);
+      return 'claimed';
+    };
+    return turns;
+  }
+
+  function threeBubbleHandler(): DeterministicHandler {
+    return {
+      name: 'login_save',
+      detects: async () => true,
+      handle: async () => ({
+        claimed: true,
+        outcome: 'login_save',
+        reply: THREE[0],
+        replies: [...THREE],
+      }),
+    };
+  }
+
+  function recordPages() {
+    const pages: OpsPage[] = [];
+    setAgentErrorPagerForTests(async (page) => {
+      pages.push(page);
+      return 'paged';
+    });
+    return pages;
+  }
+
+  const duplicateLogs = (logs: unknown[]) =>
+    logs.filter((entry) =>
+      JSON.stringify(entry).includes('already claimed by a concurrent attempt'),
+    );
+
+  it('sends three bubbles of one reply with no double_send page', async () => {
+    const pages = recordPages();
+    const turns = claimingTurns();
+    const h = harness({
+      turns,
+      handlers: [threeBubbleHandler()],
+      context: { body: 'send me the secure link' },
+    });
+
+    const result = await routeChannelMessage(h.deps, job());
+
+    expect(result.status).toBe('handled');
+    expect(h.transport.bodies()).toEqual([...THREE]);
+    expect(turns.answered).toEqual([job().channel_message_id]);
+    expect(duplicateLogs(h.logs)).toEqual([]);
+    expect(pages.filter((page) => page.site === 'double_send')).toEqual([]);
+  });
+
+  it('still blocks and pages a concurrent second attempt at the same turn', async () => {
+    const pages = recordPages();
+    const turns = claimingTurns();
+    const stageOf = turns.stageOf.bind(turns);
+    let stageReads = 0;
+    turns.stageOf = async (input) => {
+      stageReads += 1;
+      // The second attempt passed the door before the first attempt claimed, the
+      // interleaving the unique index exists to catch.
+      if (stageReads > 1) return 'fresh';
+      return stageOf(input);
+    };
+    const h = harness({
+      turns,
+      handlers: [threeBubbleHandler()],
+      context: { body: 'send me the secure link' },
+    });
+
+    const first = await routeChannelMessage(h.deps, job());
+    expect(first.status).toBe('handled');
+    expect(h.transport.bodies()).toEqual([...THREE]);
+
+    // Isolate the concurrent attempt from whatever the first attempt logged.
+    pages.length = 0;
+    h.logs.length = 0;
+    resetAgentErrorDedupeForTests();
+    setAgentErrorPagerForTests(async (page) => {
+      pages.push(page);
+      return 'paged';
+    });
+
+    const second = await routeChannelMessage(h.deps, job());
+
+    expect(second.status).toBe('handled');
+    expect(h.transport.bodies()).toEqual([...THREE]);
+    expect(duplicateLogs(h.logs).length).toBeGreaterThan(0);
+    expect(pages.filter((page) => page.site === 'double_send')).toEqual([
+      expect.objectContaining({ site: 'double_send', ref: job().channel_message_id }),
+    ]);
+  });
+});
+
 // ── the outage smoke alarm ───────────────────────────────────────────────────
 
 /**
@@ -4958,7 +5218,7 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
 
   it('(a) Aug 21 — "I\'m watching that morning" MINTS the watch against the matched window', async () => {
     const minted: unknown[] = [];
-    const h = harness({
+    const h = auditHarness({
       coach: fakeCoach("I'm watching that morning and I'll text you before it goes live."),
       reconcileView: async () =>
         emptyReconcileView({ mintableWindow: { town: 'Halton Hills', opensForFamilyAt: OPENS } }),
@@ -5000,7 +5260,7 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
   it('(a3) VIL-337 — the watch verb backs its own sentence, and the row is armed after the send', async () => {
     const armed: unknown[] = [];
     const intent = COURSE_INTENT;
-    const h = harness({
+    const h = auditHarness({
       coach: scriptedCoach([
         {
           reply: "I'm watching that class and I'll text you when a spot opens.",
@@ -5042,7 +5302,7 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
    */
   it('(a4) VIL-337 — a watch whose ack was CUT is not armed behind the parent', async () => {
     const armed: unknown[] = [];
-    const h = harness({
+    const h = auditHarness({
       coach: scriptedCoach([
         {
           // The surviving half carries a claim of its OWN — a promise this turn really
@@ -5074,7 +5334,7 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
     // reply that loses an unbacked booking line and keeps the sentence that said Hale is
     // watching has told the parent, and the row it promised must exist.
     const armed: unknown[] = [];
-    const h = harness({
+    const h = auditHarness({
       coach: scriptedCoach([
         {
           reply:
@@ -5098,7 +5358,7 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
 
   it('(a2) refuses the same sentence when no window matched and no ladder runs', async () => {
     const minted: unknown[] = [];
-    const h = harness({
+    const h = auditHarness({
       coach: scriptedCoach([
         { reply: "I'm watching that morning and I'll text you before it goes live." },
         { reply: 'Halton Hills has not published a fall date yet.' },
@@ -5125,7 +5385,7 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
         activityPromise: { subject: 'toddler classes nearby', childId: null },
       },
     ]);
-    const h = harness({
+    const h = auditHarness({
       coach,
       recordActivityPromise: async (_db, input) => {
         promises.push(input);
@@ -5152,7 +5412,7 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
         activityPromise: { subject: 'toddler classes nearby', childId: null },
       },
     ]);
-    const h = harness({ coach });
+    const h = auditHarness({ coach });
     await routeChannelMessage(h.deps, job());
 
     expect(coach.rejected).toEqual([[]]);
@@ -5163,7 +5423,7 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
       { reply: "Swim runs Tuesdays at 4. I'll cut the one sec messages and just answer." },
       { reply: "Swim runs Tuesdays at 4. I'll cut the one sec messages and just answer." },
     ]);
-    const h = harness({ coach });
+    const h = auditHarness({ coach });
     const result = await routeChannelMessage(h.deps, job());
 
     expect(coach.rejected[1]?.[0]).toContain('promises to change how Hale itself behaves');
@@ -5174,7 +5434,7 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
   it('(c2) a claim naming "St. Mary\'s" is cut whole, never leaving "at St." (VIL-575)', async () => {
     const named = "Swim runs Tuesdays at 4. Your visit at St. Mary's clinic is booked.";
     const coach = scriptedCoach([{ reply: named }, { reply: named }]);
-    const h = harness({ coach });
+    const h = auditHarness({ coach });
     const result = await routeChannelMessage(h.deps, job());
 
     expect(h.transport.sent.map((m) => m.body)).toEqual(['Swim runs Tuesdays at 4.']);
@@ -5184,7 +5444,7 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
   it('(c3) a cut that would leave a dangling clause fails the turn (VIL-575)', async () => {
     const dangling = "Here's where things stand:\nYour well-baby visit is booked.";
     const coach = scriptedCoach([{ reply: dangling }, { reply: dangling }]);
-    const h = harness({ coach, apology: fakeApology({ status: 'composed', reply: 'sorry' }) });
+    const h = auditHarness({ coach, apology: fakeApology({ status: 'composed', reply: 'sorry' }) });
     const result = await routeChannelMessage(h.deps, job());
 
     // Never "Here's where things stand:" on its own, and no apology in its place.
@@ -5199,7 +5459,7 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
       { reply: 'Your well-baby visit is booked.' },
       { reply: 'Your well-baby visit is booked.' },
     ]);
-    const h = harness({ coach, apology: fakeApology({ status: 'composed', reply: 'sorry' }) });
+    const h = auditHarness({ coach, apology: fakeApology({ status: 'composed', reply: 'sorry' }) });
     const result = await routeChannelMessage(h.deps, job());
 
     // Nothing survived the cut. Nothing is texted, including an apology.
@@ -5211,7 +5471,7 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
   it('(d1) a booking claim ending "Sat." is not hidden by the question after it (VIL-575)', async () => {
     const asked = 'Your well-baby visit is booked for Sat. Want me to add a reminder?';
     const coach = scriptedCoach([{ reply: asked }, { reply: asked }]);
-    const h = harness({ coach, apology: fakeApology({ status: 'composed', reply: 'sorry' }) });
+    const h = auditHarness({ coach, apology: fakeApology({ status: 'composed', reply: 'sorry' }) });
     const result = await routeChannelMessage(h.deps, job());
 
     expect(h.transport.sent.map((m) => m.body)).toEqual([]);
@@ -5220,7 +5480,7 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
   });
 
   it('(d2) the same claim is sent when the calendar actually holds it', async () => {
-    const h = harness({
+    const h = auditHarness({
       coach: fakeCoach('Your well-baby visit is booked.'),
       reconcileView: async () => emptyReconcileView({ scheduledTitles: ['Well-baby checkup'] }),
     });
@@ -5234,7 +5494,7 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
       { reply: "You'll want to register soon - Halton Hills opens Sep 1." },
     ]);
     const minted: unknown[] = [];
-    const h = harness({
+    const h = auditHarness({
       coach,
       recordRegistrationWatch: async (_db, input) => {
         minted.push(input);
@@ -5254,7 +5514,7 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
     const coach = scriptedCoach([
       { reply: 'Your note said "I\'ll sign her up Monday" so I have not touched it.' },
     ]);
-    const h = harness({ coach });
+    const h = auditHarness({ coach });
     await routeChannelMessage(h.deps, job());
 
     expect(coach.rejected).toEqual([[]]);
@@ -5263,7 +5523,7 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
 
   it('an ordinary reply costs one attempt and no rewrite', async () => {
     const coach = scriptedCoach([{ reply: 'Swim runs Tuesdays at 4 at the Gellert.' }]);
-    const h = harness({ coach });
+    const h = auditHarness({ coach });
     await routeChannelMessage(h.deps, job());
 
     expect(coach.rejected).toEqual([[]]);
@@ -9240,7 +9500,7 @@ describe('VIL-581 · the claim shadow starts after the send and changes nothing'
     expect(h.transport.bodies()).toEqual(baseline.transport.bodies());
   });
 
-  it('a re-asked turn hands over both attempts, the first with its refusal', async () => {
+  it('an off turn hands over the one attempt it sent, with no invented refusal', async () => {
     const rec = recordingShadow();
     const h = harness({
       coach: scripted([
@@ -9252,11 +9512,13 @@ describe('VIL-581 · the claim shadow starts after the send and changes nothing'
     rec.seen.transport = h.transport;
     await routeChannelMessage(h.deps, job());
 
-    expect(h.transport.bodies()).toEqual(['Riverford has not published a winter date yet.']);
+    // Off invents no claim, so the first reply is sent and the shadow sees that one attempt.
+    expect(h.transport.bodies()).toEqual([
+      "I'm watching that morning and I'll text you before it goes live.",
+    ]);
     const attempts = rec.calls[0]?.args[1].attempts ?? [];
-    expect(attempts).toHaveLength(2);
-    expect(attempts[0]?.verdict.refused).toHaveLength(1);
-    expect(attempts[1]?.verdict.refused).toHaveLength(0);
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]?.verdict.refused).toHaveLength(0);
   });
 
   it('an empty reply sends nothing and starts no shadow (control)', async () => {
@@ -9353,7 +9615,7 @@ describe('VIL-581 PR 3 · enforce: every claim a sentence makes must cite a row'
     return { promises, research, options };
   }
 
-  it('off: the regex reads the reproducer as a follow-up only, so the false booking goes out (the hole)', async () => {
+  it('off: no claim is invented, so the false booking goes out (the kill switch)', async () => {
     const rec = recorded();
     const coach = scriptedCoach([{ reply: `${INTRO} ${REPRODUCER}`, promise: true }]);
     const h = harness({ coach, ...rec.options });
@@ -10057,7 +10319,7 @@ describe('capability notes ride out with the reply', () => {
 
   it('records nothing when the reconcile cuts part of the reply, and names the drop', async () => {
     const noted: unknown[] = [];
-    const h = harness({
+    const h = auditHarness({
       coach: notingCoach(
         'Watching a full class is not something I can do yet. Thursday swim is booked at 5:15.',
       ),
@@ -10700,9 +10962,14 @@ describe('one answer as several bubbles on a 1:1 iMessage chat', () => {
   });
 
   it('a cut sentence leaves the bubbles around it whole', async () => {
-    const { h } = bubbleTurn({
-      reply: 'Swim is Saturday at 10.\nThursday swim is booked at 5:15.\nBring a towel.',
-    });
+    const { h } = bubbleTurn(
+      {
+        reply: 'Swim is Saturday at 10.\nThursday swim is booked at 5:15.\nBring a towel.',
+      },
+      {
+        claimEnforcer: auditEnforcer(async () => emptyReconcileView()),
+      },
+    );
 
     await routeChannelMessage(h.deps, job());
 
@@ -11290,7 +11557,13 @@ describe('several bubbles through the production ledger and database', () => {
           };
         },
       };
-      const h = harness({ coach, context: { body: 'and kickers?', reply: IMESSAGE } });
+      const h = harness({
+        coach,
+        context: { body: 'and kickers?', reply: IMESSAGE },
+        ...(options.refuseWatch
+          ? { claimEnforcer: auditEnforcer(async () => emptyReconcileView()) }
+          : {}),
+      });
       h.deps.database = db.database;
       h.deps.turns = auditTurnLedger(db.database);
       const voiced: string[] = [];

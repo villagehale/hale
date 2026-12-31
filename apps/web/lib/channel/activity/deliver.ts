@@ -276,6 +276,13 @@ export interface FollowUpDeliveryInput {
   /** The promise row's `askLanguage`: the language tag of the parent's ask. Carried onto
    * the watch this delivery mints, which keeps answering the same ask. */
   askLanguage: string | null;
+  /** Structured find fields carried onto a watch so the next look uses the same filter. */
+  findConstraints?: {
+    window?: string | null;
+    day?: string | null;
+    time?: string | null;
+    level?: string | null;
+  } | null;
   /** `immediate` for the question-time job while `deep-followup-now` is lit: the second
    * half of a reply in a live conversation, which never waits for the hourly decider.
    * `candidate` for the sweep, and for the question-time job while it is dark. */
@@ -555,7 +562,11 @@ export async function deliverFollowUp(
   // this whole change is about.
   const recorded = await deps.recordWatch(database, {
     familyId: input.familyId,
-    promise: { subject: input.subject, childId: input.subjectChildId },
+    promise: {
+      subject: input.subject,
+      childId: input.subjectChildId,
+      ...(input.findConstraints ?? {}),
+    },
     channelMessageId,
     dueInHours: ACTIVITY_WATCH_DUE_HOURS,
     heardFacts: [...new Set([...(input.heardFacts ?? []), ...followUpFacts(input.picks)])].sort(),

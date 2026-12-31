@@ -26,6 +26,7 @@ import { recordCanaryCoachReply } from '~/lib/channel/canary/coach-reply';
 import { isCanaryTurn } from '~/lib/channel/canary/config';
 import { canaryProbeHoldsSend } from '~/lib/channel/canary/probe';
 import type { CapabilityNotes, CapabilityNotesOutcome } from '~/lib/channel/capabilities/ledger';
+import { dropUnresolvedLinkMarkers } from '~/lib/channel/coach/activity-links';
 import { coachBubblesEnabled } from '~/lib/channel/coach/bubbles';
 import type { FindTurnReading } from '~/lib/channel/coach/find-private';
 import { isGmailDraftNoticeUnsent } from '~/lib/channel/coach/gmail-draft-notice';
@@ -130,6 +131,12 @@ import {
   textDedupeKey,
 } from '~/lib/channel/outbound-transport';
 import { observeParentLanguage } from '~/lib/channel/parent-language';
+import {
+  currentParentTextTurn,
+  isParentTextUnsent,
+  withApprovedSignupStartSend,
+  withFamilyParentTextTurn,
+} from '~/lib/channel/parent-text-send-gate';
 import type { PlanOffer } from '~/lib/channel/plan/offer';
 import type {
   ClaimEnforceFailure,
@@ -143,8 +150,8 @@ import {
   CLAIM_READ_SEND_RESERVE_MS,
 } from '~/lib/channel/reconcile/claim-reader';
 import type { ClaimShadow, CoachShadowAttempt } from '~/lib/channel/reconcile/claim-shadow';
-import { extractStateClaims } from '~/lib/channel/reconcile/claims';
 import {
+  CLEAN_RECONCILE_VERDICT,
   type CoachJudgement,
   citedOnSurvivors,
   coachClaimLayout,
@@ -152,6 +159,7 @@ import {
   inviteOnlyCut,
   judgeCoachRead,
   survivingMints,
+  verdictFromCoachRead,
 } from '~/lib/channel/reconcile/coach-enforce';
 import { FINDS_IN_HAND } from '~/lib/channel/reconcile/finds-in-hand';
 import { LISTINGS_IN_HAND, deniesFoundListings } from '~/lib/channel/reconcile/listings-in-hand';
@@ -159,17 +167,16 @@ import {
   type ReconcileVerdict,
   type ReconcileView,
   type RegistrationWatchMint,
-  reconcile,
   reconcileViolations,
-  refusedClaimSpans,
   violationsFor,
 } from '~/lib/channel/reconcile/reconcile';
-import { subtractSpans } from '~/lib/channel/reconcile/sentences';
+import { liftHttpUrls, subtractSpans } from '~/lib/channel/reconcile/sentences';
 import { type FamilyRole, isCaregiverRole } from '~/lib/channel/role-scope';
 import { notAnAnswer } from '~/lib/channel/router/not-an-answer';
 import type { SpotWatchIntent, WatchedSpotArmOutcome } from '~/lib/channel/spots/store';
 import type { StatedStateOutcome } from '~/lib/channel/stated-state';
 import { inboundAttemptIsLast, turnResumeEnabled } from '~/lib/channel/turn-resume';
+import { splitUrlBubbles, urlOwnBubbleEnabled, urlOwnBubbles } from '~/lib/channel/url-own-bubble';
 import type { CrisisPager, SaidLineWriter } from '~/lib/channel/voice/said-line';
 import type { WeekdayCareReader } from '~/lib/channel/weekday-care/reply';
 import { normalizePhoneE164 } from '~/lib/channels/phone';
@@ -488,6 +495,11 @@ export type HandlerVerdict =
        * the bracket holds the one call that carries its words.
        */
       stamp?: SendStamp;
+      /**
+       * The planned offer this approved-yes reply is about. The send of that reply
+       * is marked so a start claim can go out before the sweep writes `submitting`.
+       */
+      approvedStartOfferId?: string;
       /**
        * The receipt is for the parent who asked, never the group: on a group turn it goes
        * to their phone, outside the group and its thread, as the over-limit line does.
@@ -1333,6 +1345,12 @@ async function routeChannelMessageInner(
   // AFTER the transport accepted the answer cannot make this turn answer a second time
   // on its way out. The durable claim stops the next ATTEMPT; this stops this one.
   let answered = false;
+  // The claim key is the inbound turn, not the bubble. Later bubbles of this same
+  // attempt, and a resend that finds those bubbles already on record, re-enter
+  // claimAnswer; a second insert would read as a concurrent duplicate and page.
+  // Null until this attempt's insert settles. A throw leaves it null so a later
+  // bubble can retry the write.
+  let claimSettled: 'claimed' | 'already_answered' | null = null;
   // Set at the transport call itself (noteHandoff), not when the reply is chosen.
   // A crash after the handoff claims the turn: the send key is this inbound's, so
   // the re-drive cannot become a second text. A crash before the call leaves this
@@ -1358,6 +1376,7 @@ async function routeChannelMessageInner(
   };
   const claimAnswer = async (reached: 'parent_reached' | 'nothing_sent' = 'parent_reached') => {
     answered = true;
+    if (claimSettled !== null) return;
     const claim = await deps.turns.recordAnswered({
       familyId: job.family_id,
       parentUserId: job.parent_user_id,
@@ -1371,6 +1390,7 @@ async function routeChannelMessageInner(
               .filter((id) => id !== job.channel_message_id)
           : [],
     });
+    claimSettled = claim;
     if (claim === 'already_answered') {
       // The DB refused the claim: another attempt at this same turn answered first, so
       // the send THIS attempt just made was a duplicate reply. Send-then-claim makes
@@ -1693,28 +1713,36 @@ async function routeChannelMessageInner(
     send: async (body: string) => {
       await stopTyping();
       const folded = await withPassport(body);
-      const sendKey = nextReplyKey();
-      const prior = await acceptedTurnReply(deps, sendKey, job.family_id);
-      if (prior) {
-        noteHandoff();
-        return {
-          providerMessageId: prior.providerMessageId ?? prior.id,
-          channel: route.channel,
-          ...(route.channel === 'imessage' ? { chatId: route.chatId } : {}),
-        };
+      const pieces = urlOwnBubbleEnabled() ? urlOwnBubbles(folded) : [folded];
+      let sent: Awaited<ReturnType<typeof sendStamped>>['sent'] | null = null;
+      for (const [pieceIndex, piece] of pieces.entries()) {
+        const sendKey = nextReplyKey();
+        const prior = await acceptedTurnReply(deps, sendKey, job.family_id);
+        if (prior) {
+          noteHandoff();
+          sent = {
+            providerMessageId: prior.providerMessageId ?? prior.id,
+            channel: route.channel,
+            ...(route.channel === 'imessage' ? { chatId: route.chatId } : {}),
+          };
+          continue;
+        }
+        // The same one retry as a coach reply: only a certain HTTP refusal, the same key.
+        const go = () =>
+          sendStamped(deps, {
+            route,
+            body: piece,
+            sendKey,
+            onHandoff: noteHandoff,
+            onAbandon: abandonHandoff,
+          }).then((stamped) => stamped.sent);
+        const paced =
+          handlerSent && handlerGaps ? await handlerGaps(go, sentUnlessThrown) : await go();
+        handlerSent = true;
+        // The caller records the first bubble. A later URL bubble is its own send.
+        if (pieceIndex === 0 || sent === null) sent = paced;
       }
-      // The same one retry as a coach reply: only a certain HTTP refusal, the same key.
-      const go = () =>
-        sendStamped(deps, {
-          route,
-          body: folded,
-          sendKey,
-          onHandoff: noteHandoff,
-          onAbandon: abandonHandoff,
-        }).then((stamped) => stamped.sent);
-      const sent =
-        handlerSent && handlerGaps ? await handlerGaps(go, sentUnlessThrown) : await go();
-      handlerSent = true;
+      if (!sent) throw new Error('channel router: handler send had no bubble');
       return sent;
     },
     now,
@@ -1761,9 +1789,50 @@ async function routeChannelMessageInner(
     reaction?: ReactionPlan,
   ) => {
     const folded = await withPassport(body);
+    const pieces = urlOwnBubbleEnabled() ? urlOwnBubbles(folded) : [folded];
+    if (pieces.length > 1) {
+      let first: SentAnswer | null = null;
+      for (const [pieceIndex, piece] of pieces.entries()) {
+        const sent = await sendReply(deps, {
+          route,
+          body: piece,
+          sendKey: nextReplyKey(),
+          onHandoff: noteHandoff,
+          onAbandon: abandonHandoff,
+          job,
+          conversationId,
+          // One claim for the answer. A second claim pages double_send (VIL-977 f).
+          ...(pieceIndex === pieces.length - 1 ? { claim: claimAnswer } : {}),
+          ...(pieceIndex === 0 && stamp ? { stamp } : {}),
+          medicalSource: pieceIndex === 0 ? medicalSource : null,
+          replySource: pieceIndex === 0 ? replySource : null,
+          threadSource,
+          // The URL bubble must not settle the ask the sentence just left.
+          openAsks: pieceIndex === 0 ? { leaves: pendingAsk } : 'untouched',
+          ...(pieceIndex === 0 && groupSync ? { groupSync } : {}),
+          templateKey: pieceIndex === 0 ? templateKey : null,
+          beforeSend: stopTyping,
+          ...(pieceIndex === 0 && onSent ? { onSent } : {}),
+          voiceMemo: pieceIndex === 0 ? voiceMemo : false,
+          ...(pieceIndex === 0 && reaction ? { reaction } : {}),
+          ...(pieceIndex === 0 ? {} : { laterBubble: true }),
+          inboundBody: context.body,
+          stickerRead: {
+            audience: inGroup || job.in_group === undefined ? 'group' : 'direct',
+            parentAttachments: (context.media ?? []).map((part) => part.kind),
+          },
+          withheld:
+            medicalSource !== null ? 'medical_reply' : safetyReply ? 'safety_reply' : undefined,
+          effectRead: { audience: inGroup || job.in_group === undefined ? 'group' : 'direct' },
+        });
+        if (pieceIndex === 0) first = sent;
+      }
+      if (!first) throw new Error('channel router: the answer had no bubble');
+      return first;
+    }
     return sendReply(deps, {
       route,
-      body: folded,
+      body: pieces[0] ?? folded,
       sendKey: nextReplyKey(),
       onHandoff: noteHandoff,
       onAbandon: abandonHandoff,
@@ -1801,21 +1870,30 @@ async function routeChannelMessageInner(
     _replySource?: ReplySource | null,
     templateKey: string | null = null,
     stamp?: SendStamp,
-  ) =>
-    sendReply(deps, {
-      route: { channel: 'sms', to: route.to },
-      body,
-      job,
-      conversationId: null,
-      templateKey,
-      stamp,
-      claim: claimAnswer,
-      openAsks: { leaves: null },
-      beforeSend: stopTyping,
-      sendKey: nextReplyKey(),
-      onHandoff: noteHandoff,
-      onAbandon: abandonHandoff,
-    });
+  ) => {
+    const pieces = urlOwnBubbleEnabled() ? urlOwnBubbles(body) : [body];
+    let first: SentAnswer | null = null;
+    for (const [pieceIndex, piece] of pieces.entries()) {
+      const sent = await sendReply(deps, {
+        route: { channel: 'sms', to: route.to },
+        body: piece,
+        job,
+        conversationId: null,
+        templateKey: pieceIndex === 0 ? templateKey : null,
+        ...(pieceIndex === 0 && stamp ? { stamp } : {}),
+        ...(pieceIndex === pieces.length - 1 ? { claim: claimAnswer } : {}),
+        openAsks: pieceIndex === 0 ? { leaves: null } : 'untouched',
+        beforeSend: stopTyping,
+        ...(pieceIndex === 0 ? {} : { laterBubble: true }),
+        sendKey: nextReplyKey(),
+        onHandoff: noteHandoff,
+        onAbandon: abandonHandoff,
+      });
+      if (pieceIndex === 0) first = sent;
+    }
+    if (!first) throw new Error('channel router: the asker answer had no bubble');
+    return first;
+  };
 
   /**
    * The coach's answer as several bubbles (a lit 1:1 iMessage turn). The outbound folds
@@ -1833,12 +1911,29 @@ async function routeChannelMessageInner(
     if (!folded.startsWith(whole)) {
       throw new Error('channel router: an outbound fold rewrote the answer instead of appending');
     }
-    const bodies = [...bubbles.slice(0, -1), `${bubbles.at(-1)}${folded.slice(whole.length)}`];
+    const foldedBodies = [
+      ...bubbles.slice(0, -1),
+      `${bubbles.at(-1)}${folded.slice(whole.length)}`,
+    ];
+    const expanded = urlOwnBubbleEnabled()
+      ? foldedBodies.flatMap((piece, index) => {
+          const parts = urlOwnBubbles(piece);
+          // The stamp stays on the words of the bubble it was planned for. A lifted URL
+          // is never an ask anchor.
+          const stampAt = parts.findIndex((part) => liftHttpUrls(part).urls.length === 0);
+          return parts.map((body, partIndex) => ({
+            body,
+            stamp: partIndex === stampAt ? stamps?.[index] : undefined,
+          }));
+        })
+      : foldedBodies.map((body, index) => ({ body, stamp: stamps?.[index] }));
+    const bodies = expanded.map((part) => part.body);
+    const aligned = stamps ? expanded.map((part) => part.stamp) : stamps;
     return sendReplySet(deps, {
       route,
       bodies,
       setKey: `turn-reply:${job.channel_message_id}`,
-      stamps,
+      stamps: aligned,
       job,
       conversationId,
       claim: claimAnswer,
@@ -1865,41 +1960,46 @@ async function routeChannelMessageInner(
   const deliverVerdict = async (
     verdict: Extract<HandlerVerdict, { claimed: true }>,
   ): Promise<'delivered' | 'asker_unreachable'> => {
-    if (!(verdict.onlyToAsker && inGroup)) {
+    const send = async (): Promise<'delivered' | 'asker_unreachable'> => {
+      if (!(verdict.onlyToAsker && inGroup)) {
+        await deliver(verdict, (body, how) =>
+          answer(
+            body,
+            null,
+            null,
+            how.templateKey,
+            how.groupSync,
+            null,
+            undefined,
+            how.threadSource ?? null,
+            false,
+            false,
+            how.stamp,
+          ),
+        );
+        return 'delivered';
+      }
+      if (verdict.reply !== null) {
+        const atPhone = normalizePhoneE164(route.to) === route.to;
+        const enrolled = atPhone
+          ? await resolveSendablePhone(deps.database, turn.parentUserId)
+          : null;
+        if (enrolled === null || enrolled !== route.to) {
+          deps.log.warn(
+            { outcome: 'asker_unreachable', atPhone, enrolled: enrolled !== null },
+            'channel router: receipt for the asker alone not sent',
+          );
+          return 'asker_unreachable';
+        }
+      }
       await deliver(verdict, (body, how) =>
-        answer(
-          body,
-          null,
-          null,
-          how.templateKey,
-          how.groupSync,
-          null,
-          undefined,
-          how.threadSource ?? null,
-          false,
-          false,
-          how.stamp,
-        ),
+        answerAsker(body, null, null, how.templateKey, how.stamp),
       );
       return 'delivered';
-    }
-    if (verdict.reply !== null) {
-      const atPhone = normalizePhoneE164(route.to) === route.to;
-      const enrolled = atPhone
-        ? await resolveSendablePhone(deps.database, turn.parentUserId)
-        : null;
-      if (enrolled === null || enrolled !== route.to) {
-        deps.log.warn(
-          { outcome: 'asker_unreachable', atPhone, enrolled: enrolled !== null },
-          'channel router: receipt for the asker alone not sent',
-        );
-        return 'asker_unreachable';
-      }
-    }
-    await deliver(verdict, (body, how) =>
-      answerAsker(body, null, null, how.templateKey, how.stamp),
-    );
-    return 'delivered';
+    };
+    const offerId = verdict.approvedStartOfferId?.trim();
+    if (offerId) return withApprovedSignupStartSend(offerId, send);
+    return send();
   };
 
   // E7. The screen's read of this text starts now, beside GATES 2a-3, and GATE 4 is
@@ -3133,7 +3233,8 @@ async function runAgentTurn(
     const text = card ? card.text : reply;
     // A line break is a bubble boundary only on a turn lit for bubbles. Anywhere else it
     // is part of the one text (a venue page, a passport line), and is never split.
-    const bubbles = args.replyBubbles && !singleBubble ? splitReplyBubbles(text) : [text];
+    const split = args.replyBubbles && !singleBubble ? splitReplyBubbles(text) : [text];
+    const bubbles = splitUrlBubbles(split);
     if (bubbles.length > 1) {
       deps.log.info({ bubbles: bubbles.length }, 'channel router: the answer goes as bubbles');
     }
@@ -3889,7 +3990,6 @@ async function composeReconciledReply(
       ...(await withoutRefusedExtras(deps, args.turn.familyId, kept.result, kept.enforced)),
       mints: kept.enforced
         ? survivingMints(
-            kept.verdict,
             kept.enforced.read,
             kept.enforced.judged,
             kept.result.reply.replace(/\s+/g, ' '),
@@ -3958,27 +4058,10 @@ async function composeReconciledReply(
               ),
       };
     }
-    verdict = reconcile(
-      extractStateClaims(
-        result.reply,
-        result.registrationDateHanded === false ? { registrationDateHanded: false } : {},
-      ),
-      {
-        ...(await view),
-        // What THIS turn's tools already registered. A promise the router is about to write
-        // is a promise: the sentence and the row go out together, so the model calling
-        // `promise_activity_followup` is what makes "I'll come back to you" true.
-        pendingKinds: new Set(
-          [
-            result.activityPromise ? ('activity_followup' as const) : null,
-            // The watch the arming verb just registered. Without this the first honest
-            // "I'm watching that class" is refused as an unbacked registration claim and
-            // rewritten away, while the row it names is one send from existing.
-            result.spotWatch ? ('spot_watch' as const) : null,
-          ].filter((kind) => kind !== null),
-        ),
-      },
-    );
+    // VIL-977: the claim reader decides the kind. Enforce reuses the read this turn
+    // already makes. Off, or a family the flag does not enforce, invents no claim.
+    enforced = enforcing ? await readCoachAttempt(deps, args.turn, await view, result) : null;
+    verdict = enforced ? verdictFromCoachRead(enforced.read) : CLEAN_RECONCILE_VERDICT;
     attempts.push({
       reply: result.reply,
       experienceCard: result.experienceCard ?? null,
@@ -3987,10 +4070,6 @@ async function composeReconciledReply(
       spotWatch: result.spotWatch,
       verdict,
     });
-    // VIL-581 enforce: the regex verdict is the floor and the reader's joins it. Every
-    // claim a sentence makes is checked, so a true follow-up cannot carry a false
-    // booking in the same sentence (VIL-580).
-    enforced = enforcing ? await readCoachAttempt(deps, args.turn, await view, result) : null;
     const readerReasons = enforced?.judged.replyReasons ?? [];
     const listingsDenied = (result.findsHanded ?? 0) > 0 && deniesFoundListings(result.reply);
     const promiseOnly = result.promiseOnlyWithFinds === true;
@@ -4006,12 +4085,7 @@ async function composeReconciledReply(
       return {
         ...(await withoutRefusedExtras(deps, args.turn.familyId, result, enforced)),
         mints: enforced
-          ? survivingMints(
-              verdict,
-              enforced.read,
-              enforced.judged,
-              result.reply.replace(/\s+/g, ' '),
-            )
+          ? survivingMints(enforced.read, enforced.judged, result.reply.replace(/\s+/g, ' '))
           : verdict.mints,
         attempts,
         enforced: enforcing,
@@ -4076,10 +4150,10 @@ async function composeReconciledReply(
   const refusedVerdict = verdict as ReconcileVerdict;
   // One subtraction over the reply as written, so every seam is judged against the text
   // the model wrote rather than against a half-cut copy.
-  const subtracted = subtractSpans(composed.reply, [
-    ...(enforced ? cutSegmentSpans(composed.reply, enforced.read, enforced.judged.replyCut) : []),
-    ...refusedClaimSpans(composed.reply, refusedVerdict),
-  ]);
+  const subtracted = subtractSpans(
+    composed.reply,
+    enforced ? cutSegmentSpans(composed.reply, enforced.read, enforced.judged.replyCut) : [],
+  );
   if (subtracted.status === 'fragment') {
     deps.log.error(
       { reason: 'cut_fragment' },
@@ -4099,9 +4173,7 @@ async function composeReconciledReply(
     // cut does not 500 and does not say an invite left. SMS still fails the
     // turn rather than promising a text that did not leave, and so does every door
     // while a group is not how the other parent gets in.
-    const inviteOnly = enforced
-      ? inviteOnlyCut(refusedVerdict, enforced.judged)
-      : refusedVerdict.refused.every((resolution) => resolution.reason === 'no_coparent_invite');
+    const inviteOnly = enforced ? inviteOnlyCut(enforced.judged) : false;
     if (inviteOnly && !coparentStepOffersLink() && parseCoParentNumberReply(args.turn.body)) {
       const door = await resolveMessagingDoor(deps.database, args.turn.parentUserId);
       if (door.channel === 'imessage') {
@@ -4152,24 +4224,15 @@ async function composeReconciledReply(
   // being a quiet nothing (rule #11).
   //
   // VIL-581 enforce: the same rule for every write that rides on a sentence. A pending
-  // watch or follow-up is kept if a surviving sentence cites it (or, the English floor,
-  // a surviving regex claim of its kind); a mint only from a surviving sentence; a plan
-  // offer only while its sentence is still in the reply.
+  // watch or follow-up is kept if a surviving sentence cites it; a mint only from a
+  // surviving sentence; a plan offer only while its sentence is still in the reply.
   const cited = enforced ? citedOnSurvivors(enforced.read, enforced.judged, reply) : null;
-  const regexKinds = new Set(
-    extractStateClaims(
-      reply,
-      composed.registrationDateHanded === false ? { registrationDateHanded: false } : {},
-    ).map((claim) => claim.kind),
-  );
   const armingAck = composed.spotWatch;
-  const ackSurvived =
-    armingAck === null || cited?.has('p2') === true || regexKinds.has('registration_watch');
+  // Off invents no claim, so an arming ack that went out still arms. Enforce keeps
+  // the watch only when a surviving sentence cites it.
+  const ackSurvived = !enforced || armingAck === null || cited?.has('p2') === true;
   const promiseSurvived =
-    !enforced ||
-    composed.activityPromise === null ||
-    cited?.has('p1') === true ||
-    regexKinds.has('activity_followup');
+    !enforced || composed.activityPromise === null || cited?.has('p1') === true;
   const offerSurvived =
     !enforced || composed.planOffer === null || reply.includes(composed.planOffer.sentence.trim());
   // A sign-up offer is stamped as asked only while the text it was sent with survived the cut.
@@ -4203,9 +4266,7 @@ async function composeReconciledReply(
     planOffer: offerSurvived ? composed.planOffer : null,
     signupOffers,
     capabilityNotes: null,
-    mints: enforced
-      ? survivingMints(refusedVerdict, enforced.read, enforced.judged, reply)
-      : refusedVerdict.mints,
+    mints: enforced ? survivingMints(enforced.read, enforced.judged, reply) : refusedVerdict.mints,
     attempts,
     enforced: enforcing,
   };
@@ -4575,6 +4636,8 @@ type SendReplyArgs = {
   /** Linq's idempotency key for this one send, when the caller owns its identity.
    * Absent: `turn-reply:<inbound id>:0`, the same key a re-run of this bubble uses. */
   sendKey?: string;
+  /** A later bubble of the same answer. The parent's wait is the first bubble's. */
+  laterBubble?: boolean;
   /** Called as the transport is invoked. A consent hold that never fetched gives it back. */
   onHandoff?: () => void;
   /** Undoes {@link onHandoff} when this call never left the process. */
@@ -4649,8 +4712,48 @@ async function acceptedTurnReply(
 }
 
 async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<SentAnswer> {
+  if (!currentParentTextTurn()) {
+    return withFamilyParentTextTurn(deps.database, args.job.family_id, () => sendReply(deps, args));
+  }
   assertTurnLive();
   const sendKey = args.sendKey ?? turnReplySendKey(args.job.channel_message_id, 0);
+  // Every router reply, including a side turn, a flood line, and the last-resort
+  // note. The first bubble keeps this send's key; a lifted URL uses that key plus `:url`.
+  if (urlOwnBubbleEnabled()) {
+    const pieces = urlOwnBubbles(args.body);
+    if (pieces.length > 1) {
+      let first: SentAnswer | null = null;
+      for (const [index, piece] of pieces.entries()) {
+        const sent = await sendReply(deps, {
+          ...args,
+          body: piece,
+          sendKey: index === 0 ? sendKey : `${sendKey}:url${index === 1 ? '' : `:${index}`}`,
+          claim: index === pieces.length - 1 ? args.claim : undefined,
+          openAsks: index === 0 ? args.openAsks : 'untouched',
+          stamp: index === 0 ? args.stamp : undefined,
+          onSent: index === 0 ? args.onSent : undefined,
+          voiceMemo: index === 0 ? args.voiceMemo : false,
+          reaction: index === 0 ? args.reaction : undefined,
+          templateKey: index === 0 ? args.templateKey : null,
+          medicalSource: index === 0 ? args.medicalSource : null,
+          replySource: index === 0 ? args.replySource : null,
+          groupSync: index === 0 ? args.groupSync : undefined,
+          beforeSend: index === 0 ? args.beforeSend : undefined,
+          laterBubble: index === 0 ? args.laterBubble : true,
+        });
+        if (index === 0) first = sent;
+      }
+      if (!first) throw new Error('channel router: the reply had no bubble');
+      return first;
+    }
+  }
+  // A URL-only body can still lose leftover punctuation (`https://…` plus a period).
+  // Keep `args` itself: the recipient-door check follows `args.route.to` to the send.
+  let body = args.body;
+  if (urlOwnBubbleEnabled()) {
+    const only = urlOwnBubbles(args.body);
+    if (only.length === 1) body = only[0] ?? args.body;
+  }
   const prior = await acceptedTurnReply(deps, sendKey, args.job.family_id);
   if (prior) {
     await claimAnswerQuietly(deps, args);
@@ -4681,7 +4784,7 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
   }
   // A text about a sign-up ask goes as its own words, so its stamp brackets the one call.
   const plain = args.stamp !== undefined;
-  const voiced = plain ? null : await voiceMemoFor(deps, args);
+  const voiced = plain ? null : await voiceMemoFor(deps, { ...args, body });
   // VIL-473: the reply's own words, already sent with an iMessage effect. Like a voice
   // memo, it is this reply's send: the receipts below are written for it exactly as for
   // a text, and the text is never sent beside it.
@@ -4728,7 +4831,7 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
       moment = await considerLinqReply(deps.database, {
         route: args.route,
         inboundBody: args.inboundBody,
-        outboundBody: args.body,
+        outboundBody: body,
         templateKey: args.templateKey ?? null,
         familyId: args.job.family_id,
         parentUserId: args.job.parent_user_id,
@@ -4800,17 +4903,17 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
     ? { sent: voiced, keep: null }
     : effected
       ? { sent: effected, keep: null }
-      : await sendStamped(deps, { ...args, sendKey: wordKey, unclear });
+      : await sendStamped(deps, { ...args, body, sendKey: wordKey, unclear });
   await claimAnswerQuietly(deps, args);
   if (args.onSent) await args.onSent();
   await mirrorActivityDecision(deps, args);
 
   const channelMessageId = await writeReplyReceipts(deps, args, sent, {
-    body: args.body,
+    body,
     voiced: voiced !== null,
     effected,
     dedupeKey: wordKey,
-    firstOfAnswer: true,
+    firstOfAnswer: args.laterBubble !== true,
   });
   if (keep) await keep(channelMessageId);
 
@@ -4848,10 +4951,11 @@ async function sendStamped(
   const { unclear } = args;
   const sendKey = unclear?.sendKey ?? args.sendKey;
   const keep = args.stamp ? await args.stamp() : null;
+  const body = dropUnresolvedLinkMarkers(args.body, 'coach');
   const once = () =>
     deps.transport.send({
       route: args.route,
-      body: args.body,
+      body,
       ...(sendKey ? { sendKey } : {}),
       ...(args.plainResendOnlyIfRefused ? { plainResendOnlyIfRefused: true } : {}),
       ...(unclear ? { keyMayBeTaken: true } : {}),
@@ -4862,6 +4966,7 @@ async function sendStamped(
   try {
     return { sent: await once(), keep };
   } catch (err) {
+    if (isParentTextUnsent(err)) throw err;
     if (consentStillHeld(err)) {
       args.onAbandon?.();
       throw err;
@@ -5156,6 +5261,11 @@ async function sendReplySet(
     stamps?: readonly (SendStamp | undefined)[];
   },
 ): Promise<SentAnswer> {
+  if (!currentParentTextTurn()) {
+    return withFamilyParentTextTurn(deps.database, args.job.family_id, () =>
+      sendReplySet(deps, args),
+    );
+  }
   assertTurnLive();
   // VIL-683 · every bubble is checked before any goes, a voice memo or an effect included,
   // so a garbled bubble refuses the whole answer as a failure before the first send.

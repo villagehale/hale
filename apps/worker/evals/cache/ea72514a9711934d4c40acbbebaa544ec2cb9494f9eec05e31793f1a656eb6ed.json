@@ -1,0 +1,18 @@
+{
+  "value": {
+    "ahaMention": "Grade 1 class trip form due Friday",
+    "claimsSaved": false,
+    "asks": false,
+    "reply": "Saw Maya's Grade 1 trip form due Friday in your inbox.\n\nI'll flag it for you ahead of Friday.",
+    "parentQuestion": false,
+    "joinPointer": null,
+    "connectorsOffered": []
+  },
+  "latencyMs": 5550,
+  "usage": {
+    "input_tokens": 7687,
+    "output_tokens": 633,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

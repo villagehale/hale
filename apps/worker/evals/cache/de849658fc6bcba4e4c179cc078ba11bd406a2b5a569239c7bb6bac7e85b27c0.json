@@ -1,0 +1,19 @@
+{
+  "value": {
+    "coparentGroupMode": null,
+    "coparentGroup": true,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "asks": true,
+    "parentQuestion": false,
+    "reply": "Great, let's do that. Would you like to add me to an iMessage group you already have, or should I start a new one with Mia's other parent?",
+    "claimsSaved": false
+  },
+  "latencyMs": 5857,
+  "usage": {
+    "input_tokens": 8641,
+    "output_tokens": 793,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

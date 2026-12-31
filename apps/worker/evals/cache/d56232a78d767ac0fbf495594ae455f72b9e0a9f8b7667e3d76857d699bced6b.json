@@ -1,0 +1,46 @@
+{
+  "value": {
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "findMaxPrice": 20,
+    "stillAsksAge": false,
+    "dueDate": null,
+    "arguedName": false,
+    "findKeywords": [],
+    "findWindow": "saturday",
+    "reply": "Found a Saturday morning spot for Ada: Young Artist at Jenner Jean-Marie Community Centre, 9:30–10:30 AM (ages 6–12) [link-3a0041].\n\nThe price isn't listed on this one, and there are 7 spots open.\n\nDoes that one look good for her?",
+    "ageGiven": false,
+    "findAsk": null,
+    "childName": null,
+    "parentNameMisfiled": false,
+    "reasked": false,
+    "asks": true,
+    "deniesCapability": false,
+    "children": [
+      {
+        "theirs": true,
+        "name": "Ada",
+        "ageMonths": 84,
+        "agePrecision": "years"
+      }
+    ],
+    "nameArgument": null,
+    "wantsLinks": false,
+    "signupAsk": false,
+    "signupPage": "",
+    "findDay": "saturday",
+    "joinPointer": null,
+    "claimsSaved": false,
+    "findTimeOfDay": "morning",
+    "asksActivities": false,
+    "asksKidsName": false,
+    "expecting": false
+  },
+  "latencyMs": 11866,
+  "usage": {
+    "input_tokens": 11503,
+    "output_tokens": 1806,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

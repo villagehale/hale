@@ -26,10 +26,7 @@ describe('signup field consent', () => {
   it('keeps the closed slot list aligned with the migration check', () => {
     const sql = readFileSync(
       fileURLToPath(
-        new URL(
-          '../../../../packages/db/drizzle/0285_auto_signup_memory.sql',
-          import.meta.url,
-        ),
+        new URL('../../../../packages/db/drizzle/0285_auto_signup_memory.sql', import.meta.url),
       ),
       'utf8',
     );
@@ -92,5 +89,11 @@ describe('signup field consent', () => {
     ]);
     expect(signupProviderHost('WWW.Brampton.ca.')).toBe('www.brampton.ca');
     expect(signupProviderHost('[::1]')).toBe('::1');
+    expect(signupProviderHost('ca.apm.activecommunities.com')).toBe(
+      'anc.ca.apm.activecommunities.com',
+    );
+    expect(signupProviderHost('ANC.ca.apm.activecommunities.com.')).toBe(
+      'anc.ca.apm.activecommunities.com',
+    );
   });
 });

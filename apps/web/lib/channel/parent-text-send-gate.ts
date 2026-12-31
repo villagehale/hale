@@ -1,18 +1,28 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { Database } from '@hale/db';
+import { speak } from '~/lib/channel/spoken-line';
 import { GOOGLE_AUTH_ENDPOINT } from '~/lib/integrations/google-oauth';
+import { type SignupClaimReading, readSignupClaim } from './signup-claim-read';
+import {
+  NO_SIGNUP_SEND_STATE,
+  type SignupSendState,
+  loadSignupSendState,
+} from './signup-send-state';
 
 /**
  * The send gate. Every parent text passes through the outbound seam
- * (sendLinqParts and editLinqMessage in linq/transport.ts) before any provider
- * fetch. A text the gate blocks is replaced by a safe fallback, never dropped,
- * so the parent is never left in silence.
+ * (sendLinqParts, editLinqMessage, and createLinqChat in linq/transport.ts)
+ * before any provider fetch.
  *
- * (a) Signup progress. Only the signup handler may tell a parent that signup
- *     or page work is underway, and only inside withSignupRunSend(runId), which
- *     it enters after a signup run id exists. A send the handler marked
- *     'signup_progress' without a run id is replaced. An intake reply the model
- *     itself flagged as a signup ask (signupAsk) is marked 'signup_ask' by
- *     intake and replaced unless a run exists. No word list reads the text.
+ * (a) Signup claims. A text may say a signup was made or started only when real
+ *     signup state backs that claim: a run id on the signup handler's send, a
+ *     submitting offer, or a completed offer. The approved-yes reply may also
+ *     claim a start for the one planned offer the sweep can submit now. A
+ *     notice, or any other send, does not get that window. The model reads
+ *     whether the text is that claim. An offer or a question is not a claim.
+ *     Code does not match words. When the gate must intervene, the model writes
+ *     one correction for the turn. A later blocked bubble in the same turn is
+ *     not sent.
  * (b) Google connect links: the raw Google consent URL never goes to a parent
  *     by text. Hale's own minted /connect?...&to=google link does: onboarding
  *     sends that one link (VIL-721).
@@ -20,9 +30,32 @@ import { GOOGLE_AUTH_ENDPOINT } from '~/lib/integrations/google-oauth';
 
 export type SignupSendMark =
   | { kind: 'signup_progress'; runId: string | null }
-  | { kind: 'signup_ask' };
+  | { kind: 'signup_ask' }
+  | { kind: 'signup_approved_start'; offerId: string };
 
 const marks = new AsyncLocalStorage<SignupSendMark>();
+
+export interface ParentTextTurn {
+  familyId: string | null;
+  correctionSent: boolean;
+  state?: SignupSendState;
+  readings?: Map<string, SignupClaimReading | null>;
+}
+
+const turns = new AsyncLocalStorage<ParentTextTurn>();
+const injectedState = new AsyncLocalStorage<SignupSendState>();
+
+/** A later false claim in a turn that already sent its one correction. */
+export class ParentTextUnsent extends Error {
+  constructor() {
+    super('parent text unsent: false signup claim');
+    this.name = 'ParentTextUnsent';
+  }
+}
+
+export function isParentTextUnsent(err: unknown): boolean {
+  return err instanceof ParentTextUnsent;
+}
 
 /** Run the send as the signup handler's own progress message for this run id. */
 export function withSignupRunSend<T>(runId: string | null, send: () => Promise<T>): Promise<T> {
@@ -34,53 +67,181 @@ export function withSignupAskSend<T>(send: () => Promise<T>): Promise<T> {
   return marks.run({ kind: 'signup_ask' }, send);
 }
 
+/**
+ * The approved-yes reply for this offer. The gate lets a start claim through
+ * only when that offer is one the sweep can submit now.
+ */
+export function withApprovedSignupStartSend<T>(
+  offerId: string,
+  send: () => Promise<T>,
+): Promise<T> {
+  const id = offerId.trim();
+  if (!id) return send();
+  return marks.run({ kind: 'signup_approved_start', offerId: id }, send);
+}
+
+/** One inbound turn. Later blocked bubbles reuse the correction already sent. */
+export function withParentTextTurn<T>(turn: ParentTextTurn, send: () => Promise<T>): Promise<T> {
+  return turns.run(turn, send);
+}
+
+export function newParentTextTurn(familyId: string | null): ParentTextTurn {
+  return { familyId, correctionSent: false, readings: new Map() };
+}
+
+export function currentParentTextTurn(): ParentTextTurn | undefined {
+  return turns.getStore();
+}
+
+/** Load this family's signup rows once for the turn. A failed read backs no claim. */
+export async function ensureParentTextTurnState(database: Database): Promise<void> {
+  const turn = turns.getStore();
+  if (!turn || turn.state || !turn.familyId) return;
+  try {
+    turn.state = await loadSignupSendState(database, turn.familyId);
+  } catch (err) {
+    console.error(
+      {
+        event: 'signup_state_unread',
+        err: err instanceof Error ? err.constructor.name : 'unknown',
+      },
+      'send gate: signup state unread',
+    );
+    turn.state = NO_SIGNUP_SEND_STATE;
+  }
+}
+
+/** One family turn: later bubbles share the correction and the signup rows. */
+export async function withFamilyParentTextTurn<T>(
+  database: Database,
+  familyId: string | null,
+  send: () => Promise<T>,
+): Promise<T> {
+  if (turns.getStore()) {
+    await ensureParentTextTurnState(database);
+    return send();
+  }
+  const turn = newParentTextTurn(familyId);
+  return withParentTextTurn(turn, async () => {
+    await ensureParentTextTurnState(database);
+    return send();
+  });
+}
+
+/** Tests pin signup state without a database. */
+export function withSignupSendState<T>(state: SignupSendState, send: () => Promise<T>): Promise<T> {
+  return injectedState.run(state, send);
+}
+
 export type ParentTextBlock = 'google_connect' | 'signup_progress' | 'signup_ask';
 
 /** Sent instead of a raw Google consent URL. Hale's own connect link is not replaced. */
 export const GOOGLE_CONNECT_FALLBACK =
   "I can't send the Google connect link by text. You can connect Gmail and calendar later from your Hale account.";
 
-/** Sent instead of a signup-progress claim that no signup run backs. */
-export const SIGNUP_PROGRESS_FALLBACK =
-  "I haven't started a sign-up for that yet. Tell me which class and I'll send you the registration page.";
-
-/**
- * Sloane-approved exception to the no-phrase-list rule: a text that claims the
- * registration page is open, a sign-up is underway or signing up, or a sign-up is
- * done, is blocked unless the send is the signup handler's and carries a run id.
- */
-const SIGNUP_CLAIM_PATTERNS: readonly RegExp[] = [
-  /\bpage\b[^.?!\n]{0,40}\bopen\b/i,
-  /\bopen\b[^.?!\n]{0,20}\bpage\b/i,
-  /\bsign(?:ing)?[\s-]?up\b[^.?!\n]{0,30}\b(?:underway|in progress|started|going)\b/i,
-  /\b(?:underway|started|starting)\b[^.?!\n]{0,30}\bsign(?:ing)?[\s-]?up\b/i,
-  /\b(?:i'?m|i am|we'?re|we are|hale is)\s+(?:now\s+)?signing\b/i,
-  /\bsigning\s+(?:you|them|him|her|\w+)\s+up\b/i,
-  /\bsigning[\s-]?up\b(?!\s*\?)/i,
-  /\bsign[\s-]?up\b[^.?!\n]{0,30}\b(?:done|complete|completed|finished|confirmed|went through)\b/i,
-  /\b(?:done|completed|finished)\b[^.?!\n]{0,20}\bsign(?:ing)?[\s-]?up\b/i,
-  /\b(?:you'?re|you are|they'?re|they are|\w+ is|\w+'s)\s+(?:all\s+)?(?:signed up|registered)\b/i,
-];
-
-export function claimsSignupProgress(body: string): boolean {
-  return SIGNUP_CLAIM_PATTERNS.some((pattern) => pattern.test(body));
+function runBacked(): boolean {
+  const mark = marks.getStore();
+  return mark?.kind === 'signup_progress' && Boolean(mark.runId);
 }
 
+function approvedStartOfferId(): string | null {
+  const mark = marks.getStore();
+  return mark?.kind === 'signup_approved_start' ? mark.offerId : null;
+}
+
+function approvedStartBacked(state: SignupSendState): boolean {
+  const offerId = approvedStartOfferId();
+  if (!offerId) return false;
+  return (state.aboutToStartOfferIds ?? []).includes(offerId);
+}
+
+async function signupState(): Promise<SignupSendState> {
+  const pinned = injectedState.getStore();
+  if (pinned) return pinned;
+  const turn = turns.getStore();
+  if (turn?.state) return turn.state;
+  if (runBacked()) return { started: true, confirmed: false };
+  return NO_SIGNUP_SEND_STATE;
+}
+
+async function claimReading(body: string): Promise<SignupClaimReading | null> {
+  const turn = turns.getStore();
+  const cached = turn?.readings?.get(body);
+  if (cached !== undefined) return cached;
+  const reading = await readSignupClaim(body);
+  turn?.readings?.set(body, reading);
+  return reading;
+}
+
+async function writeCorrection(state: SignupSendState): Promise<string | null> {
+  return speak({
+    purpose: 'signup_claim_correction',
+    language: null,
+    addendum: 'signup-claim-correction',
+    facts: {
+      started: state.started ? 'true' : 'false',
+      confirmed: state.confirmed ? 'true' : 'false',
+    },
+  });
+}
+
+/**
+ * The text to send, or null when this bubble must not go (a later false claim
+ * in a turn that already sent its one correction, or a correction the model
+ * could not write).
+ */
+export async function gateParentText(body: string): Promise<string | null> {
+  if (body.includes(GOOGLE_AUTH_ENDPOINT)) {
+    console.warn(
+      { block: 'google_connect' },
+      'send gate: parent text replaced by the safe fallback',
+    );
+    return GOOGLE_CONNECT_FALLBACK;
+  }
+
+  // The signup handler's own send, after a run id exists, is the backed progress text.
+  if (runBacked()) return body;
+
+  const mark = marks.getStore();
+  const progressUnbacked = mark?.kind === 'signup_progress' && !mark.runId;
+  const reading = progressUnbacked ? { made: false, started: true } : await claimReading(body);
+  if (!reading) return body;
+  if (!reading.made && !reading.started) return body;
+
+  const state = await signupState();
+  const madeOk = !reading.made || state.confirmed;
+  const startedOk =
+    !reading.started || state.started || state.confirmed || approvedStartBacked(state);
+  if (madeOk && startedOk) return body;
+
+  const turn = turns.getStore();
+  if (turn?.correctionSent) {
+    console.warn({ block: 'signup_progress' }, 'send gate: later false signup claim not sent');
+    return null;
+  }
+
+  const correction = await writeCorrection(state);
+  if (!correction) {
+    console.error(
+      { event: 'signup_claim_unwritten' },
+      'send gate: the model wrote no correction for a false signup claim',
+    );
+    if (turn) turn.correctionSent = true;
+    return null;
+  }
+  if (turn) {
+    turn.correctionSent = true;
+    turn.state = state;
+  }
+  console.warn({ block: 'signup_progress' }, 'send gate: false signup claim replaced');
+  return correction;
+}
+
+/** Sync structural marks only. Wording is not read here. */
 export function parentTextBlock(body: string): ParentTextBlock | null {
   if (body.includes(GOOGLE_AUTH_ENDPOINT)) return 'google_connect';
   const mark = marks.getStore();
-  const backedByRun = mark?.kind === 'signup_progress' && Boolean(mark.runId);
-  if (!backedByRun && claimsSignupProgress(body)) return 'signup_progress';
   if (!mark) return null;
   if (mark.kind === 'signup_progress' && !mark.runId) return 'signup_progress';
-  if (mark.kind === 'signup_ask') return 'signup_ask';
   return null;
-}
-
-/** The text to send: the same text, or the safe fallback when the gate blocks it. */
-export function gateParentText(body: string): string {
-  const block = parentTextBlock(body);
-  if (!block) return body;
-  console.warn({ block }, 'send gate: parent text replaced by the safe fallback');
-  return block === 'google_connect' ? GOOGLE_CONNECT_FALLBACK : SIGNUP_PROGRESS_FALLBACK;
 }

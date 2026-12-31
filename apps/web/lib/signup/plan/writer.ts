@@ -95,7 +95,16 @@ export interface PlanReplyFacts {
    */
   paymentEnabled?: boolean;
   childFirstName: string | null;
-  opensAt: { local: string; timeZone: string };
+  /**
+   * When registration opens. Absent or null when it is already open, so the writer
+   * is given no opening time.
+   */
+  opensAt?: { local: string; timeZone: string } | null;
+  /**
+   * True when registration is already open, so Hale starts now. Also set on
+   * `terms.runsNow` when the ask has terms.
+   */
+  runsNow?: boolean;
   sessions: readonly PlanReplySession[];
   maxPriceCents: number | null;
   waiverAccepted: boolean | null;
@@ -118,6 +127,12 @@ export interface PlanReplyFacts {
    * Session labels are sometimes only a day and time; this is the name a reply can use.
    */
   activityLabel?: string | null;
+  /**
+   * False when Hale adds no link after this text. Absent: the skills above still
+   * say Hale adds any link. Set only on a text others may read, so the cached
+   * plan-reply recordings stay byte-identical.
+   */
+  linkFollows?: boolean;
 }
 
 /** Include the class name when one was stored, so the writer can say it. */
@@ -154,6 +169,12 @@ export const SIGNUP_PENDING_APPROVAL_REPLY_SKILL = 'signup-pending-approval-repl
  * stops live.
  */
 export const SIGNUP_PLAN_THIS_TURN_SKILL = 'signup-plan-this-turn';
+/**
+ * Loaded last, and only when Hale adds no link after the text. The plan-reply eval
+ * builds the same system the runtime builds, and those fixtures do not select this
+ * addendum, so those requests stay byte-identical.
+ */
+export const SIGNUP_PLAN_NO_LINK_SKILL = 'signup-plan-no-link';
 export const SIGNUP_PLAN_REPLY_TOOL = 'signup_plan_reply';
 export const SIGNUP_PLAN_REPLY_TOOL_DESCRIPTION =
   'Write the one text the parent sees about this registration plan.';
@@ -169,13 +190,18 @@ export const SIGNUP_PLAN_REPLY_TOOL_SCHEMA = {
 /** Moments where the parent is told about queueing on their own phone as well. */
 const QUEUE_MOMENTS: ReadonlySet<PlanReplyMoment> = new Set(['offer', 'approved']);
 
+/** Registration is already open: Hale starts now, and there is no future open to join. */
+function registrationRunsNow(facts: PlanReplyFacts): boolean {
+  return facts.runsNow === true || facts.terms?.runsNow === true;
+}
+
 /**
  * The facts flag for an offer that is already open. A single later session is a yes or
  * no too, but that stays in the skill: putting it on the facts would change the request
  * the cached terms recordings send.
  */
 function openNowOffer(facts: PlanReplyFacts): boolean {
-  return facts.moment === 'offer' && facts.terms?.runsNow === true;
+  return facts.moment === 'offer' && registrationRunsNow(facts);
 }
 
 /** The latest words that still say something. A link-only text does not choose a language. */
@@ -231,35 +257,96 @@ function clockMinutes(hour: number, minute: number, mer: string | undefined): nu
   return h * 60 + minute;
 }
 
-export function clocksIn(text: string): number[] {
-  const out: number[] = [];
+type ClockHit = {
+  start: number;
+  end: number;
+  hour: number;
+  minute: number;
+  mer: string | undefined;
+};
+
+function meridiemToken(mer: string | undefined): 'am' | 'pm' | undefined {
+  const ap = mer?.replace(/\./g, '').toLowerCase();
+  return ap === 'am' || ap === 'pm' ? ap : undefined;
+}
+
+function clockHits(text: string): ClockHit[] {
+  const hits: ClockHit[] = [];
   for (const match of text.matchAll(CLOCK)) {
+    const start = match.index ?? 0;
+    const end = start + match[0].length;
     if (match[1] !== undefined) {
-      const mins = clockMinutes(Number(match[1]), Number(match[2]), match[3]);
-      if (mins !== null) out.push(mins);
+      hits.push({
+        start,
+        end,
+        hour: Number(match[1]),
+        minute: Number(match[2]),
+        mer: match[3],
+      });
       continue;
     }
     if (match[4] !== undefined) {
-      const mins = clockMinutes(Number(match[4]), 0, match[5]);
-      if (mins !== null) out.push(mins);
+      hits.push({ start, end, hour: Number(match[4]), minute: 0, mer: match[5] });
       continue;
     }
     if (match[6] !== undefined) {
-      const mins = clockMinutes(Number(match[6]), 0, match[7]);
-      if (mins !== null) out.push(mins);
+      hits.push({ start, end, hour: Number(match[6]), minute: 0, mer: match[7] });
       continue;
     }
     if (match[8] !== undefined) {
-      const mins = clockMinutes(Number(match[8]), Number(match[9]), undefined);
-      if (mins !== null) out.push(mins);
+      hits.push({
+        start,
+        end,
+        hour: Number(match[8]),
+        minute: Number(match[9]),
+        mer: undefined,
+      });
     }
+  }
+  return hits;
+}
+
+/** Hyphen, en dash, or em dash, with optional spaces: the range marks session labels use. */
+const RANGE_GAP = /^\s*[-–—]\s*$/;
+
+/**
+ * A trailing am/pm on a range applies to the start too, unless the start already
+ * has its own meridiem. When that shared reading would put the start after the
+ * end (`11:30-12:30pm`), the start takes the other half of the day.
+ */
+function applyRangeMeridiem(hits: ClockHit[], text: string): void {
+  for (let i = 0; i < hits.length - 1; i += 1) {
+    const start = hits[i];
+    const end = hits[i + 1];
+    if (!start || !end) continue;
+    if (meridiemToken(start.mer) || !meridiemToken(end.mer) || start.hour > 12) continue;
+    if (!RANGE_GAP.test(text.slice(start.end, end.start))) continue;
+    const trailing = meridiemToken(end.mer);
+    if (!trailing) continue;
+    let mer: 'am' | 'pm' = trailing;
+    const applied = clockMinutes(start.hour, start.minute, mer);
+    const endMins = clockMinutes(end.hour, end.minute, end.mer);
+    if (applied !== null && endMins !== null && applied > endMins) {
+      mer = mer === 'pm' ? 'am' : 'pm';
+    }
+    start.mer = mer;
+  }
+}
+
+export function clocksIn(text: string): number[] {
+  const hits = clockHits(text);
+  applyRangeMeridiem(hits, text);
+  const out: number[] = [];
+  for (const hit of hits) {
+    const mins = clockMinutes(hit.hour, hit.minute, hit.mer);
+    if (mins !== null) out.push(mins);
   }
   return out;
 }
 
 function knownClocks(facts: PlanReplyFacts): Set<number> {
   const blobs = [
-    facts.opensAt.local,
+    registrationRunsNow(facts) || facts.opensAt == null ? '' : facts.opensAt.local,
     ...facts.sessions.map((session) => session.label),
     ...(facts.terms?.refund ? [facts.terms.refund] : []),
   ];
@@ -417,10 +504,13 @@ function markedSiteOptions(labels: readonly string[]): string[] {
   return labels.flatMap((label) => untrustedPageWords(label, SITE_CHOICE_LABEL_MAX_CHARS) ?? []);
 }
 
-/** An offer that is already open says nothing about a second queue. Every other queue moment still does. */
+/**
+ * Queue and open-day notes only when registration still has a future open. An
+ * already-open class is a start-now, not a join-the-open.
+ */
 function planReplyQueues(facts: PlanReplyFacts): boolean {
   if (!QUEUE_MOMENTS.has(facts.moment)) return false;
-  return !openNowOffer(facts);
+  return !registrationRunsNow(facts);
 }
 
 /** The user turn: the facts, and why the last draft could not leave. */
@@ -433,8 +523,18 @@ export function planReplyUserMessage(facts: PlanReplyFacts, violation: string | 
     ...rest
   } = linkFree(facts);
   const words = latestParentWords([rawWords]);
+  const openNow = registrationRunsNow(facts);
+  const labeled = planReplyUsesTermsSkill(facts) ? markedLabels(rest) : rest;
+  // Already open: drop the opening clock in place, so a future-open request keeps
+  // the same key order the cached recordings send.
+  if (openNow || labeled.opensAt == null) {
+    labeled.opensAt = undefined;
+  }
+  if (labeled.runsNow !== true) {
+    labeled.runsNow = undefined;
+  }
   const clean = {
-    ...(planReplyUsesTermsSkill(facts) ? markedLabels(rest) : rest),
+    ...labeled,
     ...(words ? { parentWords: words, language: null } : {}),
     ...(terms ? { terms: markedTerms(terms) } : {}),
     ...(siteOptions ? { untrusted_site_options: markedSiteOptions(siteOptions) } : {}),
@@ -493,9 +593,15 @@ export function planReplyUsesThisTurnSkill(facts: PlanReplyFacts): boolean {
   if (latestParentWords([facts.parentWords])) return true;
   if (openNowOffer(facts)) return true;
   if (facts.moment === 'offer' && facts.sessions.length <= 1) return true;
-  if (facts.moment === 'approved' && facts.terms?.runsNow === true) return true;
+  if (facts.moment === 'approved' && registrationRunsNow(facts)) return true;
+  if (registrationRunsNow(facts)) return true;
   if (facts.refusal === 'season_cap') return true;
   return FIRST_PERSON_STOPS.has(facts.run?.detail ?? '');
+}
+
+/** A text others may read attaches no link, so the writer is told none follows. */
+export function planReplyUsesNoLinkSkill(facts: PlanReplyFacts): boolean {
+  return facts.linkFollows === false;
 }
 
 /** The runtime system prompt: the base skill, then only the addenda this moment needs. */
@@ -518,6 +624,9 @@ export async function planReplySystem(
   }
   if (planReplyUsesThisTurnSkill(facts)) {
     system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_THIS_TURN_SKILL)).instructions}`;
+  }
+  if (planReplyUsesNoLinkSkill(facts)) {
+    system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_NO_LINK_SKILL)).instructions}`;
   }
   return system;
 }

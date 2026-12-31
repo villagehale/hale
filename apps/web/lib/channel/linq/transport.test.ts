@@ -1398,6 +1398,37 @@ describe('createLinqPhoneTransport', () => {
     expect(empty).toHaveBeenCalledOnce();
   });
 
+  it('lit, a URL joined to its sentence goes out as its own phone send', async () => {
+    vi.stubEnv('LINQ_API_KEY', API_KEY);
+    vi.stubEnv('LINQ_FROM_E164', FROM);
+    vi.stubEnv('URL_OWN_BUBBLE_ENABLED', 'true');
+    const posted: string[] = [];
+    const fetchMock = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const href = String(url);
+      if (href.includes('/chats?')) {
+        return Response.json({ chats: [{ id: CHAT, is_group: false }] });
+      }
+      if (href.endsWith('/chats') && init?.method === 'POST') {
+        const payload = JSON.parse(String(init.body)) as { message?: { parts?: Array<{ value?: string }> } };
+        posted.push(payload.message?.parts?.[0]?.value ?? '');
+        return Response.json(
+          { chat: { id: CHAT, message: { id: `msg-${posted.length}` } } },
+          { status: 202 },
+        );
+      }
+      const payload = JSON.parse(String(init?.body)) as { message?: { parts?: Array<{ value?: string }> } };
+      posted.push(payload.message?.parts?.[0]?.value ?? '');
+      return Response.json({ message: { id: `msg-${posted.length}` } }, { status: 202 });
+    });
+    const sent = await createLinqPhoneTransport({ fetch: fetchMock }).send({
+      to: TO,
+      body: 'See https://example.com/x\nReply STOP to opt out.',
+      sendKey: 'turn-1',
+    });
+    expect(sent.providerMessageId).toBe('msg-1');
+    expect(posted).toEqual(['See', 'https://example.com/x', 'Reply STOP to opt out.']);
+  });
+
   it('attaches media on an existing 1:1 and names a new chat that cannot take it', async () => {
     vi.stubEnv('LINQ_API_KEY', API_KEY);
     vi.stubEnv('LINQ_FROM_E164', FROM);

@@ -1,6 +1,7 @@
 import { type Database, schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
+import { dropUnresolvedLinkMarkers } from '~/lib/channel/coach/activity-links';
 import {
   claimGoogleSend,
   freeGoogleSendKey,
@@ -18,6 +19,7 @@ import { inProactiveQuietHours } from '~/lib/channel/outbound-gate';
 import { linqRefusedForCertain, readSendRefusal } from '~/lib/channel/outbound-transport';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
 import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
+import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { INTAKE_CALENDAR_CARD_TEMPLATE_KEY, INTAKE_GMAIL_CARD_TEMPLATE_KEY } from './copy';
 import { threadOnboardingV2Enabled } from './thread-onboarding-v2';
@@ -518,11 +520,26 @@ async function recordGoogleLinkUnsent(
   });
 }
 
-/** The model's prose with any URL it wrote dropped; the minted one is sent after it. */
+/**
+ * The model's prose with any URL it wrote inline dropped; the minted one is sent
+ * after it. A class page the resolver already placed as its own bubble stays.
+ * An unresolved `[link-…]` marker is dropped and never sent.
+ */
 function cardProse(prose: string | undefined): string | null {
-  const clean = prose?.replace(/https?:\/\/\S+/g, '').trim();
+  if (!prose?.trim()) return null;
+  const withoutMarkers = dropUnresolvedLinkMarkers(prose, 'connector_card');
+  const kept = splitBlankLineBubbles(withoutMarkers)
+    .map((bubble) => {
+      const trimmed = bubble.trim();
+      if (absoluteHttpsUrl(trimmed)) return trimmed;
+      return trimmed
+        .replace(/https?:\/\/\S+/g, '')
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim();
+    })
+    .filter((bubble) => bubble.length > 0);
   // No model prose, no card: there is no fixed fallback line.
-  return clean ? clean : null;
+  return kept.length > 0 ? kept.join('\n\n') : null;
 }
 
 interface ConnectorCard {

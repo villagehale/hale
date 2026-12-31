@@ -1,0 +1,20 @@
+{
+  "value": {
+    "questionAnswer": "",
+    "reply": "No problem at all.\n\nWant reminders for Maya's Saturday swim at the rec centre, or something else?",
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "googleLater": true,
+    "parentQuestion": false,
+    "asks": true,
+    "stopAsking": false
+  },
+  "latencyMs": 7574,
+  "usage": {
+    "input_tokens": 7767,
+    "output_tokens": 905,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

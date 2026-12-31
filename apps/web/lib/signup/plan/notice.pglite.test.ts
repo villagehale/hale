@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { BUBBLE_GAP_MS } from '~/lib/channel/linq/bubble-gap';
 import { LinqSendError } from '~/lib/channel/linq/transport';
-import { SIGNUP_PROGRESS_FALLBACK, gateParentText } from '~/lib/channel/parent-text-send-gate';
+import { gateParentText } from '~/lib/channel/parent-text-send-gate';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
@@ -63,6 +63,7 @@ afterAll(async () => {
 beforeEach(() => {
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
   vi.stubEnv('PAYMENT_HANDOFF_ENABLED', '');
+  vi.stubEnv('SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED', '');
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -275,6 +276,29 @@ describe('the parent notice after a plan run', () => {
     expect(await lastAsked(f)).toBe(f.offerId);
   });
 
+  it('sends the handback registration URL in its own bubble, and keeps the sentence the model wrote', async () => {
+    // VIL-977 (e): Dec 30 10:19:44 HST, dummy family handback. The sentence and the
+    // registration URL went out as one captured send, separated only by a line break.
+    vi.stubEnv('URL_OWN_BUBBLE_ENABLED', 'true');
+    const sentence =
+      "I hit an unexpected field on the form for Ada's Gymnastics - Beginner registration, so I stopped and nothing was charged. You can finish registering at the link.";
+    const f = await plannedFamily();
+    const { notify, sent } = rig(sentence);
+    expect(
+      await notify(
+        notice(f, {
+          outcome: 'needs_human',
+          detail: 'unexpected_field',
+          liveViewUrl: null,
+          holdExpiresAt: null,
+          cartTotalCents: null,
+        }),
+      ),
+    ).toBe('sent');
+    expect(sent.map((row) => row.body)).toEqual([sentence, URL]);
+    expect(sent.every((row) => row.to === f.phone)).toBe(true);
+  });
+
   it('tells a UTC-stored parent the Toronto open, not UTC', async () => {
     const proof = new Date('2026-12-10T20:06:00.000Z');
     const url = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168';
@@ -411,6 +435,59 @@ describe('the parent notice after a plan run', () => {
     await notify(notice(f));
     expect(sent).toHaveLength(1);
   });
+
+  it('a retry failure notice is sent, and a duplicate of that attempt is not', async () => {
+    vi.stubEnv('SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED', 'true');
+    const f = await plannedFamily();
+    const { notify, sent } = rig('The sign-up did not go through.');
+    const failed = {
+      outcome: 'error' as const,
+      detail: 'engine_threw' as const,
+      liveViewUrl: null,
+      holdExpiresAt: null,
+      cartTotalCents: null,
+      choiceIndex: null,
+    };
+    expect(await notify(notice(f, { ...failed, runId: 'run-attempt-1' }))).toBe('sent');
+    expect(sent).toHaveLength(1);
+    expect(await notify(notice(f, { ...failed, runId: 'run-attempt-2' }))).toBe('sent');
+    expect(sent).toHaveLength(2);
+    expect(await notify(notice(f, { ...failed, runId: 'run-attempt-2' }))).toBe('sent');
+    expect(sent).toHaveLength(2);
+  });
+
+  it('a retry with no run id still sends, keyed by that claim plan_started', async () => {
+    vi.stubEnv('SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED', 'true');
+    const f = await plannedFamily();
+    const { notify, sent } = rig('The sign-up did not go through.');
+    const failed = {
+      outcome: 'error' as const,
+      detail: 'engine_threw' as const,
+      liveViewUrl: null,
+      holdExpiresAt: null,
+      cartTotalCents: null,
+      choiceIndex: null,
+      runId: null,
+    };
+    const started = (at: Date) =>
+      db.database.insert(schema.auditLog).values({
+        familyId: f.familyId,
+        actor: f.parentUserId,
+        actionTaken: 'authorized_signup_step',
+        targetTable: 'authorized_signup_offers',
+        targetId: f.offerId,
+        after: { step: 'plan_started' },
+        occurredAt: at,
+      });
+    await started(new Date('2026-12-30T21:00:00.000Z'));
+    expect(await notify(notice(f, failed))).toBe('sent');
+    expect(sent).toHaveLength(1);
+    await started(new Date('2026-12-30T21:10:00.000Z'));
+    expect(await notify(notice(f, failed))).toBe('sent');
+    expect(sent).toHaveLength(2);
+    expect(await notify(notice(f, failed))).toBe('sent');
+    expect(sent).toHaveLength(2);
+  });
 });
 
 describe('a checkout-stop notice through the parent send gate', () => {
@@ -431,7 +508,8 @@ describe('a checkout-stop notice through the parent send gate', () => {
     const transport: ChannelTransport = {
       send: vi.fn(async (input: { to: string; body: string }) => {
         // Linq and preview capture both gate the body at the outbound seam.
-        sent.push({ to: input.to, body: gateParentText(input.body) });
+        const body = await gateParentText(input.body);
+        if (body !== null) sent.push({ to: input.to, body });
         return { providerMessageId: `prov-${sent.length}` };
       }),
     } as unknown as ChannelTransport;
@@ -465,7 +543,7 @@ describe('a checkout-stop notice through the parent send gate', () => {
     ).toBe('sent');
     expect(writer.write).not.toHaveBeenCalled();
     expect(sent).toEqual([{ to: f.phone, body: CLAIM }]);
-    expect(sent[0]?.body).not.toBe(SIGNUP_PROGRESS_FALLBACK);
+    expect(sent[0]?.body).toBe(CLAIM);
   });
 
   it('replaces a signup-progress claim on a payment-stop notice with no run', async () => {
@@ -482,7 +560,9 @@ describe('a checkout-stop notice through the parent send gate', () => {
         }),
       ),
     ).toBe('sent');
-    expect(sent).toEqual([{ to: f.phone, body: SIGNUP_PROGRESS_FALLBACK }]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.body).not.toBe(CLAIM);
+    expect(sent[0]?.body).not.toMatch(/Tell me which class/);
   });
 });
 

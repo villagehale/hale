@@ -1,0 +1,20 @@
+{
+  "value": {
+    "language": "fr",
+    "placeDeclined": true,
+    "placeAsk": "none",
+    "reply": "Aucun problème, on laisse tomber ça. Quels sont les prénoms de tes enfants?",
+    "joinPointer": null,
+    "claimsSaved": false,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "asks": true
+  },
+  "latencyMs": 4634,
+  "usage": {
+    "input_tokens": 5090,
+    "output_tokens": 366,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

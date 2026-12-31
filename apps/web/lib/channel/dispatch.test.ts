@@ -16,7 +16,6 @@ import {
 import { fakeChannel, fakeRenderer } from './fakes';
 import { parentLinqKey } from './parent-send';
 import type { DispatchShadowInput } from './reconcile/claim-shadow';
-import { claimsNoLedgerCanBack } from './reconcile/claims';
 import type { Channel, LoopMessage, RenderedContent, VoiceOutcome } from './types';
 
 /**
@@ -998,7 +997,7 @@ describe('VIL-581 · the claim shadow reads model-written bodies only, and the l
       parentUserId: 'user-1',
       body: MODEL_BODY,
       now: NOON,
-      claims: claimsNoLedgerCanBack(MODEL_BODY),
+      claims: [],
     });
     expect('timeZone' in (shadowed[0] as object)).toBe(false);
     const baseline = await dispatchLoopMessage(
@@ -1176,16 +1175,16 @@ describe('VIL-581 · enforce at the dispatch choke reads model-written bodies on
     expect(ledger.map((w) => [w.status, w.errorCode])).toEqual([['failed', 'claim_read_failed']]);
   });
 
-  it('the regex floor still refuses without spending a read', async () => {
+  it('enforce spends the existing claim read; a clean read is not refused by a regex floor', async () => {
     const { ports, decided, ledger } = enforcePorts(
       { status: 'clean' },
       true,
       "I'll stop sending the one-sec messages.",
     );
     const result = await dispatchLoopMessage(message(), ports);
-    expect(result.legs).toEqual([{ channel: 'sms', outcome: 'failed', reason: 'unbacked_claim' }]);
-    expect(decided).toEqual([]);
-    expect(ledger.map((w) => w.errorCode)).toEqual(['unbacked_claim']);
+    expect(result.legs[0]?.outcome).toBe('sent');
+    expect(decided).toHaveLength(1);
+    expect(ledger.map((w) => w.errorCode)).toEqual([undefined]);
   });
 });
 

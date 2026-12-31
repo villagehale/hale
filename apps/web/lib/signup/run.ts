@@ -124,6 +124,7 @@ import {
 import { type InfoPackSlot, signupInfoPack } from './pack';
 import { namesFacts } from './parent-quote';
 import { differentOfferAskedAfterHandoff } from './payment-handoff/asked-after';
+import { expiryAskHoldsReply } from './payment-handoff/expiry-ask';
 import { paymentHandoffEnabled } from './payment-handoff/flag';
 import type { PaymentReplyPorts } from './payment-handoff/reply';
 import { openReplyAttempt } from './payment-handoff/store';
@@ -134,6 +135,7 @@ import {
   runPlanTakeBack,
 } from './plan/conversation';
 import { decideFieldsAfterClaim, sendApprovedAfterLastField } from './plan/fill-ask';
+import { signupPendingTurnRecoveryEnabled } from './plan/flag';
 import type { PlanPrepWriter } from './plan/prep';
 import { bindProviderEmailSender } from './plan/provider-email';
 import { untrustedActivityLabel } from './plan/reader';
@@ -319,6 +321,11 @@ export interface SignupRunResult {
    */
   stamp?: SendStamp;
   /**
+   * The planned offer this approved-yes reply is about. The send gate uses it
+   * so that reply can claim a start the sweep is about to make.
+   */
+  offerId?: string;
+  /**
    * Set on the Browser Use path. Hale's AI writes the parent message from it;
    * this module has no fixed copy for it. `liveViewUrl` goes to the parent only.
    */
@@ -350,6 +357,9 @@ export type BrowserUseHandoff =
       costUsd: null;
       sessionCostUsd: string | null;
       browserId: string | null;
+      recordingId?: string | null;
+      recordingAvailable?: boolean | null;
+      recordingReady?: boolean;
     };
 
 const UNCLAIMED: SignupRunResult = {
@@ -618,13 +628,13 @@ async function runAuthorizedSignupTurn(
       now: input.now,
     });
     deferHandoff = attempt
-      ? await differentOfferAskedAfterHandoff(database, {
+      ? (await differentOfferAskedAfterHandoff(database, {
           attempt,
           offerIds: [
             ...asks.map((ask) => ask.offerId),
             ...(parkedForHandoff ? [parkedForHandoff.offerId] : []),
           ],
-        })
+        })) || expiryAskHoldsReply(attempt)
       : false;
     if (!deferHandoff) {
       const handoff = await claimPaymentHandoff();
@@ -732,6 +742,15 @@ async function runAuthorizedSignupTurn(
       if (turn !== 'unrelated') return turn;
     }
   }
+  // Flag on: the login-save model reads the turn before a yes/no reader can claim
+  // it as unclear. A yes that also mentions the login stays a go-ahead: that
+  // reader returns false, and the plan reader still sees the yes.
+  const recovered =
+    !structured && asks.length > 0 && signupPendingTurnRecoveryEnabled(input.familyId);
+  if (recovered) {
+    const early = await pendingLoginSaveTurn(database, input, deps, structured);
+    if (early) return early;
+  }
   const scoped = input.offerId ? asks.filter((ask) => ask.offerId === input.offerId) : asks;
   for (const ask of scoped) {
     const turn =
@@ -749,14 +768,14 @@ async function runAuthorizedSignupTurn(
       // Yes/no readers already left this turn unclaimed. A save-or-update login
       // ask can still mint a link; a yes that also mentions the login never
       // reaches here.
-      if (!turn.claimed) {
+      if (!turn.claimed && !recovered) {
         const saved = await pendingLoginSaveTurn(database, input, deps, structured);
         if (saved) return saved;
       }
       return turn;
     }
   }
-  const saved = await pendingLoginSaveTurn(database, input, deps, structured);
+  const saved = recovered ? null : await pendingLoginSaveTurn(database, input, deps, structured);
   return handoffAfterOffer(saved ?? UNCLAIMED);
 }
 
@@ -2220,6 +2239,13 @@ async function runBrowserUseBranch(
       rushOpensAt: handoff.opensAt,
       costUsd: handoff.costUsd,
       sessionCostUsd: handoff.sessionCostUsd,
+      ...(handoff.recordingId
+        ? {
+            recordingId: handoff.recordingId,
+            recordingAvailable: handoff.recordingAvailable ?? null,
+            recordingReady: handoff.recordingReady === true,
+          }
+        : {}),
       host: ctx.host,
       ...(seasonSlot ? { seasonSlot } : {}),
       ...withheld,

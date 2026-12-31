@@ -22,7 +22,13 @@ import { withoutFallenSchoolBreak } from '../care/weekday';
 import type { HouseholdGroupFact } from '../channel/intake/household-group';
 import { readPlaceRow } from '../channel/off-domain/place';
 import { townFromStoredArea } from '../channel/town-from-area';
-import { type MemoryBrief, assembleMemoryBrief, unavailableMemoryBrief } from '../memory/brief';
+import {
+  type MemoryBrief,
+  assembleMemoryBrief,
+  rememberRenderedFactIds,
+  renderedFactIdsOf,
+  unavailableMemoryBrief,
+} from '../memory/brief';
 import { activeWorkstreamBlock } from '../memory/workstreams';
 import type { TranscriptMessage } from './conversation';
 
@@ -520,9 +526,13 @@ export async function loadAgentContext(
     'memory_brief',
     () =>
       assembleMemoryBrief(database, input.familyId, reader, now).then((brief) =>
-        activeWorkstreamBlock(database, input.familyId, now).then((block) =>
-          briefWithActiveWorkstreams(brief, block),
-        ),
+        activeWorkstreamBlock(database, input.familyId, now).then((block) => {
+          const withJobs = briefWithActiveWorkstreams(brief, block);
+          // The workstream rewrite copies the brief onto a new object. The ids stay
+          // with that object so the coach turn can audit the same rows the text named.
+          rememberRenderedFactIds(withJobs, renderedFactIdsOf(brief) ?? []);
+          return withJobs;
+        }),
       ),
     unavailableMemoryBrief(),
     unread,

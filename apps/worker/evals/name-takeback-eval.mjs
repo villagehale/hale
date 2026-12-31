@@ -12,7 +12,8 @@
 //
 //   node evals/name-takeback-eval.mjs --estimate
 //   HALE_SPEND_LEDGER=... node --env-file=... evals/name-takeback-eval.mjs --live --max-usd 5
-//   node evals/name-takeback-eval.mjs --cached-only
+//   node evals/name-takeback-eval.mjs --cached-only --append-on
+//   node evals/name-takeback-eval.mjs --cached-only --append-off
 //
 // --estimate prices one call per fixture at max_tokens and writes nothing.
 // --live records under the approved $5 ceiling. --cached-only replays.
@@ -29,18 +30,27 @@ import {
   dryReportLine,
   installEvalSpendCap,
   isDryRun,
-  lazyAnthropic,
   makeCost,
   totalUsd,
 } from './lib/harness.mjs';
 import { NAME_ASK_STORED } from './lib/name-ask-stored.mjs';
 import { NAME_TAKEBACK_FIXTURES, nameTakebackMatches } from './name-takeback-fixtures.mjs';
+import {
+  SHARED_RECORDING_CAP_USD,
+  appendCallFields,
+  armIntakeAppendEval,
+  countingCacheMisses,
+  withAppendMode,
+} from './lib/intake-append-eval.mjs';
+import { PARENT_REPLY_MODEL, parentReplyGeminiClient } from './lib/parent-reply-gemini.mjs';
 
-const HARD_CAP_USD = 5;
+const HARD_CAP_USD = SHARED_RECORDING_CAP_USD;
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const SKILL_PATH = join(REPO_ROOT, 'packages', 'agent', 'skills', 'onboarding-friend.md');
 const VOICE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'friend-voice.ts');
+const CATALOG_SRC = join(REPO_ROOT, 'packages', 'flags', 'src', 'catalog.ts');
+const APPEND_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'intake-append-prompt.ts');
 const CALL_NAME_SRC = join(
   REPO_ROOT,
   'apps',
@@ -76,11 +86,14 @@ function priced(model, input, output) {
 
 /** The request production sends: the open name ask, or the reply to a held-name confirm
  * as parentCallNameVoice builds it. */
-function fixtureMessage({ voice, callName }, fixture) {
-  const input = fixture.held
+function fixtureInput({ voice, callName }, fixture) {
+  return fixture.held
     ? callName.nameReplyVoiceInput(fixture.parentWords, fixture.held.name, fixture.held.language)
     : voice.nameAskVoiceInput(fixture.parentWords, null, NAME_ASK_STORED);
-  return JSON.stringify(voice.friendVoiceContext(input));
+}
+
+function fixtureMessage({ voice, callName }, fixture) {
+  return voice.intakeComposerAppend(fixtureInput({ voice, callName }, fixture)).userMessage;
 }
 
 function suiteUsd({ lane, skill, voice, callName }) {
@@ -101,17 +114,19 @@ function suiteUsd({ lane, skill, voice, callName }) {
 }
 
 async function loadSubject() {
+  const appendMode = await armIntakeAppendEval(importTs, CATALOG_SRC);
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
   const callName = await importTs(CALL_NAME_SRC);
+  const append = await importTs(APPEND_SRC);
   const skill = await agent.loadSkill(SKILL_PATH);
   const lane = agent.pickLane(skill.meta.task);
-  return { agent, voice, callName, skill, lane };
+  return { agent, voice, callName, append, skill, lane, appendMode };
 }
 
 async function estimate() {
-  const { skill, voice, callName, lane } = await loadSubject();
-  const usd = suiteUsd({ lane, skill, voice, callName });
+  const { skill, voice, callName } = await loadSubject();
+  const usd = suiteUsd({ lane: { model: PARENT_REPLY_MODEL }, skill, voice, callName });
   if (usd > HARD_CAP_USD) {
     console.error(
       `name-takeback: estimate $${usd.toFixed(4)} is over the $${HARD_CAP_USD} cap. live API calls: 0.`,
@@ -170,7 +185,7 @@ async function estimate() {
     }
   }
   console.info(
-    `name-takeback: estimate to record ${NAME_TAKEBACK_FIXTURES.length} fixtures on ${lane.model}, priced at max_tokens. live API calls: 0. nothing written. $${usd.toFixed(4)} USD. Approved cap $${HARD_CAP_USD}.`,
+    `name-takeback: estimate to record ${NAME_TAKEBACK_FIXTURES.length} fixtures on ${PARENT_REPLY_MODEL}, priced at max_tokens. live API calls: 0. nothing written. $${usd.toFixed(4)} USD. Approved cap $${HARD_CAP_USD}.`,
   );
 }
 
@@ -192,29 +207,45 @@ async function record() {
   }
 
   installEvalSpendCap();
-  const getClient = lazyAnthropic('name-takeback');
   const cost = makeCost();
   const cachedOnly = process.argv.includes('--cached-only');
-  const { skill, voice, callName, lane } = await loadSubject();
+  const { agent, voice, callName, append, lane, appendMode } = await loadSubject();
+  const getClient = parentReplyGeminiClient(agent, 'name-takeback');
+  console.info(`append: ${appendMode}`);
 
   let failed = 0;
+  let missing = 0;
+  const countMisses = countingCacheMisses();
   for (const fixture of NAME_TAKEBACK_FIXTURES) {
-    const userMessage = fixtureMessage({ voice, callName }, fixture);
+    const input = withAppendMode(
+      voice,
+      append,
+      fixtureInput({ voice, callName }, fixture),
+      appendMode,
+    );
+    const fields = appendCallFields(voice, input);
     const result = await cachedToolCall({
       tag: `name-takeback:${fixture.id}`,
       lane,
-      system: skill.instructions,
-      userMessage,
+      system: (await voice.friendVoiceSystem(input, false)).system,
+      userMessage: fields.userMessage,
+      ...(fields.priorMessages ? { priorMessages: fields.priorMessages } : {}),
       toolName: voice.ONBOARDING_REPLY_TOOL,
       toolDescription: voice.ONBOARDING_REPLY_TOOL_DESCRIPTION,
       toolSchema: voice.onboardingReplyToolSchema(),
       maxTokens: voice.ONBOARDING_REPLY_MAX_TOKENS,
       cachedOnly,
+      allowMiss: countMisses,
       getClient,
       cost,
     });
     if (result.dry) {
       console.info(`DRY   ${fixture.id}`);
+      continue;
+    }
+    if (result.miss) {
+      missing += 1;
+      console.info(`MISS  ${fixture.id}`);
       continue;
     }
     const parentName = result.value?.parentName ?? null;
@@ -241,8 +272,13 @@ async function record() {
     console.info(dryReportLine('name-takeback'));
     process.exit(0);
   }
-  console.info(`overall: ${failed === 0 ? 'PASS (exit 0)' : 'FAIL (exit 1)'}`);
-  process.exit(failed === 0 ? 0 : 1);
+  const graded = NAME_TAKEBACK_FIXTURES.length - missing;
+  console.info(`append: ${appendMode}`);
+  console.info(`pass rate: ${graded - failed}/${graded}`);
+  if (countMisses) console.info(`missing keys: ${missing}`);
+  const ok = failed === 0 && missing === 0;
+  console.info(`overall: ${ok ? 'PASS (exit 0)' : 'FAIL (exit 1)'}`);
+  process.exit(ok ? 0 : 1);
 }
 
 async function main() {

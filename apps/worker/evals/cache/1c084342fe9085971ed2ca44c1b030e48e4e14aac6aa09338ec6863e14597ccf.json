@@ -1,0 +1,45 @@
+{
+  "value": {
+    "findMaxPrice": 20,
+    "nameArgument": null,
+    "signupPage": "",
+    "connectorsOffered": [],
+    "expecting": false,
+    "findWindow": "saturday",
+    "reasked": false,
+    "parentNameMisfiled": false,
+    "deniesCapability": false,
+    "children": [
+      {
+        "theirs": true,
+        "name": "Ada",
+        "agePrecision": "years",
+        "ageMonths": 84
+      }
+    ],
+    "childName": "Ada",
+    "wantsLinks": false,
+    "ageGiven": true,
+    "joinPointer": null,
+    "dueDate": null,
+    "findDay": "saturday",
+    "claimsSaved": false,
+    "parentQuestion": false,
+    "arguedName": false,
+    "reply": "Got it — just looking for Ada in Toronto.\n\nWhat classes or activities is Ada doing right now?",
+    "signupAsk": false,
+    "language": "en",
+    "asksKidsName": false,
+    "asks": true,
+    "findTimeOfDay": "morning",
+    "asksActivities": true,
+    "stillAsksAge": false
+  },
+  "latencyMs": 10623,
+  "usage": {
+    "input_tokens": 11478,
+    "output_tokens": 1442,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

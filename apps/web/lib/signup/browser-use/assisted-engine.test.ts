@@ -297,3 +297,29 @@ describe('assisted plan engine (ActiveNet)', () => {
     expect(String(runPosts(auto.log)[0]?.body.task)).toContain('# skill browser-use-plan-signup');
   });
 });
+
+describe('BROWSER_USE_RECORD_ENABLED on the assisted engine (VIL-977)', () => {
+  it('flag off: the run stays unrecorded', async () => {
+    vi.stubEnv('BROWSER_USE_RECORD_ENABLED', '');
+    try {
+      const { deps, log } = setup(READY);
+      const result = await runBrowserUseAssistedSignup(plan().input, deps);
+      expect(runPosts(log)[0]?.body.browserSettings).toMatchObject({ record: false });
+      expect(result.recordingId).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('flag on: the run records and the result keeps the browser id', async () => {
+    vi.stubEnv('BROWSER_USE_RECORD_ENABLED', 'true');
+    try {
+      const { deps, log } = setup(READY);
+      const result = await runBrowserUseAssistedSignup(plan().input, deps);
+      expect(runPosts(log)[0]?.body.browserSettings).toMatchObject({ record: true });
+      expect(result.recordingId).toBe('browser-1');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});

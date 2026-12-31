@@ -1,5 +1,7 @@
 import type { Database, PaymentAttempt } from '@hale/db';
 import { outcomeBubbles } from '../outcome-reply';
+import { laterClassAfterHandoff } from './asked-after';
+import { expiryAskHoldsReply } from './expiry-ask';
 import { paymentHandoffEnabled, paymentRerunMode } from './flag';
 import { applyPaymentDetection } from './handoff';
 import type { PaymentNoticeFacts } from './notice';
@@ -82,6 +84,10 @@ export async function answerPaymentHandoff(
   if (!paymentHandoffEnabled(input.familyId)) return null;
   const attempt = await openReplyAttempt(database, input);
   if (!attempt) return null;
+  // A later class is a different page. This handoff must not answer with its own.
+  if (await laterClassAfterHandoff(database, { attempt, body: input.body, now: input.now })) {
+    return null;
+  }
   const reading = await ports.classify({
     text: input.body,
     status: attempt.status,
@@ -142,6 +148,9 @@ export async function answerPaymentHandoff(
     if (attempt.status === 'ready' || attempt.status === 'paying') {
       return sendMoment(database, attempt, 'try_again_held', input.now, ports);
     }
+    // A hold that already asked waits for a yes on that offer. Requeueing here
+    // would start a Browser Use run on the old consent.
+    if (expiryAskHoldsReply(attempt)) return null;
     if (paymentRerunMode() === 'never') {
       return sendMoment(database, attempt, 'expired_idle', input.now, ports, { rerun: false });
     }
@@ -242,7 +251,15 @@ async function sendMoment(
       childId: attempt.childId,
     });
   }
-  if (moment === 'starting' && attempt.payUrl) facts.link = attempt.payUrl;
+  if (moment === 'starting') {
+    // A live hold's /l/ page is where the parent pays. After the hold ends that
+    // page is stale, so the class registration page goes instead.
+    const holdOpen =
+      (attempt.status === 'ready' || attempt.status === 'paying') &&
+      attempt.holdExpiresAt.getTime() > now.getTime();
+    if (holdOpen && attempt.payUrl) facts.link = attempt.payUrl;
+    else if (attempt.registrationUrl) facts.link = attempt.registrationUrl;
+  }
   if (extra.calendar) facts.calendar = extra.calendar;
   if (extra.calendarUrl) facts.link = extra.calendarUrl;
   const draft = await ports.write(facts);

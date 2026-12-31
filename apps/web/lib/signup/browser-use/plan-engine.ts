@@ -37,10 +37,12 @@ import {
   sumCost,
   taskWithFacts,
   waitForRunUntil,
+  waitForSavedSignIn,
   withAnswerFormat,
   withControl,
+  withSavedSignIn,
 } from './engine';
-import { browserUseSignupHardeningEnabled } from './flag';
+import { browserUseRecordEnabled, browserUseSignupHardeningEnabled } from './flag';
 import {
   BOUND_PLAN_OUTPUT_SCHEMA,
   BOUND_REVIEW_OUTPUT_SCHEMA,
@@ -501,6 +503,17 @@ function cartForCompare(
   return { ...(read ?? NOTHING_READ), totalCents, taxCents, feesCents, currency };
 }
 
+/** Saved-login watch for a plan signup wait. Takeover resume and assisted leave sign-in alone. */
+function planSignIn(input: BrowserUsePlanInput):
+  | {
+      credentials: BrowserUsePlanInput['credentials'];
+      parentEmail: string | null;
+    }
+  | undefined {
+  if (input.takeoverResume || input.mode === 'assisted') return undefined;
+  return { credentials: input.credentials, parentEmail: input.identity.parentEmail };
+}
+
 function planResult(
   base: BrowserUseSignupResult,
   outcome: PlanEngineOutcome,
@@ -637,8 +650,13 @@ async function drivePlan(
   const takeover = mayBeTakenOver(input);
   // The same task and answer on a first turn and on one after a takeover: a bound plan's cart
   // is read either way.
-  const runSkill = async () =>
-    withTakeover(input, deps, await boundSkill(input, deps, PLAN_SIGNUP_SKILL));
+  const runSkill = async () => {
+    const task = await withTakeover(input, deps, await boundSkill(input, deps, PLAN_SIGNUP_SKILL));
+    // The parent already signed in on a takeover resume: that turn holds no aliases.
+    // Assisted mode leaves sign-in to the parent.
+    if (input.takeoverResume || input.mode === 'assisted') return task;
+    return withSavedSignIn(deps, task, input.credentials);
+  };
   const outputSchema = takeoverSchema(
     input,
     input.binding ? BOUND_PLAN_OUTPUT_SCHEMA : BROWSER_USE_PLAN_OUTPUT_SCHEMA,
@@ -695,7 +713,7 @@ async function drivePlan(
         browserSettings: withPaymentHandoffBrowser(
           {
             profileId: profile.profileId,
-            record: false,
+            record: browserUseRecordEnabled(),
             proxyCountryCode: input.proxyCountryCode ?? null,
           },
           input.familyId,
@@ -716,7 +734,24 @@ async function drivePlan(
       });
     }
 
-    const waited = await waitForRunUntil(deps, runId, input.waitUntil.getTime(), tracker);
+    const waited = await waitForSavedSignIn(
+      deps,
+      runId,
+      input.waitUntil.getTime(),
+      tracker,
+      planSignIn(input),
+    );
+    if (waited.inventedCredentials) {
+      return planResult(
+        failure('needs_login', 'login_wall', {
+          runId,
+          sessionId: tracker.sessionId ?? null,
+        }),
+        'needs_login',
+        'login_wall',
+        null,
+      );
+    }
     if (waited.kind === 'timeout') {
       return {
         outcome: 'checkpointed',
@@ -796,7 +831,24 @@ async function drivePlan(
         if (!started.started) return held;
         runId = started.runId;
         tracker.runId = runId;
-        const signedWait = await waitForRunUntil(deps, runId, input.waitUntil.getTime(), tracker);
+        const signedWait = await waitForSavedSignIn(
+          deps,
+          runId,
+          input.waitUntil.getTime(),
+          tracker,
+          planSignIn(input),
+        );
+        if (signedWait.inventedCredentials) {
+          return planResult(
+            failure('needs_login', 'login_wall', {
+              runId,
+              sessionId: tracker.sessionId ?? ids.sessionId,
+            }),
+            'needs_login',
+            'login_wall',
+            null,
+          );
+        }
         if (signedWait.kind === 'timeout') {
           await deps.api.cancelRun(runId).catch(() => undefined);
           return held;
@@ -849,7 +901,24 @@ async function drivePlan(
           browserId: tracker.browserId,
           ...takeoverMark,
         });
-        const nextWait = await waitForRunUntil(deps, runId, input.waitUntil.getTime(), tracker);
+        const nextWait = await waitForSavedSignIn(
+          deps,
+          runId,
+          input.waitUntil.getTime(),
+          tracker,
+          planSignIn(input),
+        );
+        if (nextWait.inventedCredentials) {
+          return planResult(
+            failure('needs_login', 'login_wall', {
+              runId,
+              sessionId: tracker.sessionId ?? ids.sessionId,
+            }),
+            'needs_login',
+            'login_wall',
+            null,
+          );
+        }
         if (nextWait.kind === 'timeout') {
           return {
             outcome: 'checkpointed',
@@ -909,7 +978,24 @@ async function drivePlan(
       });
       if (started.started) {
         runId = started.runId;
-        const signedWait = await waitForRunUntil(deps, runId, input.waitUntil.getTime(), tracker);
+        const signedWait = await waitForSavedSignIn(
+          deps,
+          runId,
+          input.waitUntil.getTime(),
+          tracker,
+          planSignIn(input),
+        );
+        if (signedWait.inventedCredentials) {
+          return planResult(
+            failure('needs_login', 'login_wall', {
+              runId,
+              sessionId: tracker.sessionId ?? ids.sessionId,
+            }),
+            'needs_login',
+            'login_wall',
+            null,
+          );
+        }
         if (signedWait.kind === 'timeout') {
           await deps.api.cancelRun(runId).catch(() => undefined);
           if (signedWait.liveViewUrl) live = signedWait.liveViewUrl;

@@ -44,8 +44,10 @@ import {
   handleKnownNumberInbound,
   handleLapsedInviteReply,
 } from '~/lib/channel/caregiver/route';
-import { linkRef } from '~/lib/channel/coach/activity-links';
+import { dropUnresolvedLinkMarkers, linkRef } from '~/lib/channel/coach/activity-links';
 import { coachBubblesEnabled } from '~/lib/channel/coach/bubbles';
+import { coachKnownFindSignupEnabled } from '~/lib/channel/coach/known-find-signup-flag';
+import { rememberKnownFindPages } from '~/lib/channel/coach/known-finds';
 import {} from '~/lib/channel/connect/detect';
 import { readConsent } from '~/lib/channel/consent-reply';
 import { joinDoorModelCopyEnabled } from '~/lib/channel/door-line';
@@ -105,8 +107,18 @@ import {
   sendResolvingNewChat,
 } from '~/lib/channel/outbound-transport';
 import { endUnconfirmedParentSend } from '~/lib/channel/parent-send';
-import { withSignupAskSend } from '~/lib/channel/parent-text-send-gate';
+import {
+  type ParentTextTurn,
+  currentParentTextTurn,
+  ensureParentTextTurnState,
+  isParentTextUnsent,
+  newParentTextTurn,
+  withApprovedSignupStartSend,
+  withParentTextTurn,
+  withSignupAskSend,
+} from '~/lib/channel/parent-text-send-gate';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
+import { urlOwnBubbleEnabled, urlOwnBubbles } from '~/lib/channel/url-own-bubble';
 import {
   type CrisisPager,
   type SaidLineWriter,
@@ -204,6 +216,7 @@ import type { EmailHandleOutcome, EmailHandlePorts } from './email-handle';
 import { emailHandleIntakeEnabled } from './email-handle-flag';
 import type { ExtractedChild, IntakeCollected, IntakeExtractor } from './extract';
 import { FIND_LEAD_BUDGET_MS, type FindLeadClock, runFindLead } from './find-lead';
+import { findReplacesFirstSpeak, withoutHeldProse } from './find-replace';
 import { findOneThisWeek } from './first-touch-find';
 import { firstTouchLocationCardEnabled } from './first-touch-flag';
 import {
@@ -1645,6 +1658,8 @@ interface SendContext {
    * The Linq key is `intake:<id>:<bubble>`, so a retry is the same bubble. */
   providerId: string;
   bubble: number;
+  /** Shared across this inbound's bubbles so a false signup claim is corrected once. */
+  parentTextTurn: ParentTextTurn;
   /** The pipe this turn arrived on. Outbound rows and the transcript replay
    * record it, so a later receipt can find the Linq chat. `service` is the one Linq said
    * carried the text, null when it did not say. `answerBy` is when the webhook it came on
@@ -1687,6 +1702,7 @@ function sendContext(args: {
     now: args.now,
     providerId: args.inbound.providerId,
     bubble: 0,
+    parentTextTurn: newParentTextTurn(args.session.familyId),
     pipe: messagingPipe(args.inbound),
   };
 }
@@ -1890,8 +1906,16 @@ async function sendAndRecord(
    * is the record — but a capture handler cannot read a transcript, so the one turn that
    * asks for the parent's name carries a key the name capture can query for. */
   templateKey?: string,
+  splitUrls = true,
 ): Promise<{ transcript: TranscriptEntry[]; channelMessageId: string | null }> {
-  const opened = openEscapedNewlines(body);
+  if (!currentParentTextTurn()) {
+    ctx.parentTextTurn.familyId = ctx.session.familyId;
+    return withParentTextTurn(ctx.parentTextTurn, async () => {
+      await ensureParentTextTurnState(database);
+      return sendAndRecord(database, ctx, body, deps, transcript, templateKey, splitUrls);
+    });
+  }
+  const opened = dropUnresolvedLinkMarkers(openEscapedNewlines(body), 'intake');
   if (opened.trim().length === 0) {
     console.error({ reason: 'empty_outbound' }, 'intake: outbound not sent');
     return { transcript, channelMessageId: null };
@@ -1902,6 +1926,32 @@ async function sendAndRecord(
     ctx.session.familyId && ctx.session.userId && ctx.pipe.channel === 'imessage' && ctx.pipe.chatId
       ? liftPreviewLink(opened)
       : null;
+  // Lit, a URL liftPreviewLink left in the text (SMS, two links, a policy page) still
+  // goes out as its own bubble. The preview lift above stays the iMessage path.
+  if (splitUrls && !lifted && urlOwnBubbleEnabled()) {
+    const pieces = urlOwnBubbles(opened);
+    if (pieces.length > 1) {
+      let held = transcript;
+      let channelMessageId: string | null = null;
+      for (const [pieceIndex, piece] of pieces.entries()) {
+        const sent = await sendAndRecord(
+          database,
+          ctx,
+          piece,
+          deps,
+          held,
+          pieceIndex === 0 ? templateKey : undefined,
+          false,
+        );
+        held = sent.transcript;
+        if (pieceIndex === 0) channelMessageId = sent.channelMessageId;
+      }
+      return { transcript: held, channelMessageId };
+    }
+    if (pieces.length === 1 && pieces[0] !== undefined && pieces[0] !== opened) {
+      return sendAndRecord(database, ctx, pieces[0], deps, transcript, templateKey, false);
+    }
+  }
   const composed = lifted ? lifted.text : opened;
   const index = ctx.bubble;
   ctx.bubble += 1;
@@ -1937,6 +1987,10 @@ async function sendAndRecord(
       keyMayBeTaken: true,
     });
   } catch (err) {
+    if (isParentTextUnsent(err)) {
+      console.warn({ reason: 'signup_claim_unsent' }, 'intake: later false signup claim not sent');
+      return { transcript, channelMessageId: null };
+    }
     if (isGarbledRefusal(err) && ctx.session.familyId) {
       await recordGarbledRefusal(database, { familyId: ctx.session.familyId, surface: 'intake' });
     }
@@ -3085,6 +3139,14 @@ function kidActivitiesFor(
 }
 
 /**
+ * The model already captured that the baby has not arrived. Absent until that
+ * capture is stored, so earlier turns keep their prompt bytes.
+ */
+function expectingFor(given: { expecting?: boolean } | null | undefined): { expecting?: true } {
+  return given?.expecting === true ? { expecting: true } : {};
+}
+
+/**
  * VIL-721. The two lit checklist items from what the session holds. Dark adds nothing.
  * A group turn holds the Google item as settled so the walk moves past it: its link signs
  * the holder in, so the ask waits for this parent's own thread.
@@ -3869,6 +3931,7 @@ async function friendOnboardingTurn(
         ...(priorGiven?.coarseCodeAsked ? { coarseCodeAsked: true } : {}),
         ...(priorGiven?.placeDeclined ? { placeDeclined: true } : {}),
         ...kidActivitiesFor(priorGiven, ctx.pipe.isGroup),
+        ...expectingFor(priorGiven),
         ...registrationVoice(registrationOpening),
         ...walkAskFields(priorGiven, {
           lastAsk: session.firstTouch?.lastAsk ?? session.firstTouch?.coldStart?.lastAsk,
@@ -4095,7 +4158,7 @@ async function friendOnboardingTurn(
     }
   };
   // A reply the model flagged as a signup ask, with no registration offer sent, is
-  // marked so the send gate replaces a progress claim no signup run backs.
+  // marked. The send gate still reads the text: an offer or a question goes out.
   if (spoken.signupAsk === true && !spoken.activityOffer) await withSignupAskSend(sendOpener);
   else await sendOpener();
   if (
@@ -4923,6 +4986,23 @@ async function placeFromArea(
   return { place: resolved, area: reading.area };
 }
 
+async function rememberIntakeFindPages(
+  database: Database,
+  familyId: string,
+  pages: readonly { title: string; url: string }[],
+  now: Date,
+): Promise<void> {
+  if (!coachKnownFindSignupEnabled(familyId) || pages.length === 0) return;
+  try {
+    await rememberKnownFindPages(database, familyId, pages, now);
+  } catch (err) {
+    console.warn(
+      { familyId, fault: err instanceof Error ? err.name : 'unknown' },
+      'intake: known find pages not stored',
+    );
+  }
+}
+
 /**
  * A find line carries a ref, never the address. The page is paired by that ref,
  * so a line with no page cannot pick up the next line's URL.
@@ -5177,11 +5257,17 @@ async function friendColdTurn(
             }
           }
           let firstId: string | null = null;
-          for (const bubble of bubbles) {
-            const sent = await sendAndRecord(database, ctx, bubble, deps, signupTranscript);
-            signupTranscript = sent.transcript;
-            firstId ??= sent.channelMessageId;
-          }
+          const sendBubbles = async () => {
+            for (const bubble of bubbles) {
+              const sent = await sendAndRecord(database, ctx, bubble, deps, signupTranscript);
+              signupTranscript = sent.transcript;
+              firstId ??= sent.channelMessageId;
+            }
+          };
+          const approvedOfferId =
+            signup.outcome === 'plan_approved' ? signup.offerId?.trim() : undefined;
+          if (approvedOfferId) await withApprovedSignupStartSend(approvedOfferId, sendBubbles);
+          else await sendBubbles();
           if (keep && firstId) await keep(firstId);
         }
         await saveSession(database, session, { lastProviderId: inbound.providerId }, now);
@@ -5379,11 +5465,19 @@ async function friendColdTurn(
     checklist,
     householdGroup,
     ...kidActivitiesFor(given, ctx.pipe.isGroup),
+    ...expectingFor(given),
     ...registrationVoice(registrationOpening),
     ...walkAskFields(given, progress),
     ...(progress.holdOffers === true ? { holdOffers: true } : {}),
     ...statedFindFacts(given),
   };
+  const retryStoredFind = storedNamedFindUnfinished(given, findSearched);
+  const findTown = session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null;
+  const findAges = session.collected.children.flatMap((child) =>
+    child.ageMonths == null ? [] : [child.ageMonths],
+  );
+  const storedFind = latestFindBody.trim().length > 0 || progress.findSearched === true;
+  const findTurn = { retryStoredFind, findTown, findAges, storedFind };
   const speakOptions = {
     // A card rides only the ask for its own connector, and only the first time.
     linkFollows: (judged: FriendStep) =>
@@ -5409,7 +5503,12 @@ async function friendColdTurn(
     deps,
     { transcript: heardTranscript, door: ctx.pipe, session, database },
     friendFields(step, language, friendAddress(ctx), coldFields),
-    speakOptions,
+    {
+      ...speakOptions,
+      // First speak only. The second speak is judged in full.
+      proseHeldWhen: (capture) =>
+        findReplacesFirstSpeak({ ...findTurn, capture, activityOffer: false }),
+    },
   );
   let spoken = await withLinkedActivity(database, drafted, {
     parentWords: inbound.body,
@@ -5468,7 +5567,52 @@ async function friendColdTurn(
     }
   }
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
-  const retryStoredFind = storedNamedFindUnfinished(given, findSearched);
+  // A yes to the one Google link is that card. The activity is kept, and the
+  // find waits, so this turn still sends the card instead of a second draft.
+  let runsFind = findReplacesFirstSpeak({
+    ...findTurn,
+    capture: spoken.capture,
+    activityOffer: spoken.activityOffer === true,
+  });
+  // Hold asked with activityOffer false, before withLinkedActivity. If an offer
+  // did not take the turn and the find will not replace this draft, judge it
+  // before anything can send it.
+  if (
+    !runsFind &&
+    spoken.activityOffer !== true &&
+    findReplacesFirstSpeak({
+      ...findTurn,
+      capture: drafted.capture,
+      activityOffer: false,
+    })
+  ) {
+    const judged = await friendSpeak(
+      deps,
+      { transcript: heardTranscript, door: ctx.pipe, session, database },
+      friendFields(step, language, friendAddress(ctx), coldFields),
+      speakOptions,
+    );
+    spoken = await withLinkedActivity(database, judged, {
+      parentWords: inbound.body,
+      earlier: [],
+      offeredPages: officialPages(progress.findBody),
+      familyId,
+      parentUserId: userId,
+      language: judged.capture.language ?? language,
+      now,
+      timeZone: timeZone ?? null,
+      childName:
+        judged.capture.children.find((child) => child.name)?.name ??
+        session.collected.children.find((child) => child.name)?.name ??
+        null,
+    });
+    runsFind = findReplacesFirstSpeak({
+      ...findTurn,
+      capture: spoken.capture,
+      activityOffer: spoken.activityOffer === true,
+    });
+  }
+  if (runsFind) spoken = withoutHeldProse(spoken);
   const firstNamed = acceptCatalogKeywords([
     ...(spoken.capture.findAsk ? [spoken.capture.findAsk] : []),
     ...(spoken.capture.findKeywords ?? []),
@@ -5476,33 +5620,6 @@ async function friendColdTurn(
   let findKeywords = keywordsForFind(spoken.capture, given, retryStoredFind);
   let findAsk = findKeywords[0] ?? null;
   const findWindow = findWindowFor(spoken.capture, given, retryStoredFind);
-  const findTown = session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null;
-  const findAges = session.collected.children.flatMap((child) =>
-    child.ageMonths == null ? [] : [child.ageMonths],
-  );
-  const storedFind = latestFindBody.trim().length > 0 || progress.findSearched === true;
-  const refinedThisTurn =
-    findRefinedThisTurn(spoken.capture) ||
-    spoken.capture.findPreferTransit === true ||
-    Boolean(spoken.capture.findTimeOfDay) ||
-    Boolean(spoken.capture.findDay) ||
-    spoken.capture.findMaxPrice != null ||
-    spoken.capture.findAvoidMidday === true ||
-    spoken.capture.findTooFar === true;
-  const askedThisTurn =
-    Boolean(spoken.capture.findAsk?.trim()) || (spoken.capture.findKeywords?.length ?? 0) > 0;
-  // A yes to the one Google link is that card. The activity is kept, and the
-  // find waits, so this turn still sends the card instead of a second draft.
-  const connectorYes = spoken.capture.connectGoogle === true;
-  const runsFind =
-    threadOnboardingV2Enabled() &&
-    spoken.capture.stopAsking !== true &&
-    !connectorYes &&
-    !spoken.activityOffer &&
-    (askedThisTurn ||
-      Boolean(acceptCatalogWindow(spoken.capture.findWindow)) ||
-      retryStoredFind ||
-      (Boolean(findTown) && findAges.length > 0 && (!storedFind || refinedThisTurn)));
   // Clear only when the first speak of a new search left the interest empty.
   // An off-topic turn, a pending retry, and the second speak keep what is stored.
   const clearFindInterest =
@@ -5802,6 +5919,7 @@ async function friendColdTurn(
     ...threadV2Known(nextGiven, ctx.pipe.isGroup),
   };
   const next = onboardingMissing(after)[0];
+  await rememberIntakeFindPages(database, familyId, catalogPages, now);
   const nextProgress: ColdStartProgress = {
     ...progress,
     findBody: latestFindBody,
@@ -5953,7 +6071,7 @@ async function friendColdTurn(
           now,
           ridesReply: true,
           inGroup: ctx.pipe.isGroup,
-          voice: spoken.prose,
+          voice: voiced,
         },
         { transport: deps.transport, threadMessage: deps.threadMessage },
       );
@@ -5997,7 +6115,7 @@ async function friendColdTurn(
           now,
           ridesReply: true,
           only: provider,
-          voice: { [provider]: spoken.prose },
+          voice: { [provider]: voiced },
         },
         { transport: deps.transport, threadMessage: deps.threadMessage },
       );
@@ -6761,6 +6879,7 @@ async function provision(
               parentName: given?.parentName ?? null,
               parentRole: given?.parentRole ?? null,
               checklist,
+              ...expectingFor(given),
               parentWords: inbound.body,
               findLines: [],
               listKind: 'none',
@@ -7008,6 +7127,7 @@ async function provision(
       ...(location?.timezone ? { now, timeZone: location.timezone } : {}),
       ...(coparentLink === null ? {} : { coparentLink }),
       ...kidActivitiesFor(given, ctx.pipe.isGroup),
+      ...expectingFor(given),
       ...registrationVoice(registrationOpening),
       ...statedFindFacts(given),
     };
@@ -7124,7 +7244,7 @@ async function provision(
           now,
           ridesReply: true,
           inGroup: ctx.pipe.isGroup,
-          voice: spoken.prose,
+          voice: outboundBody,
         },
         { transport: deps.transport, threadMessage: deps.threadMessage },
       );
@@ -7147,13 +7267,16 @@ async function provision(
           now,
           ridesReply: true,
           only: provider,
-          voice: { [provider]: spoken.prose },
+          voice: { [provider]: outboundBody },
         },
         { transport: deps.transport, threadMessage: deps.threadMessage },
       );
       connectorSent = true;
     }
     if (discoveryOn || cityAges) {
+      if (namedFind) {
+        await rememberIntakeFindPages(database, familyId, findPagesFrom(namedFind), now);
+      }
       friendCold = {
         step:
           step === 'names' ||
@@ -7832,7 +7955,7 @@ async function sendLadderFriendCard(
       now: args.now,
       ridesReply: true,
       only: args.provider,
-      voice: { [args.provider]: spoken.prose },
+      voice: { [args.provider]: friendOutbound(spoken) ?? spoken.prose },
     },
     { transport: deps.transport, threadMessage: deps.threadMessage },
   );
@@ -7971,6 +8094,7 @@ async function helpBody(
       parentName: given?.parentName ?? null,
       checklist,
       ...kidActivitiesFor(given, inGroup),
+      ...expectingFor(given),
     }),
     pageTrace ? { pageTrace } : undefined,
   );

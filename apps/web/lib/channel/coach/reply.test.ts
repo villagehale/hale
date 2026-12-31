@@ -859,16 +859,39 @@ describe('settleKatReplyBubbles', () => {
   const PAGE = 'https://www.toronto.ca/fixture/parent-and-tot-swim';
   const LONG =
     'Saturday parent and child swim at the Wellesley pool starts at ten and it fits a four year old who already likes being in the water with you on a weekend morning';
+  const PROD =
+    "I'll keep looking for Sunday afternoon beginner swim classes for Ada and text you back with what I find, since the searches didn't turn up any Sunday afternoon spots for her age to hand over right now.";
 
-  it('repacks a long bubble into short ones and keeps every word', () => {
+  it('keeps a long sentence whole and leaves the page on its own bubble', () => {
     expect(LONG.length).toBeGreaterThan(160);
-    const bubbles = settleKatReplyBubbles([LONG, PAGE]);
-    expect(bubbles.at(-1)).toBe(PAGE);
-    const words = bubbles.slice(0, -1);
-    expect(words.length).toBeGreaterThan(1);
-    expect(words.every((bubble) => bubble.length <= 120)).toBe(true);
-    expect(words.every((bubble) => !/[-–—]$/u.test(bubble))).toBe(true);
-    expect(words.join(' ')).toBe(LONG);
+    expect(settleKatReplyBubbles([LONG, PAGE])).toEqual([LONG, PAGE]);
+  });
+
+  it('keeps the Prod sentence whole instead of splitting it across two bubbles', () => {
+    expect(PROD.length).toBe(201);
+    expect(settleKatReplyBubbles([PROD])).toEqual([PROD]);
+  });
+
+  it('keeps a 200-character sentence in its own bubble', () => {
+    const sentence =
+      'I will keep looking through the Sunday afternoon beginner swim lists for Ada and text you back with the ones that fit her age, since the first pass did not turn up a Sunday spot I can hand over right now.';
+    expect(sentence.length).toBeGreaterThanOrEqual(200);
+    expect(settleKatReplyBubbles([sentence])).toEqual([sentence]);
+  });
+
+  it('keeps a URL on its own bubble after a long sentence', () => {
+    const page = { ref: linkRef(PAGE), url: PAGE };
+    expect(settleKatReplyBubbles([PROD, PAGE])).toEqual([PROD, PAGE]);
+    expect(
+      settleKatReplyBubbles(
+        toSmsBubbles(`${PROD} [${page.ref}]`, {
+          children: [],
+          now: NOW,
+          activityLinks: [page],
+          bubbles: true,
+        }),
+      ),
+    ).toEqual([PROD, PAGE]);
   });
 
   it('keeps each single-newline line when kat breaks are opened', () => {
@@ -897,16 +920,11 @@ describe('settleKatReplyBubbles', () => {
     }
   });
 
-  it('breaks a sentence past 120 characters at a space', () => {
+  it('keeps a sentence past 120 characters whole', () => {
     const sentence =
       'Croque Matin is drop-in, so no sign-up needed and you can just show up any time between ten and eleven in the morning this week';
     expect(sentence.length).toBeGreaterThan(120);
-    const bubbles = settleKatReplyBubbles([sentence]);
-    expect(bubbles.length).toBeGreaterThan(1);
-    expect(bubbles.every((bubble) => bubble.length <= 120)).toBe(true);
-    expect(bubbles.join(' ')).toBe(sentence);
-    expect(bubbles.every((bubble) => !bubble.startsWith('so '))).toBe(true);
-    expect(bubbles.every((bubble) => !/[-–—]$/u.test(bubble))).toBe(true);
+    expect(settleKatReplyBubbles([sentence])).toEqual([sentence]);
   });
 
   it('keeps a comma inside the sentence instead of splitting the bubble there', () => {
@@ -932,7 +950,6 @@ describe('settleKatReplyBubbles', () => {
     const words = bubbles.filter((bubble) => bubble !== ask);
     expect(bubbles.at(-1)).toBe(ask);
     expect(words.length).toBeGreaterThan(1);
-    expect(words.every((bubble) => bubble.length <= 120)).toBe(true);
     expect(words.join(' ')).toBe(find);
   });
 

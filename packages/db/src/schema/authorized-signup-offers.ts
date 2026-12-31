@@ -50,6 +50,8 @@ export interface SignupPlanPendingNotice {
   holdExpiresAt: string | null;
   receiptOwed: boolean;
   alreadyTold: 'sent' | 'failed' | 'withheld' | null;
+  /** Browser Use run of this attempt, so a resumed notice uses the same slot. */
+  runId?: string | null;
 }
 
 /**

@@ -1,0 +1,40 @@
+{
+  "value": {
+    "deniesCapability": false,
+    "children": [
+      {
+        "name": "Maya",
+        "ageMonths": 72,
+        "theirs": true,
+        "agePrecision": "years"
+      }
+    ],
+    "signupPage": "",
+    "joinPointer": null,
+    "asks": true,
+    "signupAsk": false,
+    "reply": "Found a fun one for Maya — Light Circuit, Saturdays 10–11 AM at Jimmie Simpson Rec Centre, $5.52 [link-a1b2c3].\n\nWhat classes or activities is Maya already doing?",
+    "wantsLinks": false,
+    "stillAsksAge": false,
+    "dueDate": null,
+    "parentQuestion": false,
+    "expecting": false,
+    "asksKidsName": false,
+    "reasked": false,
+    "nameArgument": null,
+    "claimsSaved": false,
+    "arguedName": false,
+    "ageGiven": true,
+    "asksActivities": true,
+    "connectorsOffered": [],
+    "childName": null,
+    "parentNameMisfiled": false
+  },
+  "latencyMs": 8763,
+  "usage": {
+    "input_tokens": 11335,
+    "output_tokens": 1168,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

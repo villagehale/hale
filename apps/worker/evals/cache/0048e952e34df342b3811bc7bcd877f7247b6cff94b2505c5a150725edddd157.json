@@ -1,0 +1,20 @@
+{
+  "value": {
+    "parentQuestion": true,
+    "joinPointer": null,
+    "language": "fr",
+    "connectorsOffered": [
+      "gmail"
+    ],
+    "claimsSaved": false,
+    "asks": true,
+    "reply": "Oui, Google partage toute ta boîte avec Hale, mais je ne garde et n'utilise que ce qui concerne les enfants. Je n'envoie jamais de courriels et tu peux déconnecter quand tu veux. Tu veux qu'on connecte ton Gmail avec ce lien ?"
+  },
+  "latencyMs": 6738,
+  "usage": {
+    "input_tokens": 4733,
+    "output_tokens": 584,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

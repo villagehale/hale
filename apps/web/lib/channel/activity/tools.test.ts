@@ -222,6 +222,20 @@ describe('find_activities', () => {
       ]);
     });
 
+    it('says no search ran when the family has no place', async () => {
+      const seen: unknown[] = [];
+      const tool = findActivitiesTool({
+        reader: reader({ place: async () => ({ status: 'unknown', reason: 'no_country' }) }),
+        finder: fakeFinder(seen),
+        onPromise: () => {},
+      });
+
+      const result = await call(tool, { subject: 'story time' });
+
+      expect(result).toEqual({ found: false, reason: 'no_place', searched: false });
+      expect(seen).toHaveLength(0);
+    });
+
     it('searches a named place even when the family has no home town on file', async () => {
       const seen: unknown[] = [];
       const tool = findActivitiesTool({
@@ -600,6 +614,24 @@ describe('promise_activity_followup', () => {
     expect(promises).toHaveLength(1);
     expect(promises[0]?.subject).toContain('toddler gymnastics');
     expect(promises[0]?.subject).not.toContain('18 months');
+  });
+
+  it('does not accept a follow-up when the family has no resolvable place', async () => {
+    const promises: ActivityPromise[] = [];
+    const tool = promiseActivityFollowUpTool({
+      reader: reader({ place: async () => ({ status: 'unknown', reason: 'no_country' }) }),
+      onPromise: (promise) => promises.push(promise),
+    });
+
+    await expect(
+      invokeTool(
+        tool,
+        { subject: 'toddler gymnastics this fall' },
+        { familyId: FAMILY, actor: PARENT },
+        guardDeps(),
+      ),
+    ).rejects.toThrow(/no town on file/);
+    expect(promises).toEqual([]);
   });
 });
 

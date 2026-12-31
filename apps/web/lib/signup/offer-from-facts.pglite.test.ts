@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { sentSignupText } from '~/lib/signup/sent-text.fixture';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import { activityKeyFor, offerSignupFromFacts } from './offer-from-facts';
-import type { PlanReplyFacts } from './plan/writer';
+import { type PlanReplyFacts, planReplyUserMessage } from './plan/writer';
 import { runAuthorizedSignup } from './run';
 import { captureProviderSession } from './session-capture';
 import { askStamp } from './store';
@@ -487,6 +487,11 @@ describe('offerSignupFromFacts (production caller)', () => {
     );
     if (!result.ok) throw new Error(result.reason);
     expect(planFacts[0]?.moment).toBe('offer');
+    expect(planFacts[0]?.opensAt).toBeNull();
+    expect(planFacts[0]?.runsNow).toBe(true);
+    const offerMessage = JSON.parse(planReplyUserMessage(planFacts[0] as PlanReplyFacts, null));
+    expect(offerMessage.facts.alsoQueueing).toBeUndefined();
+    expect(offerMessage.facts.opensAt).toBeUndefined();
     const [row] = await db.database
       .select()
       .from(schema.authorizedSignupOffers)

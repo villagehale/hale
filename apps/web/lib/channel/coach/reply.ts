@@ -435,7 +435,7 @@ export function katReplyBreaks(raw: string): string {
   return raw.replace(/\r\n/g, '\n').replace(/\n+/g, '\n\n');
 }
 
-/** About one phone line. A bubble past this is broken at the model's own pause. */
+/** About one phone line. A bubble past this is broken at the sentences the model wrote. */
 const KAT_REPLY_SOFT = 80;
 
 function isAddressBubble(bubble: string): boolean {
@@ -450,14 +450,10 @@ function bubblesOf(packed: string): string[] {
     .filter((piece) => piece.length > 0);
 }
 
-/** A line past this is still broken, even when the 80-character pack cannot. */
-const KAT_REPLY_CAP = 120;
-
 /**
  * Kat reply only. A page address stays its own bubble. A bubble past one
  * phone line is broken at the sentences the model wrote. A sentence stays
- * whole through 120 characters, commas included. Past 120 it breaks at a
- * space, and a piece does not end on a hyphen. No words are added.
+ * whole, commas included, even past one phone line. No words are added.
  */
 export function settleKatReplyBubbles(bubbles: readonly string[]): string[] {
   const out: string[] = [];
@@ -468,7 +464,7 @@ export function settleKatReplyBubbles(bubbles: readonly string[]): string[] {
       out.push(trimmed);
       continue;
     }
-    const packed = packSentencesWhole(trimmed, KAT_REPLY_CAP) ?? trimmed;
+    const packed = packSentencesWhole(trimmed) ?? trimmed;
     out.push(...bubblesOf(packed));
   }
   return out;

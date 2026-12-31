@@ -148,6 +148,7 @@ beforeEach(async () => {
   vi.stubEnv('SIGNUP_PATH_SCOPE_ENABLED', '');
   // VIL-718 · the takeover link is takeover.pglite.test.ts's.
   vi.stubEnv('TAKEOVER_LINK_ENABLED', '');
+  vi.stubEnv('SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED', '');
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
 });
 afterEach(() => {

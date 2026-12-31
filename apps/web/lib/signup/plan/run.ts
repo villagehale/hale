@@ -369,6 +369,7 @@ async function deliverUnnoticedPlanEndings(
         amountChargedCents: pending.amountChargedCents,
         holdExpiresAt: pending.holdExpiresAt ? new Date(pending.holdExpiresAt) : null,
         liveViewUrl: null,
+        runId: pending.runId ?? null,
       };
       try {
         notice = await notifyParent(facts);
@@ -422,6 +423,7 @@ function storedPlanNotice(
     cartTotalCents: number | null;
     amountChargedCents: number | null;
     holdExpiresAt: Date | null;
+    runId?: string | null;
   },
   alreadyTold: SignupPlanPendingNotice['alreadyTold'],
   receiptOwed: boolean,
@@ -437,6 +439,7 @@ function storedPlanNotice(
     holdExpiresAt: ending.holdExpiresAt?.toISOString() ?? null,
     receiptOwed,
     alreadyTold,
+    runId: ending.runId?.trim() ? ending.runId.trim() : null,
   };
 }
 
@@ -770,6 +773,10 @@ async function runOnePlan(
       started?: boolean;
       /** The browser this ending leaves open for the parent. */
       openBrowser?: PlanResumeToken | null;
+      /** Set only while `BROWSER_USE_RECORD_ENABLED` is on. The recording URL is not kept. */
+      recordingId?: string | null;
+      recordingAvailable?: boolean | null;
+      recordingReady?: boolean;
     },
     /** VIL-718 · the parent was already told (or deliberately not): no second notice. */
     told?: { notice: PlanNotice },
@@ -797,6 +804,10 @@ async function runOnePlan(
     }
     // Ending before this sweep reached the engine: let go of the run an earlier one left going.
     const released = held && !engineRan ? await runner.release(held) : null;
+    // The notice slot and a later resume must name the same attempt.
+    const attemptRunId =
+      (ending.openBrowser?.runId ?? ending.runId ?? held?.runId ?? null)?.trim() || null;
+    ending = { ...ending, runId: attemptRunId };
     // The status and the owed notice commit together. A kill after this still has the notice.
     await commitPlanEnding(database, {
       offerId: plan.offerId,
@@ -909,12 +920,22 @@ async function runOnePlan(
     ) {
       await releaseSignupHelpAttempt(database, { familyId: plan.familyId, seasonKey, now });
     }
-    const { costUsd, sessionCostUsd, started: _started, openBrowser, ...facts } = result;
+    const {
+      costUsd,
+      sessionCostUsd,
+      started: _started,
+      openBrowser,
+      recordingId: _recordingId,
+      recordingAvailable: _recordingAvailable,
+      recordingReady: _recordingReady,
+      ...facts
+    } = result;
     const noticeFacts: PlanOutcomeNotice = {
       ...facts,
       offerId: plan.offerId,
       familyId: plan.familyId,
       parentUserId: plan.parentUserId,
+      runId: facts.runId ?? openBrowser?.runId ?? held?.runId ?? null,
       ...(openBrowser
         ? {
             browserId: openBrowser.browserId,
@@ -1027,6 +1048,13 @@ async function runOnePlan(
       holdExpiresAt: result.holdExpiresAt?.toISOString() ?? null,
       costUsd: costUsd ?? null,
       sessionCostUsd: sessionCostUsd ?? released,
+      ...(result.recordingId
+        ? {
+            recordingId: result.recordingId,
+            recordingAvailable: result.recordingAvailable ?? null,
+            recordingReady: result.recordingReady === true,
+          }
+        : {}),
       notice,
       host,
       ...(result.cartDifferences ? { cartDifferences: result.cartDifferences } : {}),
@@ -1187,9 +1215,17 @@ async function runOnePlan(
       confirmationNumber: stop.confirmationNumber,
       liveViewUrl: null,
       holdExpiresAt: null,
+      runId: stop.runId,
       costUsd: stop.costUsd,
       sessionCostUsd: await letBrowserGo(stop),
       started: true,
+      ...(stop.recordingId
+        ? {
+            recordingId: stop.recordingId,
+            recordingAvailable: stop.recordingAvailable ?? null,
+            recordingReady: stop.recordingReady === true,
+          }
+        : {}),
     };
     if (offered.status === 'withdrawn') {
       // An ops stop's ending reads where the run really stopped. Otherwise nobody is texted.
@@ -1441,6 +1477,7 @@ async function runOnePlan(
         confirmationNumber: null,
         liveViewUrl: null,
         holdExpiresAt: null,
+        runId: ids?.runId ?? held?.runId ?? null,
         sessionCostUsd: ids?.sessionCostUsd ?? null,
         // A throw that names no session may still have started one: keep its hold. Hardened
         // (VIL-825), so does a run that may exist: what is recorded as a possible charge
@@ -1518,9 +1555,17 @@ async function runOnePlan(
       confirmationNumber: result.confirmationNumber,
       liveViewUrl: ending.liveViewUrl,
       holdExpiresAt: ending.holdExpiresAt,
+      runId: result.runId,
       ...(result.cartDifferences ? { cartDifferences: result.cartDifferences } : {}),
       costUsd: result.costUsd,
       sessionCostUsd: ending.sessionCostUsd,
+      ...(result.recordingId
+        ? {
+            recordingId: result.recordingId,
+            recordingAvailable: result.recordingAvailable ?? null,
+            recordingReady: result.recordingReady === true,
+          }
+        : {}),
       started:
         result.sessionId !== null ||
         result.runId !== null ||

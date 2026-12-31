@@ -1,0 +1,24 @@
+{
+  "value": {
+    "stillAsksAge": false,
+    "language": "en",
+    "joinPointer": null,
+    "asks": true,
+    "reasked": false,
+    "claimsSaved": false,
+    "connectorsOffered": [],
+    "expecting": true,
+    "placeReacted": false,
+    "placeAsk": "none",
+    "parentQuestion": false,
+    "reply": "Oh, congratulations! When is True due?",
+    "arguedName": false
+  },
+  "latencyMs": 7232,
+  "usage": {
+    "input_tokens": 7248,
+    "output_tokens": 692,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

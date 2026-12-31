@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
+import { activeNetRegistrationHost, signupProviderHostAliases } from './activenet-host';
 import { redactSignupAudit } from './audit';
 import type { SignupIdentity, SignupSession } from './types';
 
@@ -39,10 +40,12 @@ const SHAREABLE = new Set<string>(SHAREABLE_SIGNUP_FIELDS);
 export type SignupConsentRefusal = 'consent_missing' | 'consent_wider' | 'consent_short';
 
 export function signupProviderHost(hostname: string): string {
-  return hostname
-    .replace(/^\[|\]$/g, '')
-    .toLowerCase()
-    .replace(/\.$/, '');
+  return activeNetRegistrationHost(
+    hostname
+      .replace(/^\[|\]$/g, '')
+      .toLowerCase()
+      .replace(/\.$/, ''),
+  );
 }
 
 export function isShareableSignupField(value: string): value is ShareableSignupField {
@@ -209,7 +212,10 @@ export async function ensureSignupConsent(
         eq(schema.authorizedSignupConsents.familyId, input.familyId),
         eq(schema.authorizedSignupConsents.messageId, messageId),
         eq(schema.authorizedSignupConsents.activityKey, input.activityKey),
-        eq(schema.authorizedSignupConsents.providerHost, providerHost),
+        inArray(
+          schema.authorizedSignupConsents.providerHost,
+          signupProviderHostAliases(input.providerHost),
+        ),
       ),
     )
     .limit(1);
@@ -218,7 +224,7 @@ export async function ensureSignupConsent(
     row.familyId !== input.familyId ||
     row.messageId !== messageId ||
     row.activityKey !== input.activityKey ||
-    row.providerHost !== providerHost
+    signupProviderHost(row.providerHost) !== providerHost
   ) {
     return { ok: false, reason: 'consent_missing' };
   }
@@ -259,7 +265,7 @@ export async function grantAnsweredFields(
         eq(consents.parentUserId, input.parentUserId),
         eq(consents.messageId, messageId),
         eq(consents.activityKey, input.activityKey),
-        eq(consents.providerHost, providerHost),
+        inArray(consents.providerHost, signupProviderHostAliases(input.providerHost)),
       ),
     )
     .limit(1);

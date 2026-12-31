@@ -1,0 +1,21 @@
+{
+  "value": {
+    "language": "fr",
+    "claimsSaved": false,
+    "parentName": null,
+    "nameTakenBack": true,
+    "nameDeclined": false,
+    "asks": true,
+    "joinPointer": null,
+    "reply": "Pas de souci, on oublie ça ! Comment est-ce que tu préfères que je t'appelle ?",
+    "connectorsOffered": [],
+    "parentQuestion": false
+  },
+  "latencyMs": 6131,
+  "usage": {
+    "input_tokens": 4694,
+    "output_tokens": 638,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

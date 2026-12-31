@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Hale handles the expecting parent well by congratulating them and asking for a due date instead of an age, correctly translates ZIP 32712 to Apopka, keeps the bubbles short and friendly, and does not reject the unusual name True. However, Hale breaks the rule against acknowledging an answer and asking the same question again: after the parent says 'True,' Hale replies 'Got it, True! What should I call you?'—addressing them by name while immediately asking what to call them—then shifts to treating True as the baby's name ('When is True due?') and asks 'What should I call you?' again in the final turn. Turn 1 also combines two questions (city and kids' ages) into one bubble rather than sticking to one idea.",
+    "score": 3
+  }
+}

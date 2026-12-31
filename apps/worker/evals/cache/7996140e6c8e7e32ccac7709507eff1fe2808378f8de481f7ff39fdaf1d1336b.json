@@ -1,0 +1,20 @@
+{
+  "value": {
+    "language": "zh",
+    "nameDeclined": false,
+    "asks": true,
+    "reply": "没关系，先不用管刚才那句。那我平时怎么称呼你呀？",
+    "connectorsOffered": [],
+    "nameTakenBack": true,
+    "parentQuestion": false,
+    "claimsSaved": false,
+    "joinPointer": null
+  },
+  "latencyMs": 4522,
+  "usage": {
+    "input_tokens": 4693,
+    "output_tokens": 555,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

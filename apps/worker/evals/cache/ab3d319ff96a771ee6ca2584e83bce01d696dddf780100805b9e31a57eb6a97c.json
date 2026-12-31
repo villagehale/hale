@@ -1,0 +1,42 @@
+{
+  "value": {
+    "parentNameMisfiled": false,
+    "asksActivities": false,
+    "signupPage": "",
+    "signupAsk": false,
+    "dueDate": null,
+    "expecting": false,
+    "arguedName": false,
+    "stillAsksAge": false,
+    "wantsLinks": false,
+    "ageGiven": false,
+    "asks": true,
+    "findWindow": "weekend",
+    "joinPointer": null,
+    "parentQuestion": true,
+    "claimsSaved": false,
+    "asksKidsName": false,
+    "deniesCapability": false,
+    "childName": null,
+    "nameArgument": null,
+    "findAsk": "indoor",
+    "findExclude": [
+      "Gymnastics Level 1"
+    ],
+    "reply": "No worries, nothing is booked or paid for.\n\nFor indoor weekend ideas in Toronto, is Maya into swim, skate, or arts?",
+    "reasked": false,
+    "findKeywords": [
+      "indoor",
+      "play",
+      "art"
+    ],
+    "connectorsOffered": []
+  },
+  "latencyMs": 13283,
+  "usage": {
+    "input_tokens": 11394,
+    "output_tokens": 1647,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
