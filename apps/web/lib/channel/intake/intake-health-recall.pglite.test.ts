@@ -15,11 +15,7 @@ import {
   fakeNoOpenQuestions,
   fakeSilentAnswerComposer,
 } from './fakes';
-import {
-  type FriendComposeOptions,
-  type FriendVoiceInput,
-  friendVoiceContext,
-} from './friend-voice';
+import { type FriendVoiceInput, friendVoiceContext } from './friend-voice';
 import { findResult, v2Turn } from './golden-conversation-v2.fixture';
 import type { IntakeDeps } from './machine';
 import { FakeTransport, type InboundMessage } from './transport';
@@ -172,9 +168,9 @@ describe('intake allergy persist and later recall', () => {
       identityAsk: new FakeIdentityAsk(),
       limiter: new FakeRateLimiter(() => clock.getTime()),
       friendVoice: {
-        async compose(input: FriendVoiceInput, options?: FriendComposeOptions) {
+        async compose(input: FriendVoiceInput) {
           seen.push(input);
-          return v2Turn(input, options);
+          return v2Turn(input);
         },
       },
       rememberFamilyFacts: (input) => {

@@ -327,34 +327,34 @@ export function renderMemoryBrief(input: RenderMemoryBriefInput): MemoryBrief {
   const sections: { line: string; keep: boolean; factIds: readonly string[] }[] = [];
   if (autonomy.length > 0) {
     sections.push({
-      line: `autonomy: ${autonomy.map(factLine).join('; ')}`,
+      line: `autonomy: ${autonomy.map((fact) => factLine(fact)).join('; ')}`,
       keep: autonomy.some(isSavedPreferenceFact),
       factIds: factIdsOf(autonomy),
     });
   }
   if (preferences.length > 0) {
     sections.push({
-      line: `preferences: ${preferences.map(factLine).join('; ')}`,
+      line: `preferences: ${preferences.map((fact) => factLine(fact)).join('; ')}`,
       keep: true,
       factIds: factIdsOf(preferences),
     });
   }
   if (life.length > 0)
     sections.push({
-      line: `life: ${life.map(factLine).join('; ')}`,
+      line: `life: ${life.map((fact) => factLine(fact)).join('; ')}`,
       keep: false,
       factIds: factIdsOf(life),
     });
   if (obligations.length > 0) {
     sections.push({
-      line: `obligations: ${obligations.map(factLine).join('; ')}`,
+      line: `obligations: ${obligations.map((fact) => factLine(fact)).join('; ')}`,
       keep: false,
       factIds: factIdsOf(obligations),
     });
   }
   if (passing.length > 0) {
     sections.push({
-      line: `passing: ${passing.map(factLine).join('; ')}`,
+      line: `passing: ${passing.map((fact) => factLine(fact)).join('; ')}`,
       keep: passing.some(isAskedSavedPreference),
       factIds: factIdsOf(passing),
     });
