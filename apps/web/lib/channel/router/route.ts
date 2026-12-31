@@ -132,6 +132,11 @@ import {
   textDedupeKey,
 } from '~/lib/channel/outbound-transport';
 import { observeParentLanguage } from '~/lib/channel/parent-language';
+import {
+  currentParentTextTurn,
+  isParentTextUnsent,
+  withFamilyParentTextTurn,
+} from '~/lib/channel/parent-text-send-gate';
 import type { PlanOffer } from '~/lib/channel/plan/offer';
 import type {
   ClaimEnforceFailure,
@@ -4693,6 +4698,9 @@ async function acceptedTurnReply(
 }
 
 async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<SentAnswer> {
+  if (!currentParentTextTurn()) {
+    return withFamilyParentTextTurn(deps.database, args.job.family_id, () => sendReply(deps, args));
+  }
   assertTurnLive();
   const sendKey = args.sendKey ?? turnReplySendKey(args.job.channel_message_id, 0);
   // Every router reply, including a side turn, a flood line, and the last-resort
@@ -4944,6 +4952,7 @@ async function sendStamped(
   try {
     return { sent: await once(), keep };
   } catch (err) {
+    if (isParentTextUnsent(err)) throw err;
     if (consentStillHeld(err)) {
       args.onAbandon?.();
       throw err;
@@ -5238,6 +5247,11 @@ async function sendReplySet(
     stamps?: readonly (SendStamp | undefined)[];
   },
 ): Promise<SentAnswer> {
+  if (!currentParentTextTurn()) {
+    return withFamilyParentTextTurn(deps.database, args.job.family_id, () =>
+      sendReplySet(deps, args),
+    );
+  }
   assertTurnLive();
   // VIL-683 · every bubble is checked before any goes, a voice memo or an effect included,
   // so a garbled bubble refuses the whole answer as a failure before the first send.

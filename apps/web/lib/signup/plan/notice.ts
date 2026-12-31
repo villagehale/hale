@@ -15,7 +15,7 @@ import {
   readSendRefusal,
 } from '~/lib/channel/outbound-transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
-import { withSignupRunSend } from '~/lib/channel/parent-text-send-gate';
+import { withFamilyParentTextTurn, withSignupRunSend } from '~/lib/channel/parent-text-send-gate';
 import { readLineHold } from '~/lib/channel/proactive/review';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { threadProactiveMessage } from '~/lib/channel/thread';
@@ -558,7 +558,9 @@ async function deliverDirect(
     // only when a run id backs it. A notice with no run stays unmarked, so a claim
     // with no real run is still replaced.
     const runId = notice.runId?.trim() ? notice.runId.trim() : null;
-    delivered = runId ? await withSignupRunSend(runId, send) : await send();
+    delivered = await withFamilyParentTextTurn(database, notice.familyId, () =>
+      runId ? withSignupRunSend(runId, send) : send(),
+    );
   } catch (err) {
     // The transport may have accepted this. Same key, no second call (VIL-749).
     return failed(`unconfirmed:${err instanceof Error ? err.constructor.name : 'send_threw'}`);

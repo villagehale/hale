@@ -77,13 +77,16 @@ import { scriptedRecMorningTopicPicker } from '~/lib/channel/rec-morning/scripte
 import { setSharedRecMorningTopicPicker } from '~/lib/channel/rec-morning/topic';
 import { setSharedClaimKindReader } from '~/lib/channel/reconcile/claim-kind';
 import { setSharedSpokenLineWriter } from '~/lib/channel/spoken-line';
+import { setSharedSignupClaimReader } from '~/lib/channel/signup-claim-read';
 import { scriptedClaimKindReader } from '~/lib/testing/claim-kind-reader.fixture';
+import { scriptedSignupClaimReader } from '~/lib/testing/signup-claim-reader.fixture';
 import { scriptedSpokenLineWriter } from '~/lib/testing/spoken-line.fixture';
 
 setSharedOptOutReader(scriptedOptOutReader);
 installStubbedDutyJudge();
 setSharedSpokenLineWriter(scriptedSpokenLineWriter);
 setSharedClaimKindReader(scriptedClaimKindReader);
+setSharedSignupClaimReader(scriptedSignupClaimReader);
 setSharedRecMorningReader(scriptedRecMorningReader);
 setSharedRecMorningTopicPicker(scriptedRecMorningTopicPicker);
 

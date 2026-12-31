@@ -939,6 +939,14 @@
     "file": "signup-approval-ask.md",
     "sha256": "309a566167d0ad83a05baa2341b3334788ebb99fab29ea4e335401ef1455a5ac"
   },
+  "signup-claim-correction.md": {
+    "file": "signup-claim-correction.md",
+    "sha256": "601999ab4667c6d5af0b4b38d740597c40694536c0f44aff83262ae155c3962c"
+  },
+  "signup-claim-read.md": {
+    "file": "signup-claim-read.md",
+    "sha256": "37c42c0fa749e9e04828b5669550913b9659ad5ce11c5dfa21f3b563cf6ad9d7"
+  },
   "signup-consent.md": {
     "file": "signup-consent.md",
     "sha256": "513194d90d30bb7d18b73c87edf874f0ba900d5a5b5081af2a038673d12b4b45"

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { hasGarbledText } from '@hale/agent';
 import { linqRequestTargetsCanaryProbe } from '~/lib/channel/canary/probe';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
-import { gateParentText } from '~/lib/channel/parent-text-send-gate';
+import { ParentTextUnsent, gateParentText } from '~/lib/channel/parent-text-send-gate';
 import { previewCaptureRequested } from '~/lib/channel/preview-capture-transport';
 import {
   type GroupCaptureSink,
@@ -543,12 +543,19 @@ export async function sendLinqParts(input: {
   sendKey?: string;
   fetch?: typeof fetch;
 }): Promise<{ providerMessageId: string }> {
-  // Send gate: a blocked parent text is replaced by the safe fallback, never dropped.
-  const gatedParts = input.parts.map((part) => {
-    if (part.type !== 'text') return part;
-    const value = gateParentText(part.value);
-    return value === part.value ? part : { type: 'text' as const, value };
-  });
+  // Send gate: a blocked parent text is replaced, or not sent when this turn
+  // already sent its one correction.
+  const gatedParts: LinqOutboundPart[] = [];
+  for (const part of input.parts) {
+    if (part.type !== 'text') {
+      gatedParts.push(part);
+      continue;
+    }
+    const value = await gateParentText(part.value);
+    if (value === null) continue;
+    gatedParts.push(value === part.value ? part : { type: 'text' as const, value });
+  }
+  if (gatedParts.length === 0) throw new ParentTextUnsent();
   const gated = { ...input, parts: gatedParts };
   assertParts(gated.parts);
   if (gated.replyTo && !gated.replyTo.messageId) {
@@ -807,7 +814,9 @@ export async function editLinqMessage(input: {
   ) {
     throw new LinqSendError('invalid_edit', 400, true);
   }
-  const gated = { ...input, text: gateParentText(input.text) };
+  const gatedText = await gateParentText(input.text);
+  if (gatedText === null) throw new ParentTextUnsent();
+  const gated = { ...input, text: gatedText };
   refuseGarbledText(gated.text);
   const result = await linqRequest({
     method: 'PATCH',
@@ -1094,13 +1103,15 @@ export async function createLinqChat(input: {
   fetch?: typeof fetch;
 }): Promise<{ chatId: string; providerMessageId: string }> {
   if (input.to.length < 1) throw new LinqSendError('invalid_recipients', 400, true);
-  if (!input.text.trim() || /https?:\/\//i.test(input.text)) {
+  const gatedText = await gateParentText(input.text);
+  if (gatedText === null) throw new ParentTextUnsent();
+  if (!gatedText.trim() || /https?:\/\//i.test(gatedText)) {
     throw new LinqSendError('invalid_parts', 400, true);
   }
   const part: LinqOutboundPart =
     input.decorations && input.decorations.length > 0
-      ? { type: 'text', value: input.text, decorations: input.decorations }
-      : { type: 'text', value: input.text };
+      ? { type: 'text', value: gatedText, decorations: input.decorations }
+      : { type: 'text', value: gatedText };
   assertParts([part]);
   const result = await linqRequest({
     method: 'POST',

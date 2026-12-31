@@ -472,6 +472,12 @@ function render(
           ? `Vous etes tous les deux partants. L'autre parent s'appelle ${facts.firstName}.`
           : `You're both up for it. The other parent is ${facts.firstName}.`
         : undefined;
+    case 'signup_claim_correction':
+      return facts.confirmed === 'true'
+        ? 'That signup is confirmed.'
+        : facts.started === 'true'
+          ? 'A signup is underway. I will text you when it finishes.'
+          : 'No signup has started. I can send the registration page when you want it.';
     case 'partnership_booked':
       return `Signed up for ${facts.session} with ${facts.provider}. Confirmation ${facts.ref}.`;
     case 'partnership_failed':
