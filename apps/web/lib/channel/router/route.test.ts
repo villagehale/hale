@@ -18,6 +18,10 @@ vi.mock('~/lib/channel/linq/effect', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/lib/channel/linq/effect')>()),
   sharedLinqEffectDecider: () => ({ decide: effectDecide }),
 }));
+import {
+  resetAgentErrorDedupeForTests,
+  setAgentErrorPagerForTests,
+} from '~/lib/analytics/server-capture';
 import { SCHOOL_BREAK_ENABLED_ENV } from '~/lib/care/school-break/flag';
 import type { ActivityPromise } from '~/lib/channel/activity/commitment';
 import { type FindReplyGate, findReplyNotJudged } from '~/lib/channel/coach/find-reasoning-judge';
@@ -78,6 +82,7 @@ import {
   CRISIS_ANSWERED_ROUTE,
   CRISIS_UNANSWERED_AUDIT_ACTION,
   CRISIS_UNANSWERED_PAGE_ROUTE,
+  type OpsPage,
   pageOps,
 } from '~/lib/monitoring/failure-page';
 import type { IncidentFailure } from '~/lib/monitoring/provider-health';
@@ -3536,6 +3541,127 @@ describe('a receipt sent as several bubbles', () => {
       .filter((row) => row.direction === 'out')
       .map((row) => row.id);
     expect(after).toEqual([first]);
+  });
+});
+
+/**
+ * The answer claim is per inbound turn, not per bubble (VIL-977 f). A handler that
+ * answers as several `replies` sends each one through sendReply, and sendReply claims
+ * after every send. The unique key is the inbound message, so bubble 2 of the same
+ * attempt reads as a concurrent duplicate, logs, and pages #ops — even though every
+ * bubble went out once, in order. The default fake ledger always returns `claimed`,
+ * which is why the two-bubble tests above never saw it.
+ */
+describe('one reply as several bubbles claims the answer once', () => {
+  const THREE = [
+    'The login page is ready.',
+    'Save the ActiveNet login there.',
+    'https://example.test/l/login',
+  ] as const;
+
+  afterEach(() => {
+    resetAgentErrorDedupeForTests();
+    vi.restoreAllMocks();
+  });
+
+  /** The unique index in migration 0106: the first claim wins, every later one loses. */
+  function claimingTurns() {
+    const turns = fakeTurnLedger();
+    const held = new Set<string>();
+    turns.recordAnswered = async (input) => {
+      if (held.has(input.channelMessageId)) return 'already_answered';
+      held.add(input.channelMessageId);
+      turns.answered.push(input.channelMessageId);
+      if (input.nothingSent) turns.nothingSent.push(input.channelMessageId);
+      return 'claimed';
+    };
+    return turns;
+  }
+
+  function threeBubbleHandler(): DeterministicHandler {
+    return {
+      name: 'login_save',
+      detects: async () => true,
+      handle: async () => ({
+        claimed: true,
+        outcome: 'login_save',
+        reply: THREE[0],
+        replies: [...THREE],
+      }),
+    };
+  }
+
+  function recordPages() {
+    const pages: OpsPage[] = [];
+    setAgentErrorPagerForTests(async (page) => {
+      pages.push(page);
+      return 'paged';
+    });
+    return pages;
+  }
+
+  const duplicateLogs = (logs: unknown[]) =>
+    logs.filter((entry) =>
+      JSON.stringify(entry).includes('already claimed by a concurrent attempt'),
+    );
+
+  it('sends three bubbles of one reply with no double_send page', async () => {
+    const pages = recordPages();
+    const turns = claimingTurns();
+    const h = harness({
+      turns,
+      handlers: [threeBubbleHandler()],
+      context: { body: 'send me the secure link' },
+    });
+
+    const result = await routeChannelMessage(h.deps, job());
+
+    expect(result.status).toBe('handled');
+    expect(h.transport.bodies()).toEqual([...THREE]);
+    expect(turns.answered).toEqual([job().channel_message_id]);
+    expect(duplicateLogs(h.logs)).toEqual([]);
+    expect(pages.filter((page) => page.site === 'double_send')).toEqual([]);
+  });
+
+  it('still blocks and pages a concurrent second attempt at the same turn', async () => {
+    const pages = recordPages();
+    const turns = claimingTurns();
+    const stageOf = turns.stageOf.bind(turns);
+    let stageReads = 0;
+    turns.stageOf = async (input) => {
+      stageReads += 1;
+      // The second attempt passed the door before the first attempt claimed, the
+      // interleaving the unique index exists to catch.
+      if (stageReads > 1) return 'fresh';
+      return stageOf(input);
+    };
+    const h = harness({
+      turns,
+      handlers: [threeBubbleHandler()],
+      context: { body: 'send me the secure link' },
+    });
+
+    const first = await routeChannelMessage(h.deps, job());
+    expect(first.status).toBe('handled');
+    expect(h.transport.bodies()).toEqual([...THREE]);
+
+    // Isolate the concurrent attempt from whatever the first attempt logged.
+    pages.length = 0;
+    h.logs.length = 0;
+    resetAgentErrorDedupeForTests();
+    setAgentErrorPagerForTests(async (page) => {
+      pages.push(page);
+      return 'paged';
+    });
+
+    const second = await routeChannelMessage(h.deps, job());
+
+    expect(second.status).toBe('handled');
+    expect(h.transport.bodies()).toEqual([...THREE]);
+    expect(duplicateLogs(h.logs).length).toBeGreaterThan(0);
+    expect(pages.filter((page) => page.site === 'double_send')).toEqual([
+      expect.objectContaining({ site: 'double_send', ref: job().channel_message_id }),
+    ]);
   });
 });
 
