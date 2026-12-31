@@ -1927,6 +1927,9 @@ async function sendAndRecord(
       }
       return { transcript: held, channelMessageId };
     }
+    if (pieces.length === 1 && pieces[0] !== undefined && pieces[0] !== opened) {
+      return sendAndRecord(database, ctx, pieces[0], deps, transcript, templateKey, false);
+    }
   }
   const composed = lifted ? lifted.text : opened;
   const index = ctx.bubble;

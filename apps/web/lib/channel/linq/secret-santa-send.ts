@@ -8,6 +8,7 @@ import { proactiveQuietNow } from '~/lib/channel/outbound-gate';
 import { readLineHold } from '~/lib/channel/proactive/review';
 import { acceptSpokenLine } from '~/lib/channel/spoken-line';
 import { errorLabel } from '~/lib/channel/proactive/queue';
+import { urlOwnBubbleBodies } from '~/lib/channel/url-own-bubble';
 import { normalizePhoneE164 } from '~/lib/channels/phone';
 import { resolveSendablePhone, resolveVerifiedChannelByHash } from '~/lib/channels/sms-consent-core';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
@@ -906,7 +907,20 @@ export async function answerGuestDraws(
     try {
       const out = await sendDrawLine(
         database,
-        { participantId, recipient: { kind: 'reply', send: input.reply }, path: 'reply', now: input.now },
+        {
+          participantId,
+          recipient: {
+            kind: 'reply',
+            send: async (body) => {
+              const pieces = urlOwnBubbleBodies(body);
+              let last = { providerMessageId: '' };
+              for (const piece of pieces) last = await input.reply(piece);
+              return last;
+            },
+          },
+          path: 'reply',
+          now: input.now,
+        },
         ports,
       );
       if (out.outcome === 'delivered') delivered += 1;

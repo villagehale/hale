@@ -15,6 +15,7 @@ import {
   releaseParentSend,
 } from '~/lib/channel/parent-send';
 import { PreviewCaptureRefused } from '~/lib/channel/preview-capture-transport';
+import { liftedUrlSendKey, urlOwnBubbleBodies } from '~/lib/channel/url-own-bubble';
 import { normalizePhoneE164 } from '~/lib/channels/phone';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
@@ -65,12 +66,21 @@ export function defaultOneToOneSend(): OneToOneSend {
   const transport = createOutboundTransport();
   return {
     text: async (input) => {
-      const sent = await transport.send({
-        to: input.to,
-        body: input.body,
-        ...(input.sendKey ? { sendKey: input.sendKey } : {}),
-      });
-      return { providerMessageId: sent.providerMessageId, chatId: sent.chatId ?? null };
+      const pieces = urlOwnBubbleBodies(input.body);
+      let first: { providerMessageId: string; chatId: string | null } | undefined;
+      for (const [index, piece] of pieces.entries()) {
+        const sendKey = liftedUrlSendKey(input.sendKey, index);
+        const sent = await transport.send({
+          to: input.to,
+          body: piece,
+          ...(sendKey ? { sendKey } : {}),
+        });
+        if (index === 0) {
+          first = { providerMessageId: sent.providerMessageId, chatId: sent.chatId ?? null };
+        }
+      }
+      if (!first) throw new Error('connect link: the text had no bubble');
+      return first;
     },
     link: (input) =>
       sendLinqParts({ chatId: input.chatId, parts: [{ type: 'link', value: input.url }] }),

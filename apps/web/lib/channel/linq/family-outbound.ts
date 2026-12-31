@@ -256,6 +256,7 @@ export async function deliverFamilyOutbound(
     }));
   });
   const bubbles = keyed.map((piece) => piece.body).filter((body) => body !== '');
+  const urlSplit = keyed.length > source.length;
   if (bubbles.length < 2) {
     const only = bubbles[0] ?? input.body;
     return deliverOneBody(database, only === input.body ? input : { ...input, body: only });
@@ -290,12 +291,26 @@ export async function deliverFamilyOutbound(
           { familyId: input.familyId, bubble: index, status: next.status },
           'family outbound: a later bubble did not go - the set stops here',
         );
+        // A lifted URL that did not go is not a delivered notice. The sentence already
+        // went; the caller must not record the handback as sent.
+        if (urlSplit) return next;
         break;
       }
     } catch (err) {
       // Keyed, a retry of the whole set is safe: Linq answers the bubbles that went without
       // sending them again. Unkeyed, a retry would send the first bubble twice.
       if (input.sendKey) throw err;
+      if (urlSplit) {
+        console.warn(
+          {
+            familyId: input.familyId,
+            bubble: index,
+            err: err instanceof Error ? err.name : 'unknown',
+          },
+          'family outbound: a URL bubble failed - the set is not delivered',
+        );
+        return { status: 'skipped', reason: 'url_bubble_failed' };
+      }
       console.warn(
         {
           familyId: input.familyId,

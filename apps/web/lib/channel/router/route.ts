@@ -164,7 +164,7 @@ import {
   reconcileViolations,
   violationsFor,
 } from '~/lib/channel/reconcile/reconcile';
-import { subtractSpans } from '~/lib/channel/reconcile/sentences';
+import { liftHttpUrls, subtractSpans } from '~/lib/channel/reconcile/sentences';
 import { type FamilyRole, isCaregiverRole } from '~/lib/channel/role-scope';
 import { notAnAnswer } from '~/lib/channel/router/not-an-answer';
 import type { SpotWatchIntent, WatchedSpotArmOutcome } from '~/lib/channel/spots/store';
@@ -1789,18 +1789,21 @@ async function routeChannelMessageInner(
           onAbandon: abandonHandoff,
           job,
           conversationId,
-          claim: claimAnswer,
+          // One claim for the answer. A second claim pages double_send (VIL-977 f).
+          ...(pieceIndex === pieces.length - 1 ? { claim: claimAnswer } : {}),
           ...(pieceIndex === 0 && stamp ? { stamp } : {}),
-          medicalSource,
-          replySource,
+          medicalSource: pieceIndex === 0 ? medicalSource : null,
+          replySource: pieceIndex === 0 ? replySource : null,
           threadSource,
-          openAsks: { leaves: pieceIndex === 0 ? pendingAsk : null },
-          groupSync,
-          templateKey,
+          // The URL bubble must not settle the ask the sentence just left.
+          openAsks: pieceIndex === 0 ? { leaves: pendingAsk } : 'untouched',
+          ...(pieceIndex === 0 && groupSync ? { groupSync } : {}),
+          templateKey: pieceIndex === 0 ? templateKey : null,
           beforeSend: stopTyping,
           ...(pieceIndex === 0 && onSent ? { onSent } : {}),
           voiceMemo: pieceIndex === 0 ? voiceMemo : false,
           ...(pieceIndex === 0 && reaction ? { reaction } : {}),
+          ...(pieceIndex === 0 ? {} : { laterBubble: true }),
           inboundBody: context.body,
           stickerRead: {
             audience: inGroup || job.in_group === undefined ? 'group' : 'direct',
@@ -1864,11 +1867,12 @@ async function routeChannelMessageInner(
         body: piece,
         job,
         conversationId: null,
-        templateKey,
+        templateKey: pieceIndex === 0 ? templateKey : null,
         ...(pieceIndex === 0 && stamp ? { stamp } : {}),
-        claim: claimAnswer,
-        openAsks: { leaves: null },
+        ...(pieceIndex === pieces.length - 1 ? { claim: claimAnswer } : {}),
+        openAsks: pieceIndex === 0 ? { leaves: null } : 'untouched',
         beforeSend: stopTyping,
+        ...(pieceIndex === 0 ? {} : { laterBubble: true }),
         sendKey: nextReplyKey(),
         onHandoff: noteHandoff,
         onAbandon: abandonHandoff,
@@ -1896,15 +1900,20 @@ async function routeChannelMessageInner(
       throw new Error('channel router: an outbound fold rewrote the answer instead of appending');
     }
     const foldedBodies = [...bubbles.slice(0, -1), `${bubbles.at(-1)}${folded.slice(whole.length)}`];
-    const bodies = urlOwnBubbleEnabled()
-      ? foldedBodies.flatMap((piece) => urlOwnBubbles(piece))
-      : foldedBodies;
-    // A URL lifted after the fold is a new last bubble. Earlier stamps stay on the
-    // bubbles they were planned for; the lifted URL is never an ask anchor.
-    const aligned =
-      stamps && bodies.length !== stamps.length
-        ? bodies.map((_body, index) => stamps[index])
-        : stamps;
+    const expanded = urlOwnBubbleEnabled()
+      ? foldedBodies.flatMap((piece, index) => {
+          const parts = urlOwnBubbles(piece);
+          // The stamp stays on the words of the bubble it was planned for. A lifted URL
+          // is never an ask anchor.
+          const stampAt = parts.findIndex((part) => liftHttpUrls(part).urls.length === 0);
+          return parts.map((body, partIndex) => ({
+            body,
+            stamp: partIndex === stampAt ? stamps?.[index] : undefined,
+          }));
+        })
+      : foldedBodies.map((body, index) => ({ body, stamp: stamps?.[index] }));
+    const bodies = expanded.map((part) => part.body);
+    const aligned = stamps ? expanded.map((part) => part.stamp) : stamps;
     return sendReplySet(deps, {
       route,
       bodies,
@@ -4607,6 +4616,8 @@ type SendReplyArgs = {
   /** Linq's idempotency key for this one send, when the caller owns its identity.
    * Absent: `turn-reply:<inbound id>:0`, the same key a re-run of this bubble uses. */
   sendKey?: string;
+  /** A later bubble of the same answer. The parent's wait is the first bubble's. */
+  laterBubble?: boolean;
   /** Called as the transport is invoked. A consent hold that never fetched gives it back. */
   onHandoff?: () => void;
   /** Undoes {@link onHandoff} when this call never left the process. */
@@ -4683,6 +4694,43 @@ async function acceptedTurnReply(
 async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<SentAnswer> {
   assertTurnLive();
   const sendKey = args.sendKey ?? turnReplySendKey(args.job.channel_message_id, 0);
+  // Every router reply, including a side turn, a flood line, and the last-resort
+  // note. The first bubble keeps this send's key; a lifted URL uses that key plus `:url`.
+  if (urlOwnBubbleEnabled()) {
+    const pieces = urlOwnBubbles(args.body);
+    if (pieces.length > 1) {
+      let first: SentAnswer | null = null;
+      for (const [index, piece] of pieces.entries()) {
+        const sent = await sendReply(deps, {
+          ...args,
+          body: piece,
+          sendKey: index === 0 ? sendKey : `${sendKey}:url${index === 1 ? '' : `:${index}`}`,
+          claim: index === pieces.length - 1 ? args.claim : undefined,
+          openAsks: index === 0 ? args.openAsks : 'untouched',
+          stamp: index === 0 ? args.stamp : undefined,
+          onSent: index === 0 ? args.onSent : undefined,
+          voiceMemo: index === 0 ? args.voiceMemo : false,
+          reaction: index === 0 ? args.reaction : undefined,
+          templateKey: index === 0 ? args.templateKey : null,
+          medicalSource: index === 0 ? args.medicalSource : null,
+          replySource: index === 0 ? args.replySource : null,
+          groupSync: index === 0 ? args.groupSync : undefined,
+          beforeSend: index === 0 ? args.beforeSend : undefined,
+          laterBubble: index === 0 ? args.laterBubble : true,
+        });
+        if (index === 0) first = sent;
+      }
+      if (!first) throw new Error('channel router: the reply had no bubble');
+      return first;
+    }
+  }
+  // A URL-only body can still lose leftover punctuation (`https://…` plus a period).
+  // Keep `args` itself: the recipient-door check follows `args.route.to` to the send.
+  let body = args.body;
+  if (urlOwnBubbleEnabled()) {
+    const only = urlOwnBubbles(args.body);
+    if (only.length === 1) body = only[0] ?? args.body;
+  }
   const prior = await acceptedTurnReply(deps, sendKey, args.job.family_id);
   if (prior) {
     await claimAnswerQuietly(deps, args);
@@ -4713,7 +4761,7 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
   }
   // A text about a sign-up ask goes as its own words, so its stamp brackets the one call.
   const plain = args.stamp !== undefined;
-  const voiced = plain ? null : await voiceMemoFor(deps, args);
+  const voiced = plain ? null : await voiceMemoFor(deps, { ...args, body });
   // VIL-473: the reply's own words, already sent with an iMessage effect. Like a voice
   // memo, it is this reply's send: the receipts below are written for it exactly as for
   // a text, and the text is never sent beside it.
@@ -4760,7 +4808,7 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
       moment = await considerLinqReply(deps.database, {
         route: args.route,
         inboundBody: args.inboundBody,
-        outboundBody: args.body,
+        outboundBody: body,
         templateKey: args.templateKey ?? null,
         familyId: args.job.family_id,
         parentUserId: args.job.parent_user_id,
@@ -4832,17 +4880,17 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
     ? { sent: voiced, keep: null }
     : effected
       ? { sent: effected, keep: null }
-      : await sendStamped(deps, { ...args, sendKey: wordKey, unclear });
+      : await sendStamped(deps, { ...args, body, sendKey: wordKey, unclear });
   await claimAnswerQuietly(deps, args);
   if (args.onSent) await args.onSent();
   await mirrorActivityDecision(deps, args);
 
   const channelMessageId = await writeReplyReceipts(deps, args, sent, {
-    body: args.body,
+    body,
     voiced: voiced !== null,
     effected,
     dedupeKey: wordKey,
-    firstOfAnswer: true,
+    firstOfAnswer: args.laterBubble !== true,
   });
   if (keep) await keep(channelMessageId);
 

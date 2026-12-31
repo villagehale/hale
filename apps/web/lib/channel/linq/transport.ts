@@ -19,6 +19,11 @@ import {
   probeCaptureYieldsToVitest,
 } from '~/lib/channel/prod-probe-capture';
 import {
+  liftedUrlSendKey,
+  urlOwnBubbleBodies,
+  urlOwnBubbleEnabled,
+} from '~/lib/channel/url-own-bubble';
+import {
   linqApiKey,
   linqFromE164,
   linqVoiceMemosEnabled,
@@ -668,6 +673,32 @@ export async function sendLinqChatMessage(input: {
   keyMayBeTaken?: boolean;
   fetch?: typeof fetch;
 }): Promise<{ providerMessageId: string }> {
+  // Lit, a URL in this text is its own bubble. Later bubbles drop styling that
+  // belonged to the original text. The first bubble keeps the caller's key.
+  if (urlOwnBubbleEnabled()) {
+    const pieces = urlOwnBubbleBodies(input.text);
+    if (pieces.length !== 1 || pieces[0] !== input.text) {
+      let first: { providerMessageId: string } | undefined;
+      for (const [index, piece] of pieces.entries()) {
+        const sendKey = liftedUrlSendKey(input.sendKey, index);
+        const sent = await sendLinqChatMessage({
+          chatId: input.chatId,
+          text: piece,
+          ...(index === 0 && input.decorations ? { decorations: input.decorations } : {}),
+          ...(index === 0 && input.replyTo ? { replyTo: input.replyTo } : {}),
+          ...(index === 0 && input.effect ? { effect: input.effect } : {}),
+          ...(index === 0 && input.mention ? { mention: input.mention } : {}),
+          ...(sendKey ? { sendKey } : {}),
+          ...(input.plainResendOnlyIfRefused ? { plainResendOnlyIfRefused: true } : {}),
+          ...(input.keyMayBeTaken ? { keyMayBeTaken: true } : {}),
+          ...(input.fetch ? { fetch: input.fetch } : {}),
+        });
+        if (index === 0) first = sent;
+      }
+      if (!first) throw new LinqSendError('invalid_parts', 400, true);
+      return first;
+    }
+  }
   const send = (
     replyTo: LinqReplyTarget | undefined,
     mention: string | undefined,
@@ -1762,8 +1793,31 @@ export async function listLinqChatsPage(input: {
  * https://docs.linqapp.com/api/resources/chats/methods/create/
  */
 export function createLinqPhoneTransport(deps: { fetch?: typeof fetch } = {}): ChannelTransport {
-  return {
+  const transport: ChannelTransport = {
     async send({ to, body, mediaUrls, decorations, replyIn, sendKey }) {
+      // Lit, a URL in this body is its own send. A URL body otherwise goes out as one
+      // Linq message (`sendLinqParts`), which never reaches `sendLinqChatMessage`.
+      // The first bubble keeps the caller's key, media, and thread.
+      if (urlOwnBubbleEnabled()) {
+        const pieces = urlOwnBubbleBodies(body);
+        if (pieces.length !== 1 || pieces[0] !== body) {
+          let first: Awaited<ReturnType<ChannelTransport['send']>> | undefined;
+          for (const [index, piece] of pieces.entries()) {
+            const pieceKey = liftedUrlSendKey(sendKey, index);
+            const sent = await transport.send({
+              to,
+              body: piece,
+              ...(index === 0 && mediaUrls ? { mediaUrls } : {}),
+              ...(index === 0 && decorations ? { decorations } : {}),
+              ...(index === 0 && replyIn ? { replyIn } : {}),
+              ...(pieceKey ? { sendKey: pieceKey } : {}),
+            });
+            if (index === 0) first = sent;
+          }
+          if (!first) throw new LinqSendError('invalid_parts', 400, true);
+          return first;
+        }
+      }
       if (mediaUrls && mediaUrls.length === 0) {
         throw new LinqSendError('invalid_parts', 400, true);
       }
@@ -1871,6 +1925,7 @@ export function createLinqPhoneTransport(deps: { fetch?: typeof fetch } = {}): C
       return { providerMessageId: sent.providerMessageId, transport: 'imessage' as const, chatId };
     },
   };
+  return transport;
 }
 
 /**

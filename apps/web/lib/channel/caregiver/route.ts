@@ -329,18 +329,31 @@ async function reply(
     return;
   }
   const pieces = urlOwnBubbleEnabled() ? urlOwnBubbles(input.body) : [input.body];
-  for (const piece of pieces) {
-    const { providerMessageId } = await deps.transport.send({ to: input.to, body: piece });
-    await record(database, {
-      familyId: input.familyId,
-      parentUserId: input.parentUserId,
-      lane: input.lane,
-      direction: 'out',
-      providerId: providerMessageId,
-      body: piece,
-      now: input.now,
-    });
+  if (pieces.length > 1) {
+    for (const piece of pieces) {
+      const { providerMessageId } = await deps.transport.send({ to: input.to, body: piece });
+      await record(database, {
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+        lane: input.lane,
+        direction: 'out',
+        providerId: providerMessageId,
+        body: piece,
+        now: input.now,
+      });
+    }
+    return;
   }
+  const { providerMessageId } = await deps.transport.send({ to: input.to, body: input.body });
+  await record(database, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    lane: input.lane,
+    direction: 'out',
+    providerId: providerMessageId,
+    body: input.body,
+    now: input.now,
+  });
 }
 
 /**

@@ -18,6 +18,11 @@ import {
   probeCaptureYieldsToVitest,
 } from '~/lib/channel/prod-probe-capture';
 import type { MessageTransport } from '~/lib/channel/transport-address';
+import {
+  liftedUrlSendKey,
+  urlOwnBubbleBodies,
+  urlOwnBubbleEnabled,
+} from '~/lib/channel/url-own-bubble';
 import { isSyntheticProbeNumber, normalizePhoneE164 } from '~/lib/channels/phone';
 import { type HeldQuestion, endHeldConsentsAt } from '~/lib/integrations/held-reply';
 import { isPreviewDeploy } from '~/lib/preview/family-scope';
@@ -220,6 +225,55 @@ export async function sendResolvingNewChat(
   transport: ChannelTransport,
   input: OutboundMessage,
 ): Promise<ResolvedOutbound> {
+  // Lit, a URL in this body is its own send. The first bubble keeps the caller's key.
+  // Each piece is sent here, with `to: input.to`, so the recipient-door check still
+  // sees this function's own send and the number the caller already proved.
+  if (urlOwnBubbleEnabled()) {
+    const pieces = urlOwnBubbleBodies(input.body);
+    if (pieces.length !== 1 || pieces[0] !== input.body) {
+      let first: ResolvedOutbound | undefined;
+      for (const [index, piece] of pieces.entries()) {
+        const sendKey = liftedUrlSendKey(input.sendKey, index);
+        const bubble: OutboundMessage = {
+          to: input.to,
+          body: piece,
+          ...(index === 0 && input.mediaUrls ? { mediaUrls: input.mediaUrls } : {}),
+          ...(index === 0 && input.decorations ? { decorations: input.decorations } : {}),
+          ...(index === 0 && input.replyIn ? { replyIn: input.replyIn } : {}),
+          ...(sendKey ? { sendKey } : {}),
+          ...(input.heldQuestion ? { heldQuestion: input.heldQuestion } : {}),
+          ...(input.keyMayBeTaken ? { keyMayBeTaken: true } : {}),
+          ...(input.keyAlways ? { keyAlways: true } : {}),
+        };
+        let sent: ResolvedOutbound;
+        try {
+          sent = await transport.send(bubble);
+        } catch (err) {
+          const refusal = readSendRefusal(err);
+          if (refusal?.code !== 'link_on_new_chat') throw err;
+          if (bubble.mediaUrls?.length) throw err;
+          const plain = plainTextWithoutLinks(bubble.body);
+          if (!plain) throw err;
+          console.warn(
+            { code: 'link_on_new_chat' },
+            'outbound: new Linq chat cannot take a link; plain-text version sent',
+          );
+          const retried = await transport.send({
+            to: input.to,
+            body: plain,
+            ...(bubble.sendKey ? { sendKey: bubble.sendKey } : {}),
+            ...(bubble.keyAlways ? { keyAlways: true } : {}),
+            ...(bubble.keyMayBeTaken ? { keyMayBeTaken: true } : {}),
+            heldQuestion: bubble.heldQuestion,
+          });
+          sent = { ...retried, linkOmitted: 'link_on_new_chat' };
+        }
+        if (index === 0) first = sent;
+      }
+      if (!first) throw new Error('outbound: the text had no bubble');
+      return first;
+    }
+  }
   try {
     return await transport.send(input);
   } catch (err) {

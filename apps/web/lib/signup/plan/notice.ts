@@ -5,6 +5,7 @@ import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { acceptedStatus } from '~/lib/channel/ledger';
 import { type BubbleGaps, readBubbleGaps } from '~/lib/channel/linq/bubble-gap';
 import { deliverFamilyOutbound } from '~/lib/channel/linq/family-outbound';
+import { urlOwnBubbleEnabled } from '~/lib/channel/url-own-bubble';
 import { sendLinkOnce } from '~/lib/channel/linq/link-preview';
 import { chatServiceSaid } from '~/lib/channel/messaging-door';
 import {
@@ -528,6 +529,11 @@ async function deliverDirect(
     return 'failed';
   };
   let delivered: Awaited<ReturnType<typeof deliverStamped>>;
+  // Lit, the URL is its own Linq send. The key lets a retry skip the sentence
+  // that already went. Dark, the notice stays unkeyed, as today.
+  const sendKey = urlOwnBubbleEnabled()
+    ? await planNoticeDedupeKey(database, notice)
+    : undefined;
   try {
     const send = () =>
       deliverStamped(
@@ -545,6 +551,7 @@ async function deliverDirect(
           target: { channel: 'legacy' },
           shareGroupCap: false,
           now: input.now,
+          ...(sendKey ? { sendKey } : {}),
         },
       );
     // The send gate lets a signup-progress claim through only inside this mark, and
