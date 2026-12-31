@@ -680,6 +680,26 @@ describe('catalog', () => {
     expect(FLAG_BY_KEY['browser-use-signup-gemini-gcp'].envOnly).toBe(true);
   });
 
+  it('PostHog cannot light Browser Use session recording', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('browser-use-record', 'family-1', ON)).toBe(false);
+    expect(
+      isEnabled('browser-use-record', 'family-1', {
+        ...ON,
+        BROWSER_USE_RECORD_ENABLED: 'true\n',
+      }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('browser-use-record', 'family-1', {
+        ...ON,
+        BROWSER_USE_RECORD_ENABLED: 'true',
+      }),
+    ).toBe(true);
+    expect(FLAG_BY_KEY['browser-use-record'].envOnly).toBe(true);
+    expect(FLAG_BY_KEY['browser-use-record'].parser).toBe('exact-true');
+  });
+
   it('pins every parser against its documented on-value', () => {
     expect(parseEnvBoolean(FLAG_BY_KEY.f14, { F14_ENABLED: 'true' })).toBe(true);
     expect(

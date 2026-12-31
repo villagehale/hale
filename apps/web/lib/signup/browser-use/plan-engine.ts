@@ -42,7 +42,7 @@ import {
   withControl,
   withSavedSignIn,
 } from './engine';
-import { browserUseSignupHardeningEnabled } from './flag';
+import { browserUseRecordEnabled, browserUseSignupHardeningEnabled } from './flag';
 import {
   BOUND_PLAN_OUTPUT_SCHEMA,
   BOUND_REVIEW_OUTPUT_SCHEMA,
@@ -713,7 +713,7 @@ async function drivePlan(
         browserSettings: withPaymentHandoffBrowser(
           {
             profileId: profile.profileId,
-            record: false,
+            record: browserUseRecordEnabled(),
             proxyCountryCode: input.proxyCountryCode ?? null,
           },
           input.familyId,
