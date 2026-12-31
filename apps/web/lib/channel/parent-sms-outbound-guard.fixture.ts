@@ -1,4 +1,5 @@
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
+import { httpsPagesIn } from '~/lib/format/link-shape';
 
 /**
  * Shared checks for parent SMS. Tests run these on the bodies that actually
@@ -28,10 +29,9 @@ const PAYMENT_HANDOFF_PATH = /^\/l\/[A-Za-z0-9_-]+$/;
  * The reply claims a link is being sent now. "link above" points at a link
  * already in the thread, so it is not this claim.
  */
-const LINK_PROMISE =
+const SENDING_A_PAGE =
   /\b(?:here(?:'s| is) (?:the |a |your )?link|link (?:is )?below|the link if you want)\b/i;
-const LINK_ABOVE = /\blink above\b/i;
-const HTTPS_IN_TEXT = /https:\/\/[^\s<>"')\]]+/i;
+const POINTS_AT_PRIOR_PAGE = /\blink above\b/i;
 
 export function linkPlaceholdersIn(text: string): string[] {
   return text.match(new RegExp(UNRESOLVED_FIND_REF.source, 'gi')) ?? [];
@@ -65,9 +65,9 @@ export function paymentHandoffSharesBubble(bubble: string): boolean {
 export function promisesLinkWithoutUrl(bubbles: readonly string[]): boolean {
   for (let i = 0; i < bubbles.length; i += 1) {
     const bubble = bubbles[i] ?? '';
-    if (LINK_ABOVE.test(bubble) || !LINK_PROMISE.test(bubble)) continue;
+    if (POINTS_AT_PRIOR_PAGE.test(bubble) || !SENDING_A_PAGE.test(bubble)) continue;
     const next = bubbles[i + 1] ?? '';
-    if (!HTTPS_IN_TEXT.test(bubble) && !HTTPS_IN_TEXT.test(next)) return true;
+    if (httpsPagesIn(bubble).length === 0 && httpsPagesIn(next).length === 0) return true;
   }
   return false;
 }
