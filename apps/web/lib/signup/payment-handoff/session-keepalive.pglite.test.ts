@@ -109,4 +109,52 @@ describe('payment poll session keep-alive', () => {
     const report = await pollPaymentHandoffs(harness.db.database, new Date(), ports());
     expect(report.keepAlive).toBe('not_configured');
   });
+
+  it('logs the keep-alive result on success with the attempt and family ids', async () => {
+    vi.stubEnv('PAYMENT_SESSION_KEEPALIVE_ENABLED', 'true');
+    const row = await openAttempt();
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      const report = await pollPaymentHandoffs(
+        harness.db.database,
+        new Date(),
+        ports(async () => 'refreshed'),
+      );
+      expect(report.keepAlive).toBe('refreshed');
+      expect(info).toHaveBeenCalledWith(
+        { result: 'refreshed', attemptId: row.id, familyId: row.familyId },
+        'payment handoff: session keep-alive',
+      );
+      const logged = JSON.stringify(info.mock.calls);
+      expect(logged).not.toMatch(/cookie|token|payUrl|browser-keep/i);
+    } finally {
+      info.mockRestore();
+    }
+  });
+
+  it('logs the keep-alive result on failure with the attempt and family ids', async () => {
+    vi.stubEnv('PAYMENT_SESSION_KEEPALIVE_ENABLED', 'true');
+    const row = await openAttempt();
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const report = await pollPaymentHandoffs(
+        harness.db.database,
+        new Date(),
+        ports(async () => {
+          throw new Error('attach');
+        }),
+      );
+      expect(report.keepAlive).toBe('failed');
+      expect(info).toHaveBeenCalledWith(
+        { result: 'failed', attemptId: row.id, familyId: row.familyId, error: 'Error' },
+        'payment handoff: session keep-alive',
+      );
+      const logged = JSON.stringify(info.mock.calls);
+      expect(logged).not.toMatch(/cookie|token|payUrl|browser-keep/i);
+    } finally {
+      info.mockRestore();
+      error.mockRestore();
+    }
+  });
 });

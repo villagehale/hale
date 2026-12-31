@@ -154,46 +154,73 @@ export async function pollPaymentHandoffs(
 }
 
 async function keepOpenSessions(database: Database, ports: PaymentPollPorts): Promise<string> {
-  if (!paymentSessionKeepAliveEnabled(undefined)) return 'flag_off';
+  if (!paymentSessionKeepAliveEnabled(undefined)) {
+    logKeepAliveResult('flag_off');
+    return 'flag_off';
+  }
   let open: Awaited<ReturnType<typeof openAttemptsForKeepAlive>>;
   try {
     open = await openAttemptsForKeepAlive(database);
   } catch (err) {
-    console.error(
-      { error: err instanceof Error ? err.name : 'unknown' },
-      'payment handoff: session keep-alive list',
-    );
-    return paymentSessionKeepAliveEnabled(undefined) ? 'failed' : 'flag_off';
+    const error = err instanceof Error ? err.name : 'unknown';
+    console.error({ error }, 'payment handoff: session keep-alive list');
+    const result = paymentSessionKeepAliveEnabled(undefined) ? 'failed' : 'flag_off';
+    logKeepAliveResult(result, { error });
+    return result;
   }
   const due = open.filter(
     (attempt) =>
       paymentHandoffEnabled(attempt.familyId) && paymentSessionKeepAliveEnabled(attempt.familyId),
   );
   if (due.length === 0) {
-    return paymentSessionKeepAliveEnabled(undefined) ? 'none' : 'flag_off';
+    const result = paymentSessionKeepAliveEnabled(undefined) ? 'none' : 'flag_off';
+    logKeepAliveResult(result);
+    return result;
   }
   if (!ports.keepAlive) {
     console.error('payment handoff: session keep-alive is not configured');
+    for (const attempt of due) {
+      logKeepAliveResult('not_configured', { attemptId: attempt.id, familyId: attempt.familyId });
+    }
     return 'not_configured';
   }
   const results: string[] = [];
   for (const attempt of due) {
     try {
-      results.push(
-        await ports.keepAlive({
-          browserId: attempt.browserId,
-          providerHost: attempt.providerHost,
-        }),
-      );
+      const result = await ports.keepAlive({
+        browserId: attempt.browserId,
+        providerHost: attempt.providerHost,
+      });
+      logKeepAliveResult(result, { attemptId: attempt.id, familyId: attempt.familyId });
+      results.push(result);
     } catch (err) {
-      console.error(
-        { attemptId: attempt.id, error: err instanceof Error ? err.name : 'unknown' },
-        'payment handoff: session keep-alive',
-      );
+      const error = err instanceof Error ? err.name : 'unknown';
+      console.error({ attemptId: attempt.id, error }, 'payment handoff: session keep-alive');
+      logKeepAliveResult('failed', {
+        attemptId: attempt.id,
+        familyId: attempt.familyId,
+        error,
+      });
       results.push('failed');
     }
   }
   return results.join(',');
+}
+
+/** One structured line per keep-alive outcome. Ids only: no cookies, tokens, or URLs. */
+function logKeepAliveResult(
+  result: string,
+  ids: { attemptId?: string; familyId?: string; error?: string } = {},
+): void {
+  console.info(
+    {
+      result,
+      ...(ids.attemptId ? { attemptId: ids.attemptId } : {}),
+      ...(ids.familyId ? { familyId: ids.familyId } : {}),
+      ...(ids.error ? { error: ids.error } : {}),
+    },
+    'payment handoff: session keep-alive',
+  );
 }
 
 async function readOnePage(
