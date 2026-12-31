@@ -1,5 +1,6 @@
 import type { Database, PaymentAttempt } from '@hale/db';
 import { outcomeBubbles } from '../outcome-reply';
+import { laterClassAfterHandoff } from './asked-after';
 import { expiryAskHoldsReply } from './expiry-ask';
 import { paymentHandoffEnabled, paymentRerunMode } from './flag';
 import { applyPaymentDetection } from './handoff';
@@ -83,6 +84,10 @@ export async function answerPaymentHandoff(
   if (!paymentHandoffEnabled(input.familyId)) return null;
   const attempt = await openReplyAttempt(database, input);
   if (!attempt) return null;
+  // A later class is a different page. This handoff must not answer with its own.
+  if (await laterClassAfterHandoff(database, { attempt, body: input.body, now: input.now })) {
+    return null;
+  }
   const reading = await ports.classify({
     text: input.body,
     status: attempt.status,

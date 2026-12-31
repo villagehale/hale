@@ -1,4 +1,5 @@
 import { schema } from '@hale/db';
+import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parentSmsOutboundViolations } from '~/lib/channel/parent-sms-outbound-guard.fixture';
 import { urlOwnBubbles } from '~/lib/channel/url-own-bubble';
@@ -134,6 +135,125 @@ describe('a declined take-back that asks for the registration page', () => {
     const bubbles = urlOwnBubbles(result.reply ?? '');
     expect(bubbles).toContain(REGISTRATION);
     expect(parentSmsOutboundViolations(bubbles, { urlOwnBubble: true })).toEqual([]);
+  });
+
+  it('attaches only the page of the class being taken back', async () => {
+    const seeded = await seedFamily(db.database);
+    const childId = await seedChild(db.database, seeded.familyId, 'Ada', 78, undefined, NOW);
+    const olderUrl =
+      'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/205038';
+    const newerUrl =
+      'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/219213';
+    const older = await recordSignupOffer(db.database, {
+      familyId: seeded.familyId,
+      childId,
+      parentUserId: seeded.parentUserId,
+      activityKey: 'gymnastics-beginner',
+      activityLabel: 'Gymnastics - Beginner',
+      registrationUrl: olderUrl,
+      sessions: [
+        {
+          id: '205038-tue-1845',
+          label: 'Tue 6:45pm',
+          startsAt: '2027-01-06T23:45:00.000Z',
+          endsAt: '2027-01-07T00:30:00.000Z',
+          full: false,
+          priceCents: 0,
+        },
+      ],
+      approvedPriceCents: null,
+      planOpensAt: OPENS,
+      now: new Date(NOW.getTime() - 2 * 60 * 60_000),
+    });
+    if (!older.ok) throw new Error(older.reason);
+    await db.database
+      .update(schema.authorizedSignupOffers)
+      .set({ status: 'handed_back' })
+      .where(eq(schema.authorizedSignupOffers.id, older.id));
+    const newer = await recordSignupOffer(db.database, {
+      familyId: seeded.familyId,
+      childId,
+      parentUserId: seeded.parentUserId,
+      activityKey: 'young-artist',
+      activityLabel: 'Young Artist',
+      registrationUrl: newerUrl,
+      sessions: [
+        {
+          id: '219213-sat-1000',
+          label: 'Sat 10:00am',
+          startsAt: '2027-01-09T15:00:00.000Z',
+          endsAt: '2027-01-09T16:00:00.000Z',
+          full: false,
+          priceCents: 0,
+        },
+      ],
+      approvedPriceCents: null,
+      planOpensAt: OPENS,
+      now: new Date(NOW.getTime() - 60 * 60_000),
+    });
+    if (!newer.ok) throw new Error(newer.reason);
+    const keepOlder = await askStamp(db.database, {
+      familyId: seeded.familyId,
+      parentUserId: seeded.parentUserId,
+      offerIds: [older.id],
+    })();
+    expect(
+      await keepOlder(
+        await sentSignupText(db.database, {
+          familyId: seeded.familyId,
+          parentUserId: seeded.parentUserId,
+        }),
+      ),
+    ).toBe('stamped');
+    const keepNewer = await askStamp(db.database, {
+      familyId: seeded.familyId,
+      parentUserId: seeded.parentUserId,
+      offerIds: [newer.id],
+    })();
+    expect(
+      await keepNewer(
+        await sentSignupText(db.database, {
+          familyId: seeded.familyId,
+          parentUserId: seeded.parentUserId,
+        }),
+      ),
+    ).toBe('stamped');
+
+    const [inbound] = await db.database
+      .insert(schema.channelMessages)
+      .values({
+        familyId: seeded.familyId,
+        parentUserId: seeded.parentUserId,
+        channel: 'imessage',
+        direction: 'in',
+        category: 'reply',
+        status: 'delivered',
+        body: PARENT,
+        inGroup: false,
+        sentAt: NOW,
+      })
+      .returning({ id: schema.channelMessages.id });
+    if (!inbound) throw new Error('no inbound row');
+
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: seeded.familyId,
+        parentUserId: seeded.parentUserId,
+        body: PARENT,
+        inboundChannelMessageId: inbound.id,
+        existingThread: true,
+        now: NOW,
+      },
+      {
+        planReader: { read: vi.fn(async () => ({ verdict: 'take_back' as const, named: null })) },
+        planWriter: { write: vi.fn(async () => WRITTEN) },
+      },
+    );
+
+    expect(result.outcome).toBe('plan_declined');
+    expect(result.reply).toContain(newerUrl);
+    expect(result.reply).not.toContain(olderUrl);
   });
 
   it('names nothing and attaches no page when the take-back is in the group', async () => {
