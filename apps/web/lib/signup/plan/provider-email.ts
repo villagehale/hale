@@ -9,6 +9,7 @@ import { hasLinkShape } from '~/lib/format/link-shape';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { ownRegistrableDomain } from '~/lib/official-host';
 import { forceToolJson } from '~/lib/pipeline/structured';
+import { signupProviderHostAliases } from '../activenet-host';
 import { foldWords, quotesParentWords } from '../parent-quote';
 import type { SiteChoice } from '../site-choices';
 import type { SendStamp } from '../store';
@@ -108,7 +109,9 @@ export function providerEmailKnownHosts(plan: {
   const hosts = new Set<string>();
   const add = (raw: string | null | undefined) => {
     const host = raw?.trim().toLowerCase().replace(/\.$/, '') ?? '';
-    if (host) hosts.add(host);
+    if (!host) return;
+    hosts.add(host);
+    for (const alias of signupProviderHostAliases(host)) hosts.add(alias);
   };
   add(plan.providerHost);
   try {

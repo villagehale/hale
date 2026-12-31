@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { type BookingDraft, bookingDedupeKey } from '~/lib/integrations/booking';
 import { sessionKey } from '~/lib/integrations/going';
 import {
@@ -7,12 +7,12 @@ import {
   googleWriteScopesEnabledFor,
   grantIncludesScope,
 } from '~/lib/integrations/google-write-flag';
+import { signupProviderHost, signupProviderHostAliases } from './activenet-host';
 import {
   type RemoteProfileDeleter,
   deleteProviderSession,
   portalLoginStillNeeded,
 } from './browser-use/vault';
-import { signupProviderHost } from './consent';
 import { signupVerifiedConfirmationEnabled } from './flag';
 import type { SignupSession } from './types';
 
@@ -219,7 +219,10 @@ export async function attachSignupConfirmationEmail(
     .where(
       and(
         eq(schema.activityBookings.familyId, input.familyId),
-        eq(schema.activityBookings.providerHost, input.draft.providerHost.trim().toLowerCase()),
+        inArray(
+          schema.activityBookings.providerHost,
+          signupProviderHostAliases(input.draft.providerHost),
+        ),
         isNull(schema.activityBookings.cancelledAt),
       ),
     );
@@ -227,7 +230,7 @@ export async function attachSignupConfirmationEmail(
     (row) =>
       row.signupOfferId !== null &&
       bookingDedupeKey({
-        providerHost: row.providerHost,
+        providerHost: signupProviderHost(row.providerHost),
         title: row.title,
         firstSessionAt: row.firstSessionAt,
       }) === wanted,

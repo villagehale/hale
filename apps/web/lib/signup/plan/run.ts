@@ -688,7 +688,7 @@ async function runOnePlan(
       after,
     });
   const allowed = registrationUrlAllowed(plan.registrationUrl);
-  const host = allowed.ok ? new URL(allowed.href).hostname : null;
+  const host = allowed.ok ? signupProviderHost(new URL(allowed.href).hostname) : null;
   const mode = host ? planModeFor(host, deps.autoHosts) : 'parent';
   await audit(
     plan.resume
@@ -2168,7 +2168,7 @@ function markTakeoverAllowed(resume: PlanResumeToken, allowed: boolean): PlanRes
 /** The URL's host, or the text itself when it does not parse. Never throws. */
 function hostnameOr(url: string): string {
   try {
-    return new URL(url).hostname;
+    return signupProviderHost(new URL(url).hostname);
   } catch {
     return url;
   }
@@ -2302,14 +2302,14 @@ async function parkAndTell(
   if (passwordRejected) {
     await markCredentialsStale(database, {
       familyId: plan.familyId,
-      providerHost: host ?? new URL(plan.registrationUrl).hostname,
+      providerHost: host ?? signupProviderHost(new URL(plan.registrationUrl).hostname),
       now,
     });
   }
   // The card names the open only while it is still ahead for the card's whole life; the
   // run has usually reached the open by now, so the card is for finishing the session.
   const storedZone = await parentTimeZone(database, plan.parentUserId);
-  const hostName = host ?? new URL(plan.registrationUrl).hostname;
+  const hostName = host ?? signupProviderHost(new URL(plan.registrationUrl).hostname);
   const opensLocal = noticeOpensAt(plan.opensAt, storedZone, plan.registrationUrl, hostName);
   const loginCard = passwordRejected
     ? {
@@ -2366,7 +2366,7 @@ async function parkAndTell(
       familyId: plan.familyId,
       parentUserId: plan.parentUserId,
       offerId: plan.offerId,
-      providerHost: host ?? new URL(plan.registrationUrl).hostname,
+      providerHost: host ?? signupProviderHost(new URL(plan.registrationUrl).hostname),
       kind,
       facts,
       mintLink: loginCard
@@ -2375,7 +2375,7 @@ async function parkAndTell(
               familyId: plan.familyId,
               parentUserId: plan.parentUserId,
               offerId: plan.offerId,
-              providerHost: host ?? new URL(plan.registrationUrl).hostname,
+              providerHost: host ?? signupProviderHost(new URL(plan.registrationUrl).hostname),
               purpose: { kind: 'password_rejected', ...loginCard, card },
               now,
             })

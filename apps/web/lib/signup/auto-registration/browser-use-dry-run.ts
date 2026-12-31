@@ -719,7 +719,7 @@ export async function runBrowserUseDryRun(
         if (spent > input.capUsd + 0.000_001) return await finish('error', 'over_cap');
         deps.onPause?.({ state: 'awaiting_email_link', sessionId, runId });
         if (activationOpened) return await finish('error', 'activation_link_timeout');
-        const providerHost = new URL(input.url).hostname;
+        const providerHost = signupProviderHost(new URL(input.url).hostname);
         const opened = await openResolvedActivationLink({
           ...(deps.readActivationLink ? { read: deps.readActivationLink } : {}),
           providerHost,

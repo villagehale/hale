@@ -1,3 +1,4 @@
+import { isActiveNetHost, signupProviderHost } from '../activenet-host';
 import type { CartRead } from '../terms/types';
 import { cartFromActiveNetDocuments, readActiveNetCartInPage } from './cart-activenet';
 import {
@@ -5,7 +6,6 @@ import {
   type PageWitness,
   type PageWitnessPorts,
   classifyAddresses,
-  isActiveNetHost,
   isPristineBlank,
   readBrowser,
   reportedElsewhere,
@@ -301,7 +301,7 @@ interface CartPage {
 
 function pageIsActiveNet(address: string): boolean {
   try {
-    return isActiveNetHost(new URL(address).hostname);
+    return isActiveNetHost(signupProviderHost(new URL(address).hostname));
   } catch {
     return false;
   }

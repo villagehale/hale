@@ -28,11 +28,12 @@ export function credentialFactAliases(hasTotp: boolean): CredentialAliases {
  */
 export function credentialSecretBindings(input: {
   host: string;
+  allowedDomains?: readonly string[];
   username: string;
   password: string;
   totp?: string | null;
 }): BrowserUseSecretBinding[] {
-  const allowedDomains = [input.host];
+  const allowedDomains = [...(input.allowedDomains ?? [input.host])];
   const bindings: BrowserUseSecretBinding[] = [
     {
       alias: PROVIDER_USERNAME_ALIAS,

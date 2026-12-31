@@ -146,6 +146,17 @@ describe('portalSessionOnly', () => {
     expect(seeded([own, nearer])).toEqual([own]);
   });
 
+  it('keeps a Toronto catalog-host cookie when the registration URL is the catalog host', () => {
+    const catalog = 'ca.apm.activecommunities.com';
+    const anc = 'anc.ca.apm.activecommunities.com';
+    const kept = portalSessionOnly(
+      { cookies: [cookie(`.${catalog}`), cookie(anc, { name: 'anc' })], origins: [] },
+      `https://${catalog}/toronto/activity/search/detail/219213`,
+      NOW,
+    ).cookies;
+    expect(kept.map((item) => item.domain)).toEqual([anc, anc]);
+  });
+
   it('keeps local storage of exactly this origin, and opens that origin and no page of it', () => {
     const localStorage = [{ name: 'token', value: 't' }];
     const of = (origin: string) =>

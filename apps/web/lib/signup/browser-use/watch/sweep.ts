@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
 
 type ProviderWatchTarget = typeof schema.providerWatchTargets.$inferSelect;
-import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
-import { signupProviderHost } from '../../consent';
+import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import { signupProviderHost, signupProviderHostAliases } from '../../activenet-host';
 import { BrowserUseApiError, TERMINAL_RUN_STATUSES } from '../client';
 import type { BrowserUseWatchApi } from './api';
 import { usd } from './api';
@@ -144,31 +144,34 @@ async function workspaceFor(
   database: Database,
   api: BrowserUseWatchApi,
   providerHost: string,
-): Promise<{ workspaceId: string; scriptSaved: boolean }> {
-  const read = async () =>
-    (
-      await database
-        .select()
-        .from(schema.providerWatchWorkspaces)
-        .where(eq(schema.providerWatchWorkspaces.providerHost, providerHost))
-        .limit(1)
-    )[0];
+): Promise<{ workspaceId: string; scriptSaved: boolean; providerHost: string }> {
+  const canonical = signupProviderHost(providerHost);
+  const aliases = signupProviderHostAliases(providerHost);
+  const read = async () => {
+    const rows = await database
+      .select()
+      .from(schema.providerWatchWorkspaces)
+      .where(inArray(schema.providerWatchWorkspaces.providerHost, aliases));
+    return rows.find((row) => row.providerHost === canonical) ?? rows[0];
+  };
   const existing = await read();
   if (existing) {
     return {
       workspaceId: existing.browserUseWorkspaceId,
       scriptSaved: existing.scriptSavedAt !== null,
+      providerHost: existing.providerHost,
     };
   }
-  const created = await api.createWorkspace(`hale-watch ${providerHost}`.slice(0, 100));
+  const created = await api.createWorkspace(`hale-watch ${canonical}`.slice(0, 100));
   await database
     .insert(schema.providerWatchWorkspaces)
-    .values({ providerHost, browserUseWorkspaceId: created.id })
+    .values({ providerHost: canonical, browserUseWorkspaceId: created.id })
     .onConflictDoNothing();
   const row = await read();
   return {
     workspaceId: row?.browserUseWorkspaceId ?? created.id,
     scriptSaved: row?.scriptSavedAt != null,
+    providerHost: row?.providerHost ?? canonical,
   };
 }
 
@@ -280,7 +283,7 @@ async function runTarget(
       await database
         .update(schema.providerWatchWorkspaces)
         .set({ scriptSavedAt: deps.now() })
-        .where(eq(schema.providerWatchWorkspaces.providerHost, target.providerHost));
+        .where(eq(schema.providerWatchWorkspaces.providerHost, workspace.providerHost));
     }
     if (!output || !output.pageReached) return finish('unreadable', costUsd, output);
     return finish('read', costUsd, output);

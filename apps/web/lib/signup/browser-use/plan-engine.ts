@@ -1,6 +1,7 @@
 import { presentUntrusted } from '@hale/agent';
 import type { AuthorizedSignupPlanResume } from '@hale/db';
 import { isEnabled } from '@hale/flags';
+import { signupProviderHost } from '../activenet-host';
 import { withoutActivationLink } from '../auto-registration/activation-link';
 import { openResolvedActivationLink } from '../auto-registration/activation-open';
 import { activationFollowBindings } from '../auto-registration/generated-sign-in';
@@ -797,7 +798,7 @@ async function drivePlan(
     let activationFollowed = false;
     let openedLink: string | null = null;
     if (output.outcome === 'needs_human' && output.detail === 'activation_link') {
-      const providerHost = new URL(input.registrationUrl).hostname;
+      const providerHost = signupProviderHost(new URL(input.registrationUrl).hostname);
       const opened = await openResolvedActivationLink({
         ...(input.readActivationLink ? { read: input.readActivationLink } : {}),
         providerHost,

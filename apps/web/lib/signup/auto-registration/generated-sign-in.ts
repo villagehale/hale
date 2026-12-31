@@ -1,4 +1,5 @@
 import { ownRegistrableDomain } from '../../official-host';
+import { sameSignupHost, signupProviderHostAliases } from '../activenet-host';
 import type { BrowserUseSecretBinding } from '../browser-use/client';
 import {
   PAGE_WITNESS_DEADLINE_MS,
@@ -58,9 +59,7 @@ export function decideGeneratedSignIn(input: {
   }
   const hosts = [
     ...new Set(
-      [account.hostname, signIn.hostname]
-        .map((host) => host.toLowerCase().replace(/\.$/, ''))
-        .filter((host) => host.length > 0),
+      [account.hostname, signIn.hostname].flatMap((host) => signupProviderHostAliases(host)),
     ),
   ];
   if (hosts.length === 0) return { signIn: false, reason: 'other_origin' };
@@ -183,11 +182,12 @@ function sameAccount(account: URL, signIn: URL): boolean {
 
 function sameSite(account: URL, signIn: URL): boolean {
   const sameOrigin = account.origin === signIn.origin;
+  const sameHost = sameSignupHost(account.hostname, signIn.hostname);
   const accountDomain = ownRegistrableDomain(account.hostname);
   const signInDomain = ownRegistrableDomain(signIn.hostname);
   const sameDomain =
     accountDomain !== null && signInDomain !== null && accountDomain === signInDomain;
-  if (!sameOrigin && !sameDomain) return false;
+  if (!sameOrigin && !sameHost && !sameDomain) return false;
   return !differentActiveNetTown(account, signIn);
 }
 

@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { pageOps } from '~/lib/monitoring/failure-page';
+import { signupProviderHost } from './activenet-host';
 import { redactSignupAudit } from './audit';
 import { pickBestSession } from './auto-registration/page-fit';
 import { browserUseSignupPaymentEnabled } from './browser-use/flag';
@@ -149,7 +150,7 @@ export async function offerSignupFromFacts(
   }
   const request: OfferSignupInput = { ...input, parentWords: parentWords || null };
 
-  const host = new URL(allowed.href).hostname;
+  const host = signupProviderHost(new URL(allowed.href).hostname);
   const mode = planModeFor(host, deps.autoHosts);
   if (mode !== 'parent' && registrationPreflightEnabled(input.familyId)) {
     return offerWithTerms(database, request, deps, {
@@ -384,7 +385,7 @@ async function writePlanOffer(
               known.opensAt,
               await parentTimeZone(database, input.parentUserId),
               known.registrationUrl,
-              new URL(known.registrationUrl).hostname,
+              signupProviderHost(new URL(known.registrationUrl).hostname),
             ),
         ...(runsNow ? { runsNow: true } : {}),
         sessions: replySessions(input.facts.sessions),

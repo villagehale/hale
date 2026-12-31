@@ -4,6 +4,7 @@ import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { SPOT_PORTAL_HOSTS } from '~/lib/channel/spots/url';
 import type { PrepChild } from '~/lib/registration/sequence/prepare';
 import { REGISTRATION_TIME_ZONE } from '~/lib/registration/verify-window';
+import { signupProviderHost } from '../activenet-host';
 import type { PlanReadTerms } from '../plan/reader';
 import type { PlanReplyTerms } from '../plan/writer';
 import { ratesFor } from './bind';
@@ -27,14 +28,14 @@ import {
 
 /** The portal's own zone, else the parent's, else the registration default. */
 export function termsTimeZone(host: string, parentZone: string | null): string {
-  const portal = SPOT_PORTAL_HOSTS[host];
+  const portal = SPOT_PORTAL_HOSTS[signupProviderHost(host)];
   if (portal) return portal.timeZone;
   return parentZone && parentZone !== 'UTC' ? parentZone : REGISTRATION_TIME_ZONE;
 }
 
 /** The registry's two portals are in Ontario. Elsewhere the province is not known. */
 export function taxBoundFor(host: string): SignupTermsTaxBound {
-  return SPOT_PORTAL_HOSTS[host]
+  return SPOT_PORTAL_HOSTS[signupProviderHost(host)]
     ? { kind: 'rate', basisPoints: ONTARIO_TAX_BASIS_POINTS }
     : { kind: 'ceiling', basisPoints: TAX_CEILING_BASIS_POINTS };
 }

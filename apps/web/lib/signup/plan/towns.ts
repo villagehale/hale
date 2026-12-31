@@ -1,4 +1,4 @@
-import { signupProviderHost } from '../consent';
+import { isActiveNetHost, signupProviderHost } from '../activenet-host';
 
 /**
  * VIL-558 · any public https provider host uses the generic Browser Use path
@@ -67,9 +67,7 @@ export function registrationTopUpSubject(venue: string): string {
 export function providerHint(hostname: string): string | null {
   const host = signupProviderHost(hostname);
   if (host.endsWith('.perfectmind.com')) return 'perfectmind';
-  if (host === 'anc.ca.apm.activecommunities.com' || host === 'apm.activecommunities.com') {
-    return 'activenet';
-  }
+  if (isActiveNetHost(host)) return 'activenet';
   if (host.includes('jackrabbit')) return 'jackrabbit';
   if (host.includes('uplifter')) return 'uplifter';
   return null;

@@ -23,7 +23,7 @@ describe('decideGeneratedSignIn', () => {
       }),
     ).toEqual({
       signIn: true,
-      hosts: ['anc.ca.apm.activecommunities.com'],
+      hosts: ['anc.ca.apm.activecommunities.com', 'ca.apm.activecommunities.com'],
     });
   });
 
@@ -90,7 +90,11 @@ describe('decideGeneratedSignIn', () => {
       }),
     ).toEqual({
       signIn: true,
-      hosts: ['anc.ca.apm.activecommunities.com', 'anprodca.active.com'],
+      hosts: [
+        'anc.ca.apm.activecommunities.com',
+        'ca.apm.activecommunities.com',
+        'anprodca.active.com',
+      ],
     });
     expect(
       decideGeneratedSignIn({

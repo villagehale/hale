@@ -1,8 +1,10 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq, inArray } from 'drizzle-orm';
-import { activeNetRegistrationHost, signupProviderHostAliases } from './activenet-host';
+import { signupProviderHost, signupProviderHostAliases } from './activenet-host';
 import { redactSignupAudit } from './audit';
 import type { SignupIdentity, SignupSession } from './types';
+
+export { signupProviderHost };
 
 /**
  * Slots a signup may share. The SQL check on
@@ -38,15 +40,6 @@ export type ShareableSignupField = (typeof SHAREABLE_SIGNUP_FIELDS)[number];
 const SHAREABLE = new Set<string>(SHAREABLE_SIGNUP_FIELDS);
 
 export type SignupConsentRefusal = 'consent_missing' | 'consent_wider' | 'consent_short';
-
-export function signupProviderHost(hostname: string): string {
-  return activeNetRegistrationHost(
-    hostname
-      .replace(/^\[|\]$/g, '')
-      .toLowerCase()
-      .replace(/\.$/, ''),
-  );
-}
 
 export function isShareableSignupField(value: string): value is ShareableSignupField {
   return SHAREABLE.has(value);

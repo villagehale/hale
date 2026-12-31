@@ -1,5 +1,6 @@
 import { presentUntrusted } from '@hale/agent';
 import { isEnabled } from '@hale/flags';
+import { signupProviderHost, signupProviderHostAliases } from '../activenet-host';
 import type { ActivationLinkRead } from '../auto-registration/activation-link';
 import { withoutActivationLink } from '../auto-registration/activation-link';
 import {
@@ -38,7 +39,6 @@ import {
   TERMINAL_RUN_STATUSES,
 } from './client';
 import { browserUseRecordEnabled, browserUseSignupHardeningEnabled } from './flag';
-import { noteBrowserUseRecording } from './recording';
 import { CHECKOUT_KEEP_ALIVE_SECONDS, parentTakesOverLiveView } from './keep-alive';
 import { liveViewUrl } from './live-view';
 import {
@@ -55,6 +55,7 @@ import {
 } from './outcome';
 import type { PageWitnessPorts } from './page-witness';
 import type { BrowserUsePlanResult } from './plan-engine';
+import { noteBrowserUseRecording } from './recording';
 import {
   emptySavedSignInWatch,
   noteSavedSignInEvent,
@@ -453,10 +454,11 @@ export function secretBindingsFor(
   input: Pick<BrowserUseSignupInput, 'registrationUrl' | 'credentials' | 'emailCode'>,
 ) {
   if (!input.credentials && !input.emailCode) return undefined;
-  const host = new URL(input.registrationUrl).hostname;
+  const host = signupProviderHost(new URL(input.registrationUrl).hostname);
   const bindings = input.credentials
     ? credentialSecretBindings({
         host,
+        allowedDomains: signupProviderHostAliases(host),
         username: input.credentials.username,
         password: input.credentials.password,
         totp: input.credentials.totp,
@@ -466,7 +468,7 @@ export function secretBindingsFor(
     bindings.push({
       alias: PROVIDER_EMAIL_CODE_ALIAS,
       source: { type: 'inline', value: input.emailCode },
-      allowedDomains: [host],
+      allowedDomains: signupProviderHostAliases(host),
     });
   }
   return bindings;
@@ -1080,7 +1082,7 @@ async function followActivationLink(
   | { ok: true; url: string; runId: string; signedIn?: boolean }
   | { ok: false; detail: BrowserUseEngineDetail; atMs?: number }
 > {
-  const providerHost = new URL(input.registrationUrl).hostname;
+  const providerHost = signupProviderHost(new URL(input.registrationUrl).hostname);
   const opened = await openResolvedActivationLink({
     ...(input.readActivationLink ? { read: input.readActivationLink } : {}),
     providerHost,
@@ -1369,7 +1371,7 @@ export function sumCost(a: string | null, b: string | null): string | null {
 
 /** Shown to the parent in Link. Facts only: no child name, no card data. */
 function spendContext(input: BrowserUseSignupInput, totalCents: number, currency: string): string {
-  const host = new URL(input.registrationUrl).hostname;
+  const host = signupProviderHost(new URL(input.registrationUrl).hostname);
   const amount = (totalCents / 100).toFixed(2);
   return `Registration for "${input.session.label}" starting ${input.session.startsAt} on ${host}, which you asked Hale to book. One-time card for the exact cart total of ${amount} ${currency.toUpperCase()}.`;
 }
@@ -1412,7 +1414,7 @@ async function payAtCheckout(
     const created = await wallet.api.createSpendRequest({
       amountCents: total,
       currency: cart.currency,
-      merchantName: new URL(input.registrationUrl).hostname,
+      merchantName: signupProviderHost(new URL(input.registrationUrl).hostname),
       merchantUrl: checkout.checkoutUrl ?? input.registrationUrl,
       context: spendContext(input, total, cart.currency),
       idempotencyKey: `hale-signup-${input.correlationId}-${total}`,

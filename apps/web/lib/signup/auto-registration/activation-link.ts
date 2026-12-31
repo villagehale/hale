@@ -4,6 +4,8 @@
  * message, the URL, or the token in the query.
  */
 
+import { isActiveNetHost, sameSignupHost, signupProviderHost } from '../activenet-host';
+
 export const ACTIVATION_LINK_TIMEOUT_MS = 120_000;
 export const ACTIVATION_LINK_POLL_MS = 5_000;
 
@@ -86,8 +88,7 @@ export function normalizeHost(hostname: string): string {
 }
 
 export function isActiveNetProviderHost(hostname: string): boolean {
-  const host = normalizeHost(hostname);
-  return host === 'activecommunities.com' || host.endsWith('.activecommunities.com');
+  return isActiveNetHost(normalizeHost(hostname));
 }
 
 function hostUnder(hostname: string, root: string): boolean {
@@ -103,10 +104,10 @@ function senderHost(from: string): string | null {
 
 /** The city's ActiveNet host, or a vendor mailbox when the provider is ActiveNet. */
 export function activationSenderTrusted(from: string, providerHost: string): boolean {
-  const city = normalizeHost(providerHost);
+  const city = signupProviderHost(normalizeHost(providerHost));
   const sender = senderHost(from);
   if (!city || !sender) return false;
-  if (hostUnder(sender, city)) return true;
+  if (sameSignupHost(sender, city) || hostUnder(sender, city)) return true;
   if (!isActiveNetProviderHost(city)) return false;
   return ACTIVE_NET_MAIL_DOMAINS.some((domain) => hostUnder(sender, domain));
 }
@@ -119,7 +120,7 @@ export function activationSenderTrusted(from: string, providerHost: string): boo
  * active.com name.
  */
 export function canonicalActivationLink(raw: string, providerHost: string): string | null {
-  const city = normalizeHost(providerHost);
+  const city = signupProviderHost(normalizeHost(providerHost));
   if (!city) return null;
   let url: URL;
   try {
@@ -129,8 +130,8 @@ export function canonicalActivationLink(raw: string, providerHost: string): stri
   }
   if (url.protocol !== 'https:' || url.username || url.password) return null;
   if (url.port !== '' || explicitUrlPort(raw)) return null;
-  const host = normalizeHost(url.hostname);
-  const onCity = host === city;
+  const host = signupProviderHost(normalizeHost(url.hostname));
+  const onCity = sameSignupHost(host, city);
   const onVendor =
     isActiveNetProviderHost(city) &&
     (hostUnder(host, ACTIVE_NET_LINK_HOST) || ACTIVE_NET_EXACT_LINK_HOSTS.has(host));

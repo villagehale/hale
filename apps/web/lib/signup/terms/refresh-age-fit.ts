@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
+import { signupProviderHost } from '../activenet-host';
 import { childFor, termsTimeZone } from './ask';
 import { holdAfterAgeFit } from './bind';
 import { ageFitFromStored } from './evaluate';
@@ -39,7 +40,7 @@ export async function refreshSignupAgeFit(
     .limit(1);
   if (!child) return termsRead.row;
 
-  const host = new URL(input.registrationUrl).hostname;
+  const host = signupProviderHost(new URL(input.registrationUrl).hostname);
   const [user] = await database
     .select({ timezone: schema.users.timezone })
     .from(schema.users)

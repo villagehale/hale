@@ -1222,7 +1222,7 @@ async function runOneShotAsk(
   const door = await reportDoor(database, input);
 
   const allowed = registrationUrlAllowed(offer.registrationUrl);
-  const host = allowed.ok ? new URL(allowed.href).hostname : null;
+  const host = allowed.ok ? signupProviderHost(new URL(allowed.href).hostname) : null;
   if (door.kind === 'held') {
     await writeAudit(database, input, offer.id, {
       step: 'door',

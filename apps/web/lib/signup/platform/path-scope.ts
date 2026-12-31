@@ -1,3 +1,5 @@
+import { sameSignupPayee } from '../activenet-host';
+
 /**
  * VIL-877 · a registration stays on the host and the tenant path it was opened on.
  *
@@ -36,7 +38,7 @@ export function staysOnRegistrationPath(registrationUrl: string, candidate: stri
     return false;
   }
   if (url.protocol !== 'https:' || url.username || url.password) return false;
-  if (url.hostname !== home.hostname) return false;
+  if (!sameSignupPayee(url, home)) return false;
   const prefix = registrationPathPrefix(home.pathname);
   if (prefix === null) return true;
   const path = url.pathname.toLowerCase();

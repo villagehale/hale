@@ -1,3 +1,4 @@
+import { sameSignupHost, signupProviderHost, signupProviderHostAliases } from '../activenet-host';
 import {
   activationSenderTrusted,
   extractActivationLink,
@@ -23,7 +24,7 @@ export function chooseVerifyChannel(offered: { email: boolean; sms: boolean }):
 }
 
 export function providerMailDomain(providerHost: string): string {
-  return normalizeHost(providerHost);
+  return signupProviderHost(normalizeHost(providerHost));
 }
 
 /**
@@ -42,8 +43,10 @@ export function verificationSearch(input: { providerHost: string; since: Date })
 export type VerificationHit = { kind: 'code'; value: string } | { kind: 'link'; value: string };
 
 function hostMatches(hostname: string, domain: string): boolean {
-  const host = hostname.toLowerCase().replace(/\.$/, '');
-  return host === domain || host.endsWith(`.${domain}`);
+  if (sameSignupHost(hostname, domain)) return true;
+  const host = signupProviderHost(hostname);
+  const root = signupProviderHost(domain);
+  return host === root || host.endsWith(`.${root}`);
 }
 
 /**
@@ -85,7 +88,8 @@ function readHostVerification(
   message: { from: string; body: string },
   domain: string,
 ): VerificationHit | null {
-  if (!message.from.toLowerCase().includes(domain)) return null;
+  const from = message.from.toLowerCase();
+  if (!signupProviderHostAliases(domain).some((alias) => from.includes(alias))) return null;
   const link = message.body.match(/https:\/\/[^\s<>"']+/i);
   if (link) {
     try {
@@ -111,7 +115,9 @@ function readActiveNetVerification(
   message: { from: string; body: string },
   domain: string,
 ): VerificationHit | null {
-  const fromCity = message.from.toLowerCase().includes(domain);
+  const fromCity = signupProviderHostAliases(domain).some((alias) =>
+    message.from.toLowerCase().includes(alias),
+  );
   const fromVendor = activationSenderTrusted(message.from, domain);
   if (!fromCity && !fromVendor) return null;
   if (fromCity) {
