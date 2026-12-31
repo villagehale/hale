@@ -1,5 +1,6 @@
 import { createPublicFetch } from '~/lib/channel/public-fetch';
 import { zonedNaiveInstant } from '~/lib/registration/sequence/prepare';
+import { activeNetRegistrationHost } from './activenet-host';
 import { providerNoticeZone } from './plan/open-clock';
 import {
   MAX_PAGE_QUOTE_CHARS,
@@ -108,9 +109,7 @@ export function activeNetDetailRef(raw: string): ActiveNetDetailRef | null {
   const activityId = match?.[2];
   if (!org || !activityId) return null;
   // Toronto catalog host has no REST API. Signup reads the same activity on anc.
-  const registrationHost =
-    host === 'ca.apm.activecommunities.com' ? 'anc.ca.apm.activecommunities.com' : host;
-  return { host: registrationHost, org, activityId, pageUrl: allowed.href };
+  return { host: activeNetRegistrationHost(host), org, activityId, pageUrl: allowed.href };
 }
 
 export function activeNetDetailRestUrl(ref: ActiveNetDetailRef): string {

@@ -2,6 +2,7 @@ import { type AuthorizedSignupPlanResume, type Database, schema } from '@hale/db
 import { type SQL, and, eq, gt, inArray, isNotNull, isNull, lte, not, or, sql } from 'drizzle-orm';
 import { isParentHeld } from '~/lib/channel/intake/opt-out-hold';
 import { loadSmsChannelState } from '~/lib/channels/sms-consent-core';
+import { signupProviderHostAliases } from '../activenet-host';
 import { redactSignupAudit } from '../audit';
 import { FIELD_DECISION_PHASE, fieldDecisionHoldState } from '../auto-registration/flow';
 import {
@@ -991,7 +992,7 @@ export async function loadPlanConsent(
         eq(consents.parentUserId, input.parentUserId),
         eq(consents.messageId, input.messageId),
         eq(consents.activityKey, input.activityKey),
-        eq(consents.providerHost, signupProviderHost(input.providerHost)),
+        inArray(consents.providerHost, signupProviderHostAliases(input.providerHost)),
       ),
     )
     .limit(1);
