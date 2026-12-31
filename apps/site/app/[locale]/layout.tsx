@@ -15,6 +15,7 @@ import { metaPixelIdsWhenConversionsEnabled } from '~/lib/analytics/meta-pixel';
 import { PostHogProvider } from '~/lib/analytics/posthog-provider';
 import { clientIpFromHeaders } from '~/lib/billing/ads-context';
 import { MESSAGES_NO_FLASH_SCRIPT } from '~/lib/chooser';
+import { siteJan1RedesignEnabled } from '~/lib/flags/jan1-redesign';
 import { CONSENT_NO_FLASH_SCRIPT } from '~/lib/site/consent';
 import { consentDecisionFromHeaders } from '~/lib/site/consent-region';
 import { homeMetadata } from '~/lib/site/home-meta';
@@ -26,6 +27,7 @@ import '../redesign-dark.css';
 import '../consent.css';
 import '../promo.css';
 import '../phone-fit.css';
+import '../jan1.css';
 import { assertLocale } from '~/i18n/known-locale';
 
 // Self-hosted variable fonts (app/fonts/, Fontsource-packaged, OFL). next/font/google
@@ -129,6 +131,7 @@ export default async function RootLayout({
   const metaPixelIds = metaPixelIdsWhenConversionsEnabled();
   const requestHeaders = await headers();
   const decision = consentDecisionFromHeaders(requestHeaders);
+  const jan1 = siteJan1RedesignEnabled();
   const suppressAnalytics =
     analyticsRequestSkipped({
       userAgent: requestHeaders.get('user-agent'),
@@ -141,7 +144,7 @@ export default async function RootLayout({
       lang={locale}
       data-consent-mode={decision.mode}
       {...(decision.gpc ? { 'data-gpc': '1' } : {})}
-      className={`${figtree.variable} ${sourceSerif.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}
+      className={`${figtree.variable} ${sourceSerif.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}${jan1 ? ' jan1' : ''}`}
       suppressHydrationWarning
     >
       <head>

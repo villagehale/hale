@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
+import { Jan1About } from '~/components/jan1/pages';
 import { RedesignAbout } from '~/components/redesign/about';
 import { assertLocale } from '~/i18n/known-locale';
 import { buildAlternates, socialMetadata } from '~/i18n/metadata';
 import type { Locale } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
 import { PAID_PLANS_LINE } from '~/lib/billing/plain-price';
+import { siteJan1RedesignEnabled } from '~/lib/flags/jan1-redesign';
 import { openSitePlanV2 } from '~/lib/flags/plan-v2';
 import { intakePrefill } from '~/lib/intake-prefill';
 import { pageSource } from '~/lib/page-source';
@@ -47,14 +49,23 @@ export default async function AboutPage({ params, searchParams }: PageProps) {
         // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD is a serialized in-repo data object (no user input).
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <RedesignAbout
-        locale={locale}
-        smsNumber={readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER)}
-        prefill={intakePrefill(locale)}
-        source={await pageSource(searchParams)}
-        oneLiner={plan.hold('site-copy', ONE_LINER)}
-        paidPlansLine={plan.hold('checkout-skus', PAID_PLANS_LINE)}
-      />
+      {siteJan1RedesignEnabled() ? (
+        <Jan1About
+          locale={locale}
+          smsNumber={readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER)}
+          prefill={intakePrefill(locale)}
+          source={await pageSource(searchParams)}
+        />
+      ) : (
+        <RedesignAbout
+          locale={locale}
+          smsNumber={readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER)}
+          prefill={intakePrefill(locale)}
+          source={await pageSource(searchParams)}
+          oneLiner={plan.hold('site-copy', ONE_LINER)}
+          paidPlansLine={plan.hold('checkout-skus', PAID_PLANS_LINE)}
+        />
+      )}
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { CookieSettingsButton } from '~/components/cookie-settings-button';
+import { Jan1Footer } from '~/components/jan1/footer';
 import { FooterThemeSwitch } from '~/components/landing/v4/theme-switch';
 import { LanguageSelect } from '~/components/language-select';
 import { LogoMark } from '~/components/logo-mark';
@@ -7,6 +8,7 @@ import { localeHref } from '~/i18n/navigation';
 import { type Locale, routing } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
 import { APP_URL } from '~/lib/app-url';
+import { siteJan1RedesignEnabled } from '~/lib/flags/jan1-redesign';
 import { HALE_SOCIAL } from '~/lib/site/social';
 
 /**
@@ -71,6 +73,9 @@ export function SiteFooter({
   locale?: Locale;
   omitPrivacyLink?: boolean;
 }) {
+  if (siteJan1RedesignEnabled()) {
+    return <Jan1Footer locale={locale} omitPrivacyLink={omitPrivacyLink} />;
+  }
   const t = getTranslator(locale, 'Footer');
   const header = getTranslator(locale, 'Header');
   const theme = getTranslator(locale, 'ThemeSwitch');
