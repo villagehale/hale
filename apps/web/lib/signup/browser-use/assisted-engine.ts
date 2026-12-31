@@ -15,6 +15,7 @@ import {
   taskWithFacts,
   waitForRun,
 } from './engine';
+import { browserUseRecordEnabled } from './flag';
 import {
   BROWSER_USE_PLAN_DETAILS,
   BROWSER_USE_SIGNUP_DETAILS,
@@ -227,7 +228,7 @@ async function driveAssisted(
         browserSettings: withPaymentHandoffBrowser(
           {
             profileId: profile.profileId,
-            record: false,
+            record: browserUseRecordEnabled(),
             proxyCountryCode: input.proxyCountryCode ?? null,
           },
           input.familyId,

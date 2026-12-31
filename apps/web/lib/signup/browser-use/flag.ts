@@ -57,6 +57,19 @@ export function browserUseSignupGeminiGcpEnabled(
   return isEnabled('browser-use-signup-gemini-gcp', undefined, env);
 }
 
+export const BROWSER_USE_RECORD_ENABLED_ENV = 'BROWSER_USE_RECORD_ENABLED';
+
+/**
+ * VIL-977. Browser Use session recording for signup engines. Off unless exactly `true`.
+ * Env-only: PostHog never decides whether a run is recorded. Off, runs and seed browsers
+ * stay unrecorded, as they are today.
+ */
+export function browserUseRecordEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('browser-use-record', undefined, env);
+}
+
 export const SIGNUP_PATH_SCOPE_ENABLED_ENV = 'SIGNUP_PATH_SCOPE_ENABLED';
 
 /**

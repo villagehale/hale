@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { browserUseRecordEnabled } from './flag';
 import { liveViewUrl } from './live-view';
 
 /**
@@ -143,12 +144,16 @@ export interface BrowserUseApi {
   }>;
   /**
    * GET /browsers/{id}. `cdpUrl` is a credential: never logged, never stored. `solveCaptchas`
-   * is the setting in effect, or null when the answer does not say.
+   * is the setting in effect, or null when the answer does not say. `recordingReady` is
+   * whether Browser Use returned a recording URL; the URL itself is a credential and is
+   * not returned. `recordingAvailable` is null when the answer does not say.
    */
   getBrowser(browserId: string): Promise<{
     id: string;
     cdpUrl: string | null;
     solveCaptchas: boolean | null;
+    recordingAvailable: boolean | null;
+    recordingReady: boolean;
   }>;
   /**
    * The active browser for this agent session, or null when the list has none.
@@ -356,7 +361,7 @@ export function browserUseApi(options: {
         profileId: input.profileId,
         timeout: input.timeoutMinutes,
         proxyCountryCode: input.proxyCountryCode,
-        enableRecording: false,
+        enableRecording: browserUseRecordEnabled(),
         ...(omitSolverField ? {} : CAPTCHA_SOLVER_ON),
       });
       return { id: browser.id, cdpUrl: browser.cdpUrl ?? null };
@@ -366,11 +371,16 @@ export function browserUseApi(options: {
         id: string;
         cdpUrl?: string | null;
         solveCaptchas?: boolean;
+        recordingAvailable?: boolean;
+        recordingUrl?: string | null;
       }>('GET', `/browsers/${id(browserId)}`);
       return {
         id: browser.id,
         cdpUrl: browser.cdpUrl ?? null,
         solveCaptchas: browser.solveCaptchas ?? null,
+        recordingAvailable:
+          typeof browser.recordingAvailable === 'boolean' ? browser.recordingAvailable : null,
+        recordingReady: typeof browser.recordingUrl === 'string' && browser.recordingUrl.length > 0,
       };
     },
     async browserForSession(sessionId) {

@@ -773,6 +773,10 @@ async function runOnePlan(
       started?: boolean;
       /** The browser this ending leaves open for the parent. */
       openBrowser?: PlanResumeToken | null;
+      /** Set only while `BROWSER_USE_RECORD_ENABLED` is on. The recording URL is not kept. */
+      recordingId?: string | null;
+      recordingAvailable?: boolean | null;
+      recordingReady?: boolean;
     },
     /** VIL-718 · the parent was already told (or deliberately not): no second notice. */
     told?: { notice: PlanNotice },
@@ -916,7 +920,16 @@ async function runOnePlan(
     ) {
       await releaseSignupHelpAttempt(database, { familyId: plan.familyId, seasonKey, now });
     }
-    const { costUsd, sessionCostUsd, started: _started, openBrowser, ...facts } = result;
+    const {
+      costUsd,
+      sessionCostUsd,
+      started: _started,
+      openBrowser,
+      recordingId: _recordingId,
+      recordingAvailable: _recordingAvailable,
+      recordingReady: _recordingReady,
+      ...facts
+    } = result;
     const noticeFacts: PlanOutcomeNotice = {
       ...facts,
       offerId: plan.offerId,
@@ -1035,6 +1048,13 @@ async function runOnePlan(
       holdExpiresAt: result.holdExpiresAt?.toISOString() ?? null,
       costUsd: costUsd ?? null,
       sessionCostUsd: sessionCostUsd ?? released,
+      ...(result.recordingId
+        ? {
+            recordingId: result.recordingId,
+            recordingAvailable: result.recordingAvailable ?? null,
+            recordingReady: result.recordingReady === true,
+          }
+        : {}),
       notice,
       host,
       ...(result.cartDifferences ? { cartDifferences: result.cartDifferences } : {}),
@@ -1199,6 +1219,13 @@ async function runOnePlan(
       costUsd: stop.costUsd,
       sessionCostUsd: await letBrowserGo(stop),
       started: true,
+      ...(stop.recordingId
+        ? {
+            recordingId: stop.recordingId,
+            recordingAvailable: stop.recordingAvailable ?? null,
+            recordingReady: stop.recordingReady === true,
+          }
+        : {}),
     };
     if (offered.status === 'withdrawn') {
       // An ops stop's ending reads where the run really stopped. Otherwise nobody is texted.
@@ -1532,6 +1559,13 @@ async function runOnePlan(
       ...(result.cartDifferences ? { cartDifferences: result.cartDifferences } : {}),
       costUsd: result.costUsd,
       sessionCostUsd: ending.sessionCostUsd,
+      ...(result.recordingId
+        ? {
+            recordingId: result.recordingId,
+            recordingAvailable: result.recordingAvailable ?? null,
+            recordingReady: result.recordingReady === true,
+          }
+        : {}),
       started:
         result.sessionId !== null ||
         result.runId !== null ||
