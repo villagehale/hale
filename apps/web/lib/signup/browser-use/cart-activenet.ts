@@ -1,4 +1,5 @@
 import { sessionsFromPatterns } from '../activenet-detail';
+import { signupProviderHost } from '../activenet-host';
 import { providerNoticeZone } from '../plan/open-clock';
 import type { CartRead } from '../terms/types';
 
@@ -399,7 +400,7 @@ export function cartFromActiveNetDocuments(
 
 function hostOf(registrationUrl: string): string {
   try {
-    return new URL(registrationUrl).hostname;
+    return signupProviderHost(new URL(registrationUrl).hostname);
   } catch {
     return '';
   }

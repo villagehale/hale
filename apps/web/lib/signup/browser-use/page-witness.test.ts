@@ -44,6 +44,24 @@ describe('classifyAddresses', () => {
     expect(
       classifyAddresses(['https://anc.ca.apm.activecommunities.com/toronto/checkout'], TORONTO),
     ).toBe('payee_host');
+    expect(
+      classifyAddresses(
+        ['https://anc.ca.apm.activecommunities.com/toronto/newcart/checkout'],
+        'https://ca.apm.activecommunities.com/toronto/activity/search/detail/219213',
+      ),
+    ).toBe('payee_host');
+    expect(
+      classifyAddresses(
+        ['https://anc.ca.apm.activecommunities.com/mississauga/newcart/checkout'],
+        'https://ca.apm.activecommunities.com/toronto/activity/search/detail/219213',
+      ),
+    ).toBe('other_host');
+    expect(
+      classifyAddresses(
+        ['https://ca.apm.activecommunities.com.evil.example/toronto/newcart/checkout'],
+        'https://ca.apm.activecommunities.com/toronto/activity/search/detail/219213',
+      ),
+    ).toBe('other_host');
     expect(classifyAddresses(['https://anc.apm.activecommunities.com/denver/home'], TORONTO)).toBe(
       'other_host',
     );

@@ -1,6 +1,6 @@
 import { createPublicFetch } from '~/lib/channel/public-fetch';
 import { zonedNaiveInstant } from '~/lib/registration/sequence/prepare';
-import { activeNetRegistrationHost } from './activenet-host';
+import { signupSite } from './activenet-host';
 import { providerNoticeZone } from './plan/open-clock';
 import {
   MAX_PAGE_QUOTE_CHARS,
@@ -102,14 +102,15 @@ export function activeNetDetailRef(raw: string): ActiveNetDetailRef | null {
     return null;
   }
   if (url.port !== '') return null;
-  const host = url.hostname.toLowerCase();
-  if (!host.endsWith(ACTIVE_NET_SUFFIX) || host === ACTIVE_NET_SUFFIX.slice(1)) return null;
+  const site = signupSite(url);
+  // The platform host itself is not a town site. A detail page lives on a subdomain.
+  if (!site || !url.hostname.toLowerCase().endsWith(ACTIVE_NET_SUFFIX)) return null;
   const match = DETAIL_PATH.exec(url.pathname);
-  const org = match?.[1]?.toLowerCase();
+  const org = site.org;
   const activityId = match?.[2];
-  if (!org || !activityId) return null;
+  if (!org || !activityId || match?.[1]?.toLowerCase() !== org) return null;
   // Toronto catalog host has no REST API. Signup reads the same activity on anc.
-  return { host: activeNetRegistrationHost(host), org, activityId, pageUrl: allowed.href };
+  return { host: site.host, org, activityId, pageUrl: allowed.href };
 }
 
 export function activeNetDetailRestUrl(ref: ActiveNetDetailRef): string {

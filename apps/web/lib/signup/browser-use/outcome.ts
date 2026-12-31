@@ -1,6 +1,7 @@
 import { withoutMark } from '@hale/agent';
 import { isEnabled } from '@hale/flags';
 import { z } from 'zod';
+import { isActiveNetHost, sameSignupPayee, signupProviderHostAliases } from '../activenet-host';
 import { staysOnRegistrationPath } from '../platform/path-scope';
 import {
   SITE_CHOICE_JSON_SCHEMA,
@@ -412,7 +413,10 @@ const HOSTNAME = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2
  */
 export function cardAllowedDomains(registrationUrl: string, reported: readonly string[]): string[] {
   const home = new URL(registrationUrl).hostname.toLowerCase();
-  const hosts = [home, ...reported.map((host) => host.trim().toLowerCase())];
+  const hosts = [
+    ...signupProviderHostAliases(home),
+    ...reported.map((host) => host.trim().toLowerCase()),
+  ];
   return [...new Set(hosts.filter((host) => HOSTNAME.test(host)))].slice(0, 20);
 }
 
@@ -449,6 +453,12 @@ export function sameProviderHttpsUrl(raw: string | null, registrationUrl: string
     const url = new URL(raw);
     const home = new URL(registrationUrl);
     if (url.protocol !== 'https:' || url.username || url.password) return null;
+    if (isActiveNetHost(url.hostname) || isActiveNetHost(home.hostname)) {
+      if (!sameSignupPayee(url, home)) return null;
+      return !signupPathScopeEnabled() || staysOnRegistrationPath(registrationUrl, url.href)
+        ? url.href
+        : null;
+    }
     if (signupPathScopeEnabled()) {
       return staysOnRegistrationPath(registrationUrl, url.href) ? url.href : null;
     }

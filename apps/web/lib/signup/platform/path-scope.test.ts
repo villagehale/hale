@@ -38,5 +38,23 @@ describe('registration path prefix', () => {
     const home = 'https://register.example-rec.test/swim/123';
     expect(staysOnRegistrationPath(home, 'https://register.example-rec.test/checkout')).toBe(true);
     expect(staysOnRegistrationPath(home, 'https://other.example-rec.test/checkout')).toBe(false);
+    expect(
+      staysOnRegistrationPath(
+        'https://ca.apm.activecommunities.com/toronto/activity/search/detail/219213',
+        'https://anc.ca.apm.activecommunities.com/toronto/newcart/checkout',
+      ),
+    ).toBe(true);
+    expect(
+      staysOnRegistrationPath(
+        'https://ca.apm.activecommunities.com/toronto/activity/search/detail/219213',
+        'https://ca.apm.activecommunities.com.evil.example/toronto/newcart/checkout',
+      ),
+    ).toBe(false);
+    expect(
+      staysOnRegistrationPath(
+        'https://ca.apm.activecommunities.com/toronto/activity/search/detail/219213',
+        'https://anc.ca.apm.activecommunities.com/mississauga/newcart/checkout',
+      ),
+    ).toBe(false);
   });
 });

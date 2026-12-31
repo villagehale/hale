@@ -1,4 +1,5 @@
 import { parse } from 'tldts';
+import { sameSignupHost, signupProviderHost } from '../activenet-host';
 import type { ProviderStorageState } from './vault';
 
 /**
@@ -70,7 +71,8 @@ function sentTo(
   // Playwright writes -1 for a cookie that ends with its browser.
   if (cookie.expires > 0 && cookie.expires * 1000 <= now.getTime()) return false;
   const domain = cookie.domain.toLowerCase();
-  if (domain === host || domain === `.${host}`) return true;
+  const bare = domain.startsWith('.') ? domain.slice(1) : domain;
+  if (domain === host || domain === `.${host}` || sameSignupHost(bare, host)) return true;
   return (
     domain.startsWith('.') && host.endsWith(domain) && site !== null && domain.endsWith(`.${site}`)
   );
@@ -88,7 +90,7 @@ export function portalSessionOnly(
   now: Date,
 ): ProviderStorageState {
   const portal = new URL(registrationUrl);
-  const host = portal.hostname;
+  const host = signupProviderHost(portal.hostname);
   const site = parse(host, { allowPrivateDomains: true }).domain;
   const reach = (domain: string) =>
     domain.startsWith('.') ? domain.length : Number.POSITIVE_INFINITY;
@@ -103,8 +105,19 @@ export function portalSessionOnly(
   return {
     cookies: [...nearest.values()].map((entry) => entry.cookie),
     origins: state.origins
-      .filter((entry) => new URL(entry.origin).origin === portal.origin)
-      .map((entry) => ({ ...entry, origin: portal.origin })),
+      .filter((entry) => {
+        try {
+          const origin = new URL(entry.origin);
+          return (
+            origin.protocol === portal.protocol &&
+            origin.port === portal.port &&
+            sameSignupHost(origin.hostname, portal.hostname)
+          );
+        } catch {
+          return false;
+        }
+      })
+      .map((entry) => ({ ...entry, origin: `${portal.protocol}//${host}` })),
   };
 }
 

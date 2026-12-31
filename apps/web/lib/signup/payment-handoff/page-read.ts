@@ -3,6 +3,7 @@
  * the title, and the accessibility tree's roles and names. Field values are not
  * copied (a value can be a card). Nothing here decides paying or paid.
  */
+import { signupProviderHost } from '../activenet-host';
 import {
   PAGE_WITNESS_DEADLINE_MS,
   type PageWitnessPorts,
@@ -83,16 +84,15 @@ function clip(value: string | undefined, max: number): string {
 }
 
 export function sameProviderSite(host: string, providerHost: string): boolean {
+  const leftHost = signupProviderHost(host);
+  const rightHost = signupProviderHost(providerHost);
+  if (leftHost.length > 0 && leftHost === rightHost) return true;
   const site = (value: string) => {
-    const parts = value
-      .toLowerCase()
-      .replace(/\.$/, '')
-      .split('.')
-      .filter((part) => part.length > 0);
+    const parts = value.split('.').filter((part) => part.length > 0);
     return parts.length <= 2 ? parts.join('.') : parts.slice(-2).join('.');
   };
-  const left = site(host);
-  const right = site(providerHost);
+  const left = site(leftHost);
+  const right = site(rightHost);
   return left.length > 0 && left === right;
 }
 

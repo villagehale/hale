@@ -1,7 +1,10 @@
 import type { Browser } from 'playwright-core';
+import { activeNetTownPath, isActiveNetHost, sameSignupPayee } from '../activenet-host';
 import { staysOnRegistrationPath } from '../platform/path-scope';
 import { signupPathScopeEnabled } from './flag';
 import { loadPlaywrightCore } from './seed';
+
+export { activeNetTownPath, isActiveNetHost };
 
 /**
  * VIL-825 · which site a run's browser is really on, read by code before Hale's checkout review
@@ -61,37 +64,8 @@ function webAddress(address: string): URL | null {
   }
 }
 
-/** The platform host, not a town. `evilactivecommunities.com` is not this host. */
-export function isActiveNetHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/\.$/, '');
-  return host === 'activecommunities.com' || host.endsWith('.activecommunities.com');
-}
-
-/** The town: the first path segment, decoded and lowercased. Empty when the link has none. */
-export function activeNetTownPath(url: URL): string | null {
-  const raw = url.pathname.split('/').find((part) => part.length > 0);
-  if (!raw) return null;
-  try {
-    const decoded = decodeURIComponent(raw).trim().toLowerCase();
-    return decoded.length > 0 ? decoded : null;
-  } catch {
-    return null;
-  }
-}
-
 function samePayee(open: URL, registrationUrl: string): boolean {
-  let registration: URL;
-  try {
-    registration = new URL(registrationUrl);
-  } catch {
-    return false;
-  }
-  if (open.hostname !== registration.hostname) return false;
-  if (isActiveNetHost(open.hostname)) {
-    const wanted = activeNetTownPath(registration);
-    const seen = activeNetTownPath(open);
-    if (wanted === null || seen === null || wanted !== seen) return false;
-  }
+  if (!sameSignupPayee(open, registrationUrl)) return false;
   return !signupPathScopeEnabled() || staysOnRegistrationPath(registrationUrl, open.href);
 }
 

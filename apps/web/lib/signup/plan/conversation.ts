@@ -6,6 +6,7 @@ import { readParentLanguage } from '~/lib/channel/parent-language';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import type { RegistrationPageFetch } from '~/lib/registration/page';
+import { signupProviderHost } from '../activenet-host';
 import {
   type AskPlace,
   PICK_ASK_BACK_QUESTION,
@@ -498,7 +499,7 @@ async function childAgeRow(database: Database, familyId: string, childId: string
 }
 
 async function termsZone(database: Database, plan: ConversablePlan, parentUserId: string) {
-  const host = new URL(plan.registrationUrl).hostname;
+  const host = signupProviderHost(new URL(plan.registrationUrl).hostname);
   return termsTimeZone(host, await parentTimeZone(database, parentUserId));
 }
 
@@ -697,7 +698,7 @@ async function approveOnTerms(
     ageFit: shown.age.rule
       ? ageFitFromStored(shown.age.rule, childFor(child), { now: input.now, timeZone })
       : 'unknown',
-    taxBound: taxBoundFor(new URL(plan.registrationUrl).hostname),
+    taxBound: taxBoundFor(signupProviderHost(new URL(plan.registrationUrl).hostname)),
     timeZone,
     taxUnknownAccepted:
       reading.taxAccepted === true &&

@@ -20,6 +20,7 @@ import {
   zonedNaiveInstant,
 } from '~/lib/registration/sequence/prepare';
 import { normalizeQuote } from '~/lib/registration/verify-window';
+import { signupProviderHost } from '../activenet-host';
 import { moneyCentsWritten } from './money';
 import type { SignupTermsShown } from './types';
 
@@ -246,7 +247,7 @@ export function keepPageQuote(quote: string | null, pageText: string): string | 
  * portal picks the rate from the account's address, so Hale cannot assume it.
  */
 export function residencyFor(host: string, postal: string | null): SignupTermsShown['residency'] {
-  const portal = SPOT_PORTAL_HOSTS[host];
+  const portal = SPOT_PORTAL_HOSTS[signupProviderHost(host)];
   if (!portal || !postal) return 'unknown';
   const places = resolveMunicipalities(postal);
   if (places.length === 0) return 'unknown';
