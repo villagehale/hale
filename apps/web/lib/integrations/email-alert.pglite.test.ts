@@ -325,6 +325,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -1243,6 +1244,24 @@ describe('nothing is sent unless the writer says it is about the kids', () => {
       'notice_unwritten',
     );
     await expect(alert(harness())).resolves.toBe('sent');
+  });
+
+  it('an unwritten notice pages ops and sends nothing', async () => {
+    const posted: string[] = [];
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.example.test/ops');
+    vi.stubGlobal('fetch', async (url: string, init?: { body?: string }) => {
+      if (url === 'https://hooks.example.test/ops') {
+        posted.push(JSON.parse(init?.body ?? '{}').text);
+      }
+      return new Response('ok', { status: 200 });
+    });
+
+    await expect(alert(harness({ notice: { send: false, why: 'unwritten' } }))).resolves.toBe(
+      'notice_unwritten',
+    );
+    expect(posted).toEqual([expect.stringContaining('email_alert_notice_unwritten')]);
+    expect(await ledgerRows()).toEqual([]);
   });
 
   it('a 13+ child’s mail reaches the writer category-only (rule #1)', async () => {

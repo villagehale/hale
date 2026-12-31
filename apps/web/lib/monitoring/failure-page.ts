@@ -413,6 +413,8 @@ export const OPS_PAGE_VOCABULARY = {
     stage: ['judgment', 'clash_notice'],
     reason: ['skill_unavailable', 'model_failed', 'unusable'],
   },
+  /** The notice writer spent every attempt and still had no whole text. Nothing was sent. */
+  email_alert_notice_unwritten: {},
   /** A proactive nudge the model could not write: nothing was sent. */
   nudge_unwritten: {
     kind: ['registration', 'weather_swap', 'weekday_dropin', 'weekday_care', 'empty_saturday'],

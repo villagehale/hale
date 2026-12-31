@@ -629,7 +629,28 @@ describe('composeEmailAlertNotice', () => {
     expect(create).toHaveBeenCalledTimes(EMAIL_ALERT_NOTICE_MAX_ATTEMPTS);
   });
 
-  it('a last attempt whose only refusal is a fragment still sends the model-written alert', async () => {
+  it('a last attempt whose only refusal is an unasked offer still sends the whole text', async () => {
+    const written = 'Picture day is Friday at Cedar Grove. Want me to add it?';
+    const create = vi.fn(async (request: unknown) =>
+      structuredReply(request, EMAIL_ALERT_NOTICE_TOOL, {
+        reason: 'picture day',
+        about_the_kids: 'yes',
+        clear: true,
+        text: written,
+        asks_to_add: false,
+      }),
+    );
+    const client = { messages: { create } } as unknown as AgentClient;
+
+    await expect(composeEmailAlertNotice(client, facts(), 'fam-1')).resolves.toEqual({
+      send: true,
+      text: written,
+      asksToAdd: false,
+    });
+    expect(create).toHaveBeenCalledTimes(EMAIL_ALERT_NOTICE_MAX_ATTEMPTS);
+  });
+
+  it('a last attempt whose only refusal is a fragment sends nothing', async () => {
     const written =
       'sent an email this morning confirming your order for a toddler cot sheet, arriving January 2.';
     const create = vi.fn(async (request: unknown) =>
@@ -656,7 +677,7 @@ describe('composeEmailAlertNotice', () => {
         'fam-1',
         'Your order for a toddler cot sheet is confirmed. Arriving January 2.',
       ),
-    ).resolves.toEqual({ send: true, text: written, asksToAdd: false });
+    ).resolves.toEqual({ send: false, why: 'unwritten' });
     expect(create).toHaveBeenCalledTimes(EMAIL_ALERT_NOTICE_MAX_ATTEMPTS);
   });
 

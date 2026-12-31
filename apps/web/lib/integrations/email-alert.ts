@@ -1185,6 +1185,9 @@ export async function alertParentForEmail(
       console.info({ familyId }, 'email alert: clash unwritten, nothing sent');
       return { alert: 'clash_unwritten', booking: null, going: null };
     }
+    if (notice.why === 'unwritten') {
+      await pageOps(database, { site: 'email_alert_notice_unwritten', facts: {} });
+    }
     console.info({ familyId, outcome: notice.why }, 'email alert: nothing sent');
     if (notice.why === 'unclear') return unclearAlert(familyId, 'notice_writer');
     return {
