@@ -85,6 +85,7 @@ import {
 import { parseCoParentNumberReply } from '~/lib/channel/linq/coparent-invite';
 import { LINQ_GROUP_TRIGGER_PHRASE, formatLinqLineForParent } from '~/lib/channel/linq/group';
 import { liftPreviewLink, sendLinkOnce } from '~/lib/channel/linq/link-preview';
+import { urlOwnBubbleEnabled, urlOwnBubbles } from '~/lib/channel/url-own-bubble';
 import { openChosenHouseholdGroup } from '~/lib/channel/linq/open-chosen-group';
 import {
   optOutSecretSantaOnStop,
@@ -1891,6 +1892,7 @@ async function sendAndRecord(
    * is the record — but a capture handler cannot read a transcript, so the one turn that
    * asks for the parent's name carries a key the name capture can query for. */
   templateKey?: string,
+  splitUrls = true,
 ): Promise<{ transcript: TranscriptEntry[]; channelMessageId: string | null }> {
   const opened = openEscapedNewlines(body);
   if (opened.trim().length === 0) {
@@ -1903,6 +1905,29 @@ async function sendAndRecord(
     ctx.session.familyId && ctx.session.userId && ctx.pipe.channel === 'imessage' && ctx.pipe.chatId
       ? liftPreviewLink(opened)
       : null;
+  // Lit, a URL liftPreviewLink left in the text (SMS, two links, a policy page) still
+  // goes out as its own bubble. The preview lift above stays the iMessage path.
+  if (splitUrls && !lifted && urlOwnBubbleEnabled()) {
+    const pieces = urlOwnBubbles(opened);
+    if (pieces.length > 1) {
+      let held = transcript;
+      let channelMessageId: string | null = null;
+      for (const [pieceIndex, piece] of pieces.entries()) {
+        const sent = await sendAndRecord(
+          database,
+          ctx,
+          piece,
+          deps,
+          held,
+          pieceIndex === 0 ? templateKey : undefined,
+          false,
+        );
+        held = sent.transcript;
+        if (pieceIndex === 0) channelMessageId = sent.channelMessageId;
+      }
+      return { transcript: held, channelMessageId };
+    }
+  }
   const composed = lifted ? lifted.text : opened;
   const index = ctx.bubble;
   ctx.bubble += 1;

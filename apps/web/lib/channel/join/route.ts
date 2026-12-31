@@ -6,6 +6,7 @@ import { dialableOrUnaddressed } from '~/lib/channel/intake/imessage-email';
 import type { ChannelTransport, InboundMessage } from '~/lib/channel/intake/transport';
 import { acceptedStatus } from '~/lib/channel/ledger';
 import { familySpeechLanguage } from '~/lib/channel/linq/family-outbound';
+import { urlOwnBubbleEnabled, urlOwnBubbles } from '~/lib/channel/url-own-bubble';
 import { inProactiveQuietHours } from '~/lib/channel/outbound-gate';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
@@ -188,16 +189,19 @@ async function sendThreaded(
     now: Date;
   },
 ): Promise<void> {
-  const { providerMessageId } = await deps.transport.send({ to: input.to, body: input.body });
-  await record(database, {
-    familyId: input.familyId,
-    parentUserId: input.parentUserId,
-    category: input.category,
-    direction: 'out',
-    providerId: providerMessageId,
-    body: input.body,
-    now: input.now,
-  });
+  const pieces = urlOwnBubbleEnabled() ? urlOwnBubbles(input.body) : [input.body];
+  for (const piece of pieces) {
+    const { providerMessageId } = await deps.transport.send({ to: input.to, body: piece });
+    await record(database, {
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      category: input.category,
+      direction: 'out',
+      providerId: providerMessageId,
+      body: piece,
+      now: input.now,
+    });
+  }
   await deps.threadMessage(database, {
     familyId: input.familyId,
     parentUserId: input.parentUserId,
@@ -338,19 +342,22 @@ async function tellRedeemerTheSeatIsGone(
     );
     return { status: 'join_seat_taken', familyId: invite.familyId };
   }
-  const { providerMessageId } = await deps.transport.send({
-    to: dialableOrUnaddressed(inbound.from),
-    body,
-  });
-  await record(database, {
-    familyId: invite.familyId,
-    parentUserId: invite.invitedByUserId,
-    category: 'co_parent_invite',
-    direction: 'out',
-    providerId: providerMessageId,
-    body,
-    now,
-  });
+  const pieces = urlOwnBubbleEnabled() ? urlOwnBubbles(body) : [body];
+  for (const piece of pieces) {
+    const { providerMessageId } = await deps.transport.send({
+      to: dialableOrUnaddressed(inbound.from),
+      body: piece,
+    });
+    await record(database, {
+      familyId: invite.familyId,
+      parentUserId: invite.invitedByUserId,
+      category: 'co_parent_invite',
+      direction: 'out',
+      providerId: providerMessageId,
+      body: piece,
+      now,
+    });
+  }
   return { status: 'join_seat_taken', familyId: invite.familyId };
 }
 

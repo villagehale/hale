@@ -380,6 +380,10 @@ export const FLAGS = [
   // #ops. Exact `true`. Env-only: read with no family.
   exact('loop-liveness-alert', 'LOOP_LIVENESS_ALERT_ENABLED', { envOnly: true }),
   exact('untrusted-field-marking', 'UNTRUSTED_FIELD_MARKING_ENABLED'),
+  // VIL-977 (e). Every http(s) URL a parent is sent goes out as its own bubble.
+  // Exact `true`. Env-only: PostHog must not change the bubble a parent sees.
+  // Default off: a URL joined to its sentence by a line break stays one text.
+  exact('url-own-bubble', 'URL_OWN_BUBBLE_ENABLED', { envOnly: true }),
   exact('friend-voice-model-fields', 'FRIEND_VOICE_MODEL_FIELDS_ENABLED'),
   // VIL-721. Onboarding in the thread: the kids' activities asked after their ages,
   // and ONE Google link that connects Gmail and Calendar together. Exact `true`.

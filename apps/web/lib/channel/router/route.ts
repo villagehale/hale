@@ -30,6 +30,7 @@ import { coachBubblesEnabled } from '~/lib/channel/coach/bubbles';
 import type { FindTurnReading } from '~/lib/channel/coach/find-private';
 import { isGmailDraftNoticeUnsent } from '~/lib/channel/coach/gmail-draft-notice';
 import { REPLY_BUBBLE_BREAK, splitReplyBubbles } from '~/lib/channel/coach/reply';
+import { splitUrlBubbles, urlOwnBubbleEnabled, urlOwnBubbles } from '~/lib/channel/url-own-bubble';
 import {
   CALL_TIMEOUT_MS,
   GATE_TIMEOUT,
@@ -1700,28 +1701,36 @@ async function routeChannelMessageInner(
     send: async (body: string) => {
       await stopTyping();
       const folded = await withPassport(body);
-      const sendKey = nextReplyKey();
-      const prior = await acceptedTurnReply(deps, sendKey, job.family_id);
-      if (prior) {
-        noteHandoff();
-        return {
-          providerMessageId: prior.providerMessageId ?? prior.id,
-          channel: route.channel,
-          ...(route.channel === 'imessage' ? { chatId: route.chatId } : {}),
-        };
+      const pieces = urlOwnBubbleEnabled() ? urlOwnBubbles(folded) : [folded];
+      let sent: Awaited<ReturnType<typeof sendStamped>>['sent'] | null = null;
+      for (const [pieceIndex, piece] of pieces.entries()) {
+        const sendKey = nextReplyKey();
+        const prior = await acceptedTurnReply(deps, sendKey, job.family_id);
+        if (prior) {
+          noteHandoff();
+          sent = {
+            providerMessageId: prior.providerMessageId ?? prior.id,
+            channel: route.channel,
+            ...(route.channel === 'imessage' ? { chatId: route.chatId } : {}),
+          };
+          continue;
+        }
+        // The same one retry as a coach reply: only a certain HTTP refusal, the same key.
+        const go = () =>
+          sendStamped(deps, {
+            route,
+            body: piece,
+            sendKey,
+            onHandoff: noteHandoff,
+            onAbandon: abandonHandoff,
+          }).then((stamped) => stamped.sent);
+        const paced =
+          handlerSent && handlerGaps ? await handlerGaps(go, sentUnlessThrown) : await go();
+        handlerSent = true;
+        // The caller records the first bubble. A later URL bubble is its own send.
+        if (pieceIndex === 0 || sent === null) sent = paced;
       }
-      // The same one retry as a coach reply: only a certain HTTP refusal, the same key.
-      const go = () =>
-        sendStamped(deps, {
-          route,
-          body: folded,
-          sendKey,
-          onHandoff: noteHandoff,
-          onAbandon: abandonHandoff,
-        }).then((stamped) => stamped.sent);
-      const sent =
-        handlerSent && handlerGaps ? await handlerGaps(go, sentUnlessThrown) : await go();
-      handlerSent = true;
+      if (!sent) throw new Error('channel router: handler send had no bubble');
       return sent;
     },
     now,
@@ -1768,9 +1777,47 @@ async function routeChannelMessageInner(
     reaction?: ReactionPlan,
   ) => {
     const folded = await withPassport(body);
+    const pieces = urlOwnBubbleEnabled() ? urlOwnBubbles(folded) : [folded];
+    if (pieces.length > 1) {
+      let first: SentAnswer | null = null;
+      for (const [pieceIndex, piece] of pieces.entries()) {
+        const sent = await sendReply(deps, {
+          route,
+          body: piece,
+          sendKey: nextReplyKey(),
+          onHandoff: noteHandoff,
+          onAbandon: abandonHandoff,
+          job,
+          conversationId,
+          claim: claimAnswer,
+          ...(pieceIndex === 0 && stamp ? { stamp } : {}),
+          medicalSource,
+          replySource,
+          threadSource,
+          openAsks: { leaves: pieceIndex === 0 ? pendingAsk : null },
+          groupSync,
+          templateKey,
+          beforeSend: stopTyping,
+          ...(pieceIndex === 0 && onSent ? { onSent } : {}),
+          voiceMemo: pieceIndex === 0 ? voiceMemo : false,
+          ...(pieceIndex === 0 && reaction ? { reaction } : {}),
+          inboundBody: context.body,
+          stickerRead: {
+            audience: inGroup || job.in_group === undefined ? 'group' : 'direct',
+            parentAttachments: (context.media ?? []).map((part) => part.kind),
+          },
+          withheld:
+            medicalSource !== null ? 'medical_reply' : safetyReply ? 'safety_reply' : undefined,
+          effectRead: { audience: inGroup || job.in_group === undefined ? 'group' : 'direct' },
+        });
+        if (pieceIndex === 0) first = sent;
+      }
+      if (!first) throw new Error('channel router: the answer had no bubble');
+      return first;
+    }
     return sendReply(deps, {
       route,
-      body: folded,
+      body: pieces[0] ?? folded,
       sendKey: nextReplyKey(),
       onHandoff: noteHandoff,
       onAbandon: abandonHandoff,
@@ -1808,21 +1855,29 @@ async function routeChannelMessageInner(
     _replySource?: ReplySource | null,
     templateKey: string | null = null,
     stamp?: SendStamp,
-  ) =>
-    sendReply(deps, {
-      route: { channel: 'sms', to: route.to },
-      body,
-      job,
-      conversationId: null,
-      templateKey,
-      stamp,
-      claim: claimAnswer,
-      openAsks: { leaves: null },
-      beforeSend: stopTyping,
-      sendKey: nextReplyKey(),
-      onHandoff: noteHandoff,
-      onAbandon: abandonHandoff,
-    });
+  ) => {
+    const pieces = urlOwnBubbleEnabled() ? urlOwnBubbles(body) : [body];
+    let first: SentAnswer | null = null;
+    for (const [pieceIndex, piece] of pieces.entries()) {
+      const sent = await sendReply(deps, {
+        route: { channel: 'sms', to: route.to },
+        body: piece,
+        job,
+        conversationId: null,
+        templateKey,
+        ...(pieceIndex === 0 && stamp ? { stamp } : {}),
+        claim: claimAnswer,
+        openAsks: { leaves: null },
+        beforeSend: stopTyping,
+        sendKey: nextReplyKey(),
+        onHandoff: noteHandoff,
+        onAbandon: abandonHandoff,
+      });
+      if (pieceIndex === 0) first = sent;
+    }
+    if (!first) throw new Error('channel router: the asker answer had no bubble');
+    return first;
+  };
 
   /**
    * The coach's answer as several bubbles (a lit 1:1 iMessage turn). The outbound folds
@@ -1840,12 +1895,21 @@ async function routeChannelMessageInner(
     if (!folded.startsWith(whole)) {
       throw new Error('channel router: an outbound fold rewrote the answer instead of appending');
     }
-    const bodies = [...bubbles.slice(0, -1), `${bubbles.at(-1)}${folded.slice(whole.length)}`];
+    const foldedBodies = [...bubbles.slice(0, -1), `${bubbles.at(-1)}${folded.slice(whole.length)}`];
+    const bodies = urlOwnBubbleEnabled()
+      ? foldedBodies.flatMap((piece) => urlOwnBubbles(piece))
+      : foldedBodies;
+    // A URL lifted after the fold is a new last bubble. Earlier stamps stay on the
+    // bubbles they were planned for; the lifted URL is never an ask anchor.
+    const aligned =
+      stamps && bodies.length !== stamps.length
+        ? bodies.map((_body, index) => stamps[index])
+        : stamps;
     return sendReplySet(deps, {
       route,
       bodies,
       setKey: `turn-reply:${job.channel_message_id}`,
-      stamps,
+      stamps: aligned,
       job,
       conversationId,
       claim: claimAnswer,
@@ -3140,7 +3204,8 @@ async function runAgentTurn(
     const text = card ? card.text : reply;
     // A line break is a bubble boundary only on a turn lit for bubbles. Anywhere else it
     // is part of the one text (a venue page, a passport line), and is never split.
-    const bubbles = args.replyBubbles && !singleBubble ? splitReplyBubbles(text) : [text];
+    const split = args.replyBubbles && !singleBubble ? splitReplyBubbles(text) : [text];
+    const bubbles = splitUrlBubbles(split);
     if (bubbles.length > 1) {
       deps.log.info({ bubbles: bubbles.length }, 'channel router: the answer goes as bubbles');
     }

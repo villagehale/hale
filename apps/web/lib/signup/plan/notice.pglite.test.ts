@@ -276,6 +276,29 @@ describe('the parent notice after a plan run', () => {
     expect(await lastAsked(f)).toBe(f.offerId);
   });
 
+  it('sends the handback registration URL in its own bubble, and keeps the sentence the model wrote', async () => {
+    // VIL-977 (e): Dec 30 10:19:44 HST, dummy family handback. The sentence and the
+    // registration URL went out as one captured send, separated only by a line break.
+    vi.stubEnv('URL_OWN_BUBBLE_ENABLED', 'true');
+    const sentence =
+      "I hit an unexpected field on the form for Ada's Gymnastics - Beginner registration, so I stopped and nothing was charged. You can finish registering at the link.";
+    const f = await plannedFamily();
+    const { notify, sent } = rig(sentence);
+    expect(
+      await notify(
+        notice(f, {
+          outcome: 'needs_human',
+          detail: 'unexpected_field',
+          liveViewUrl: null,
+          holdExpiresAt: null,
+          cartTotalCents: null,
+        }),
+      ),
+    ).toBe('sent');
+    expect(sent.map((row) => row.body)).toEqual([sentence, URL]);
+    expect(sent.every((row) => row.to === f.phone)).toBe(true);
+  });
+
   it('tells a UTC-stored parent the Toronto open, not UTC', async () => {
     const proof = new Date('2026-12-10T20:06:00.000Z');
     const url = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168';

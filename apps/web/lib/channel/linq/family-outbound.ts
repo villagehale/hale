@@ -5,6 +5,7 @@ import { groupLineLabels, noteMessage, noteSendFailed } from '~/lib/analytics/pr
 import { captureAgentError } from '~/lib/analytics/server-capture';
 import { katProactiveBubblesEnabled } from '~/lib/channel/coach/bubbles';
 import { pageBubbles } from '~/lib/channel/coach/reply';
+import { urlOwnBubbleEnabled, urlOwnBubbles } from '~/lib/channel/url-own-bubble';
 import { dutySyncLine, dutyTitleMayBeSpoken } from '~/lib/channel/coparent/duty/sync-line';
 import { isGarbledRefusal, recordGarbledRefusal } from '~/lib/channel/garbled-refusal';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
@@ -227,13 +228,38 @@ export async function deliverFamilyOutbound(
   const handed = (input.bubbles ?? [])
     .map((bubble) => bubble.trim())
     .filter((bubble) => bubble !== '');
-  const bubbles =
+  const planned =
     handed.length >= 2
       ? handed
       : input.pages && input.pages.length > 0 && katProactiveBubblesEnabled(input.familyId)
         ? pageBubbles(input.body, input.pages)
         : [];
-  if (bubbles.length < 2) return deliverOneBody(database, input);
+  // A single body keeps its own send key. A set the caller already split keeps
+  // `:index`. A URL lifted out of either keeps that bubble's key plus `:url`.
+  const singleDoor = planned.length < 2;
+  const source = singleDoor ? [input.body] : planned;
+  const keyed = source.flatMap((bubble, index) => {
+    const pieces = urlOwnBubbleEnabled() ? urlOwnBubbles(bubble) : [bubble];
+    const base = !input.sendKey
+      ? undefined
+      : singleDoor
+        ? input.sendKey
+        : `${input.sendKey}:${index}`;
+    return pieces.map((body, piece) => ({
+      body,
+      key:
+        piece === 0
+          ? base
+          : base
+            ? `${base}:url${piece === 1 ? '' : `:${piece}`}`
+            : undefined,
+    }));
+  });
+  const bubbles = keyed.map((piece) => piece.body).filter((body) => body !== '');
+  if (bubbles.length < 2) {
+    const only = bubbles[0] ?? input.body;
+    return deliverOneBody(database, only === input.body ? input : { ...input, body: only });
+  }
   // One door for the whole set, read once: every bubble goes where the first one went.
   const target: FamilyOutboundTarget = input.replyIn
     ? { channel: 'legacy' }
@@ -241,21 +267,23 @@ export async function deliverFamilyOutbound(
   const first = await deliverOneBody(database, {
     ...input,
     target,
-    body: bubbles[0] as string,
-    ...(input.sendKey ? { sendKey: `${input.sendKey}:0` } : {}),
+    body: keyed[0]?.body ?? (bubbles[0] as string),
+    ...(keyed[0]?.key ? { sendKey: keyed[0].key } : {}),
   });
   if (first.status !== 'sent') return first;
-  for (let index = 1; index < bubbles.length; index += 1) {
+  for (let index = 1; index < keyed.length; index += 1) {
+    const piece = keyed[index];
+    if (!piece || piece.body === '') continue;
     // Media and the thread ride the first bubble only.
     const { mediaUrls: _media, replyIn: _thread, ...rest } = input;
     try {
       const next = await deliverOneBody(database, {
         ...rest,
         target,
-        body: bubbles[index] as string,
+        body: piece.body,
         // Past the quiet-hours check the first bubble already passed: one set, one door.
         bubbleKind: 'uncapped',
-        ...(input.sendKey ? { sendKey: `${input.sendKey}:${index}` } : {}),
+        ...(piece.key ? { sendKey: piece.key } : {}),
       });
       if (next.status !== 'sent') {
         console.warn(
