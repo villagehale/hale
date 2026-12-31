@@ -440,6 +440,9 @@ export async function finishStaleFieldDecisions(
         bubbles: [reply.reply],
         dedupeKey: `field-decision:${row.id}`,
         now: input.now,
+        ...(decided === 'no_field' && reply.outcome === 'plan_approved' && reply.offerId
+          ? { approvedStartOfferId: reply.offerId }
+          : {}),
       });
       if (sent !== 'sent') {
         await noteFieldDecisionSweepFailure(database, {
@@ -762,6 +765,7 @@ export async function sendApprovedAfterLastField(
     outcome: 'plan_approved',
     reply: text,
     deliverOnThread: true,
+    offerId: parked.offerId,
   };
 }
 

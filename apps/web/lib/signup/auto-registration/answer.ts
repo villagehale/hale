@@ -26,6 +26,7 @@ export interface ParkedReply {
   replies?: string[];
   deliverOnThread: boolean;
   unsent?: 'reply_unwritten';
+  offerId?: string;
 }
 
 export type ParkedTurn =
@@ -236,6 +237,7 @@ async function finishAnswered(
           reply: approved.reply,
           deliverOnThread: approved.deliverOnThread,
           unsent: approved.unsent,
+          ...(approved.offerId ? { offerId: approved.offerId } : {}),
         },
       };
     }
@@ -255,6 +257,7 @@ async function finishAnswered(
         outcome: approved.outcome,
         reply: approved.reply,
         deliverOnThread: approved.deliverOnThread,
+        ...(approved.offerId ? { offerId: approved.offerId } : {}),
       },
     };
   }

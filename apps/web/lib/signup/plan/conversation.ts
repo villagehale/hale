@@ -1452,6 +1452,7 @@ async function reply(
     outcome,
     reply: body,
     deliverOnThread: true,
+    ...(moment === 'approved' ? { offerId: plan.offerId } : {}),
     // Only the text that carries the terms records them as received. A text others may read
     // is no ask to this parent, so their next bare yes is not read against it.
     ...(extra.namesNothing

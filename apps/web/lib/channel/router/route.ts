@@ -26,12 +26,11 @@ import { recordCanaryCoachReply } from '~/lib/channel/canary/coach-reply';
 import { isCanaryTurn } from '~/lib/channel/canary/config';
 import { canaryProbeHoldsSend } from '~/lib/channel/canary/probe';
 import type { CapabilityNotes, CapabilityNotesOutcome } from '~/lib/channel/capabilities/ledger';
+import { dropUnresolvedLinkMarkers } from '~/lib/channel/coach/activity-links';
 import { coachBubblesEnabled } from '~/lib/channel/coach/bubbles';
 import type { FindTurnReading } from '~/lib/channel/coach/find-private';
 import { isGmailDraftNoticeUnsent } from '~/lib/channel/coach/gmail-draft-notice';
-import { dropUnresolvedLinkMarkers } from '~/lib/channel/coach/activity-links';
 import { REPLY_BUBBLE_BREAK, splitReplyBubbles } from '~/lib/channel/coach/reply';
-import { splitUrlBubbles, urlOwnBubbleEnabled, urlOwnBubbles } from '~/lib/channel/url-own-bubble';
 import {
   CALL_TIMEOUT_MS,
   GATE_TIMEOUT,
@@ -135,6 +134,7 @@ import { observeParentLanguage } from '~/lib/channel/parent-language';
 import {
   currentParentTextTurn,
   isParentTextUnsent,
+  withApprovedSignupStartSend,
   withFamilyParentTextTurn,
 } from '~/lib/channel/parent-text-send-gate';
 import type { PlanOffer } from '~/lib/channel/plan/offer';
@@ -176,6 +176,7 @@ import { notAnAnswer } from '~/lib/channel/router/not-an-answer';
 import type { SpotWatchIntent, WatchedSpotArmOutcome } from '~/lib/channel/spots/store';
 import type { StatedStateOutcome } from '~/lib/channel/stated-state';
 import { inboundAttemptIsLast, turnResumeEnabled } from '~/lib/channel/turn-resume';
+import { splitUrlBubbles, urlOwnBubbleEnabled, urlOwnBubbles } from '~/lib/channel/url-own-bubble';
 import type { CrisisPager, SaidLineWriter } from '~/lib/channel/voice/said-line';
 import type { WeekdayCareReader } from '~/lib/channel/weekday-care/reply';
 import { normalizePhoneE164 } from '~/lib/channels/phone';
@@ -494,6 +495,11 @@ export type HandlerVerdict =
        * the bracket holds the one call that carries its words.
        */
       stamp?: SendStamp;
+      /**
+       * The planned offer this approved-yes reply is about. The send of that reply
+       * is marked so a start claim can go out before the sweep writes `submitting`.
+       */
+      approvedStartOfferId?: string;
       /**
        * The receipt is for the parent who asked, never the group: on a group turn it goes
        * to their phone, outside the group and its thread, as the over-limit line does.
@@ -1905,7 +1911,10 @@ async function routeChannelMessageInner(
     if (!folded.startsWith(whole)) {
       throw new Error('channel router: an outbound fold rewrote the answer instead of appending');
     }
-    const foldedBodies = [...bubbles.slice(0, -1), `${bubbles.at(-1)}${folded.slice(whole.length)}`];
+    const foldedBodies = [
+      ...bubbles.slice(0, -1),
+      `${bubbles.at(-1)}${folded.slice(whole.length)}`,
+    ];
     const expanded = urlOwnBubbleEnabled()
       ? foldedBodies.flatMap((piece, index) => {
           const parts = urlOwnBubbles(piece);
@@ -1951,41 +1960,46 @@ async function routeChannelMessageInner(
   const deliverVerdict = async (
     verdict: Extract<HandlerVerdict, { claimed: true }>,
   ): Promise<'delivered' | 'asker_unreachable'> => {
-    if (!(verdict.onlyToAsker && inGroup)) {
+    const send = async (): Promise<'delivered' | 'asker_unreachable'> => {
+      if (!(verdict.onlyToAsker && inGroup)) {
+        await deliver(verdict, (body, how) =>
+          answer(
+            body,
+            null,
+            null,
+            how.templateKey,
+            how.groupSync,
+            null,
+            undefined,
+            how.threadSource ?? null,
+            false,
+            false,
+            how.stamp,
+          ),
+        );
+        return 'delivered';
+      }
+      if (verdict.reply !== null) {
+        const atPhone = normalizePhoneE164(route.to) === route.to;
+        const enrolled = atPhone
+          ? await resolveSendablePhone(deps.database, turn.parentUserId)
+          : null;
+        if (enrolled === null || enrolled !== route.to) {
+          deps.log.warn(
+            { outcome: 'asker_unreachable', atPhone, enrolled: enrolled !== null },
+            'channel router: receipt for the asker alone not sent',
+          );
+          return 'asker_unreachable';
+        }
+      }
       await deliver(verdict, (body, how) =>
-        answer(
-          body,
-          null,
-          null,
-          how.templateKey,
-          how.groupSync,
-          null,
-          undefined,
-          how.threadSource ?? null,
-          false,
-          false,
-          how.stamp,
-        ),
+        answerAsker(body, null, null, how.templateKey, how.stamp),
       );
       return 'delivered';
-    }
-    if (verdict.reply !== null) {
-      const atPhone = normalizePhoneE164(route.to) === route.to;
-      const enrolled = atPhone
-        ? await resolveSendablePhone(deps.database, turn.parentUserId)
-        : null;
-      if (enrolled === null || enrolled !== route.to) {
-        deps.log.warn(
-          { outcome: 'asker_unreachable', atPhone, enrolled: enrolled !== null },
-          'channel router: receipt for the asker alone not sent',
-        );
-        return 'asker_unreachable';
-      }
-    }
-    await deliver(verdict, (body, how) =>
-      answerAsker(body, null, null, how.templateKey, how.stamp),
-    );
-    return 'delivered';
+    };
+    const offerId = verdict.approvedStartOfferId?.trim();
+    if (offerId) return withApprovedSignupStartSend(offerId, send);
+    return send();
   };
 
   // E7. The screen's read of this text starts now, beside GATES 2a-3, and GATE 4 is

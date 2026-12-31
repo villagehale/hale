@@ -1,8 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Database } from '@hale/db';
-import { GOOGLE_AUTH_ENDPOINT } from '~/lib/integrations/google-oauth';
 import { speak } from '~/lib/channel/spoken-line';
-import { readSignupClaim, type SignupClaimReading } from './signup-claim-read';
+import { GOOGLE_AUTH_ENDPOINT } from '~/lib/integrations/google-oauth';
+import { type SignupClaimReading, readSignupClaim } from './signup-claim-read';
 import {
   NO_SIGNUP_SEND_STATE,
   type SignupSendState,
@@ -16,10 +16,13 @@ import {
  *
  * (a) Signup claims. A text may say a signup was made or started only when real
  *     signup state backs that claim: a run id on the signup handler's send, a
- *     submitting offer, or a completed offer. The model reads whether the text
- *     is that claim. An offer or a question is not a claim. Code does not match
- *     words. When the gate must intervene, the model writes one correction for
- *     the turn. A later blocked bubble in the same turn is not sent.
+ *     submitting offer, or a completed offer. The approved-yes reply may also
+ *     claim a start for the one planned offer the sweep can submit now. A
+ *     notice, or any other send, does not get that window. The model reads
+ *     whether the text is that claim. An offer or a question is not a claim.
+ *     Code does not match words. When the gate must intervene, the model writes
+ *     one correction for the turn. A later blocked bubble in the same turn is
+ *     not sent.
  * (b) Google connect links: the raw Google consent URL never goes to a parent
  *     by text. Hale's own minted /connect?...&to=google link does: onboarding
  *     sends that one link (VIL-721).
@@ -27,7 +30,8 @@ import {
 
 export type SignupSendMark =
   | { kind: 'signup_progress'; runId: string | null }
-  | { kind: 'signup_ask' };
+  | { kind: 'signup_ask' }
+  | { kind: 'signup_approved_start'; offerId: string };
 
 const marks = new AsyncLocalStorage<SignupSendMark>();
 
@@ -61,6 +65,19 @@ export function withSignupRunSend<T>(runId: string | null, send: () => Promise<T
 /** Run the send for an intake reply whose model output flagged a signup ask and no offer went out. */
 export function withSignupAskSend<T>(send: () => Promise<T>): Promise<T> {
   return marks.run({ kind: 'signup_ask' }, send);
+}
+
+/**
+ * The approved-yes reply for this offer. The gate lets a start claim through
+ * only when that offer is one the sweep can submit now.
+ */
+export function withApprovedSignupStartSend<T>(
+  offerId: string,
+  send: () => Promise<T>,
+): Promise<T> {
+  const id = offerId.trim();
+  if (!id) return send();
+  return marks.run({ kind: 'signup_approved_start', offerId: id }, send);
 }
 
 /** One inbound turn. Later blocked bubbles reuse the correction already sent. */
@@ -127,6 +144,17 @@ function runBacked(): boolean {
   return mark?.kind === 'signup_progress' && Boolean(mark.runId);
 }
 
+function approvedStartOfferId(): string | null {
+  const mark = marks.getStore();
+  return mark?.kind === 'signup_approved_start' ? mark.offerId : null;
+}
+
+function approvedStartBacked(state: SignupSendState): boolean {
+  const offerId = approvedStartOfferId();
+  if (!offerId) return false;
+  return (state.aboutToStartOfferIds ?? []).includes(offerId);
+}
+
 async function signupState(): Promise<SignupSendState> {
   const pinned = injectedState.getStore();
   if (pinned) return pinned;
@@ -164,7 +192,10 @@ async function writeCorrection(state: SignupSendState): Promise<string | null> {
  */
 export async function gateParentText(body: string): Promise<string | null> {
   if (body.includes(GOOGLE_AUTH_ENDPOINT)) {
-    console.warn({ block: 'google_connect' }, 'send gate: parent text replaced by the safe fallback');
+    console.warn(
+      { block: 'google_connect' },
+      'send gate: parent text replaced by the safe fallback',
+    );
     return GOOGLE_CONNECT_FALLBACK;
   }
 
@@ -179,7 +210,8 @@ export async function gateParentText(body: string): Promise<string | null> {
 
   const state = await signupState();
   const madeOk = !reading.made || state.confirmed;
-  const startedOk = !reading.started || state.started || state.confirmed;
+  const startedOk =
+    !reading.started || state.started || state.confirmed || approvedStartBacked(state);
   if (madeOk && startedOk) return body;
 
   const turn = turns.getStore();

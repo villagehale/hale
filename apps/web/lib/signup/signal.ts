@@ -320,6 +320,9 @@ async function deliverRunOnThread(
       now: input.now,
       stamp: input.result.stamp,
       inGroup: input.isGroup,
+      ...(input.result.outcome === 'plan_approved' && input.result.offerId
+        ? { approvedStartOfferId: input.result.offerId }
+        : {}),
       ...(input.isGroup && input.chatId ? { groupChatId: input.chatId } : {}),
       ...(!input.isGroup && input.chatId && input.messageId
         ? { replyIn: { chatId: input.chatId, messageId: input.messageId } }
