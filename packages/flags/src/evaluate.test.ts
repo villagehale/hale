@@ -569,6 +569,19 @@ describe('an env-only flag, read before any family is known', () => {
     ).toBe(true);
     expect(FLAG_BY_KEY['signup-plan-notice-per-attempt'].envOnly).toBe(true);
   });
+
+  it('URL own bubble: PostHog cannot light or darken the split', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('url-own-bubble', undefined, ON)).toBe(false);
+    expect(
+      isEnabled('url-own-bubble', undefined, { ...ON, URL_OWN_BUBBLE_ENABLED: 'true\n' }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(isEnabled('url-own-bubble', undefined, { ...ON, URL_OWN_BUBBLE_ENABLED: 'true' })).toBe(
+      true,
+    );
+    expect(FLAG_BY_KEY['url-own-bubble'].envOnly).toBe(true);
+  });
 });
 
 describe('VIL-871 · a signup family list narrows its flag and never lights it', () => {

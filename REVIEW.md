@@ -77,6 +77,8 @@ Read by Devin Review and by every agent that reviews a pull request here.
 
 - **Signup plan notice per attempt (`SIGNUP_PLAN_NOTICE_PER_ATTEMPT_ENABLED`).** Default off, env-only, exact `true`. While it is off, a plan keeps one parent-notice slot per offer. While it is on, the slot is the offer plus the attempt (the Browser Use run id, or that claim's `plan_started` row). A retry's failure notice is sent. A duplicate of the same attempt is not. The model still writes the parent text. The flag does not arm `BROWSER_USE_SIGNUP_PAYMENT_ENABLED`.
 
+- **URL own bubble (`URL_OWN_BUBBLE_ENABLED`).** Default off, env-only, exact `true`. While it is off, a URL joined to its sentence by a line break stays one text, including the plan handback. While it is on, every http(s) URL a parent is sent goes out as its own bubble. The model still writes the words. A single-body send keeps its existing Linq key; the URL bubble uses that key plus `:url`. This change does not light the flag.
+
 ## Ignore
 
 - `apps/worker/evals/cache/**` and `apps/web/lib/__journey__/__recordings__/**`: recorded model output.

@@ -228,6 +228,10 @@ const DOOR_INTERNALS = [
   'lib/channel/outbound-transport.ts#createOutboundTransport.send send',
   'lib/channel/outbound-transport.ts#sendResolvingNewChat send',
   'lib/channel/outbound-transport.ts#sendResolvingNewChat send',
+  // Lit URL_OWN_BUBBLE_ENABLED: each lifted bubble is its own send, and a new chat
+  // that refuses the link retries that bubble once. Both use the caller's `to`.
+  'lib/channel/outbound-transport.ts#sendResolvingNewChat send',
+  'lib/channel/outbound-transport.ts#sendResolvingNewChat send',
 ];
 
 /**
@@ -240,6 +244,8 @@ const NUMBERS_ON_THE_WIRE = [
   'lib/channel/linq/transport.ts#checkLinqIMessageCapability address',
   'lib/channel/linq/transport.ts#createLinqChat to: [...input.to]',
   'lib/channel/linq/transport.ts#createLinqPhoneTransport.send to',
+  'lib/channel/linq/transport.ts#createLinqPhoneTransport.send to',
+  // Lit URL_OWN_BUBBLE_ENABLED: each lifted bubble is sent again to the same `to`.
   'lib/channel/linq/transport.ts#createLinqPhoneTransport.send to',
   'lib/channel/linq/transport.ts#createLinqPhoneTransport.send to: [to]',
   'lib/channel/linq/transport.ts#createLinqPhoneTransport.sendImage to',

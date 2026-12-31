@@ -251,6 +251,42 @@ describe('deliverFamilyOutbound with Kat bubbles', () => {
   });
 });
 
+describe('deliverFamilyOutbound URL bubbles', () => {
+  const PAGE = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/205038';
+  const SENTENCE =
+    "I hit an unexpected field on the form for Ada's Gymnastics - Beginner registration, so I stopped and nothing was charged. You can finish registering at the link.";
+
+  it('lit, a registration URL joined by a line break goes out as its own bubble, and the first send keeps its key', async () => {
+    vi.stubEnv('URL_OWN_BUBBLE_ENABLED', 'true');
+    const seeded = await seed(null);
+    const legacy = new FakeTransport();
+    const delivered = await deliverFamilyOutbound(db.database, {
+      familyId: seeded.familyId,
+      body: `${SENTENCE}\n${PAGE}`,
+      to: '+14165550100',
+      legacy,
+      sendKey: 'plan-notice-1',
+    });
+    expect(delivered.status).toBe('sent');
+    expect(legacy.bodies()).toEqual([SENTENCE, PAGE]);
+    expect(legacy.sent.map((sent) => sent.sendKey)).toEqual(['plan-notice-1', 'plan-notice-1:url']);
+  });
+
+  it('dark, the same body stays one text, as today', async () => {
+    const seeded = await seed(null);
+    const legacy = new FakeTransport();
+    await deliverFamilyOutbound(db.database, {
+      familyId: seeded.familyId,
+      body: `${SENTENCE}\n${PAGE}`,
+      to: '+14165550100',
+      legacy,
+      sendKey: 'plan-notice-1',
+    });
+    expect(legacy.bodies()).toEqual([`${SENTENCE}\n${PAGE}`]);
+    expect(legacy.sent[0]?.sendKey).toBe('plan-notice-1');
+  });
+});
+
 describe('deliverFamilyOutbound', () => {
   it('sends a scheduled-style body to the group and not to SMS', async () => {
     const seeded = await seedHousehold(GROUP);

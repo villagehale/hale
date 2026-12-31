@@ -141,6 +141,10 @@ describe('plainTextWithoutLinks', () => {
 });
 
 describe('sendResolvingNewChat', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('sends the plain-text version once when a new chat cannot take a link', async () => {
     const bodies: string[] = [];
     const transport: ChannelTransport = {
@@ -165,6 +169,28 @@ describe('sendResolvingNewChat', () => {
     ]);
     expect(bodies[1]).not.toMatch(/https?:\/\//);
     expect(bodies[1]).toContain('Reply STOP to opt out.');
+  });
+
+  it('lit, a URL joined to its sentence goes out as its own send, and the first keeps its key', async () => {
+    vi.stubEnv('URL_OWN_BUBBLE_ENABLED', 'true');
+    const sent: Array<{ body: string; sendKey?: string }> = [];
+    const transport: ChannelTransport = {
+      async send(input) {
+        sent.push({ body: input.body, sendKey: input.sendKey });
+        return { providerMessageId: `id-${sent.length}`, transport: 'sms' };
+      },
+    };
+    const result = await sendResolvingNewChat(transport, {
+      to: '+14165550100',
+      body: 'See https://example.com/x\nReply STOP to opt out.',
+      sendKey: 'turn-1',
+    });
+    expect(result.providerMessageId).toBe('id-1');
+    expect(sent).toEqual([
+      { body: 'See', sendKey: 'turn-1' },
+      { body: 'https://example.com/x', sendKey: 'turn-1:url' },
+      { body: 'Reply STOP to opt out.', sendKey: 'turn-1:url:2' },
+    ]);
   });
 
   it('does not drop media, and rethrows not_configured', async () => {
