@@ -1,3 +1,4 @@
+import { activeNetRegistrationHost } from '~/lib/signup/activenet-host';
 import type { SpotState } from './availability';
 
 /**
@@ -98,9 +99,12 @@ export function activeNetSpotRef(raw: string): ActiveNetSpotRef | null {
     const activityId = match?.[2];
     if (tenant && activityId) {
       // Toronto's catalog host has no REST API. The same activity is on anc.
-      const registrationHost =
-        host === 'ca.apm.activecommunities.com' ? 'anc.ca.apm.activecommunities.com' : host;
-      return { host: registrationHost, tenant, activityId, pageUrl: url.href };
+      return {
+        host: activeNetRegistrationHost(host),
+        tenant,
+        activityId,
+        pageUrl: url.href,
+      };
     }
   }
   return null;

@@ -3,6 +3,7 @@ import { deriveStage } from '@hale/types';
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { spendMonth } from '~/lib/memory/period';
 import { pageOps } from '~/lib/monitoring/failure-page';
+import { signupProviderHostAliases } from './activenet-host';
 import { approvalWindow } from './approval';
 import { redactSignupAudit } from './audit';
 import { loadFamilyMemory } from './auto-registration/memory-store';
@@ -113,7 +114,7 @@ export async function recordSignupOffer(
         .where(
           and(
             eq(offers.familyId, input.familyId),
-            eq(offers.providerHost, providerHost),
+            inArray(offers.providerHost, signupProviderHostAliases(providerHost)),
             eq(offers.status, 'pending'),
           ),
         )

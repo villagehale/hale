@@ -5,6 +5,7 @@ import { linkRef } from '~/lib/channel/coach/activity-links';
 import { isUnreadableIntakeBlob, loadFamilyFindPages } from '~/lib/channel/intake/session';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { activeNetDetailRef } from '~/lib/signup/activenet-detail';
+import { activeNetRegistrationHost } from '~/lib/signup/activenet-host';
 import { registrationUrlAllowed } from '~/lib/signup/url';
 import { recordActivityOffers } from '~/lib/village/live';
 
@@ -72,15 +73,6 @@ function activeNetActivityFromUrl(raw: string): ActiveNetActivity | null {
 /** The provider activity id on an ActiveNet page Hale already holds, or null. */
 export function providerItemIdFromUrl(url: string): string | null {
   return activeNetActivityFromUrl(url)?.activityId ?? null;
-}
-
-/**
- * Toronto's public catalog is `ca.apm.activecommunities.com`. The activity REST
- * API and the detail page signup reads live on `anc.ca.apm.activecommunities.com`.
- * The catalog host answers that REST path with 404.
- */
-function activeNetRegistrationHost(host: string): string {
-  return host === 'ca.apm.activecommunities.com' ? 'anc.ca.apm.activecommunities.com' : host;
 }
 
 /**

@@ -1,7 +1,8 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { pageOps } from '~/lib/monitoring/failure-page';
+import { signupProviderHostAliases } from '../activenet-host';
 import { signupProviderHost } from '../consent';
 import { providerCredentialsEnabled } from '../credentials/flag';
 import { type LoginCardText, hasOpenLoginLink, loginLinkForNotice } from '../login-link/store';
@@ -192,7 +193,7 @@ async function loginReadyForOpen(
       .where(
         and(
           eq(creds.familyId, input.familyId),
-          eq(creds.providerHost, input.providerHost),
+          inArray(creds.providerHost, signupProviderHostAliases(input.providerHost)),
           isNull(creds.staleAt),
           eq(creds.parentUserId, input.parentUserId),
         ),
@@ -207,7 +208,7 @@ async function loginReadyForOpen(
     .where(
       and(
         eq(sessions.familyId, input.familyId),
-        eq(sessions.providerHost, input.providerHost),
+        inArray(sessions.providerHost, signupProviderHostAliases(input.providerHost)),
         gt(sessions.expiresAt, input.opensAt),
         eq(sessions.parentUserId, input.parentUserId),
       ),

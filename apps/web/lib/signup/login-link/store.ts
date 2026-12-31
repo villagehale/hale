@@ -1,7 +1,8 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { SealedBlobRejected, decryptString, encryptString } from '~/lib/crypto/string-cipher';
+import { signupProviderHostAliases } from '../activenet-host';
 import { liveViewUrl } from '../browser-use/live-view';
 import { signupProviderHost } from '../consent';
 import { TAKEOVER_PURPOSES } from '../takeover/purpose';
@@ -156,7 +157,7 @@ export async function hasOpenLoginLink(
     .where(
       and(
         eq(links.familyId, input.familyId),
-        eq(links.providerHost, signupProviderHost(input.providerHost)),
+        inArray(links.providerHost, signupProviderHostAliases(input.providerHost)),
         isNull(links.consumedAt),
         gt(links.expiresAt, input.now),
         isNotNull(links.sentAt),
@@ -189,7 +190,10 @@ export async function invalidateOpenLoginLinks(
     .where(
       and(
         eq(schema.providerLoginLinks.familyId, input.familyId),
-        eq(schema.providerLoginLinks.providerHost, signupProviderHost(input.providerHost)),
+        inArray(
+          schema.providerLoginLinks.providerHost,
+          signupProviderHostAliases(input.providerHost),
+        ),
         isNull(schema.providerLoginLinks.consumedAt),
       ),
     )
@@ -253,7 +257,7 @@ export async function loginLinkForNotice(
       .where(
         and(
           eq(links.familyId, input.familyId),
-          eq(links.providerHost, signupProviderHost(input.providerHost)),
+          inArray(links.providerHost, signupProviderHostAliases(input.providerHost)),
           eq(links.offerId, input.offerId),
           isNull(links.consumedAt),
           gt(links.expiresAt, input.now),

@@ -3,6 +3,7 @@ import { and, eq, inArray, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
 import { type OpsPagerOutcome, pageOps } from '~/lib/monitoring/failure-page';
+import { signupProviderHostAliases } from '../activenet-host';
 import { signupProviderHost } from '../consent';
 import { type FetchLike, browserUseApiFromEnv } from './client';
 
@@ -84,18 +85,23 @@ export async function storeProviderSession(
   if (!state) return { ok: false, reason: 'invalid_state' };
   const expiresAt = new Date(input.capturedAt.getTime() + PROVIDER_SESSION_TTL_MS);
   const ciphertext = encryptString(JSON.stringify(state));
-  const [existing] = await database
+  const existingRows = await database
     .select({
+      id: schema.providerSignupSessions.id,
+      providerHost: schema.providerSignupSessions.providerHost,
       browserUseProfileId: schema.providerSignupSessions.browserUseProfileId,
     })
     .from(schema.providerSignupSessions)
     .where(
       and(
         eq(schema.providerSignupSessions.familyId, input.familyId),
-        eq(schema.providerSignupSessions.providerHost, providerHost),
+        inArray(
+          schema.providerSignupSessions.providerHost,
+          signupProviderHostAliases(input.providerHost),
+        ),
       ),
-    )
-    .limit(1);
+    );
+  const existing = existingRows.find((row) => row.providerHost === providerHost) ?? existingRows[0];
   if (existing?.browserUseProfileId) {
     const gone = await remoteProfileGone(remote, existing.browserUseProfileId);
     if (gone !== 'gone') {
@@ -106,6 +112,25 @@ export async function storeProviderSession(
         'provider session: recapture left the saved login for the sweep',
       );
       return { ok: false, reason: 'remote_pending' };
+    }
+  }
+  if (existing && existing.providerHost !== providerHost) {
+    const canonical = existingRows.find((row) => row.providerHost === providerHost);
+    if (!canonical) {
+      const [rewritten] = await database
+        .update(schema.providerSignupSessions)
+        .set({
+          parentUserId: input.parentUserId,
+          providerHost,
+          storageStateCiphertext: ciphertext,
+          browserUseProfileId: null,
+          capturedAt: input.capturedAt,
+          expiresAt,
+        })
+        .where(eq(schema.providerSignupSessions.id, existing.id))
+        .returning({ id: schema.providerSignupSessions.id });
+      if (!rewritten) throw new Error('provider session rewrite returned no row');
+      return { ok: true, id: rewritten.id, expiresAt };
     }
   }
   const [row] = await database
@@ -155,16 +180,19 @@ export async function loadProviderSession(
   input: { familyId: string; parentUserId: string; providerHost: string; now: Date },
 ): Promise<ProviderSessionRead> {
   const providerHost = signupProviderHost(input.providerHost);
-  const [row] = await database
+  const rows = await database
     .select()
     .from(schema.providerSignupSessions)
     .where(
       and(
         eq(schema.providerSignupSessions.familyId, input.familyId),
-        eq(schema.providerSignupSessions.providerHost, providerHost),
+        inArray(
+          schema.providerSignupSessions.providerHost,
+          signupProviderHostAliases(input.providerHost),
+        ),
       ),
-    )
-    .limit(1);
+    );
+  const row = rows.find((item) => item.providerHost === providerHost) ?? rows[0];
   if (!row || row.expiresAt.getTime() <= input.now.getTime()) return { status: 'absent' };
   if (row.parentUserId !== input.parentUserId) return { status: 'other_parent' };
   const state = parseProviderStorageState(JSON.parse(decryptString(row.storageStateCiphertext)));
@@ -369,7 +397,10 @@ export async function portalLoginStillNeeded(
     .where(
       and(
         eq(schema.authorizedSignupOffers.familyId, input.familyId),
-        eq(schema.authorizedSignupOffers.providerHost, signupProviderHost(input.providerHost)),
+        inArray(
+          schema.authorizedSignupOffers.providerHost,
+          signupProviderHostAliases(input.providerHost),
+        ),
         inArray(schema.authorizedSignupOffers.status, ['pending', 'planned', 'submitting']),
       ),
     )
@@ -387,7 +418,6 @@ export async function deleteProviderSession(
   input: { familyId: string; providerHost: string },
   remote: RemoteProfileDeleter,
 ): Promise<'deleted' | 'not_found' | 'remote_pending' | 'remote_failed'> {
-  const providerHost = signupProviderHost(input.providerHost);
   const [row] = await database
     .select({
       id: schema.providerSignupSessions.id,
@@ -397,7 +427,10 @@ export async function deleteProviderSession(
     .where(
       and(
         eq(schema.providerSignupSessions.familyId, input.familyId),
-        eq(schema.providerSignupSessions.providerHost, providerHost),
+        inArray(
+          schema.providerSignupSessions.providerHost,
+          signupProviderHostAliases(input.providerHost),
+        ),
       ),
     )
     .limit(1);

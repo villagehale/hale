@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { signupProviderHostAliases } from '../activenet-host';
 import { signupProviderHost } from '../consent';
 import { decryptWithDek, encryptWithDek } from './envelope';
 import { providerCredentialsEnabled } from './flag';
@@ -60,6 +61,7 @@ export async function saveProviderCredentials(
 ): Promise<{ ok: true } | { ok: false; reason: 'flag_off' | 'totp' }> {
   if (!providerCredentialsEnabled()) return { ok: false, reason: 'flag_off' };
   const host = signupProviderHost(input.providerHost);
+  const aliases = signupProviderHostAliases(input.providerHost);
   const totpSeed = input.totpSeed?.trim() ? parseTotpSeed(input.totpSeed) : null;
   if (input.totpSeed?.trim() && !totpSeed) return { ok: false, reason: 'totp' };
   const { dek, version, masterKeyVersion } = await liveDek(database, input.familyId, kms);
@@ -67,6 +69,29 @@ export async function saveProviderCredentials(
   const passwordCiphertext = encryptWithDek(dek, input.password);
   const totpSeedCiphertext = totpSeed ? encryptWithDek(dek, totpSeed) : null;
   const creds = schema.providerSignupCredentials;
+  const existing = await database
+    .select({ id: creds.id, providerHost: creds.providerHost })
+    .from(creds)
+    .where(and(eq(creds.familyId, input.familyId), inArray(creds.providerHost, aliases)));
+  const canonical = existing.find((row) => row.providerHost === host);
+  const alias = existing.find((row) => row.providerHost !== host);
+  const written = {
+    parentUserId: input.parentUserId,
+    usernameCiphertext,
+    passwordCiphertext,
+    totpSeedCiphertext,
+    dekVersion: version,
+    masterKeyVersion,
+    staleAt: null,
+    updatedAt: input.now,
+  };
+  if (!canonical && alias) {
+    await database
+      .update(creds)
+      .set({ ...written, providerHost: host })
+      .where(eq(creds.id, alias.id));
+    return { ok: true };
+  }
   await database
     .insert(creds)
     .values({
@@ -84,16 +109,7 @@ export async function saveProviderCredentials(
     })
     .onConflictDoUpdate({
       target: [creds.familyId, creds.providerHost],
-      set: {
-        parentUserId: input.parentUserId,
-        usernameCiphertext,
-        passwordCiphertext,
-        totpSeedCiphertext,
-        dekVersion: version,
-        masterKeyVersion,
-        staleAt: null,
-        updatedAt: input.now,
-      },
+      set: written,
     });
   return { ok: true };
 }
@@ -119,13 +135,17 @@ export async function readCredentialsForRun(
   if (!providerCredentialsEnabled()) return { status: 'absent' };
   const host = signupProviderHost(input.providerHost);
   const creds = schema.providerSignupCredentials;
-  const [row] = await database
+  const rows = await database
     .select()
     .from(creds)
     .where(
-      and(eq(creds.familyId, input.familyId), eq(creds.providerHost, host), isNull(creds.staleAt)),
-    )
-    .limit(1);
+      and(
+        eq(creds.familyId, input.familyId),
+        inArray(creds.providerHost, signupProviderHostAliases(input.providerHost)),
+        isNull(creds.staleAt),
+      ),
+    );
+  const row = rows.find((item) => item.providerHost === host) ?? rows[0];
   if (!row) return { status: 'absent' };
   if (row.parentUserId !== input.parentUserId) return { status: 'other_parent' };
   const keys = schema.familyProviderDataKeys;
@@ -161,16 +181,19 @@ export async function markCredentialsStale(
   database: Database,
   input: { familyId: string; providerHost: string; now: Date },
 ): Promise<boolean> {
-  const host = signupProviderHost(input.providerHost);
   const creds = schema.providerSignupCredentials;
-  const [row] = await database
+  const rows = await database
     .update(creds)
     .set({ staleAt: input.now, updatedAt: input.now })
     .where(
-      and(eq(creds.familyId, input.familyId), eq(creds.providerHost, host), isNull(creds.staleAt)),
+      and(
+        eq(creds.familyId, input.familyId),
+        inArray(creds.providerHost, signupProviderHostAliases(input.providerHost)),
+        isNull(creds.staleAt),
+      ),
     )
     .returning({ id: creds.id });
-  return Boolean(row);
+  return rows.length > 0;
 }
 
 export async function deleteProviderCredentials(
@@ -184,7 +207,7 @@ export async function deleteProviderCredentials(
       and(
         eq(creds.familyId, input.familyId),
         input.providerHost
-          ? eq(creds.providerHost, signupProviderHost(input.providerHost))
+          ? inArray(creds.providerHost, signupProviderHostAliases(input.providerHost))
           : undefined,
       ),
     )
@@ -219,7 +242,7 @@ export async function sweepStaleProviderCredentials(
       .where(
         and(
           eq(offers.familyId, row.familyId),
-          eq(offers.providerHost, row.providerHost),
+          inArray(offers.providerHost, signupProviderHostAliases(row.providerHost)),
           inArray(offers.status, ['pending', 'planned', 'submitting']),
         ),
       )
