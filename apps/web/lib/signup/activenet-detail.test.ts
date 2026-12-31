@@ -113,6 +113,17 @@ describe('activeNetDetailRef', () => {
     );
   });
 
+  it('reads a Toronto catalog Activity_Search page as the same activity', () => {
+    const ref = activeNetDetailRef(
+      'https://ca.apm.activecommunities.com/toronto/Activity_Search/young-artist/219213?locale=en-US',
+    );
+    expect(ref).toMatchObject({
+      host: 'anc.ca.apm.activecommunities.com',
+      org: 'toronto',
+      activityId: '219213',
+    });
+  });
+
   it('refuses a host, a scheme, or a path that is not that page', () => {
     for (const raw of [
       'http://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168',
