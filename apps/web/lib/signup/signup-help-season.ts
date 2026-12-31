@@ -1,11 +1,27 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq, sql } from 'drizzle-orm';
 import type { SignupHelpSeasonFacts } from './outcome-reply';
+import { isPaymentStopDetail } from './payment-handoff/machine';
 
 /**
- * VIL-704 · give a Plus/Free season slot back when the run never reached a
- * provider session, or the page was not open yet. Env-only, off unless exactly
- * `true`. Nothing in PostHog may turn this on. A provider-side failure still counts.
+ * A season slot counts a signup that completed or reached a payment handoff.
+ * A failure, a refusal, or a hand-back does not. The claim at yes still holds
+ * the slot while that try is in flight.
+ */
+export function signupHelpSeasonCounts(ending: {
+  outcome: string;
+  detail?: string | null;
+}): boolean {
+  if (ending.outcome === 'completed' || ending.outcome === 'confirmed') return true;
+  if (ending.outcome === 'reached_checkout') return true;
+  return typeof ending.detail === 'string' && isPaymentStopDetail(ending.detail);
+}
+
+/**
+ * VIL-704 · older env-only switch for giving a Plus/Free season slot back when
+ * the run never reached a provider session, or the page was not open yet.
+ * Off unless exactly `true`. Nothing in PostHog may turn this on. The season
+ * count itself now keeps a slot only for a completed signup or a payment handoff.
  */
 export const SIGNUP_HELP_SLOT_RELEASE_ENABLED_ENV = 'SIGNUP_HELP_SLOT_RELEASE_ENABLED';
 
@@ -84,7 +100,7 @@ export async function claimSignupHelpAttempt(
 /**
  * Gives one claimed attempt back, under the same family advisory lock as
  * {@link claimSignupHelpAttempt}. Does nothing when the counter is already 0.
- * The caller decides which endings are not a provider attempt.
+ * The caller decides which endings did not complete and did not reach a payment handoff.
  */
 export async function releaseSignupHelpAttempt(
   database: Database,

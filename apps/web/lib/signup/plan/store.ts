@@ -13,7 +13,7 @@ import {
   signupProviderHost,
 } from '../consent';
 import { LINK_SPEND_CEILING_CENTS } from '../link/client';
-import { releaseSignupHelpAttempt, signupHelpSlotReleaseEnabled } from '../signup-help-season';
+import { releaseSignupHelpAttempt } from '../signup-help-season';
 import {
   ASKED_LAST_FIRST,
   type AskOrder,
@@ -691,8 +691,8 @@ export async function cancelSignupPlan(
       offerId: input.offerId,
       after: { step: 'plan_cancelled' },
     });
-    // A parked plan's run reached the provider, so its sign-up stays spent.
-    if (rows[0]?.availability === null) await giveBackSeasonSlot(database, input);
+    // A take-back never completed and never reached a payment handoff.
+    await giveBackSeasonSlot(database, input);
     return 'cancelled';
   }
   const [running] = await database
@@ -715,12 +715,11 @@ export async function cancelSignupPlan(
   return phase === 'paying' ? 'paying' : 'cancel_requested';
 }
 
-/** The season sign-up a yes took, back to the family: no run of this plan reached a provider. */
+/** The season sign-up a yes took, back to the family: this plan did not complete and did not reach a payment handoff. */
 async function giveBackSeasonSlot(
   database: Database,
   input: { offerId: string; familyId: string; now: Date },
 ): Promise<void> {
-  if (!signupHelpSlotReleaseEnabled()) return;
   const read = await loadSignupTerms(database, {
     offerId: input.offerId,
     familyId: input.familyId,

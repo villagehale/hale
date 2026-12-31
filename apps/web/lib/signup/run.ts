@@ -148,8 +148,8 @@ import {
   claimSignupHelpAttempt,
   releaseSignupHelpAttempt,
   signupHelpAttempted,
+  signupHelpSeasonCounts,
   signupHelpSeasonFacts,
-  signupHelpSlotReleaseEnabled,
 } from './signup-help-season';
 import {
   type BrowserUseSessionCostRead,
@@ -1923,31 +1923,14 @@ export const BROWSER_USE_REGISTRATION_RESERVE_USD = 25;
  */
 export const BROWSER_USE_RUN_ALLOWANCE_USD = SIGNUP_RUN_MAX_COST_USD + PAYMENT_RUN_MAX_COST_USD + 1;
 
-/**
- * A season slot counts a run that reached the provider. A throw before any
- * provider session exists, a saved login that holds nothing for the portal, or
- * a page that is not open yet (`rush`), does not.
- * An unknown throw may have started a session, so it keeps the slot.
- */
-function seasonSlotUnused(handoff: BrowserUseHandoff, sessionMayExist: boolean): boolean {
-  if (handoff.outcome === 'rush') return true;
-  const noProviderSession =
-    handoff.runId === null && handoff.sessionId === null && !sessionMayExist;
-  return (
-    (handoff.detail === 'engine_threw' || handoff.detail === 'no_provider_session') &&
-    noProviderSession
-  );
-}
-
 async function releaseUnusedSeasonSlot(
   database: Database,
   input: SignupRunInput,
   ctx: { offerId: string; seasonKey: string },
   handoff: BrowserUseHandoff,
-  state: { claimed: boolean; sessionMayExist: boolean },
+  state: { claimed: boolean },
 ): Promise<'returned' | null> {
-  if (!state.claimed || !signupHelpSlotReleaseEnabled()) return null;
-  if (!seasonSlotUnused(handoff, state.sessionMayExist)) return null;
+  if (!state.claimed || signupHelpSeasonCounts(handoff)) return null;
   const released = await releaseSignupHelpAttempt(database, {
     familyId: input.familyId,
     seasonKey: ctx.seasonKey,
@@ -2221,7 +2204,6 @@ async function runBrowserUseBranch(
     });
     const seasonSlot = await releaseUnusedSeasonSlot(database, input, ctx, handoff, {
       claimed: seasonClaimed,
-      sessionMayExist,
     });
     const thread = await yesThread(database, input);
     const withheld = thread === 'unresolved' ? { withheld: 'thread_unresolved' as const } : {};
